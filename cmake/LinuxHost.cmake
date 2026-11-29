@@ -883,7 +883,10 @@ sys.exit(0 if digest == pin else 1)
             target_link_libraries(gt4_port_donor_main PRIVATE gt4_ps2runtime_vulkan)
             add_executable(gt4_linux_window $<TARGET_OBJECTS:gt4_port_donor_main> "${GT4_NATIVE}/linux/linux_main.cpp"
                 "${GT4_NATIVE}/linux/sdl_window.cpp" "${GT4_NATIVE}/linux/sdl_audio.cpp" "${GT4_NATIVE}/sdl_gamepad.cpp"
-                "${GT4_NATIVE}/frame_clock.cpp")
+                "${GT4_NATIVE}/frame_clock.cpp" "${GT4_NATIVE}/linux/libm_atan2f.cpp")
+            # TASK-074 L4 (docs/linux/L4-COMPAT.md): the game's own correctly rounded atan2f (CORE-MATH, as glibc 2.43),
+            # so VU EATAN results do not depend on the system's glibc. Exact IEEE arithmetic: no contraction there.
+            set_source_files_properties("${GT4_NATIVE}/linux/libm_atan2f.cpp" PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
             target_compile_definitions(gt4_linux_window PRIVATE PS2_WINDOW)
             if(TARGET gt4_hw_stream_sink)
                 # TASK-074 L4: `--prepare-shaders` for the launcher, as gt4vulkan on Windows (IN-507).
