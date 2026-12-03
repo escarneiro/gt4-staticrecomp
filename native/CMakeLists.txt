@@ -473,7 +473,11 @@ target_compile_options(mtvu_perf_fixture PRIVATE /W4)
 target_link_libraries(mtvu_journal_fixture PRIVATE gt4_mtvu_journal)
 target_compile_options(mtvu_journal_fixture PRIVATE /W4)
 # TASK-011 step 2: worker runtime (EE shadow, worker dispatch, journal drain). Linked into the slice170 runtime only.
-add_library(gt4_mtvu_runtime STATIC mtvu_runtime.cpp)
+# TASK-090: the VU1 tap lives with the worker that emits PATH1 (coregs3_tap.cpp); an unconfigured tap is one branch.
+# TASK-090 S1: the `.gt4gs` PATH2/PATH3 recorder lives next to it (coregs3_gsstream.cpp), written from the same EE
+# acceptance points; the file is written at shutdown from a preallocated ring.
+add_library(gt4_mtvu_runtime STATIC mtvu_runtime.cpp coregs3/coregs3_tap.cpp coregs3/coregs3_gsstream.cpp)
+target_include_directories(gt4_mtvu_runtime PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/coregs3")
 target_link_libraries(gt4_mtvu_runtime PUBLIC gt4_mtvu_journal gt4_mtvu_measure gt4_perf_probe gt4_quickfix)
 target_compile_options(gt4_mtvu_runtime PRIVATE /W4)
 # TASK-035: GS stream protocol, shared-memory transport and .gscap v2 files (MIT, no donor or renderer code), the
@@ -489,12 +493,35 @@ target_compile_definitions(gt4_gs_stream_client PRIVATE _CRT_SECURE_NO_WARNINGS)
 target_compile_options(gt4_gs_stream_client PRIVATE /W4)
 # TASK-038: users of the client (window.cpp through ps2runtime_vulkan) see GT4_GS_STREAM_CLIENT.
 target_compile_definitions(gt4_gs_stream_client INTERFACE GT4_GS_STREAM_CLIENT)
+# TASK-090 CoreGS 3.0, phase 1: the scene snapshot, the bounded VIF decoder, the capture format, the measured vertex
+# transform, the offline car renderer and the live frame ring (native/coregs3/). Defined before the HWR backend so the
+# backend may read the ring in `GT4_COREGS3=present` (its own targets and resources are untouched). The hooks themselves
+# are only linked into the game when GT4_COREGS3 is ON, because they need an EE library built from the units
+# scripts/coregs3_units.py instruments.
+add_library(gt4_coregs3 STATIC
+    coregs3/coregs3_scene.cpp coregs3/coregs3_chain.cpp coregs3/coregs3_vif.cpp coregs3/coregs3_shape.cpp
+    coregs3/coregs3_render.cpp coregs3/coregs3_vertex.cpp coregs3/coregs3_lighting.cpp coregs3/coregs3_png.cpp
+    coregs3/coregs3_gif.cpp coregs3/coregs3_timeline.cpp coregs3/coregs3_presentation.cpp
+    coregs3/coregs3_host_clock.cpp coregs3/coregs3_present.cpp
+    coregs3/coregs3_sampler.cpp coregs3/coregs3_tap_file.cpp coregs3/coregs3_reflection.cpp
+    coregs3/coregs3_vram.cpp coregs3/coregs3_world.cpp coregs3/coregs3_gsstream_file.cpp
+    coregs3/coregs3_gsdecode.cpp coregs3/coregs3_wet_composite.cpp coregs3/coregs3_live_world.cpp)
+target_include_directories(gt4_coregs3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/coregs3")
+target_compile_options(gt4_coregs3 PRIVATE /W4)
 # TASK-027 (CoreGS 2.0, development branch only): GT4_HW_GS=ON builds the HWR libraries, tools and tests (native/hw_gs)
 # and lets the GS stream seam accept GT4_RENDERER=hw. In that mode the same hooks that feed gt4-gs.exe in pcsx2 mode
 # feed the in-process HWR backend (native/hw_gs/hw_gs_stream_sink.cpp); no GS process is started. With GT4_HW_GS=OFF
 # (the default and every release build) the client still refuses any value other than donor or pcsx2.
 if(GT4_HW_GS)
     add_subdirectory(hw_gs)
+    # TASK-090 CoreGS 3.0: the native car-texture decoder (native/coregs3/coregs3_texture.cpp) reuses the HWR local
+    # memory, CLUT and replacement pieces. Those libraries exist only in a GT4_HW_GS build, so the unit joins
+    # gt4_coregs3 only here; the decoder's fixture and tool below are added under the same condition. The per-frame
+    # texture table (coregs3_texture_frame.cpp) calls the decoder and is guarded by the same condition and define.
+    target_sources(gt4_coregs3 PRIVATE coregs3/coregs3_texture.cpp coregs3/coregs3_texture_frame.cpp
+                   coregs3/coregs3_hud.cpp)
+    target_link_libraries(gt4_coregs3 PUBLIC gt4_hw_core hw_gs_replace hw_gs_lod)
+    target_compile_definitions(gt4_coregs3 PUBLIC GT4_COREGS3_TEXTURES)
     target_link_libraries(gt4_gs_stream_client PUBLIC gt4_hw_stream_sink)
     target_compile_definitions(gt4_gs_stream_client PRIVATE GT4_GS_STREAM_HW)
 endif()
@@ -979,10 +1006,20 @@ endif()
 # unchanged with `main` renamed, and game_main.cpp calls it: with an ELF argument exactly as before, without one (a double click)
 # after the standalone rules of standalone.cpp built the command line and environment the launcher would have passed.
 set_source_files_properties("${PORT}/main.cpp" PROPERTIES COMPILE_DEFINITIONS "main=gt4_donor_main")
-add_executable(gt4vulkan "${PORT}/main.cpp" game_main.cpp standalone.cpp window.cpp ${GT4VULKAN_RESOURCES})
+add_executable(gt4vulkan "${PORT}/main.cpp" game_main.cpp standalone.cpp window.cpp crash_dump.cpp
+               ${GT4VULKAN_RESOURCES})
 # TASK-159: the host side of the call that scripts/camera360_units.py adds to the translated chase camera. An EE library built
 # from those units needs it; one built from the plain units leaves it unused.
 target_sources(gt4vulkan PRIVATE camera_360_hook.cpp fov_adjust_hook.cpp)
+# TASK-090: the host side of the observe-only hooks scripts/coregs3_units.py adds. Only a build whose EE library carries
+# those calls needs (and must define) this, so it stays behind GT4_COREGS3.
+# The tap entry points are called from the MTVU runtime whatever the switch says (an unconfigured tap is one branch), so
+# the small core library is always linked; only the hooks themselves need the instrumented EE library.
+target_link_libraries(gt4vulkan PRIVATE gt4_coregs3)
+if(GT4_COREGS3)
+    target_sources(gt4vulkan PRIVATE coregs3/coregs3_hooks.cpp)
+    target_compile_definitions(gt4vulkan PRIVATE GT4_COREGS3_HOOKS)
+endif()
 # TASK-095: the same for the 2D overlay ortho calls and the strobe text (native/display_aspect.hpp).
 target_sources(gt4vulkan PRIVATE display_aspect_hook.cpp)
 if(GT4_TARGET STREQUAL "spec2")
@@ -1076,6 +1113,150 @@ target_compile_options(wheel_fixture PRIVATE /W4)
 add_test(NAME native_wheel COMMAND $<TARGET_FILE:wheel_fixture>)
 add_executable(shape_observer_fixture shape_observer_fixture.cpp shape_observer.cpp)
 target_compile_options(shape_observer_fixture PRIVATE /W4)
+
+# TASK-090 CoreGS 3.0 fixtures and tools. The library itself (gt4_coregs3) is defined before the HWR backend above.
+add_executable(coregs3_fixture coregs3/coregs3_fixture.cpp)
+target_link_libraries(coregs3_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_fixture PRIVATE /W4)
+add_test(NAME native_coregs3 COMMAND $<TARGET_FILE:coregs3_fixture>)
+# TASK-090: the measured VU1 vertex transform (docs/COREGS3-HOOKS.md §10.2), on hand-checked pairs and synthetic cases.
+add_executable(coregs3_vertex_fixture coregs3/coregs3_vertex_fixture.cpp)
+target_link_libraries(coregs3_vertex_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_vertex_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_vertex COMMAND $<TARGET_FILE:coregs3_vertex_fixture>)
+# TASK-090: the measured VU1 diffuse lighting formula (coregs3_lighting.hpp) on hand-authored normals and blocks, with
+# the truncation convention, the per-lane C3/C4, the matrix-M independence and the fallback statuses.
+add_executable(coregs3_lighting_fixture coregs3/coregs3_lighting_fixture.cpp)
+target_link_libraries(coregs3_lighting_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_lighting_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_lighting COMMAND $<TARGET_FILE:coregs3_lighting_fixture>)
+# TASK-090: the seven measured per-item VU1 lighting programs (coregs3_lighting.hpp) on hand-authored data, with the
+# expected colours taken from the project's own AOT fragments (round 14 evidence).
+add_executable(coregs3_lighting_families_fixture coregs3/coregs3_lighting_families_fixture.cpp)
+target_link_libraries(coregs3_lighting_families_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_lighting_families_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_lighting_families COMMAND $<TARGET_FILE:coregs3_lighting_families_fixture>)
+# TASK-090: the variable-FPS presentation timeline (frames, timestamps, object identity, pairing, alpha).
+add_executable(coregs3_live_world_fixture coregs3/coregs3_live_world_fixture.cpp)
+target_link_libraries(coregs3_live_world_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_live_world_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_live_world COMMAND $<TARGET_FILE:coregs3_live_world_fixture>)
+
+add_executable(coregs3_timeline_fixture coregs3/coregs3_timeline_fixture.cpp)
+target_link_libraries(coregs3_timeline_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_timeline_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_timeline COMMAND $<TARGET_FILE:coregs3_timeline_fixture>)
+# TASK-090: the live presentation clock, the rigid interpolation rules and their fallbacks
+# (native/coregs3/coregs3_presentation.hpp), on hand-authored cameras/objects with known mid-interval answers.
+add_executable(coregs3_presentation_fixture coregs3/coregs3_presentation_fixture.cpp)
+target_link_libraries(coregs3_presentation_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_presentation_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_presentation COMMAND $<TARGET_FILE:coregs3_presentation_fixture>)
+# TASK-090: the host presentation clock (native/coregs3/coregs3_host_clock.hpp): display period, due ticks, stale,
+# skipped and late ticks, no instant twice, no backwards show time.
+add_executable(coregs3_host_clock_fixture coregs3/coregs3_host_clock_fixture.cpp)
+target_link_libraries(coregs3_host_clock_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_host_clock_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_host_clock COMMAND $<TARGET_FILE:coregs3_host_clock_fixture>)
+# TASK-090 texture round 15: the measured model UV convention (signed 16-bit / 4096, no V flip) and the PACKED GIF
+# RGBAQ/ST/UV/A+D decode of the VU1 tap parser, on hand-authored packets.
+add_executable(coregs3_texture_fixture coregs3/coregs3_texture_fixture.cpp)
+target_link_libraries(coregs3_texture_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_texture_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_texture COMMAND $<TARGET_FILE:coregs3_texture_fixture>)
+# TASK-090 texture milestone: the measured car-pass sampler (coregs3_sampler.hpp) on hand-authored T4/T8/CT32 textures
+# and UVs (MODULATE exact 8-bit, linear/nearest, the four wrap modes, alpha test pass/fail with KEEP, normal/additive
+# blends, FBMSK) plus a render integration test with a hand-authored textured quad.
+add_executable(coregs3_sampler_fixture coregs3/coregs3_sampler_fixture.cpp)
+target_link_libraries(coregs3_sampler_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_sampler_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_sampler COMMAND $<TARGET_FILE:coregs3_sampler_fixture>)
+# TASK-090 reflection milestone: the pinned texgen formula (hand-authored inputs pinned against the real AOT fragment),
+# every formula/binding refusal, and a two-draw render integration that exercises the destination alpha test, the
+# additive blend, ZBUF's no-write, FBMSK and the vertex fog.
+add_executable(coregs3_reflection_fixture coregs3/coregs3_reflection_fixture.cpp)
+target_link_libraries(coregs3_reflection_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_reflection_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_reflection COMMAND $<TARGET_FILE:coregs3_reflection_fixture>)
+# TASK-090 track M1: the VIF sign rule, the MODE 2/STROW delta chain, the descriptor/aux world shape layout, the world
+# matrix source rule, the world item selection and a small sky+course render, all on hand-authored data.
+add_executable(coregs3_track_fixture coregs3/coregs3_track_fixture.cpp)
+target_link_libraries(coregs3_track_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_track_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_track COMMAND $<TARGET_FILE:coregs3_track_fixture>)
+# TASK-090 S1: the `.gt4gs` version 1 writer and reader (round trip, every bound/refusal, the reader's malformed
+# variants). The writer source is compiled into the fixture directly because gt4_mtvu_runtime carries the donor worker.
+add_executable(coregs3_gsstream_fixture coregs3/coregs3_gsstream_fixture.cpp coregs3/coregs3_gsstream.cpp)
+target_link_libraries(coregs3_gsstream_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_gsstream_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_gsstream COMMAND $<TARGET_FILE:coregs3_gsstream_fixture>
+         "${CMAKE_CURRENT_BINARY_DIR}/coregs3_gsstream_work")
+# TASK-090 S2: the `.gt4gs` packet census (PACKED/REGLIST/IMAGE, A+D, sprite runs, the 12.4 screen map, the split
+# packet, the full-screen rule, the V -> V-1 attribution and the wet-composite signature recogniser). The writer source is
+# compiled in directly, as in the S1 fixture.
+add_executable(coregs3_gsdecode_fixture coregs3/coregs3_gsdecode_fixture.cpp coregs3/coregs3_gsstream.cpp)
+target_link_libraries(coregs3_gsdecode_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_gsdecode_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_gsdecode COMMAND $<TARGET_FILE:coregs3_gsdecode_fixture>
+         "${CMAKE_CURRENT_BINARY_DIR}/coregs3_gsdecode_work")
+# TASK-090 S2: the offline wet-road composite and post-multiply arithmetic on a hand-authored source, destination alpha
+# and sprite pair (MODULATE, Cs*Ad+Cd, As, half-open rectangles, the refusals).
+add_executable(coregs3_wet_composite_fixture coregs3/coregs3_wet_composite_fixture.cpp)
+target_link_libraries(coregs3_wet_composite_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_wet_composite_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_wet_composite COMMAND $<TARGET_FILE:coregs3_wet_composite_fixture>)
+# TASK-090 CoreGS 3.0: the native car-texture decoder (native/coregs3/coregs3_texture.cpp) needs the HWR memory, CLUT
+# and replacement libraries, so its fixture and offline tool exist only in a GT4_HW_GS build.
+if(GT4_HW_GS)
+    add_executable(coregs3_texture_decode_fixture coregs3/coregs3_texture_decode_fixture.cpp)
+    target_link_libraries(coregs3_texture_decode_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_texture_decode_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_texture_decode COMMAND $<TARGET_FILE:coregs3_texture_decode_fixture>)
+    # TASK-090 track textures: the tapped-state decode path (TEX0/TEX1/CLAMP/TEX2, CLD 0 with the TEX2 palette load,
+    # the load classes, CSA, the explicit refusals and the record-path agreement).
+    add_executable(coregs3_texture_state_fixture coregs3/coregs3_texture_state_fixture.cpp)
+    target_link_libraries(coregs3_texture_state_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_texture_state_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_texture_state COMMAND $<TARGET_FILE:coregs3_texture_state_fixture>)
+    # TASK-090 pass textures: the `.gt4vram` version 2 record format (kind/pass, the legacy v1 header, every malformed
+    # variant), the pass-mark channel, and the per-pass texture binding (two passes, the same record, different images).
+    add_executable(coregs3_pass_texture_fixture coregs3/coregs3_pass_texture_fixture.cpp)
+    target_link_libraries(coregs3_pass_texture_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_pass_texture_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_pass_textures COMMAND $<TARGET_FILE:coregs3_pass_texture_fixture>)
+    # TASK-090 wet reflection: the reflection pass's selection rule, its per-job-record + CLD = 0/TEX2 texture binding,
+    # and a render integration that pins the destination-alpha-only write (RGB unchanged), ZBUF's no-write and the
+    # counted depth rejection.
+    add_executable(coregs3_wet_reflection_fixture coregs3/coregs3_wet_reflection_fixture.cpp)
+    target_link_libraries(coregs3_wet_reflection_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_wet_reflection_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_wet_reflection COMMAND $<TARGET_FILE:coregs3_wet_reflection_fixture>)
+    # TASK-090 S3: the first native HUD layer. The stream's host->local uploads build the local memory, a T4 + CT32
+    # CSM1 texture decodes through the measured record path, the speed panel selects the PATH2 digits and the PATH1
+    # plate quad with the job-merged scissor, and the raster pins MODULATE, the normal blend, the CT16 model and the
+    # named refusals.
+    add_executable(coregs3_hud_fixture coregs3/coregs3_hud_fixture.cpp)
+    target_link_libraries(coregs3_hud_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_hud_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_hud COMMAND $<TARGET_FILE:coregs3_hud_fixture>)
+
+    add_executable(gt4_coregs3_texture tools/coregs3_texture_main.cpp)
+    target_link_libraries(gt4_coregs3_texture PRIVATE gt4_coregs3)
+    target_compile_options(gt4_coregs3_texture PRIVATE /W4)
+endif()
+# The offline milestone tool (docs/COREGS3-PLAN.md §4 step 1c): a capture in, a native PNG out.
+add_executable(gt4_coregs3_render tools/coregs3_render_main.cpp)
+target_link_libraries(gt4_coregs3_render PRIVATE gt4_coregs3)
+target_compile_options(gt4_coregs3_render PRIVATE /W4)
+# The VU1 tap analysis (plan step 1d): what the microcode produced, and the fit of the transform it applied.
+add_executable(gt4_coregs3_tap tools/coregs3_tap_main.cpp)
+target_link_libraries(gt4_coregs3_tap PRIVATE gt4_coregs3)
+target_compile_options(gt4_coregs3_tap PRIVATE /W4)
+# TASK-090 S1: the `.gt4gs` PATH2/PATH3 stream tool (stats/list/dump-frame) and the G-PASS pass-record control.
+add_executable(gt4_coregs3_gs tools/coregs3_gs_main.cpp)
+target_link_libraries(gt4_coregs3_gs PRIVATE gt4_coregs3)
+target_compile_options(gt4_coregs3_gs PRIVATE /W4)
+option(GT4_COREGS3 "Link the CoreGS 3.0 observe-only capture hooks (needs an EE library from scripts/coregs3_units.py)" OFF)
 add_executable(perf_accounting_fixture perf_accounting_fixture.cpp)
 target_compile_options(perf_accounting_fixture PRIVATE /W4)
 add_executable(fpu_chop_fixture fpu_chop_fixture.cpp)

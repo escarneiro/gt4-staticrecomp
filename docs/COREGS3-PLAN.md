@@ -1,5 +1,10 @@
 # CoreGS 3.0: a native renderer for GT4's graphics, in the spirit of GT3 Revisited
 
+**Implementation status (2026-11-17):** This file is the original planning study. The source-reviewed
+[COREGS3-NATIVE-PIPELINE-HANDOFF.md](COREGS3-NATIVE-PIPELINE-HANDOFF.md) explains the current branch's
+native-attachment, tap-independence and actual VU1/GS cutover blockers. `GT4_COREGS3_REPLACE_3D=1` hides the
+faithful 3D at presentation; it does not skip its execution.
+
 Date: 2026-11-05. Planning and research document for the owner's request of 2026-11-05 (TASK-090). Nothing in the
 repository was edited, built or run, and the game was not launched. This plan is meant to be copied into the repository
 (for example `docs/coregs3/PLAN.md`, plus a `docs/tasks/` brief per phase) when the owner adopts it.
@@ -111,7 +116,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
 
 | Project | What it does (source) | Lesson for GT4 |
 |---|---|---|
-| celosia, SotC PS2 port, GPL-3.0 (our prose study `private/research/celosia-study.md` §2.4; source never read) | Recompiled EE; renderer hooks `modelDisp`, camera, `gsReg`, texture requests by address; reads the game's own model/LOD/VIF/texture structures from guest RAM; content-hash GPU caches; `SOTC_NATIVE=2` draws natively without showing it for side-by-side checks; when native, GS raster is skipped but DMA chains are still walked for SIGNAL/FINISH/LABEL | Same level as our approach A; shadow mode first; open issues they list (brightness, bloom, shadows, near-plane clipping) are the ones to expect |
+| celosia, SotC PS2 port, GPL-3.0 (prose only: `private/research/celosia-study.md` and `docs/COREGS3-CELOSIA.md`; source never read) | Recompiled EE; renderer fed at `modelDisp` from the game's own model/LOD/material/VIF structures in RAM; content-hash GPU caches; **50 of 50 tracked features native by 2026-11-09**, no GS/VU1/VIF on the drawing path; `SOTC_NATIVE=2` draws natively without showing it; GS raster skipped but DMA chains walked for SIGNAL/FINISH/LABEL; all settings live | Same level as approach A; shadow mode first; the GS quirks and effect-chain traps they had to reproduce are our Phase 1/2/4 checklists (§3-§4 of the note) |
 | OpenGOAL, Jak and Daxter (opengoal.dev "porting tfrag") | First built slow renderers matching the PS2 exactly (XGKICK output to a "DirectRenderer" for debugging), then a fast PC renderer from game data structures with offline preprocessing; GPU does transform and clipping; "you can often leave out huge chunks of code" | Keep a faithful oracle (CoreGS 2.0 plus the VU1 tap), then replace; reduce draw calls |
 | RT64 / Zelda64Recomp (github.com/rt64/rt64 README) | Replays matched draw calls at a higher rate with interpolated, decomposed transforms | Draw identity across ticks is the key to above-60 presentation (Phase 6) |
 
@@ -127,7 +132,10 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
 - reversed float depth with GEQUAL, destination-alpha emulation, two-phase AFAIL draws;
 - per-frame env map rendered natively at higher resolution;
 - draw merging, background pipeline warm-up, texture deduplication, dynamic resolution and MSAA on phones;
-- offscreen 3D target composited under the 2D layer.
+- offscreen 3D target composited under the 2D layer;
+- **the GS rules and effect-chain traps celosia had to reproduce** (alpha-test depth, untextured colour, blend
+  rounding, `COLCLAMP`, fog, texture LOD, UV row, bloom history): `docs/COREGS3-CELOSIA.md` §3-§4. Add them to the
+  Phase 1/2/4 acceptance lists.
 
 **Does not transfer:**
 - rewriting the game logic (GT4's logic stays the recompiled original: owner rule);
@@ -319,6 +327,171 @@ or after any capacity/decode failure in a frame, that frame falls back to CoreGS
 - **CoreGS 3.0 upload thread:** decodes and uploads meshes and textures ahead of use from the published snapshots.
   Pipeline warm-up runs at race load.
 
+### 5.5 Presentation rate: variable FPS is part of the design (owner, 2026-11-05)
+
+**Requirement.** CoreGS 3.0 must support a variable presentation rate from the start, like a modern game: 60, 120,
+144 Hz or VRR. The game itself does not change. Physics, logic, timing, AI, saves and every EE-visible read-back stay at
+the guest's fixed 60 Hz and stay bit-exact; the per-VBlank simulation digest gate applies unchanged.
+
+**Owner clarification (2026-11-10).** The presentation rate is arbitrary and its cadence must be constant at the chosen
+rate: 20, 30, 45, 60, 120, 144 or VRR, independent of the guest VBlank. CoreGS 2.0's frame skipping is not the model: it
+repeats or skips guest frames and leaves the frame time uneven. The renderer samples the timeline at the presentation
+instant and interpolates the two latest 60 Hz guest states; it never asks the guest physics for an arbitrary instant,
+because the game only computes at 60 Hz. Prediction/extrapolation is an optional later switch; interpolation's
+one-frame latency is the default.
+
+**Measured prediction (2026-11-10).** A three-window study (32 captured frames each; B-Spec night race, static and moving
+cameras) measured the tick correction a viewer would see if the prediction were replaced by the captured frame.
+Entrywise matrix extrapolation (the direct alpha>1 extension of `lerp_matrix`) is exact for car bodies and the camera
+(<=0.05 px) but distorts spinning wheels by 12-22.6 px at 1x (36-68 px at 3x) in every window, because a wheel spins
+0.8-1.3 rad per tick. A rigid predictor (linear world translation, quaternion constant angular velocity, linear scale)
+with an entrywise fallback for rank-deficient flat shell/reflection draws gives a tick correction of <=0.37 px for bodies
+and <=0.9 px for the worst followed-car wheel at 1x (2.7 px at 3x), p95 <=0.2 px. The camera must be predicted from its
+pose (position + orientation) with a constant angular acceleration term: entrywise V extrapolation shifts the image by
+0.56-0.75 px during a fast pan, the pose model by 0.04-0.08 px. Interpolation needs the same rigid treatment for wheels
+(entrywise lerp wobbles them by 0.9-6.1 px at 120 Hz; rigid slerp <=0.42 px). A player-car-only hybrid is not justified:
+the split is part-class and camera-driven, not car-class. Discontinuities (collisions, resets, camera cuts) must drop the
+prediction for that tick. The study covers straight near-constant-speed B-Spec running only; braking/cornering, human
+input, collisions, camera cuts and course/scenery objects are still unmeasured.
+
+**Contract.**
+
+1. **The guest stays the clock.** A guest frame is captured exactly as today (K1-K5, one snapshot per VBlank) and is
+   stamped with its guest time. The timestamp pair is `(vblank, ee ticks)`: the VBlank counter is the unit every gate and
+   bench speaks, and the EE cycle counter at that VBlank is the finer clock, so a presentation instant can be placed
+   between two frames without assuming that the guest is exactly 1/60 s per frame.
+2. **The renderer runs at its own rate.** For each presented image it takes the last **two** captured guest frames, pairs
+   their objects by stable identity, and interpolates each object's matrix (and the camera's) by
+   `alpha = (present_ticks - older.ticks) / (newer.ticks - older.ticks)`. Linear interpolation of the 4x4 entries is
+   enough for one 60 Hz step; quaternion/dual-quaternion interpolation arrives with motion vectors (phase 6).
+3. **One frame of latency, on purpose.** Interpolation needs the *next* frame, so the presented image trails the guest by
+   about one guest frame (16.7 ms). Extrapolation (which removes the latency but overshoots on impacts) is a later option
+   behind its own switch, never the default.
+4. **Stable object identity is the pairing key.** An object's key is a hash of the model's own data as the game keeps it:
+   the shape's `Cmd` address, every item packet address and the material record address
+   (`coregs3::object_key`, `native/coregs3/coregs3_timeline.hpp`). The matrix is what moves; the data does not, which is
+   what makes the key stable across frames (measured: the car shapes keep their addresses frame to frame). A model drawn
+   twice in one frame gets an `instance` number so two cars never collapse into one.
+5. **Fallback is explicit.** An object present in only one of the two frames is drawn with that frame's transform (no
+   interpolation), and the count is reported. A pair whose timestamps are not ordered, or whose guest frame was skipped
+   by the frame skipper, is refused as a whole and the newer frame is presented as is. Nothing is extrapolated on a
+   failed pair.
+6. **Ring, not a single frame.** The capture publishes into a ring of `N` frames (`coregs3::FrameRing`, default 8). The
+   renderer reads the ring, never the guest's live state: the EE thread publishes and never waits for the renderer, and
+   the renderer never blocks the guest. The ring also gives the deferred features their history (motion vectors,
+   reprojection, the tone/motion-blur feedback of phase 4).
+
+**Interaction with the CoreGS 2.0 hybrid.** CoreGS 2.0 draws at the guest rate, by construction: its output exists only
+when a guest frame was rendered, and its read-backs must stay exact. Therefore:
+
+- In levels 0-1 (`shadow`, `overlay`), the frame CoreGS 2.0 composites into is the **newest** guest frame. CoreGS 3.0
+  draws its own categories interpolated at the presentation rate on top of that frame; the 2.0-drawn parts (course, sky,
+  HUD, effects not yet native) therefore update at 60 Hz while the native parts move at the display rate. That is a
+  visible difference and is reported as such until phase 4, when CoreGS 3.0 owns the 3D frame and 2.0 reduces to the 2D
+  layer.
+- In level 2 (`replace`) the skipped VU1 work means the 2.0 frame no longer contains the covered categories; the merged
+  frame is then the *newer* guest frame with the native layer drawn interpolated over it, and the GS-equivalent Z used for
+  the merge comes from the same newer frame.
+- In level 3 (`own3d`) the 3D frame is CoreGS 3.0's and interpolates freely; CoreGS 2.0's 2D layer is composited from the
+  newest guest frame, at guest rate.
+
+**UI and HUD.** The HUD is 2D and answers the guest's own state (speed, gear, lap time). It is drawn **at the guest rate**
+from the newest frame, not interpolated: interpolating a digital readout invents values the game never had. If a scene
+needs a smoother-looking HUD, it can be drawn twice with the same numbers, which is exactly what the guest-rate layer
+already does when the display refreshes faster.
+
+**Owner direction for VRR (2026-11-11).** The target presentation model is VRR, like a modern game: the renderer
+presents on the display's real scanout instead of a fixed grid, and the **HUD should also be brought to the variable
+rate later** (drawn at every presentation instant with the newest guest values, never interpolated). The guest-rate HUD
+above is the interim behavior until the VRR host clock and the HUD redraw exist.
+
+**Owner direction for native resolution and aspect (2026-11-11).** The renderer must support any resolution and aspect
+ratio from birth. It is a native pipeline, not an upscale of the PS2 framebuffer: the output resolution is chosen
+natively (start at 1080p 16:9; then 21:9 at 3440x1440), the game's own projection values (Width and Aspect, TASK-080)
+drive the 3D framing, and the HUD elements are anchored and repositioned per aspect and validated. The integer 3x
+captures (1920x1344) are a validation scale only, not the shipping model.
+
+**What is implemented now (2026-11-11, TASK-214 HUD anchoring).** The native HUD renderer
+(`native/coregs3/coregs3_hud.*`) is aspect-aware: every captured draw is expressed in the game's HUD canvas (480 units
+high, 480*R wide, the TASK-080 rule l/r = 320 ∓ 240·R) and the measured per-element anchor is applied at the target
+display aspect. The position/lap block and the minimap keep their left-edge distance, the Best/Last Lap times their
+right-edge distance, and the central cluster (lap timer, message, both gauges, gear, digital speed, trip, G-force) its
+offset from the canvas centre. The UI is never stretched: at 16:9 the mapping is byte-identical to the captured layout,
+a wider output repositions the edge elements (the study's "HUD at screen edges" generalisation of `wideOffset`), and
+the vertical scale is the output height over the 480-unit canvas. `gt4_coregs3_render --hud-aspect auto|W:H|R`
+(`--hud-anchor-report <csv>`) validates 16:9 at 1080p and 3440x1440; `native_coregs3_hud` pins the rule, the 16:9
+identity, the named aspect refusals and the anchor report. The live CoreGS 2.0 2D overlay is still the game's own HUD
+at its forced 16:9 (it needs no anchoring); the native anchors feed the phase-7 native HUD and the 21:9+ validation.
+Evidence: `build/evidence-hud-aspect/` and the 2026-11-11 journal.
+
+**What is implemented now (2026-11-10).** The data structures and the identity: `native/coregs3/coregs3_timeline.{hpp,cpp}`
+(`GuestTime`, `ObjectKey`, `ObjectTransform`, `TimelineFrame`, `FrameRing` with pairing and unmatched counts,
+`lerp_matrix`, `interpolation_alpha`) and its fixture `native_coregs3_timeline`. The capture already carries the guest
+timestamp (`vblank`) and everything the key hashes, so no capture-format change was needed.
+
+The live integration lives in `native/coregs3/coregs3_presentation.{hpp,cpp}` and the debug-only
+`GT4_COREGS3=present` layer. One presentation tick is 1/3600 s and a guest VBlank is 60 ticks, so every supported rate
+(20/30/45/60/120/144 Hz) divides the grid exactly and alpha is exact. The clock snaps its origin to the first captured
+frame, marks every grid instant up to the newest guest frame due, and keeps at most eight on a stall (the loss is
+counted). Each instant pairs the two latest frames by the timeline's stable object key and interpolates the measured
+rigid model: world translation lerp, quaternion slerp, uniform-scale lerp, composed with the camera pose (projection
+lerp, view from a position lerp and an orientation slerp). A rank-deficient world matrix (the flat shell/reflection
+draws) falls back to the entrywise lerp of the captured matrices; a camera cut, a teleport or a pair spanning more than
+two guest frames drops to the newest captured frame instead of blending across the discontinuity. Alpha 0/1 returns the
+captured matrices bit for bit, so a 60 Hz presentation (every instant on a frame timestamp) draws exactly what the old
+layer drew. Prediction is not implemented (its counter stays 0).
+
+The layer presents the due ticks at `GT4_COREGS3_PRESENT_HZ` (default 60) with
+`GT4_COREGS3_PRESENT_MODE=interpolate|nearest`; above 60 Hz it saves the composed CoreGS 2.0 image in a private
+R32_UINT scratch image before the first tick and restores it before every later tick, so a tick's interpolated cars
+never leave ghosts of the previous tick. The diagnostic `GT4_COREGS3_PRESENT_TICK` draws one chosen tick of each guest
+frame for image evidence. The F8 report prints the clock (rate, instants, skipped, drawn ticks, interval
+mean/min/max and the 8-tick histogram) and the pairing/interpolation counters (pairs, pairs_refused, paired,
+only_newer, only_older, interpolated, entrywise, nearest, predicted, dropped_discontinuity). The guest path and the HUD
+stay at 60 Hz.
+
+The windowed host presents at the display rate (TASK-090 host-clock round, 2026-11-10).
+`native/coregs3/coregs3_host_clock.{hpp,cpp}` places the due instants of each VBlank on the display grid: the first takes
+the next slot at or after the batch's arrival, the following ones one display period later; a slot that passes with no
+new tick stays empty and is counted late, an instant more than one guest frame behind its batch's newest tick is stale
+and never drawn, and no instant is scheduled twice or backwards. `present::note_guest_frame` computes that plan every
+VBlank and the F8 report prints it (plans, ticks, late, stale, skipped, duplicates). Above 60 Hz the backend asks the
+layer for one picture per tick (`render_tick`; the composed base is saved before the first drawn tick and restored before
+every later one), copies each picture into a picture slot on the rendering queue and hands it to the presentation
+thread with its show time (`hw_gs_backend.cpp`); the normal once-per-VBlank slot is skipped when a picture was handed.
+The guest and the HUD stay at 60 Hz; `GT4_COREGS3_HOST_CLOCK=0` keeps the old behavior (A/B). It needs the picture
+presentation path (own or shared queue); a device on the single rendering-queue path logs the refusal and presents once
+per VBlank. Validated: headless 60 vs 120 Hz runs are identical in guest clock, digest and the 64 KiB state (6,997
+VBlanks, 0 differences) and the presentation clock's intervals are exactly 60 and 30 ticks; a 120 Hz windowed run drew
+375 ticks / 16,538 car draws and handed 305 pictures through the presentation thread (the 3x scene is guest-bound on
+the test machine, so the host clock is bounded by the available images there). The owner's windowed test at 1x is the
+remaining acceptance for smooth display-rate motion. Measurements and gates: `docs/journal/2026-11-10.md`,
+`build/evidence-host-clock/`.
+
+**The CT16 dither option (2026-11-11).** The dotted pattern across the picture is the PS2's CT16 scanout conversion:
+the captured present has DTHE 1 and DIMX 0x0001044501100554, and the reference dump is the rendered image truncated to
+five bits (with the dither added) and expanded with `<< 3`. The offline present model applies it; the CoreGS 3.0
+fragment stages write 8-bit words and never dither. `GT4_COREGS3_DITHER=0|1` selects the conversion in the CoreGS 3.0
+path: `1` reproduces the captured dither and five-bit truncation exactly, `0` (the modern default) writes the modulated
+8-bit colour with neither; the faithful renderers (GSdx, CoreGS 2.0, CoreGS 3.0 with `1`) keep it. In
+`GT4_COREGS3=present` the image under the CoreGS 3.0 pass is CoreGS 2.0's composed CT16 output, whose own dither stays
+until CoreGS 3.0 owns the 3D frame (phase 4). The existing `GT4_HW_DITHER=off` option is parsed but does not reach the
+CoreGS 2.0 decisions in this build (measured: 0 differing pixels), so there is no switch for the base today; phase 4
+retires it by owning the 3D frame. A/B and crops: [COREGS3-HOOKS](COREGS3-HOOKS.md) §32.
+
+**The live world (2026-11-11).** The `GT4_COREGS3=present` layer draws the captured world as well as the cars: the
+main-view course (and, with `GT4_COREGS3_WORLD_BACKGROUND=1`, the sky and far underlay) is selected with the offline
+world rule, its pixels come from an in-memory per-VU1-job store (`coregs3_live_world`, the `.gt4vram` record taken
+before the job executes), its GS state from the K7 pass journal (TEST/ALPHA/FRAME/ZBUF/XYOFFSET; measured default
+PRIM), and it is drawn in clip space through the composed image's viewport, so the live path has no 640x448 or
+integer-scale assumption and 1080p 16:9 / 3440x1440 use the same code. The world is drawn before the cars under one
+depth buffer at the presentation instant's interpolated matrices; the guest stays at 60 Hz and the identity gate
+reports 0 clock/digest/state differences. First measured picture (night race 6600-7400): 3,853 items / 108,677
+triangles / 338 textures, 0 refusals, every texture one guest frame stale (the worker executes a frame's jobs after the
+VBlank that claims it), fog/blending/filtering/reflection/post chain deferred, and the HUD covered where the world
+draws — the 2D overlay split is the next step. The frame-locked A/B is in docs/COREGS3-HOOKS.md §31.
+
+
 ---
 
 ## 6. Effects inventory and native restoration
@@ -493,7 +666,14 @@ without a `private/` junction (AGENTS.md). Untainted agent.
 - The tap: GIF output between `draw_begin/end` markers, captured on the GS-worker side of the stream.
 - `coregs3_vertex_ref` (CPU) is the specification of the shader vertex stage:
   - clip = M × p, with M = the 0xC1 block;
-  - the GS screen mapping and the Z mapping: fit from tap data, then located in PGL state;
+  - **update 2026-11-09 (H, measured on the night-race tap):** the 0xC1 block is four **columns** `vf24..vf27`, used
+    **unscaled** (the uploaded packet rows are `vf * cmd.value`; the vertex positions are divided by 4096 by the model
+    decoder, which cancels `value`), and the screen map is
+    `((0.5 + 0.5*cx/cw)*width, (0.5 - 0.5*cy/cw)*height)`. The VU1 then adds `XYOFFSET` (measured about
+    `(-2368, +1824) px` on that frame); the GS subtracts it. Numerals and residual table:
+    [COREGS3-HOOKS](COREGS3-HOOKS.md) §10.2. `coregs3_render.cpp`'s `draw_matrix()` still reads rows and scales by
+    `value`, so its screen mode is known-wrong until changed;
+  - the GS Z mapping: fit from tap data, then located in PGL state;
   - fog from depth;
   - UV and Q;
   - lighting: start with an approximation, then derive the formula from the AOT C++ of the hot strip entries
@@ -521,13 +701,20 @@ without a `private/` junction (AGENTS.md). Untainted agent.
 - The car's reflection pass samples CoreGS 2.0's env-map target by GS address (borrowed; native env map is Phase 4). If
   the target is not found, the pass is skipped and counted.
 - A debug-only `GT4_COREGS3=present` draws the layer over the final image without depth. It gives an early live picture
-  before the seam lands and is never used for acceptance.
+  before the seam lands and is never used for acceptance. The prepared insertion points (not implemented): after
+  `ComposeFrameGpu` in `Backend::end_frame` and `Backend::scanout`, submitting on `Impl::queue`; details in
+  [COREGS3-HOOKS](COREGS3-HOOKS.md) §10.3.
 
 1f. **Tools and gates.** `coregs3-check.sh`, `coregs3_metrics.py`, `coregs3_sheet.py`, CTest fixtures, the
 `coregs3_capture` F8 category.
 
 **Scenes.**
 - P1-A `licenca-b1` (v2.00, existing recording; dumps at VBlanks 2050-2430 every 20).
+  **Update 2026-11-05 (measured): P1-A is not a car scene.** Its timed run uses a bumper camera: the K5 bracket runs every
+  frame and captures 0 car draws, and the reference frame at VBlank 2060 shows the road and the HUD with no car body. The
+  car only appears at the result screen (~VBlank 3000) through a different pass. P1-A therefore stays as an **identity**
+  scene (G-OFF/G-SHADOW, clock/digest/state) and **P1-B, the night race, is the phase-1 car scene**. See
+  [COREGS3-HOOKS](COREGS3-HOOKS.md) §5 and decision 0077.
 - P1-B `night-run.sh` (six cars, night; dumps 7400-11000 every 600).
 - P1-C a new synthetic v2.00 Arcade time trial written as a press script by the agent (car and track available on the
   Arcade card; the owner's Supra/Nordschleife only if a card with it exists among the bench cards).
@@ -605,6 +792,18 @@ cannot be explained after one derivation round.
   courses).
 - **Who:** mostly DeepSeek once Phase 1/2 patterns exist.
 
+### Phase 3 status (2026-11-11)
+
+The first live step is in: the captured main-view course is drawn natively in the game window over the CoreGS 2.0
+image (hooks §30). The sky and far underlay are kept from the base by default (they are background layers that would
+hide it); `GT4_COREGS3_WORLD_BACKGROUND=1` draws them. The 2026-11-11 picture round (hooks §33) wires the live
+in-memory tap: the emitted per-item TEX0/TEX1/CLAMP state and UVs bind the items the record path refused, the emitted
+per-vertex fog is applied with the GS mix, and linear items sample with the GS bilinear; the remaining untextured
+items are skipped by name. The captured post chain (the two full-screen multiplies and the CT16 present model) is
+implemented on the live pixels as an opt-in and measured off by default: it overshoots the reconstructed world's level
+(hooks §36). CLUT animation and the wet reflection remain the Phase-3 work.
+
+
 ### Phase 4: "it rendered a race": the 3D frame is CoreGS 3.0's
 
 - **Scope:**
@@ -622,6 +821,16 @@ cannot be explained after one derivation round.
 - **Who:** each effect is a closed brief with its own gate (DeepSeek); the layer split and the shadow-GS policy are
   review work.
 
+### Phase 4 note (2026-11-11)
+
+Level 3 (CoreGS 3.0 owns the 3D frame) additionally needs the 2D overlay split: the base's HUD is composed before the
+world, so the live world covers it where it draws. The live world foundation (native output resolution and aspect
+included) is in place for that split. Design and the blocking CoreGS 2.0 work: [COREGS3-2D-SPLIT](COREGS3-2D-SPLIT.md).
+The same phase removes the last CT16 dither from the picture: the CoreGS 2.0
+composed base that the live pass draws over keeps its own dither, which `GT4_COREGS3_DITHER` does not reach; when
+CoreGS 3.0 owns the frame, the 3D output is the modern (undithered) one and only the faithful renderers keep the
+scanout conversion.
+
 ### Phase 5: other modes
 
 - **Scope:** replays (replay camera), photo mode (EE-read autofocus stays on the CoreGS 2.0 shadow; native
@@ -631,6 +840,14 @@ cannot be explained after one derivation round.
 - **Effort:** 8-14 agent-weeks. **Risk:** medium.
 
 ### Phase 6: modern features (what the native pipeline unlocks)
+
+**Owner remaster vision (2026-11-11).** CoreGS 3.0 should also open a remaster path (opt-in, after the
+foundation): use the showroom/photo-mode car models in races (higher detail than the race LODs, if the data and the
+VU1 programs allow), rework effects and shaders, extend lighting, and eventually a **deferred renderer with several
+dynamic lights** (car headlights among them). The per-vertex normals and material data the decoder already reads are
+the G-buffer foundation; the faithful modes stay the reference, the remaster is a separate opt-in profile. Study the
+showroom model/LOD assets and the G-buffer feasibility before scheduling.
+
 
 - **Scope:**
   - present above 60 Hz with per-draw interpolation between ticks (TASK-045): draw identity = (shape, model, instance,
@@ -742,6 +959,8 @@ patterns exist.
 |---|---|---|---|
 | VU1 lighting/fog/texgen formulas per family are hard to re-derive | high | quality | VU1 tap gate; derive from AOT C++ of ~30 hot entries; allow approximations behind the image gate |
 | Mixed GS/native frames show order or depth seams | medium | quality | Inject at exact stream positions; GEQUAL with GS-equivalent Z; own3d as soon as a scene is covered |
+| GS state quirks not reproduced (alpha-test depth, untextured colour, blend rounding, `COLCLAMP`, texture LOD, UV row) | medium | quality | The checklist in `docs/COREGS3-CELOSIA.md` §3 applied to the PGL state table and the Phase 1/2 image gates |
+| Post effects approximated generically (bloom/glare shape, history feedback) | high | quality | Start Phase 4 from the game's own pass chain and parameters; a generic bloom is a rejected candidate (`docs/COREGS3-CELOSIA.md` §4) |
 | Effects that read the frame (tone, brightness, smoke grab, feedback blur) misbehave in overlay/replace | medium | quality | They run after the inject on the merged frame; native versions in Phase 4 |
 | Guest-visible side effects of skipping VU1 programs | low | logic | PATH1 identity of non-skipped programs; G-LOGIC per VBlank |
 | EE-consumed read-backs (photo, icons, loading picture) | known | logic | Always answered by CoreGS 2.0 (shadow at 1x if needed) |
@@ -779,3 +998,6 @@ patterns exist.
   facts only): local clones under `private/slice151-research/nenkai/`.
 - gt4-decomp (MIT, local clone `e0b70c4d6`; README progress paragraph: 29,551 of 30,962 functions matched, 95.4%):
   `private/slice151-research/gt4-decomp/README.md`.
+- celosia (GPL-3.0, prose only): https://github.com/HenryKun55/celosia, `README.md` and `docs/STATUS.md`,
+  `docs/native_port_plan.md`, `docs/native_port_log.md`, `docs/native_renderer_map.md`, `docs/known_issues.md`
+  (accessed 2026-11-09; no source read; see `docs/COREGS3-CELOSIA.md`).

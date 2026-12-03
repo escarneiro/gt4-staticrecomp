@@ -13,6 +13,8 @@
 #include "fov_adjust.hpp"
 #include "perf_clock.hpp"
 #include "perf_probe.hpp"
+#include "coregs3/coregs3_gsstream.hpp"
+#include "coregs3/coregs3_tap.hpp"
 
 #include <algorithm>
 #include <array>
@@ -132,6 +134,7 @@ struct Runtime {
 
   // TASK-084 step 1: the pending VIF1 batch (EE thread only); walk_vif_batch replays it on the worker.
   VifBatch vif_batch;
+  std::vector<std::uint32_t> batch_sources;  // guest addresses of the packets in the pending batch (TASK-090 tap)
 
   // IN-522: the table the GS worker will write (EE thread only), the parts of the pending batch copied from it, and the parts
   // of posted jobs, for the worker. Empty nearly always, and `job_patches_posted` keeps the worker off the lock then.
@@ -642,6 +645,8 @@ void post_vif_packet(const std::uint8_t *data, std::uint32_t qwc) {
     gt4::perf::frame_counters().vif_job_bytes += 4 + bytes;
     note_table_copy(r, data, bytes, 0, r.batch_patches);
     post_table_patches(r, job, r.batch_patches);
+    gt4::coregs3::tap_job_source(job, static_cast<std::uint32_t>(data - ps2::g_ram), qwc);
+    gt4::coregs3::live_job_source(job, static_cast<std::uint32_t>(data - ps2::g_ram));
     r.journal->post_job(RecordKind::VifPacket, job, data, bytes);
     r.journal->drain(false);
     rethrow_worker_error();
@@ -651,6 +656,7 @@ void post_vif_packet(const std::uint8_t *data, std::uint32_t qwc) {
   // below one job per packet; the journal placeholder keeps its position in the stream.
   if (!r.vif_batch.empty() && r.vif_batch.size() + 4 + bytes > kVifBatchBytes) flush_vif_chain();
   note_table_copy(r, data, bytes, r.vif_batch.size() + 4, r.batch_patches);
+  r.batch_sources.push_back(static_cast<std::uint32_t>(data - ps2::g_ram));
   r.vif_batch.append(data, qwc);
 }
 
@@ -663,10 +669,21 @@ void flush_vif_chain() {
   gt4::perf::frame_counters().vif_jobs += 1;
   gt4::perf::frame_counters().vif_job_bytes += r.vif_batch.size();
   post_table_patches(r, job, r.batch_patches);
+  for (const std::uint32_t source : r.batch_sources) {
+    gt4::coregs3::tap_job_source(job, source, 0);
+    gt4::coregs3::live_job_source(job, source);
+  }
+  r.batch_sources.clear();
   r.journal->post_job(RecordKind::VifBatch, job, r.vif_batch.payload(), r.vif_batch.size());
   r.vif_batch.reset();
   r.journal->drain(false);
   rethrow_worker_error();
+}
+
+std::uint64_t last_posted_job() {
+  Runtime &r = rt();
+  if (!enabled()) return 0;
+  return r.next_job == 0 ? 0 : r.next_job - 1;
 }
 
 void note_vif_chain() {
@@ -717,6 +734,7 @@ void gif_transfer(int path, const std::uint8_t *data, std::uint32_t qwc) {
   Runtime &r = rt();
   if (path < 0 || path > 3) throw std::logic_error("mtvu GIF path out of range");
   if (!enabled()) {
+    if (path == 1) gt4::coregs3::tap_path1(0, data, static_cast<std::size_t>(qwc) * 16);
     r.donor.render_gs(path, data, qwc);
     return;
   }
@@ -735,6 +753,15 @@ void gif_transfer(int path, const std::uint8_t *data, std::uint32_t qwc) {
   }
   apply_accepted_signals(r);
   if (qwc == 0) return;
+  // TASK-090 S1: every PATH3 (and any PATH2 that arrives on the EE) passes here exactly once with MTVU on, on the EE
+  // thread, at its program position. The stream recorder copies the packet into its preallocated ring; PATH1 is the VU1
+  // tap's (`worker_gif`) and is ignored. `last_posted_job()` is the merge point against the tap's PATH1 records.
+  if (path != 1 && gt4::coregs3::gsstream_active()) {
+    const GuestSite site = r.donor.guest_site != nullptr ? r.donor.guest_site() : GuestSite{};
+    gt4::coregs3::gsstream_packet(path, data, static_cast<std::size_t>(qwc) * 16, qwc,
+                                  counts.signal + counts.finish + counts.label != 0, last_posted_job(), site.pc,
+                                  site.ra);
+  }
   if (r.journal->can_execute_now()) {
     ++r.gs_renders;
     r.donor.render_gs(path, data, qwc);
@@ -755,6 +782,15 @@ void shadow_direct(int path, const std::uint8_t *data, std::uint32_t qwc) {
   r.ee_scanners[path].scan(data, qwc, counts, &r.signal_scratch);
   // The worker renders this packet later; its signals are applied here, at the packet's program position.
   apply_accepted_signals(r);
+  if (qwc == 0) return;
+  // TASK-090 S1: PATH2 with the shadowed VIF1 (the MTVU default) is accepted here and nowhere else; the worker's copy
+  // reaches `worker_gif`, which is a different function, so recording here does not double-count anything.
+  if (path != 1 && gt4::coregs3::gsstream_active()) {
+    const GuestSite site = r.donor.guest_site != nullptr ? r.donor.guest_site() : GuestSite{};
+    gt4::coregs3::gsstream_packet(path, data, static_cast<std::size_t>(qwc) * 16, qwc,
+                                  counts.signal + counts.finish + counts.label != 0, last_posted_job(), site.pc,
+                                  site.ra);
+  }
 }
 
 void gif_reset() {
@@ -942,6 +978,7 @@ void worker_gif(int path, const std::uint8_t *data, std::uint32_t qwc) {
     }
   }
   gt4::perf::Scope output(gt4::perf::Category::mtvu_output);
+  if (path == 1) gt4::coregs3::tap_path1(r.worker_job, data, static_cast<std::size_t>(qwc) * 16);
   r.worker_end->emit_gif(static_cast<std::uint8_t>(path), r.worker_job, data, static_cast<std::size_t>(qwc) * 16);
 }
 

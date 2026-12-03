@@ -38,7 +38,8 @@ string(REGEX MATCH "Glslang Version: [^\n]*" GT4_HW_GLSLANG_VERSION_LINE "${GT4_
 message(STATUS "HWR shaders: ${GT4_HW_GLSLANG_VERSION_LINE} (pin ${GT4_HW_GLSLANG_SHA256})")
 
 set(HW_SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-set(HW_SHADER_INCLUDES "${HW_SHADER_DIR}/hw_pixel_core.glsl" "${HW_SHADER_DIR}/hw_glm_common.glsl")
+set(HW_SHADER_INCLUDES "${HW_SHADER_DIR}/hw_pixel_core.glsl" "${HW_SHADER_DIR}/hw_glm_common.glsl"
+    "${HW_SHADER_DIR}/coregs3_world_push.glsl" "${HW_SHADER_DIR}/coregs3_post.glsl")
 set(HW_EMBED_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/embed_spirv.cmake")
 
 # hw_add_shader(<symbol> <source> <vert|frag|comp> [DEFINES <macro=value>...])
@@ -117,6 +118,10 @@ hw_add_shader(core2_reduce "${HW_SHADER_DIR}/core2_reduce.comp" comp)
 hw_add_shader(core2_tone "${HW_SHADER_DIR}/core2_tone.comp" comp)
 hw_add_shader(core2_patch_glm "${HW_SHADER_DIR}/core2_patch_glm.comp" comp)
 hw_add_shader(core2_compose "${HW_SHADER_DIR}/core2_compose.comp" comp)
+# TASK-090 2D overlay split: the overlay target's RGBA8 layer composed through the display circuit's geometry, and the
+# composite of that layer over the CoreGS 3.0 present image.
+hw_add_shader(core2_overlay_compose "${HW_SHADER_DIR}/core2_overlay_compose.comp" comp)
+hw_add_shader(core2_overlay_merge "${HW_SHADER_DIR}/core2_overlay_merge.comp" comp)
 hw_add_shader(core2_present_scale "${HW_SHADER_DIR}/core2_present_scale.comp" comp)
 # TASK-135: the performance HUD's panel.
 hw_add_shader(hw_hud_vertex "${HW_SHADER_DIR}/hw_hud.vert" vert)
@@ -126,6 +131,14 @@ hw_add_shader(core2_clut_target "${HW_SHADER_DIR}/core2_clut_target.comp" comp)
 hw_add_shader(core2_materialize "${HW_SHADER_DIR}/core2_materialize.comp" comp)
 hw_add_shader(hw_blend_exact "${HW_SHADER_DIR}/hw_blend_exact.comp" comp)
 hw_add_shader(hw_pixel_exact "${HW_SHADER_DIR}/hw_pixel_exact.comp" comp)
+# TASK-090 M4: the debug-only CoreGS 3.0 live `present` layer (docs/COREGS3-HOOKS.md §10.3).
+hw_add_shader(coregs3_present_vertex "${HW_SHADER_DIR}/coregs3_present.vert" vert)
+hw_add_shader(coregs3_present_fragment "${HW_SHADER_DIR}/coregs3_present.frag" frag)
+hw_add_shader(coregs3_car_vertex "${HW_SHADER_DIR}/coregs3_car.vert" vert)
+hw_add_shader(coregs3_car_fragment "${HW_SHADER_DIR}/coregs3_car.frag" frag)
+# TASK-090 live world: the captured sky/far-underlay/course passes with their textures and pass-journal state.
+hw_add_shader(coregs3_world_vertex "${HW_SHADER_DIR}/coregs3_world.vert" vert)
+hw_add_shader(coregs3_world_fragment "${HW_SHADER_DIR}/coregs3_world.frag" frag)
 
 add_library(gt4_hw_shaders STATIC ${HW_SHADER_CPP_FILES})
 target_include_directories(gt4_hw_shaders PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

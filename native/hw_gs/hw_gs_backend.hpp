@@ -8,6 +8,7 @@
 #pragma once
 
 #include "hw_gs_options.hpp"
+#include "../coregs3/coregs3_vram.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -73,6 +74,12 @@ struct Stats {
   std::uint64_t presents_not_shown = 0;   // the presentation side was behind: no free slot, picture or swapchain image in time
   std::uint64_t presents_failed = 0;      // an acquire or present error (out of date, surface lost)
   std::uint64_t presents_left_out = 0;    // left out by the display latency control (IN-521)
+  // TASK-090 host clock (GT4_COREGS3=present above 60 Hz): one picture per presentation tick handed to the display at
+  // its scheduled time, the ticks whose scheduled time had already passed when handed over, and the ticks the delivery
+  // path could not take (a picture slot still held or the presenter queue full).
+  std::uint64_t host_clock_pictures = 0;
+  std::uint64_t host_clock_late = 0;
+  std::uint64_t host_clock_dropped = 0;
   double gs_present_step_us = 0;          // GS thread: the whole presentation step
   double gs_present_wait_us = 0;          // GS thread: inside its fence waits, acquire, queue submit and present calls there
   double gs_queue_lock_wait_us = 0;       // GS thread: waiting for the shared queue's lock (all its submissions)
@@ -200,6 +207,18 @@ public:
 
   void flush();       // submits recorded work, never waits
   void next_frame(); // headless frame boundary
+  // TASK-090 live timeline: once per guest VBlank, hands the newest captured frame to the CoreGS 3.0 present layer's
+  // presentation timeline (no-op unless GT4_COREGS3=present). The layer draws the presentation ticks that became due
+  // when it is handed a composed image (windowed end_frame or a headless dump), not here.
+  void coregs3_guest_frame();
+  // TASK-090 pass textures: the K7 pass-begin / K1 draw SLM snapshots, called in GS stream order
+  // (native/coregs3/coregs3_vram.hpp).
+  void coregs3_snapshot(std::uint32_t kind, std::uint32_t pass, std::uint32_t label, std::uint64_t vblank,
+                        const gt4::coregs3::vram::Window *windows, std::uint32_t window_count);
+  // TASK-090 live world: copies one VU1 job's texture/palette windows into the in-memory live store before the job
+  // executes (coregs3_live_world.hpp). Called on the GS worker; no-op unless the live world is active.
+  void coregs3_live_textures(std::uint64_t job, std::uint64_t vblank, const gt4::coregs3::vram::Window *windows,
+                             std::uint32_t window_count);
   // Field of the VBlank being closed (CSR.FIELD from the VSYNC record; chapters 12.4, 13.3, 13.4). Set before
   // present() and before a scanout dump so the field offset and the deinterlacer use this VBlank's field.
   void set_display_field(bool odd);

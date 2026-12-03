@@ -93,6 +93,13 @@ void drain_download();
 // Donor operations. The worker callbacks run on the worker thread; render_gs runs on the EE thread.
 // Every callback starts null (1.2.2 bug, TASK-092): donor mode never sets post_vsync, and an uninitialised pointer
 // sent vblank_sync into the TASK-084 deferred path and a call through stack garbage at the first VBlank.
+// TASK-090 S1: the EE guest site (pc and return address) at the moment a packet is accepted, for the `.gt4gs` capture's
+// evidence fields. The bridge reads ps2::g_cpu, so this library stays free of donor headers; null in host controls.
+struct GuestSite {
+  std::uint32_t pc = 0;
+  std::uint32_t ra = 0;
+};
+
 struct Donor {
   void (*worker_vif_packet)(const std::uint8_t *data, std::uint32_t qwc) = nullptr;
   void (*worker_vif_write)(std::uint32_t reg, std::uint32_t value) = nullptr;
@@ -102,6 +109,8 @@ struct Donor {
   std::uint64_t (*vif1_state_hash)(bool worker_side) = nullptr;
   // gs::signal (SIGNAL/FINISH/LABEL), applied on the EE when a PATH2/PATH3 packet is accepted (docs section 12).
   void (*apply_signal)(std::uint32_t reg, std::uint64_t value) = nullptr;
+  // TASK-090 S1: the guest pc/ra of the transfer being accepted (EE thread; evidence only in `.gt4gs` records).
+  GuestSite (*guest_site)() = nullptr;
   // TASK-084 step 3 (pcsx2 mode only; null in donor mode): posts the VSYNC the client held at the guest VBlank.
   // Returns false when no VSYNC was held. Called from the journal drain, so the record lands after the frame's GIF
   // output in stream order.
@@ -143,6 +152,10 @@ bool direct_gs_intake();  // VU1 jobs run on the worker and the GS worker reads 
 // TASK-084 step 1: closes the pending VIF1 batch and posts it as one job. Called by the DMA chain end, a VIF1 stall,
 // and before any other journal or sync operation; a no-op when nothing is batched or GT4_MTVU_CHAIN=0.
 void flush_vif_chain();
+
+// TASK-090: the id of the last job posted to the worker (0 when the worker is off). A capture uses it to name the exact
+// job range of a render pass: flush at the pass boundary, then remember the id. Observe-only.
+std::uint64_t last_posted_job();
 // Counts one VIF1 DMA chain start (the denominator of "jobs per DMA chain").
 void note_vif_chain();
 void post_vif_write(std::uint32_t reg, std::uint32_t value);

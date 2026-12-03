@@ -1504,7 +1504,921 @@ thread) moves onto the GPU and the game renders natively. It may first run the w
 or approximate, then restore them one by one natively (flares through occlusion queries, no GS readbacks). Fidelity
 is a measured, per-scene target, not a bit-exact gate. A faithful renderer stays the default and the reference; CoreGS
 3.0 is opt-in until it beats it. Game logic, physics, timing, saves and gameplay-relevant read-backs never change.
-Scope rule in AGENTS.md; roadmap in docs/COREGS2-ROADMAP.md; study `vu1-direct-gpu-study` (in progress).
+Scope rule in AGENTS.md; roadmap in docs/COREGS2-ROADMAP.md; plan `docs/COREGS3-PLAN.md` (2026-11-05).
+
+🔄 **Phase 1 in progress (2026-11-05, branch `task/090-coregs3` from `release/1.3.0-rc15`):** the observe-only EE hooks
+and the `.gt4scene` capture are implemented and measured; the offline car render and the per-vertex VU1 comparison are
+open. State, hook table, capture format and the first measurements: [COREGS3-HOOKS](docs/COREGS3-HOOKS.md).
+
+- Done: `native/coregs3/` (hooks, scene format, bounded VIF decoder, shape channels, CPU reference rasteriser, PNG
+  writer), `scripts/coregs3_units.py` (K1/K3/K4/K5 insertions with a byte-exact removal proof), the offline tool
+  `gt4_coregs3_render`, the identity gate `scripts/coregs3_bench/coregs3-check.sh`, `native_coregs3` CTest and the
+  `test_coregs3_units.py` controls. Builds stay behind `GT4_COREGS3` (off by default) and need an EE library from the
+  instrumented units; no pin or launcher change.
+- M1 reached on the plan's P1-B (night race, six cars): 116 car draws per frame, 169 texture and 39 material records,
+  ~182 KB of model packets captured per frame, 0 read failures, 0 overflow. P1-A (`licenca-b1`) captures **0** car draws
+  during the timed run: that camera is a bumper camera with no car in the main view (the car only appears at the result
+  screen). P1-A is an identity scene, not a car scene.
+- Identity gate on `licenca-b1` (3,511 VBlanks, 1,576 racing): race clock, per-VBlank simulation digest and the 64 KiB
+  state dump identical in ref, off and shadow. Frame-dump identity is **not** an oracle at 1x: the reference build
+  against itself differs in frame 3275 (same box, 142 px), so that check belongs at 3x.
+- Open (step 1d): the VU1 vertex formula and the triangle topology. Positions, channels and the `0xC1` matrix packet are
+  confirmed; `vf27` holds a world position and `+0xFA0` holds 2D state in the observed frames, so the projection is not
+  captured yet. The offline pictures are a labelled point cloud until the tap lands.
+- Round 2: **the VU1 tap exists** (`native/coregs3/coregs3_tap.*`, recorded at the MTVU worker's PATH1 emission, gated to
+  the capture window, bounded to 96 MB) with a bounded GIF parser and the `gt4_coregs3_tap` tool (`stats`/`dump`/`fit`).
+  On the night race it records 2,573 GIF packets / 78,326 vertices for two VBlanks, with **70% ADC no-draw** — the plan's
+  own expectation for race PATH1 data — and per-job vertex totals equal to the captured draws' position counts.
+- **Frame identity at 3x now passes** (`scripts/coregs3_bench/coregs3-night-check.sh`): 8,997 VBlanks, 1,686 racing, 13
+  frames, `off` and `shadow` both identical to the reference in clock, digest, `state.bin` and every frame. The first run
+  failed because the capture wrote the file on the EE thread at VBlank (512 words of the race object); the capture now
+  queues the blocks and writes at shutdown.
+- Still open (step 1d): the tap's XYZ does not land in the 640x448 screen (2,549 of 2,573 records), so the coordinate
+  space or the pass the records belong to has to be identified before the projection can be fitted; the triangle topology
+  (strip/list/quad readings all fail) follows the same analysis. The per-vertex G-TAP gate and the M2 surfaces are
+  therefore **not** reported. M4 (the live seam) was not started: the brief's steps 1-2 are not solid.
+- Round 3: the coordinate space is confirmed (`px = (X - XYOFFSET.OFX)/16`, XYZ 12.4; a constant offset is absorbed by
+  the projective fit). The model decode is confirmed too: the parts that looked flat are the car's ground shadows and
+  decals (`y == 0`), and rendering the body of **one** car gives a recognisable silhouette (`build/evidence/coregs3/m2/
+  car1_surface.png`); the noisy surface is the unresolved topology. Selecting the pass by job id from the EE hook does
+  **not** work: GT4 kicks the shape VIF packets outside the `render_cars` bracket, so `jobs 460505..460504` is empty.
+- Round 4: **the exact draw-to-record mapping works** (the tap records each posted VIF packet's job and guest address;
+  the capture has the same addresses per item), and **G-TAP passes**: night race VBlank 7398, 48 draws, 5,868 vertex
+  pairs, **rms 0.073 px, worst 0.222 px, 100% of vertices within 0.25 px** — the plan's Phase-1 tolerance. The vertex
+  order is proven 1:1, so the arrays are strips; the remaining surface breaks are the model's strip breaks, which the
+  capture does not carry (the tap's ADC flags do). M2 changed to a body-only single-car view with a long-edge filter
+  (wheels and panels visible) and a new sheet.
+- **Variable FPS (owner requirement, 2026-11-05):** the presentation timeline is implemented —
+  `native/coregs3/coregs3_timeline.{hpp,cpp}` (`GuestTime`, `ObjectKey`, `ObjectTransform`, `TimelineFrame`, `FrameRing`
+  with pairing and unmatched counts, `lerp_matrix`, `interpolation_alpha`) plus `native_coregs3_timeline`; the guest stays
+  bit-exact at 60 Hz and the capture already carries the timestamp and the identity source. Architecture in
+  `docs/COREGS3-PLAN.md` §5.5 (latency, fallback, CoreGS 2.0 hybrid, HUD at guest rate).
+- Round 5: the strip-break channel is **identified but not yet decoded**: a car part carries a `V1-8` channel of 4 bytes
+  for 33 vertices (`176,176,84,84`), i.e. a 32-bit **bit mask**, not an index list; other shapes carry an all-zero one.
+  The tap's ADC flags were measured against the captured channels and are a per-vertex draw flag (`1,1,0,0` pattern), not a
+  break marker. The 3x identity gate was re-run and still passes (8,997 VBlanks, 13/13 frames, clock/digest/state).
+  M2 keeps the geometric break heuristic and is labelled as evidence, not fidelity.
+- Round 6 (2026-11-06): **the strip table is decoded and gated.** The `V1-8` channel at TOPS 0x40 is a strip-length list:
+  byte 0 is the strip count and each next byte is **three times the triangle count** of one strip (`byte / 3 + 2`
+  vertices); a zero first byte means one strip over the whole item (the all-zero variant). The read needed two VIF fixes:
+  the UNPACK **STMASK enable bit (28)** and the one-component broadcast (the write lands in lane 3 of the destination
+  qwords, which is why the earlier lane-0 read showed UV bytes). Evidence: draw 3's bytes `3, 6, 57, 18` = strips of 4,
+  21 and 8 vertices = 33. `gt4_coregs3_tap gate` now checks every draw without the tap: **116/116 draws, 335 strip tables,
+  1,549 strips, 12,146 vertices, 0 triangles crossing a strip break, 3,098/3,098 strip starts ADC**; the affine slice fit
+  is 0.97 px mean rms over 111 draws, and 5 are reported as ambiguous record matches. The mapping uses the source
+  record's VBlank (the worker emits GIF about two VBlanks behind) and the item's strip table to choose between records of
+  the same vertex count, so a job can carry several draws and a draw can span jobs. ADC was also measured: the first two
+  vertices of every strip are structural, and inside a strip ADC is the VU1's own facing cull (580 of 4,745 in-strip
+  triangles disagree with the sign test, 268 of them under a quarter of a pixel). M2 now uses a flat-shaded mode:
+  all 116 draws (12,146 vertices, 8,034 of 9,048 triangles, 518,641 pixels) and one car body, with a new sheet.
+- **Celosia note (2026-11-09):** the finished SotC native port (their docs claim 50 of 50 features native, with no
+  GS/VU1/VIF on the drawing path) was compared against this plan in [COREGS3-CELOSIA](docs/COREGS3-CELOSIA.md). It
+  confirms the EE-level interception, the shadow mode, VU1 as the oracle and the content-hash caches, and adds the GS
+  rules and effect-chain traps they had to reproduce (alpha-test depth, untextured colour, blend rounding, `COLCLAMP`,
+  fog, texture LOD, UV row, bloom history) to the Phase 1/2/4 acceptance lists. Prose only; no celosia source read.
+- **Round 7 (2026-11-09, stopped early by the owner: the stage moves to another machine).** The round restored the build
+  inputs and measured the vertex transform, then stopped before any live code. Restored: the instrumented units
+  (`build/coregs3-r7/units`, 328 files, 2 instrumented, receipt with the byte-exact removal proof); the hook EE library
+  `build/coregs3-r7/ee-build/ps2game.lib` (146,957,440 bytes, sha256 `b4c7ac04…`); the reference is the pinned slice299
+  flare library (`d322b0aa…`, unchanged); a minimal tools build (`build/coregs3-r7/tools`) with `gt4_coregs3_tap.exe` and
+  `gt4_coregs3_render.exe`. **The game build (`gt4vulkan`) was not configured and no gate ran this round.** New
+  measurement (**H**, night race VBlank 7398): the `0xC1` block is four **columns** `vf24..vf27` used unscaled (positions
+  in metres), the screen map is `((0.5 + 0.5·cx/cw)·W, (0.5 − 0.5·cy/cw)·H)`, and the VU1 adds an `XYOFFSET` of about
+  `(−2368, +1824) px`; three hand checks agree within 0.28 px and the gate's 97 printed fits are consistent. The existing
+  `coregs3_render.cpp` `draw_matrix()` (rows, scaled by `cmd.value`) is therefore known-wrong in screen mode and must be
+  changed. New tool flag: `gt4_coregs3_tap gate … --fits` (per-draw fitted map + the draw's matrix; output in
+  `build/coregs3-r7/gate-fits.txt`). The prepared `present` design (mode, frame ring, renderer insertion after
+  `ComposeFrameGpu`, attachments, counters) is written down in [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §10 and is **not
+  implemented**. Resume recipe, exact commands and risks: same section.
+- **Round 8 (2026-11-09, the new machine).** Worktree moved to `O:\Antigavity\gt4-wt-090-coregs3` (exFAT USB SSD;
+  `git worktree repair`; old C: copy removed) and Ninja 1.13.2 installed. Both game builds configured and built from the
+  rc15 recipe (`build/coregs3-r8/ref` without hooks, `build/coregs3-r8/cand` with the hook library `b4c7ac04…` and
+  `GT4_COREGS3=ON`). The 3x night gate passes again: 8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences,
+  13/13 frames identical for `off` and `shadow`. The whole-file residual over the 291 printed pairs confirms the vertex
+  convention for the 41 on-screen draws (rms 0.2197 px after one constant per draw); of the other 56, 26 show the
+  expected 16-bit y wrap (+4085..+4122 px, one 4096 px period) and 30 have small per-draw offsets (0.5-11.7 px,
+  partially off-screen or fit bias). The screen path still used the old row reading at the end of this round; round 9
+  replaces it.
+- **Round 9 (2026-11-09, the vertex module).** `native/coregs3/coregs3_vertex.{hpp,cpp}` implements the measured
+  convention (four unscaled columns, clip space, projection only for `cw > 0`, explicit statuses; the 12.4 wrap only in
+  a diagnostics helper) and `coregs3_render.cpp` projects the screen path through it, clipping at the near plane and
+  the clip volume. The object path is unchanged (identical PNG hashes). New `native_coregs3_vertex` fixture covers the
+  three hand-checked pairs (< 0.3 px), the column convention, a synthetic off-screen vertex that must not wrap, and
+  behind-camera/non-finite rejections; CTest 3/3 and the Python unit controls 7/7 pass. Screen mode now draws 116/116
+  draws and 2,614 of 9,048 triangles (4,757 pixels, frame 0) and the picture is the car grid in perspective; the old
+  row reading puts 13 of the 41 on-screen draws behind the eye and leaves the other 28 at 1.9204 px rms. The 3x gate
+  still passes (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames).
+- **Round 10 (2026-11-09, M4 live present).** `GT4_COREGS3=present` publishes the complete captured frame through an
+  8-slot ring (`native/coregs3/coregs3_present.{hpp,cpp}`) and the HWR backend draws the captured car pass over the
+  composed image after `ComposeFrameGpu` in both the window and headless paths
+  (`native/hw_gs/coregs3/hw_coregs3_present.{hpp,cpp}`, shaders `coregs3_present.{vert,frag}`). The composed image has
+  no `COLOR_ATTACHMENT` usage on this device, so the fragment stage writes the packed R32_UINT word with an
+  `imageStore`; D32 depth, `GREATER` and `depthClamp` stay. Full 3x night run: 8,997 VBlanks / 1,686 racing, 13 passes,
+  1,377 draws, 338,934 vertices, 112,978 triangles, 0 refused, guest clock/digest/state identical; present vs reference
+  differs only in the car box (36,736 px, x 1064..1595 y 231..906). Independent short run (7,597 VBlanks) also 0
+  differences; off/shadow gate on the same binaries passes (13/13 frames). Validation shows no error from the new pass.
+  `off|shadow` untouched, `overlay` still refuses, `present` debug-only, nothing ships.
+- **Round 11 (2026-11-09, the light block).** `.gt4scene` version 2 stores the per-draw VU1 light block read at K1 post
+  (`CapturedDraw::light_block`, UNPACK word and source; version 1 refused); `coregs3_shape` decodes the V3-8 normal at
+  TOPS 0x40 and the raw V3-16 position. With the captured block, the measured formula
+  `f = C3 + C4 * min(0, N·U)`, `lit = trunc(base * f)` reproduces the tap on **3,822 body-family vertices with max 1
+  level and alpha exact** (frames 7398/7399); captured C3 = 1.0 / C4 = 0.8 vs fitted 0.9846/0.7941; draws 91/93 are
+  another sub-family (program selector not captured yet). Checks: CTest 3/3, Python 7/7, 3x off/shadow gate OK.
+- **Round 12 (2026-11-09, the lighting formula in both renderers).** New
+  `native/coregs3/coregs3_lighting.{hpp,cpp}` implements the fragment's exact float32 order (`D = P - LP`,
+  `t = min(dot(N,D), 0)/|D|`, `factor = C3 + C4*t` per lane, `lit = FTOI0(base*factor)`, alpha lane 3). The matrix `M`
+  does not enter the colour (measured by varying it and by tracing entry 0x10A0; it feeds a separate output). Only the
+  six-qword `0x6C06C0C9` block is accepted; other variants/vertices without normal or raw position fall back and are
+  counted. The float32 module matches the real fragment on all 3,914 body-family rows and reproduces the round-11 tap
+  residual exactly (unambiguous 3,822 vertices, max 1, alpha exact). Offline renderer: shades the mesh, reports
+  lit/fallback draws and vertices; `--object`/`--flat` PNG hashes unchanged. Live present: per-vertex lit colour in
+  `build_frame`, new `draws_unlit`/`vertices_unlit` counters, and the depth compare corrected GREATER -> GEQUAL (the
+  GS's equal-depth rule; the car's coincident layers tie, and the later lit body must win). Evidence: 3x night present
+  run 8,997 VBlanks / 1,686 racing, 1,377 draws, 338,934 vertices, 112,978 triangles, 1,059 unlit draws / 231,918 unlit
+  vertices, guest clock/digest/state identical, shaded cars in `build/evidence/coregs3/r12/present-07400.png`; present
+  vs reference differs only in the car box (36,707 px). CTest 4/4 (new `native_coregs3_lighting`), Python 7/7, the 3x
+  off/shadow gate COREGS3-NIGHT-CHECK-OK (0 differences, 13/13 frames, capture 3,382,120 B).
+- **Round 13 (2026-11-09, the program selector).** `.gt4scene` version 3 stores the per-draw ITOP/MSCAL words from the
+  terminating tag of the REF chain (raw, decoded entries, `obj->count`, validity; versions 1/2 refused). The ITOP
+  dispatch separates the families: **0x1058** body/paint (27 draws / 3,918 vertices, all lit); **0x0B08 / 0x03D8 /
+  0x0418 / 0x0250** nine-qword glass/lamp (62 draws / 5,887 vertices, unlit); **0x14D8** three-qword (15 / 930, unlit);
+  **0x0080** no block (11 / 1,351, unlit). **Draws 91/93 are the same body program**; their residual is data, not
+  another program. The MSCAL word mixes families (shared stub) and is not the selector. Counters: 124,782 selectors,
+  0 missing. Checks: CTest 4/4, Python 7/7, 3x off/shadow gate OK (capture v3, 3,415,692 B).
+- **Rounds 14-16 (2026-11-10, research).** All seven remaining VU1 families decoded and validated against the r13 tap:
+  9-qword first-power 0x0B48/0x0290 and power-16 0x03D8/0x0418, 3-qword 0x1508, 6-qword Phong-style 0x0CA8 and
+  no-block 0x00B0; the light block is per item/material, so the v3 per-draw capture leaves some items unmatched (the
+  v4 capture task addresses it). Texture pipeline mapped: T4 163/169, T8 5, one CT32 env map; CT32/CSM1 palettes, no
+  mipmaps, MODULATE; UV is s16/4096 with no V flip (the current decoder and tap parser are wrong); the capture has no
+  pixels, palettes or per-pass GS state; the smallest unblock is a GS-side SLM snapshot. Fog/GS state measured: fog
+  from PGL +0xFA0 (99.83% within ±1), FOGCOL only in the tap, AFAIL KEEP, DATE on the env-map pass, truncating blends.
+  **Owner fidelity directive:** CoreGS 3.0 must get close to CoreGS 2.0/GSdx, not pixel-identical; iterate on lights,
+  reflections and missing effects (journal 2026-11-10).
+- **Round 17 (2026-11-10, UV/parser).** Merged `task/090-texture-uv` (740bffce): the 16-bit UV channel is a signed
+  fraction `(int16)raw/4096` with no V flip; the PACKED GIF tap parser decodes RGBAQ lanes, the ST-latch Q, UV V bits
+  32-45 and A+D register writes; new `native_coregs3_texture` fixture and `gt4_coregs3_tap uv` gate. r13 draws 2/3/4:
+  95 vertices, `|S/Q-u|` max 3.13e-8, `|T/Q-v|` max 2.97e-8; CTest 5/5, Python 7/7, G-TAP unchanged, 3x gate OK.
+- **Gate research and vertex scale (2026-11-10).** The captured linear columns are `vf24..26 * cmd.value`, the
+  translation `vf27` unscaled; with metre positions the linear columns need `4096 * cmd.value`. The prototype raises 1x
+  coverage 95.49 -> 98.79% and cuts spill 31.2 -> 0.54%; `task/090-vertex-fix` is in flight. G-IMAGE 32 dB needs
+  textures (vertex-colour ceiling 18.63 dB); the nine-qword family is the dominant visible surface. G-PERF needs
+  instrumentation. A prediction study is in flight.
+- **Per-item capture (2026-11-10).** `.gt4scene` version 4: the K1 post hook walks the whole PGL output chain
+  (`native/coregs3/coregs3_chain.*`) and stores per item the VU1 light state its run reads at TOPS+0xC9 (16 qwords, the
+  raw UNPACK word, the source, `uploaded`/`carried`/`carried_uncertain`) and the ITOP/MSCAL pair that ran it; per draw,
+  `chain_tags`/`chain_valid`/`program_uniform`. Versions 1-3 refused. Measured: the light tag is copied for the first
+  two items of a light draw (every item of the flag 1/4 re-preparing kinds), not once per shape (frame 0: 177 uploaded
+  + 158 carried of 335 items); the ITOP changes inside 8 of 116 draws (draw 98: 0x7B for items 0-16, 0x161 for 17-30);
+  the VU1 memory is double buffered (`ofst 435`), so the carried block is tracked per MSCAL parity in VIF order, with
+  179,944 carried items over the run and 3,305 uncertain. Per-draw counters identical to r13; v3 field identity on 232
+  draws; CTest 4/4, Python 7/7, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK.
+- **Vertex transform fix (2026-11-10).** Merged `task/090-vertex-fix` (dd01a4bd): the captured linear columns are
+  `vf24..26 * cmd.value` and the translation `vf27` is unscaled; `coregs3_vertex` now exposes raw, upload and
+  per-encoding metre transforms (`vu1_linear_upload_factor`, `metre_linear_scale`, `PositionEncoding`), with the
+  `cmd.value == 0` unscaled branch and the V3-16/V3-32 distinction. `draw_matrix`, the offline renderer and the live
+  present push constants use the per-encoding metre sets. The r13 render is bit-identical to the gate research's fixed
+  prototype: 1x coverage 99.26% (block) / 97.49% (3x px), spill 1.70% (3x px) / 5.00% (1x block); the 1x diagnostic is
+  98.79%/0.54%; median translation-centred residual 0.041 px and 102/115 draws within 0.5 px (was 58). CTest 5/5,
+  Python 7/7, combined 3x gate COREGS3-NIGHT-CHECK-OK.
+- **Prediction study (2026-11-10).** Three 32-frame windows (B-Spec night race, static and moving cameras) measured
+  prediction vs the captured tick. Entrywise matrix extrapolation is exact for bodies/camera (<=0.05 px) but distorts
+  spinning wheels by 12-22.6 px at 1x (36-68 px at 3x); a rigid predictor (translation + quaternion angular velocity +
+  scale, entrywise fallback for rank-deficient draws) gives <=0.37 px for bodies and <=0.9 px for the worst wheel at 1x
+  (p95 <=0.2 px). The camera needs a pose predictor (position + orientation + constant angular acceleration; 0.04-0.08 px
+  on fast pans vs 0.56-0.75 px entrywise). Interpolation needs rigid slerp for wheels. One global mode; drop prediction
+  on discontinuities. Straight B-Spec only; braking/cornering, human input, collisions and cuts unmeasured.
+- **Family lighting (2026-11-10).** `coregs3_lighting` implements all seven measured per-item VU1 programs and both
+  renderers shade every item with its own light block and ITOP selector from the v4 capture: body six-qword, nine-qword
+  first (0x0B08), **power-8 (0x0250)**, power-16 (0x03D8) and direct (0x0418), three-qword gain/clamp/bias (0x14D8),
+  six-qword Phong-style (0x0C68) and no-block pass-through (0x0080). Corrections to the research: 0x0250 is power-8; the
+  six-qword `t = R*q` is signed and the single max is after the weighted sum; its output uses `L.x`; the body normal
+  uses the microcode's 1/127. `MeshVertex::item` plus `normals80`/`normals80_float`/`has_color`; `shade_mesh_items` is
+  shared by the offline renderer and `present`; fallbacks are counted per family/status. Tap: matched items within 1
+  level and alpha exact (body 3,826, nine-first 2,507, pow16 2,416, direct 52, six 60, three 930, pass-through 1,351;
+  pow8 636 with two tap-pairing outliers). Offline frame 0: 116/116 draws and 12,146/12,146 vertices lit, 0 fallback;
+  draw 98 mixes 0x03D8 and 0x0B08 items; the `--no-programs` A/B changes 4,443 pixels, turning 272 white fallback
+  pixels into shaded glass/lamp. CTest 6/6, Python 7/7, 3x gate OK, present guest identity 0 differences.
+- **Environment/effects study (2026-11-10).** Tap census: 62 VU1 jobs/frame, 14 pre-car (~64.1k vertices), 28 car
+  (~12.2k) and 20 post-car (~7.2k); non-car is ~6x the car geometry. Targets: main FBP210/FBW10 CT32; wet-road
+  reflection FBP210/FBW2 RGB-only ZMSK=1 (~2.4k vertices); env map FBP350/FBW4 256 px (~1.3k); sphere mapper FBP394/FBW2
+  128 px; display FBP0/140 CT16. Night: 38 flare entries, flare readback active (708 replies by VBlank 7200, 0.63 ms
+  CPU/read), no smoke/sparks at 7400, no tone. Priorities: native flares via occlusion (P0, no readback), native
+  smoke/dust/spray (P0; needs a v2.00 rally/drift), sky/lighting, wet-road reflection, env map, post chain. The tap is
+  PATH1 only; the full-screen sheen/tone/crossfade/glare are PATH3 and need a hw GS-stream capture. Capture additions:
+  K7 pass markers/pass ids in v5, scene environment block, per-pass GS state, hw GS-stream capture.
+- **HUD/2D study (2026-11-10).** The HUD is drawn at 60 Hz in `render_panel` (`RaceDisplay::render` 0x0039F498 and the
+  element `render_main` functions); the P2 hook rewrites the canvas to `l/r = 320 ∓ 240·R`. Elements, textures and fonts
+  measured: `display.gpb` 267,168 B (72 Tex1: 62 T4 + 10 T8, CT32 palettes, MODULATE, linear, no mips, region clamp),
+  `race.fnt` 184,960 B (8 descriptors, 8 T4 atlases, `hn_20R`/`GT4meter#1`). The capture/tap carry no 2D (PATH1 only),
+  so a native HUD needs `render_panel` markers, a bounded 2D batch recorder, the textures/fonts and per-pass GS state;
+  PATH2/PATH3 and TEST/ZBUF/SCISSOR are unmeasured. Options: keep CoreGS 2.0's 2D (fast/faithful; blend-test a
+  transparent layer), native HUD (4-6 weeks standard race), or mixed per-element (recommended). M1: speed plate +
+  digits native with G-HUD-VALUES/IMG/ASPECT; then replay, semantic elements and modes. Evidence: `build/analysis-hud/`.
+- **Track/course study (2026-11-10).** `GT4_COREGS3_ALL_DRAWS` already stores every `pgluCallShape` call, not only cars;
+  for the track the gaps are the pass tag (`draw.pass` hardcoded 1) and the texture pixels/palettes (SLM in flight).
+  Race order mapped (env map, clear/lights, sky, backdrop, depth/backdrop fill, main course+billboards ~64.1k of 83.5k
+  vertices/frame, wet-road reflection, cars, render_after, mirror, flares/crowd/pitmen, post, HUD). Track formats PSMT4
+  45.5k/PSMT8 21.1k/PSMT32 2.9k, CT32 CLUT, a mip subset, TFX=0, alpha GREATER 32 with AFAIL RGB_ONLY for 2,680
+  vertices, blend ~11k, DATE on cars/env/reflection, per-pass XYOFFSET changes. Gaps: pass tag/K7, textures/SLM,
+  per-pass GS state, targets, PATH3/2D, CLUT animation, capacity. Plan: 3a capture, 3b sky+road offline, 3c categories,
+  3d reflections/env/mirror, 3e live.
+- **Car textures: SLM sidecar and native decode (2026-11-10).** `GT4_COREGS3_VRAM` makes the CoreGS 2.0 GS worker copy
+  a bounded SLM block range (default 0x2BC0..0x38FF, 868,352 B/frame) once per captured VBlank into a versioned
+  `.gt4vram` sidecar; record V covers capture frame V-1. `coregs3_texture` decodes T4/T8/CT32 from the sidecar (hw_gs
+  memory/CLUT/replacement, Format G/P keys) with explicit refusals. Measured palette correction: TEX0.CSA selects a
+  16-entry group of the full 16x16 CSM1 bank at sampling time; draw 2 (CSA 0) and draw 3 (CSA 6) reproduce the CoreGS
+  2.0 `GT4_HW_DUMP_TEXTURES` PNGs byte for byte; keys/RGBA stable across VBlanks 7398/7399. Frame 0: 204 per-draw
+  decodes, 0 refused, 148 exact reference matches; T8 4/5; the CT32 256x256 env map decodes natively (no reference).
+  CTest 7/7, Python 7/7, 3x gate OK. No renderer samples a texture yet.
+- **First textured offline car frame (2026-11-10, branch `task/090-textured-render`).** The offline reference renderer
+  now samples the decoded car textures. New `coregs3_sampler` (the measured subset: T4/T8/CT32 RGBA8, MODULATE in the
+  GS 8-bit form, level 0, nearest/linear with MMAG == MMIN, the four wrap modes, alpha test with AFAIL KEEP, the
+  normal/additive blends, FBMSK and ZMSK; DATE and any other AFAIL are counted refusals). New
+  `coregs3_texture_frame` joins a capture, its `.gt4vram` sidecar and an optional `.gt4tap`: it decodes each record the
+  items use once and shares the decoded RGBA8 between records that produce the same Format G key, and attaches the tap's per-item TEST/ALPHA/FRAME/ZBUF/PRIM state by the proven `uv`
+  gate pairing (vertex count + TEX0, global A+D state in tap order). The body/paint family stays on the lit colour
+  because its CT32 environment map uses texgen ST (80 items deferred, counted). Frame 0 (VBlank 7398, night race):
+  335 items, 216 textured (T4/T8 records), 119 untextured (80 texgen, 36 no record, 3 no UV), 167 records decoded,
+  10 Format G cache hits, 0 refused; tap paired 327/335 items (8 defaulted). Raster: 7,196 textured fragment writes at
+  1x (64,325 at 3x), 626 alpha-test failures at 1x, 1,563 FBMSK pixels, 596 ZMSK pixels, 0 blend pixels (the car PRIM
+  has ABE off in this frame). 3x masked against the CoreGS 2.0 VBlank-7400 reference (textured draws' mask, 23,823
+  px): PSNR 17.071 -> 17.612 dB, SSIM 0.2165 -> 0.2219, pct_bad 90.035% -> 88.381%; the 2,809 pixels the textures
+  visibly change go from 12.870 to 14.929 dB. The low absolute values are the known geometry/lighting gap of the CPU
+  reference (2-frame pairing, no fog/texgen), not a texture decode issue; draw 2/3 sample their verified T4 records.
+- New `native_coregs3_sampler` fixture (8/8 CTest with the 7 existing), Python 7/7, the 3x off/shadow identity gate
+  COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames) and the full build. Evidence:
+  `build/evidence/coregs3-textured/` (`offline-textured-frame0.png`, the untextured A/B, the 3x frames and masks,
+  `metrics.txt`).
+- **Body texgen/reflection study (2026-11-10).** The real AOT 0x10A0 body fragment on captured vertices pins the
+  reflection texgen: `D = P - LP`, `c = N·D`, `R = D - N*c - N*c`, `V = q9*R.x + q10*R.y + q11*R.z` (block 0xC9..0xCB),
+  `W = V/|V| + (0,0,1)`, `n = 0.5/|W|`, `S = 0.5 + W.x*n`, `T = 0.5 - W.y*n`. Fragment residual 4,010 vertices rms
+  3.4e-4/3.5e-4; tap 3,826 non-exception vertices rms 4.6e-3/3.1e-3 (known exceptions counted). The env map is the
+  drawn target FBP350/FBW4 (256x256 CT32); the sidecar covers it but the captured records are stale (need 7401/7402).
+  Reflection pass: PRIM 0x7C, additive `(Cs-0)*Ad+Cd`, FOGCOL black, vertex fog, TEX0 0x2BC0 CT32, TEX1 linear, CLAMP
+  region, no depth write, GEQUAL, FBMSK; 73/83 DATE=1 DATM=0 (mask from the base paint T4 alpha), 9 DATE=0. Plan: M1
+  offline body reflection, M2 live present, M3 native env map. Evidence: `build/analysis-texgen/`.
+- **Capture v5 (2026-11-10).** `.gt4scene` v5 names every draw's pass with 13 K7 begin/end markers in unit_008F plus
+  direct K1 sites for the env map/BillboardSet/tachometer shape calls (the caller RA alone cannot separate passes: one
+  RA carries the 130 course and 116 car draws); it adds the scene environment block (scene+0x9C0..0xB10, +0xC10..0xC48,
+  +0xC60) and a bounded per-pass GS state journal (FOGCOL/FRAME/XYOFFSET/ZBUF/SCISSOR/ALPHA/TEST, state at pass begin).
+  ALL_DRAWS night race: 285 draws/1,772 items/77,882 vertices per frame, 0 unknown; pass table env_map 31/121/3,988, sky
+  1/16/940, far_underlay 3/9/67, course 130/1,284/60,119, reflection 4/7/292, cars 116/335/12,476; environment static
+  (sun 0.7/0.45/0.1/0.8, fog 0.2/0.05/0.1, reflection 1/1/1/0.5, light 1.41); journal 18,086 entries; CTest 8/8,
+  Python 8/8, 3x gate OK. New EE library pin `7f3c833f…` built from the slice299 units with the K7 insertions (receipt in
+  the capture worktree; a copy is in the main worktree's `build/090-capture-v5/ee-v5b`). The car-only build with the old
+  library still works but has no K7 calls.
+- **Course/sky decode study (2026-11-10).** The v5 ALL_DRAWS frame decodes as env_map 31/121/3,988, sky 1/16/940,
+  far_underlay 3/9/378, course 130/1,284/64,099, reflection 4/7/292, cars 116/335/12,146. Every item has a V3-32
+  descriptor at TOPS 0xC0 (lane0 `0x8000|count`, lane1 selector, lane2 `0x1412`) the decoder ignores; course channels
+  are V3-16/V3-32 positions + aux 0x01..0x3F, V2-16/32/8 UVs, V3-8/32 normals, V4-8 colours, strip tables, and a V4-8
+  colour at 0xA0 for the 0xA0 family. Current shape agreement: env_map 121/121, sky 16/16, reflection 7/7, cars 335/335,
+  far 3/9, course 1,069/1,284 (215 descriptor/strip-count mismatch, 70 no position at 0x00). Needed: descriptor-count
+  vertices, qword-array rule, int16/int32-16.16/float32 positions, aux chunks, V2-8 UV, colour at 0xA0, per-family
+  encoding. Programs: course 0x80 passthrough 1,212 items/3q identity; 15 0xB08; unmeasured 0xA0 (46) and 0x1278 (11).
+  Textures: PSMT4 950/40,470, PSMT8 332/19,408, CT32 CLUT; 1,262 MXL0 fit, 20 MXL1 mip; sky PSMT8 256x256; a v5
+  sidecar over 0x2BC0..0x3FFF is recommended. Blocker: the course transform (captured 0xC1 projects sky/far but not
+  the course; lead: pgl +0xFA0 projection x vf_k4 modelview). Plan: Step 0 transform, Step 1 shape, Step 2 pass
+  selection, Step 3 sky, Step 4 course, Step 5 metrics. Evidence: `build/analysis-course/`.
+- **Body reflection (2026-11-10).** The offline renderer draws the body/paint reflection pass: every body/paint item
+  (80 items, 27 draws) samples its CT32 256x256 env map (TBP0 0x2BC0) at the pinned texgen S,T (`coregs3_reflection`),
+  with the tapped PRIM 0x7C state, MODULATE with the lit colour, fog toward FOGCOL black, alpha test, DATE/DATM against
+  the framebuffer alpha, GEQUAL depth with no write, additive `(Cs-0)*Ad+Cd`, FBMSK and COLCLAMP; `--no-reflection` A/B.
+  `coregs3_texture_frame` binds the reflection textures and tracks FOGCOL/PRIM from the tap; PRIM.ABE corrected to bit 6
+  (0x3C/0x7C). Evidence: 80 items reflected, 0 refused, 20,394 fragments (9,013 DATE-masked, 9,884 depth-rejected);
+  reflection mask SSIM 0.2504 -> 0.2611, pct_bad 90.7 -> 72.1%; near-car PSNR 24.218 -> 24.572, SSIM 0.6113 -> 0.6235,
+  pct_bad 61.7 -> 57.9, luma 1.089 -> 0.991. CTest 9/9, Python full suite 809 OK, 3x gate OK. Evidence:
+  `build/evidence/coregs3-refl/`.
+- **Course transform recovered (2026-11-10).** The course uses the captured per-draw 0xC1 matrix exactly (linear columns
+  `vf24..26 * value`, translation `vf27`, screen map `(0.5 +/- 0.5*clip/w)*640x448`); the `+0xFA0` block is the
+  screen-map `m2`, not the projection. The apparent missing transform was a position-decode error: the course V3-16
+  channel is sign-extended 16-bit deltas accumulated in 32-bit lanes (VIF `MODE 2` + `STROW` seed), and ITOF0 applies to
+  the full lane; `coregs3_vif.cpp` stores the widened value unsigned. Fix: honor UNPACK USN (bit 14) and sign-extend
+  before accumulation. 470 items with item-median <=1 px cover 19,317 vertices, 99.99% within 1 px (median 0.218 px);
+  bad draws are duplicate tap records, carried matrices (83/84 packet 0.24 px), unmeasured 0xA0/0x1278 programs and the
+  shape-decoder gaps. The ITOP 0x80 chain (0x1810/0x00B0/0x27A8) and loader stubs are mapped. Evidence:
+  `build/analysis-coursetx/`. Next: track M1 (decoder fix + shape extension + sky+road offline).
+- **Track textures: the world binds the GS state (2026-11-10, branch `task/090-track-textures`).** The tap emits
+  `CLAMP, TEX2, TEX1, TEX0` before every texture change: the emitted TEX0 has CLD = 0 and the palette bank is loaded by
+  the TEX2 write (CLD = 1, CSA = 0, load class T4 for a CSA-0 texture and T8 otherwise); the 40-byte record carries
+  CLD = 1 and no TEX2. `decode_texture_state` now decodes from the tapped TEX0/TEX1/CLAMP/TEX2 with the record
+  decoder's rules (CLD = 0 needs the matching TEX2 load and load class; every other state is a counted refusal), and the
+  world passes bind it; the record is the fallback only when the tap paired no state. Measured on frame 0 (VBlank
+  7398): 1,180 tapped-state bindings and 35 record fallbacks of 1,215 textured selected items; 22 items' records
+  genuinely differ from the emitted TEX0 (18 texture pages), and a tie-break on the UV-tied streams (210 tie-breaks)
+  removes the false differences of the old global pairing. The image change is local (3,579 pixels, 2,364 closer to the
+  reference vs 887 farther; PSNR 20.36 -> 20.36 dB, SSIM 0.6138 -> 0.6137); the road already sampled the emitted
+  texture and its decoded pages are asphalt, so the remaining brightness/chroma difference is material/lighting plus
+  the excluded 0xA0/0xB08/0x1278 layers and the post chain. CTest coregs3 11/11 (new `native_coregs3_texture_state`),
+  Python 8/8, car render byte-identical, full build green, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK. Evidence:
+  `build/evidence-track-textures/`.
+- **GS-stream capture study (2026-11-10, branch `task/090-gs-stream-study`).** The PATH2/PATH3 half of the capture is
+  designed, not built: [COREGS3-GSSTREAM-CAPTURE](docs/COREGS3-GSSTREAM-CAPTURE.md). With MTVU on (the default) every
+  PATH2/PATH3 byte passes exactly one EE-thread function (`gt4::mtvu::gif_transfer`, `native/mtvu_runtime.cpp:728`;
+  `shadow_direct`, `:761`, for PATH2 with the shadowed VIF1), which is the recommended observe-only hook point
+  (PATH1 stays in the tap). The capture records the raw packet plus `vblank`, pass id (K7), `sequence`, `last_job`
+  (the merge point against the tap's jobs) and source `pc`/`ra`; the seven v5 GS register words plus CLAMP/TEX1 at
+  each pass begin; texture identity and pixels from the captured upload packets (`.gt4vram` fallback). Format: a new
+  sidecar `.gt4gs` v1 (magic "GT4G", 48-byte records, 64 MiB ring, 8 MiB/frame, refusal counters), not a `.gt4scene`
+  extension (megabytes per frame against a 0.8-4.5 MB scene block, own producer and bounds, the `.gt4vram`/`.gt4tap`
+  pattern). Capacity measured in the F8 per-path lines (PATH3 1.24-2.91 MB/frame, PATH2 15-46 KB/frame, PATH1
+  1.4-3.3 MB already tapped); an 8-frame window is 10-24 MB. First milestone M-POST-1 uses the measured M1 baseline
+  (world luma 31.204 vs reference 26.688, PSNR 20.360 dB): the captured `post` pass must raise PSNR and move the luma
+  ratio toward 1.0 with a byte-identical `--no-post` A/B; the night race has no tone LUT, so S0 measures which post
+  operations exist. Phases S0 (census counters), S1 (`.gt4gs` v1 + tool + fixture, 3x gate and byte control), S2
+  (offline post layer), S3 (HUD layer), S4 (live `present`); exact S1 brief in §5.4, open questions in §6. No code
+  change in this study.
+- **World materials: the brightness is a texture-capture gap (2026-11-10, branch `task/090-world-materials`).** A
+  read-only measurement study decomposed the M1 world's +4.50 luma gap and its chroma error. Vertex colour is right
+  (UV-paired census 94.1% of 61,060 vertices exact; on the 928 position-verified items / 45,651 vertices 99.74%
+  exact, 3 items differing, alpha exact) and all 1,218 selected items are MODULATE with TCC = 1. The dominant texture
+  page (`TBP0 0x36D0`, 53.7% of the compared mask,
+  bound by course draws 35/37/42/44) decodes from the sidecar to an advert/2D-style atlas and correlates with the
+  reference at **-0.009**; it contributes **+3.90 of the +4.50 luma gap (86.7%)**. Root cause: the `.gt4vram` sidecar
+  is one frame-end snapshot per VBlank (six records 7398..7403, page `0x36D0` byte-identical, sha256 `a191c894...`) and
+  the frame streams different textures through the same page, so the world-pass pixels/palettes are not captured; the
+  other pages' 3x ratios span 0.32..2.09 (content and palette). Fog is applied from the tap with CoreGS 2.0's mix and
+  moves **-0.51%** of the reference luma (no depth trend; the UV-vs-position pairing difference is worth ~0.09 levels).
+  There is **no measurable global post transform** (per-page fits -0.03..2.09; the kerb page `0x3CAE`, 38,763 px,
+  matches at ratio 1.006 / PSNR 35.06, excluding a global 17% gain); the PATH3 post chain is uncaptured and not needed
+  to explain the gap. Fixes, ordered: (1) capture texture pixels and palettes at the world pass (per-pass SLM record;
+  root cause), (2) position-verified state pairing, (3) draw the captured wet-road reflection pass, (4) capture and
+  measure the PATH3 post stream before adding any global transform. No `native/` source change; small `GT4_HW_GS` tools
+  build only. Numbers, gates, evidence: [COREGS3-WORLD-MATERIALS](docs/COREGS3-WORLD-MATERIALS.md),
+  `build/evidence/world-materials/`.
+
+- **World families: 0xB08, 0xA0 and 0x1278 course items in the world render (2026-11-10, branch
+  `task/090-world-families`).** The offline world now draws the 72 course items M1 excluded by VU1 program, with their
+  measured per-item programs/channels; the texture census's unknown-program is 73 -> 0. Oracle (full-corpus AOT chain on
+  the captured inputs vs the tap): 0xB08 15 items/888 vertices exact, 0x1278 11/524 exact, sky 0x1508 16/940 exact,
+  0xA0 46 items/1,380 vertices exact on the fragment's inputs and 1,358/1,380 against the tap. Programs (C): 0x0B08 =
+  the round-18 nine-qword first-power family (course block `0x6C09C0C9`, V3-8 normal at 0x80); 0x1278 = a float/normal
+  pre-pass into the body/paint output at 0x12C8 (body formula on the full MODE 2 lane, normal at 0x40, six-qword block);
+  0x00A0 = a two-key morph pre-pass (positions 0x00/0x20, UVs 0x40/0x60, colours 0x80/0xA0, factor at 0xF2) feeding the
+  shared output; 0x1508 (sky) = the three-qword gain/clamp/bias formula. `WorldShapeStatus`/`world_shape_status` pins the
+  per-family channel rules (descriptor 0x8000 flag + 0x1412 signature) in one place for the selection and `build_mesh`;
+  the morph items are accepted when the position keys are equal (geometry factor-independent), and the differing UV keys
+  (35 items) and colour keys (10 items) use the first key as counted substitutions. Frame 0: course 130 draws/1,263
+  items/63,959 vertices (0x80 1,192/61,173, 0xB08 15/888, 0xA0 45/1,374, 0x1278 11/524), sky 16/940, far 9/378, 0
+  refused draws and 0 lighting fallbacks; exclusions 15 mirror + 6 no-position, 0 other-itop/shape-refused. Picture:
+  PSNR 20.36 -> 20.58 dB, SSIM 0.6138 -> 0.6221, pct_bad 77.22 -> 76.17%, mean |diff| 20.31 -> 19.64, luma 31.20 ->
+  30.21, coverage 100%, spill 1.61%. Open: the 0xA0 morph factor is not captured (10 items first-key colour, tap bound
+  <= 4 levels on 22/1,380 vertices; all 46 first-key UV; a v6 capture field is the clean fix); one env_map 0x1508 item
+  differs outside the world selection. CTest coregs3 11/11, Python 8/8, car render byte-identical to the base-commit
+  executable (`8d22a10a...`), 3x off/shadow gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 differences,
+  13/13 frames, capture 4,477,368 B). Evidence: `build/evidence-world-families/`.
+- **Pass textures: the world binds the pixels its own draws sampled (2026-11-10, branch `task/090-pass-textures`).**
+  The world-materials study's root cause is fixed: `.gt4vram` version 2 (48-byte header, record kind 0 vblank / 1
+  pass-begin / 2 K1 draw / 3 VU1 job, window table) carries per-VU1-job snapshots taken on the GS worker right before
+  the job executes, after the draw's texture uploads and before any of its drawing. The tap has no uploads (0 IMAGE
+  tags, 0 TRX writes in 80,135 records), so a tap replay cannot exist (design b refuted, C); the pass-begin and K1-draw
+  markers both still hold the previous atlas (C, measured), which is why the marker is the job. The tap's source
+  records map each item's packet address to its job, so the offline table binds **1,296 world items on 486 job records,
+  0 refused**. Capture: 5 frames, sidecar 498 records / 42.5 MB (6 vblank, 6 pass-begin, 486 job). Picture: PSNR 20.578
+  -> **22.35 dB**, SSIM 0.62212 -> **0.65055**, pct_bad 76.173 -> **64.8%**, mean |diff| 19.6355 -> **14.84**, luma
+  30.21 -> 18.96; page `0x36D0` correlation -0.009 -> **0.111**, ref/world 1.303 -> **1.445**. The road now shows the
+  reference's lane markings and PIT sign, and a linear fit is `ref = 0.834*world + 12.8`: the residual is the captured
+  wet-road reflection pass (study fix 3) plus the uncaptured post chain (fix 4), so the study's metric gates (ratio
+  1.0 +/- 0.15, correlation > 0.5, PSNR >= 24 dB, SSIM >= 0.75, pct_bad <= 10%) are **not reached and not relaxed**.
+  The v1 sidecar path keeps working (car render byte-identical to the `a7a9434d` executable, `392dd4ed...`); CTest
+  coregs3 12/12 (new `native_coregs3_pass_textures`), Python 8/8, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK. Evidence:
+  `build/evidence-pass-textures/`; design and format: [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §24.
+- **GS-stream capture S1: the `.gt4gs` PATH2/PATH3 sidecar (2026-11-10, branch `task/090-gs-capture`).** The first
+  milestone of [COREGS3-GSSTREAM-CAPTURE](docs/COREGS3-GSSTREAM-CAPTURE.md) is implemented: the writer
+  `native/coregs3/coregs3_gsstream.{hpp,cpp}` lives in `gt4_mtvu_runtime` (preallocated 64 MiB ring, no file I/O,
+  allocation or lock on the guest path, the file written once at shutdown; bounds `GT4_COREGS3_GS_MAX_BYTES` (64 MiB),
+  `_MAX_FRAME_BYTES` (8 MiB), `_MAX_RECORDS` (65,536), `_MAX_FRAMES` (8), `_VBLANKS`), called from `gif_transfer`
+  (paths 2/3) and `shadow_direct` (path 2), with pass records from the same nine-word GS read as the v5 journal
+  (CLAMP 0x1A8 and TEX1 0x1B8 included). Reader `coregs3_gsstream_file.*` in `gt4_coregs3`, tool `gt4_coregs3_gs`
+  (`--stats | --list | --dump-frame N | --check-pass`), fixture `native_coregs3_gsstream` and a Python control in
+  `test_coregs3_units.py`. Night race, 3x, VBlanks 7398-7405 with `.gt4scene` + `.gt4tap` + `.gt4gs`: capture
+  **30,945,504 B / 4,979 records** (4,771 GIF, 192 pass, 16 frame), 8/8 frames closed, **0 refusals**, PATH2
+  **145,536 B / 1,480 records**, PATH3 **30,545,072 B / 3,291 records**. **G-GS-CAP passes** exactly for both paths
+  (8/8 frames; the F8 report line is `VBlank - 1`) and **G-PASS passes 8/8** (pass id and 7/7 register words). CTest
+  coregs3 13/13, Python 14/14, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK. Measured answer to the study's question 1
+  (**C**): the pass at acceptance is `unknown` on 4,771/4,771 packets, because the frame's GS stream is kicked before
+  its K7 markers; the packet `last_job` ranges are contiguous across frames (frame V's stream is what frame V-1's
+  passes built), which is the attribution S2/S3 must use (or a stream-level marker). Evidence:
+  `build/evidence-gs-capture/`; method: [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §25.
+
+- **Wet reflection: the captured pass is the destination-alpha mask, not the colour (2026-11-10, branch
+  `task/090-wet-reflection`).** The study's fix 3 is measured and refuted as the additive term's source. The captured
+  PassId 7 (4 draws / 7 items / 292 vertices) is: draws 165/166, 5 items of the reflection-model quads sampling T4
+  `0x3F28` (CLUT `0x3F70`, CLD 0 + TEX2 group-0 palette load), PRIM 0x3C, TEST `0x5820C`, FRAME FBP page 210/FBW10
+  with **FBMSK `0x00FFFFFF` (destination alpha only)**, ZBUF ZMSK 1, FOGCOL `0x27272A`, main-view XYOFFSET; and draws
+  167/168, the sphere-mapper source into **FBP page 394/FBW2 (128 px) with FBMSK `0xFF000000` (RGB only)** at
+  XYOFFSET 0x7C08/0x7C08. The renderer now selects the main-view items (2 draws / 5 items / 272 vertices, the
+  mirror-view 2 counted), binds all 5 from the tapped TEX0/TEX1/CLAMP/TEX2 state against their own VU1 job record
+  (0 refused; the job windows (0x3F28, 32)+(0x3F70, 4) are captured), and draws them with the world path's tapped
+  blend/FBMSK/ZBUF/fog. Result: **188 fragments at 3x, all alpha-only, and 0 RGB pixels changed; the picture's metrics
+  are identical before and after** (PSNR 22.3498, SSIM 0.65055, pct_bad 64.776%, mean |diff| 14.84, luma 26.69 ->
+  18.96; whole-mask fit `ref = 0.634*world + 14.67` both; page `0x36D0` ratio 1.445, corr +0.111, fit `0.283*world +
+  19.31` both). The A/B (`--no-wet-reflection`) is byte-identical to the pass-textures `world-final.png`
+  (`345f955a...`). The additive term is therefore **not** the captured pass: `RacePS2Base__render_reflection` renders
+  the mask and the sphere source, then blurs and composites with full-screen PGL sprites (PATH3, absent from the PATH1
+  tap). CTest coregs3 **13/13** (new `native_coregs3_wet_reflection`), Python 8/8, car render byte-identical to the
+  `e529c319` executable (`392dd4ed...`), 3x off/shadow gate COREGS3-NIGHT-CHECK-OK. Evidence:
+  `build/evidence-wet-reflection/`; design: [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §25.
+- **Morph factor v6: the 0x00A0 family's blend captured and pinned (2026-11-10, branch `task/090-morph-v6`).** The
+  course morph pre-pass's factor at VU1 TOPS+0xF2 lane 3 is captured in `.gt4scene` version 6. It is the PGL context
+  word +0xC30, which `func_0049D1A0` uploads once per item before its MSCAL through the VIF UNPACK `0x7001C0F2`
+  (V1-32 broadcast, STMASK 0x3F3F3F3F -> lane 3); the chain walker records the segment's data word, the hook reads
+  PGL +0xC30 as a cross-check, and four draw words carry factor/PGL/flags/upload count. Versions 1..5 are refused with
+  the missing field named (the reader now also refuses out-of-bounds draw fields). The decoder blends the position, UV
+  and colour keys with the measured AOT order (`1 - s`, `key1 * (1 - s) + key2 * s`, two float32 roundings; colour
+  through ITOF0/FTOI0 mode 0 and the low byte), and the world tapped-state pairing compares the tap's S/Q,T/Q with the
+  post-morph UV. Capture counters over 11,499 frames: 121,130 upload segments, 5,311 draws, 1,640,303 PGL reads, **0
+  value mismatches, 0 missing**. Frame 0 factor `0xBF022BBF` (-0.508480, ramping -0.00056/frame). Family vs the tap
+  (230 items/6,900 vertices, five frames): sampled coordinate exact **0 -> 6,900/6,900** (max 0.511 -> 5.9e-8) and
+  tap RGBAQ exact **3,860 -> 6,900/6,900**; the real AOT fragment on all 46 frame-0 items matches the tap on
+  **1,380/1,380 vertices** (max 5.6e-8). The 6-vertex item (draw 85 item 45), the baseline's one "0xA0 mirror"
+  exclusion, pairs with its own job record (XYOFFSET `0x0000720800006C08`, the main view) and is now selected (course
+  45/1,374 -> 46/1,380 vertices; mirror 15 -> 14). Picture on the pass-textures baseline capture converted to v6 with
+  the tap-measured factor: **PSNR 22.351969 -> 22.352105 dB, SSIM 0.650791 -> 0.650793, pct_bad 64.7744 -> 64.7747%,
+  mean |diff| 14.837616 -> 14.837543, luma 18.946214 -> 18.946598**, 675 pixels differ (max 8); the fresh v6 capture (the shipped path) renders byte-identical to the
+  converted-baseline A/B in both modes (`1ec71d3b...` / `3fe95093...`). CTest coregs3
+  **14/14**, Python **14 ran/OK (6 skipped)**, car-only render **byte-identical** to the aa5816ac executable (SHA-256
+  `b0e7082b...`), 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames,
+  capture 4,496,552 B). Evidence: `build/evidence-morph-v6/`; format and semantics: [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §27.
+
+- **GS-stream S2: the `.gt4gs` census and the wet-road composite (2026-11-10, branch `task/090-gs-post-layer`).** S2 of
+  [COREGS3-GSSTREAM-CAPTURE](docs/COREGS3-GSSTREAM-CAPTURE.md) is implemented and measured. `coregs3_gsdecode.{hpp,cpp}`
+  (in `gt4_coregs3`, no GT4_HW_GS dependency) walks every record with the measured GIF semantics - PACKED, REGLIST
+  (NLOOP x NREG words, descriptor per word), IMAGE split across capture records, A+D writes, the 12.4 screen wrap, both
+  latching and drawing kicks, sprite pairs - and classifies every packet or counts it with a named refusal.
+  `gt4_coregs3_gs --census [--json]` prints the per-frame census, every full-screen batch and the recognised chain;
+  attribution is S1's phase relation (stream V is scene frame V-1). Night capture: **4,915 packets** (PACKED 2,637,
+  REGLIST 896, IMAGE 1,382, disabled 0; register-only 2,078, primitive 928, empty 527), **9,192 A+D writes**, 8,792
+  register writes, 936 PRIM kicks, **928 batches / 4,096 vertices**, **88 full-screen batches**, **1,382 uploads /
+  30,403,968 B**, **0 refused** of any kind, 1,382 split packets handled. The chain is **PATH2, not PATH3**: seq 920
+  clears the frame alpha, seq 934 composites the sphere-mapper page **0x3140 (page 394) CT32 128x128** with PRIM 0x15E,
+  FRAME 210/FBW 10 FBMSK 0, TEX1 linear/linear, CLAMP region 0..127 and ALPHA `0x58` `(Cs-0)*Ad+Cd`, seq 936/964 are
+  full-screen `Cd*FIX/128` multiplies (FIX 127/255), seq 1094 is the CT16 present. The source pixels are the
+  `.gt4vram` job record label 460559 (vblank 7399, windows `(0x3F80,64)+(0x3FC0,4)+(0x3140,256)`), captured before that
+  job executes; the frame-0 `.gt4scene` block is byte-identical to the pass-textures run (`0c139ab0a439f3bf...`).
+  `coregs3_wet_composite.{hpp,cpp}` draws the captures over the world (measured sampler, half-open sprites, the captured
+  alpha clear before the first PassId 7 draw), and `gt4_coregs3_render --gs` adds `--no-wet-composite`, `--post-chain`,
+  `--composite-world-alpha` and the masks. Measurement at 3x: the reflection mask writes 188 fragments, **70 with
+  non-zero alpha**; the composite covers 2,573,956 pixels with 0 refusals and **changes 70 pixels**, the horizon band
+  rows 151-154 / columns 1334-1368, **outside the compared clean mask**. Before == after: PSNR 22.3498, SSIM 0.65055,
+  pct_bad 64.776%, mean |diff| 14.84, luma 18.955, fit `0.6341*world + 14.668` (page `0x36D0`: PSNR 25.169, luma
+  16.613, fit `0.2831*world + 19.307`); the additive gap is **7.733 luma** (7.397 road page) and the composite explains
+  **0.000%**. The A/B `--no-wet-composite` is byte-identical to the baseline (`AB769F0A92BA...`); the world-alpha
+  diagnostic (skip the captured clear) gives luma 144.98 / PSNR 6.45, and the captured post multiplies give luma 34.62 /
+  PSNR 20.40 / SSIM 0.6105, both overshooting. The residual stays in the material/texture/lighting difference or in a
+  post op the stream does not carry at this scene. Checks: CTest coregs3 **16/16** (new `native_coregs3_gsdecode` and
+  `native_coregs3_wet_composite`), Python **14/14**, car-only render byte-identical to the `aa5816ac` executable
+  (`B0E7082B...`), A/B byte-identical, 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK**. Evidence:
+  `build/evidence-gs-post-layer/`; method: [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §27.
+- **World materials v2 study (2026-11-10, branch `task/090-world-materials-v2`, based on `008a71c8`).** Read-only
+  measurement study of the remaining darkness. The whole-mask affine `ref = 0.6341*world + 14.668` is a **pooling
+  artifact, not fog**: the compared mask is the course pass (**99.996%**; sky 70 px, far underlay 0, car ring 2-6 px
+  6,012 px), the tapped fog is near-neutral (mean F 247.8, 38.4% <255), the per-pixel FOGCOL-blend factor solved from
+  the reference is inconsistent per channel (**R 0.572 / G 0.658 / B 0.733**, median spread 0.275) and anti-correlates
+  with F (0.752 at F=255 vs 0.383 at F<230); within-class fits give slopes 0.31..1.57. The reference frame is a
+  **CT16 5-bit scanout** (every value divisible by 8, max 248): the dump is ~4 levels dark, and corrected it is
+  **1.62x** brighter than our world (R 1.64 / G 1.61 / B 1.59, neutral), per-material ratios **1.69 median** (sigma
+  0.25). The input path is verified exact (page `0x36D0`'s index pattern identical to CoreGS 2.0's own dump,
+  agreement **1.000**; road vertex colours **48/48, 38/38, 64/64** exact vs the tap; blend is `((a-b)*factor)>>7`,
+  alpha 0x80 = 1.0), so the residual sits in a per-material colour stage, not indices/vertex colour/fog/coverage. The
+  S2 frame-0 caveat is **refuted**: page 394 is fully populated and identical at vblanks 7397-7404 (mean byte 109.13,
+  16,261/16,384 non-zero) and the composite changes **70/77/62/78/71 px** on frames 0-4, gated by the reflection
+  pass's destination alpha; the captured post multiplies still overshoot (luma 34.62 vs corrected 30.69). Open: the
+  stage of the ~1.6x gain (the uncaptured PATH2 full-screen chain, incl. the frame sample's (128,77,0,128) modulation;
+  the palette/CLUT contents; the 20 road items binding MXL 1/MMIN 4 sampled at level 0). Study:
+  [COREGS3-WORLD-MATERIALS-V2](docs/COREGS3-WORLD-MATERIALS-V2.md); evidence `build/evidence-v2/`.
+- **Post chain: the whole PATH2 full-screen chain applied, the CT16 present modelled (2026-11-10, branch
+  `task/090-post-chain`, based on `0a9a7e38`).** Fixes 1 and 2 of the world-materials v2 study. The decoder now carries
+  TEX2, DTHE, DIMX, COLCLAMP and the per-vertex RGBAQ; `find_post_chain` classifies **every** full-screen batch of the
+  attributed stream: scene frame 0 (stream 7399) has **11/11 accounted for, 0 unrecognised** (4 pre-world clears, the
+  frame sample, the reflection alpha clear, the composite, FIX 127, FIX 255, the CT16 present, the display alpha
+  clear). The frame sample is the frame's **depth clear**, not a colour grade: FBMSK 0xFFFFFFFF masks every colour lane
+  and ZBUF.ZMSK 0 with ZTST GEQUAL and z=1 writes the depth buffer. The present is page 210 -> FBP 140/FBW 10 **CT16**
+  with the captured **DTHE 1, DIMX 0x0001044501100554, COLCLAMP 1**; the offline present reproduces the CT16
+  conversion with the native 3x dither cells, and the metrics script reports the **raw and +4-corrected** reference in
+  every run. The chain explains the level: world luma 18.95 -> 34.60 after FIX 127/255 -> **29.85** after the CT16
+  present, against the raw reference 26.69 (ratio **0.894**) and the +4-corrected 30.69 (1.028); per-page median
+  **0.943** raw. The residual is structural, not a level: pooled fit `0.3727*present + 15.566`, correlated-page slopes
+  0.60-0.90, road corr 0.099 (the reference's road is nearly flat), and the raw reference's darkest decile (4.09) maps
+  to 16.56 (pre-chain 11.98) - fixes 3 (palette/texel) and 4 (mip/LOD) remain. Checks: CTest coregs3 **16/16**, Python
+  **15/15**, `--no-post-chain` byte-identical to the pre-branch world-only render (`34BDEE07...`), car/all-draw render
+  byte-identical (`B0E7082B...`), 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK**. Evidence:
+  `build/evidence-post-chain/`; method: [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §29.
+
+- **S3 (2026-11-10, branch `task/090-hud-s3`): the first native HUD/2D layer, the speed element.** The panel is mixed:
+  the speed digits are PATH2 sprites of the attributed stream (scene frame 7398 -> stream 7399, seq 1102/1103, PRIM
+  0x15E sprite TME+ABE, TEX0 TBP0 0x3A20 T4 128x64 CBP 0x3A27 CLAMP 0..127 x 0..38, TEX1 linear, ALPHA 0x44, x
+  567.75..578.25 / 577.5..588.0, y 382.5..400.5), while the plate is a VU1 PATH1 draw of the `.gt4tap` (job 460652, a
+  4-vertex tri-strip, T8 TBP0 0x3A00 CBP 0x3A08 CLAMP 0..81 x 0..25, ST 0..0.641 x 0..0.812, x 550.5..612.0, y
+  377.5..403.625). `native/coregs3/coregs3_hud.{hpp,cpp}` selects both, merges the tap's SCISSOR writes by job id
+  (the PATH2-only register file carries the position element's stale 0..639 x 45..76, which would cull the digits;
+  the plate job's lower id restores 0..639 x 0..447; **2 sprites counted**), orders the plate before the digits, samples
+  T4/T8 with the CT32 CSM1 palette and rasterises with MODULATE, the normal `(Cs-Cd)*As+Cd` blend and the display
+  buffer's CT16 model. Textures come from the stream's own PATH3 IMAGE uploads: the 7399 frame's 173 uploads
+  (3,800,552 B) reconstruct the pages; the plate page 0x3A00 (T8 88x26 + CT32 16x16 palette, the frame's seq 1007/1009)
+  decodes to the exact `remote_speed_kmph` plate with its "km/h", and the gear page 0x3C80 decodes to
+  "1 2 3 4 5 [car icon] P". **The digit glyph atlas is not captured**: page 0x3A20's per-frame uploads are only the
+  CT32 palette banks and small atlases, the T4 128x64 font page was uploaded before the window, and neither the run's
+  own `.gt4vram` (one vblank record at the previous rotation) nor the pass-textures sidecar matches the 7399 rotation;
+  the stream-only image holds it as zero fill, so the two digit draws are refused by name ("texture page holds a
+  constant value (the font atlas is uploaded before the captured window)"), never drawn as a solid box (2 counted).
+  Gate 2: the world `--no-hud` render is **byte-identical** to the 008a71c8 executable (PNG and report SHA-256 equal).
+  Gate 3: **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames off
+  and shadow). Check 1: CTest coregs3 **17/17** (new `native_coregs3_hud`), Python **14/14**. G-HUD-IMG at 1x against
+  frame 07400 (its 3x centre samples are exactly the CT16 5-bit << 3 values, `reference_5bit_aligned` true): the plate
+  mask is 1586 px at bbox 551,378..611,403; the plate background (excluding the digit and km/h rects) is **PSNR 28.58,
+  mean |diff| 6.37, luma 11.87 vs 6.11**; the full element mask is PSNR 13.35 / SSIM 0.486 because the digits are
+  missing. A/B: the HUD changes exactly the 1586 mask pixels. G-HUD-VALUES stays **OPEN**: the captured glyph-cell
+  selection is measured, but the atlas pixels are outside the window, so the rendered value cannot be produced yet.
+  G-HUD-ASPECT: one aspect only (the bench forces widescreen, 640x448 anamorphic). Evidence: `build/evidence-hud-s3/`
+  (capture with a same-run `.gt4vram`, census, plate/gear texture dumps, metrics JSON, gate logs).
+
+- **Live presentation timeline (2026-11-10, branch `task/090-live-timeline`):** `native/coregs3/coregs3_presentation.*`
+  adds the presentation clock (one tick = 1/3600 s, a guest VBlank = 60 ticks, so 20/30/45/60/120/144 Hz all divide the
+  grid exactly) and the measured rigid interpolation of the two latest 60 Hz guest states (world translation lerp,
+  quaternion slerp, uniform-scale lerp, the entrywise fallback for rank-deficient draws, the camera from its pose, a
+  cut/teleport drop to the newest frame; prediction still off). The live `GT4_COREGS3=present` layer records every
+  captured frame with its timestamp and camera, draws every due tick at `GT4_COREGS3_PRESENT_HZ` (default 60;
+  `GT4_COREGS3_PRESENT_MODE=interpolate|nearest`) and restores the composed base between the ticks of one guest frame
+  above 60 Hz, feeding each object's interpolated matrix to the vertex stage; alpha 0/1 returns the captured matrices
+  bit for bit. Measured: exact grid at every rate (skipped 0) and 0 clock/digest/state differences against the
+  reference (8,997 VBlanks at 60 Hz; 6,997 at 120 Hz with a matching state offset); the interpolated 120 Hz midpoint
+  differs from the exact captured tick in the car overlay only (94,013 px, 3.64% at VBlank 6600; the track, base and
+  HUD identical) with 232 rigid + 7 entrywise objects per instant and 0 unmatched; CTest coregs3 **17/17** (new
+  `native_coregs3_presentation`), Python **14/14**, the car-only, textured car and world renders byte-identical to the
+  pre-change tool, 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13
+  frames). Next: a host clock that presents at the display rate (VRR/120/144 in a window), the prediction switch, and
+  the open lead on the removed whole-run counter pass. Evidence `build/evidence-live-timeline/`; design in
+  [COREGS3-PLAN](docs/COREGS3-PLAN.md) §5.5.
+
+- **Host presentation clock (2026-11-11, branch `task/090-host-clock`):** the windowed `GT4_COREGS3=present` backend
+  presents at the requested display rate (120/144 Hz) instead of once per guest VBlank. New
+  `native/coregs3/coregs3_host_clock.{hpp,cpp}` (fixture `native_coregs3_host_clock`) places each VBlank's due instants
+  on a display grid: next slot at or after the batch's arrival, then one display period apart; empty slots are counted
+  late, instants more than one guest frame behind the newest tick are stale, a replayed batch is never scheduled twice,
+  capacity keeps the newest; the schedule re-anchors per batch (a guest slower than 60 Hz does not drift).
+  `present::note_guest_frame` computes the plan every VBlank and the F8 report prints it. Above 60 Hz the backend draws
+  one picture per tick (`PresentLayer::render_tick`, base save/restore between ticks), copies each into a picture slot on
+  the rendering queue and hands it to the presentation thread at its exact show time; the once-per-VBlank slot is
+  skipped. `GT4_COREGS3_HOST_CLOCK=0` is the A/B switch; the guest and the HUD stay at 60 Hz. Measured: 1x windowed at
+  120 Hz, 368 pictures, 0 dropped, presented-tick median 8.336 ms (98% of the last 199 within 7.9-8.8 ms); headless 60
+  vs 120 Hz identical in guest clock/digest/state (6,997 VBlanks, 0 differences) and exact 60/30-tick cadence. Checks:
+  CTest coregs3 **19/19**, Python **15/15** (6 skipped), 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks,
+  1,686 racing, 0 differences, 13/13 frames), offline car/world A/B byte-identical. The removed whole-run counter pass
+  was **reproduced serially**: exit 139, `0xC0000005` in recompiled guest code at frame 6783 (`gen::unit_00E0`, guest PC
+  0x00482674), so the old concurrent-gate attribution is superseded; the delivered host clock path does not fault on
+  those VBlanks. Owner window test at 1x pending. Evidence `build/evidence-host-clock/`.
+
+- **HUD font atlas (2026-11-11, branch `task/090-hud-font`):** the S3 speed digits render. `coregs3_hud` gains the
+  GT4F font atlas sidecar (`parse_hud_font_atlas`/`apply_hud_font_atlas`: the 8,192-byte GT4meter T4 page at TBP0
+  0x3A20, 32 blocks, the frame's captured 16-entry CSM1 bank at CBP 0x3A27 preserved) and `gt4_coregs3_render
+  --hud-font-atlas <gt4f>`; the constant-page refusal is RGBA for an atlas page and stays RGB for every other page (the
+  no-atlas A/B still refuses). Source: `race.fnt`'s GT4meter Tex1 block matches the frame's T4/CLAMP geometry, palette
+  transfer offsets (tbp 0/8/C/E = the frame's 0x3A20/0x3A28/0x3A2C/0x3A2E) and the captured white-alpha bank; the texels
+  are the CoreGS 2.0 reference decode (Format G key `bf0800b76cfeb19a-855d33f8da421ba0`, 128x39) because the font
+  file's per-glyph bitmap encoding is not decoded and the wider race-entry (6460-6467, 6500-6515) and green-flag
+  (7290-7305) captures do not upload the page. Two S3 raster errors fixed: PATH2 texel UVs normalized to ST before
+  sampling (the digits sampled texel 0 with alpha 0) and the interpolation parameter at the integer pixel centre (the
+  CoreGS 2.0 `ceil(min)..ceil(max)-1` rule; the plate background PSNR moved 28.58 -> 30.34). Measured at 1x against
+  frame 07400: element **PSNR 31.45 / SSIM 0.785 / mean 4.52** (was 13.35 / 0.486 / 23.37), digit rect **PSNR 34.15 /
+  SSIM 0.781 / mean 2.72, 210/418 exact, max 24**, the reference's own digits at the same cells, positions and shapes
+  ("68"). **G-HUD-VALUES closes.** CTest coregs3 **18/18**, Python **15/15**, world `--no-hud` byte-identical to the
+  5b82c832 executable, 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13
+  frames). Evidence: `build/evidence-hud-font/`. Open: the font file's glyph bitmap payload decode; the gear ladder,
+  total time and clock (the gear page 0x3C80 is uploaded but sampled by no draw in this frame).
+
+- **World texture transfer/mip fixes (2026-11-10, branch `task/090-texture-mip`):** the world-materials-v2 fixes 3
+  and 4. (a) **Palette/texel:** with the captured post chain (FIX 127, FIX 255, the CT16 present with
+  `DIMX 0x0001044501100554`) inverted from the reference through the renderer's own per-pixel sample dump
+  (`--sample-dump`, 24 B/px), the whole-mask texel ratio is **1.019** and the road's **0.917** (the study's 1.0 +/-
+  0.1 gate met); the CLUT group selection (CBP 0x368F, CSA 0, TEX2 T8 load, CSM1 CT32) and the 8-bit CT32 entries
+  reproduce the reference-implied texel level, so the study's 1.43x was the post chain, not the palette. (b) The
+  palette-vs-content split found the content defect: the GS interpolates S, T and Q linearly in screen space and
+  divides (chapter 01.5), and the tapped Q is **not** the 1/w weight (measured `Q*w` spread 1.0000..92.36 over 23,576
+  triangles), so the perspective-correct UV form sampled different texels. The GS STQ coordinate
+  (`stq_texture_coordinate`) raised the road correlation **0.111 -> 0.175**, its fit slope **0.2857 -> 0.5778**, its
+  PSNR 25.17 -> **25.23** (world) and 25.03 -> **25.90** (chain), and the chain whole-mask PSNR 20.78 -> **20.95**,
+  pct_bad 27.7 -> **27.0%**, mean |diff| 13.47 -> **12.95**. (c) The mip path is implemented and measured (tapped
+  MIPTBP1/2, levels 1..MXL decoded from the image, the GS explicit LOD `K/16 - log2|Q|*2^L`, MMIN 2..5
+  nearest/linear/trilinear): 25 items (20 road, 5 reflection) carry an explicit LOD (LOD -12.35..23.21 over 1,260
+  vertices, Q -1.42..0.209) and 1.24M road fragments select level 1, but the captured level-1 address (MIPTBP1 TBP
+  0x3662, TBW 2) holds **another texture's page** at the job (the car/palette atlas), so `--mip` lowers the road's
+  high-pass correlation 0.100 -> 0.078 and moves the page ratio 1.489 -> 1.620 (outside the +/-0.05 gate). The path is
+  off by default; the capture-side window rule now includes levels 1..MXL (`texture_mip_windows`, MTBA too), so the
+  next `.gt4vram` carries the chain. Gates: no-mip world and chain renders **byte-identical** to the pre-round tool
+  (`34BDEE07...` / `BFA47B67...`), car-only render byte-identical (`B0E7082B...`, report `63FADB34...`), 3x
+  off/shadow **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13), CTest coregs3 **18/18**
+  (new mip cases in `native_coregs3_sampler` and `native_coregs3_texture_state`), Python **17/17** (new census
+  controls). The per-page spread is still outside the study's +/-0.1 (world ratios 0.646..1.126 excluding the known
+  content outliers, median 0.912), named per page in WORLD-MATERIALS-V2. Evidence `build/evidence-texture-mip/`.
+
+- **Mip recapture and switch default (2026-11-11, branch `task/090-mip-recapture`):** the night race recaptured with
+  the extended window rule (`texture_mip_windows`, levels 1..MXL, MTBA too) at 3x (`GT4_COREGS3=shadow`,
+  `ALL_DRAWS=1`, scene 7398-7402, VRAM 7398-7403, blocks 0x2BC0-0x3FFF): sidecar **498 records (6/6/486), 42,726,864
+  B**, +262,400 B of per-job mip windows. The road job (20 course items, TEX0 0006D1E5DD40B6D0, MXL 1/MMIN 4, MIPTBP1
+  003640036400B662) now carries both `(0x36D0, 32)` and `(0x3662, 32)`; its level-1 hash `2fcb2e50...` differs from
+  the frame-end atlas `3cf0989a...`, and decodes to **corr +0.5961 / PSNR 35.96 / mean |d| 3.22** versus the level-0 box
+  downscale (old atlas: -0.0329 / 28.69 / 8.10). **Fix 4 gate met:** the road high-pass correlation rises at every
+  sigma (0.0637 -> 0.1288, 0.1144 -> 0.2126, 0.1465 -> 0.2579, 0.1802 -> 0.2946), the world page ratio moves 1.489 ->
+  1.515 (**+0.026, inside +/-0.05**), page correlation 0.175 -> 0.250, page SSIM 0.64156 -> 0.68216, and the
+  world+post chain at the captured dither goes PSNR 20.78 -> 21.05, SSIM 0.58801 -> 0.65198, pct_bad 27.7 -> 23.6%,
+  mean |diff| 13.47 -> 12.40. `world_mip` now defaults on; `--no-mip` restores the pre-round model byte for byte
+  (world `34BDEE07...`, chain `BFA47B67...`, car `B0E7082B...`), and a level the sidecar does not cover stays a
+  counted fallback (pre-recapture sidecars must use `--no-mip`). Gates: CTest coregs3 **21/21**, Python **18/18**,
+  clean-rebuild 3x off/shadow **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13). Evidence
+  `build/evidence-mip-recapture/`.
+
+- **Crash race (2026-11-11, branch `task/090-crash-race`):** the host-clock crash lead is closed. The exit-139 fault at
+  VBlank ~6783 is on the **GS worker**, inside CoreGS 2.0's containers (`ContentKey`'s `blockLists_` rehash in two runs,
+  `TrimTexturePool`'s `texturePool_` walk in a third), each loading a node link of 0xFFFFFFFFFFFFFFFF; the host-clock
+  round misread it as recompiled guest code because its handler printed the live EE registers and guest stack. The
+  corrupting write is `interpolate_frame`'s pairing bookkeeping: `used` is sized by the older frame's object count and
+  indexed with newer indices, so a growing draw list at the race start reads and writes past it (ASan:
+  heap-buffer-overflow at `coregs3_presentation.cpp:540`, 0 bytes after the 2-byte allocation at 534). The fix sizes it
+  by the newer list; the fixture gains `check_growing_draw_list`. Host only, no guest change. `GT4_COREGS3_DRY_PASS=1`
+  (the removed per-instant pass) and `GT4_CRASH_DUMP=1` (faulting-thread/host-address dump, `native/crash_dump.*`) stay
+  as diagnostics. Acceptance: the 9000-frame 3x dry-pass night run completes twice on the acceptance binary
+  (`9ECE760F...`) and once on the final rebuild (`64EA9B2B...`), the dry-pass guest clock/digest/128 KiB state are identical to a reference run, the 3x off/shadow gate
+  **COREGS3-NIGHT-CHECK-OK**, CTest coregs3 **19/19**, Python **15/15**. Evidence `build/evidence-crash-race/`; method:
+  [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §30.
+
+- **HUD A-Spec round (2026-11-11, branch `task/090-hud-aspec`):** the normal-race HUD census and the tachometer.
+  `scripts/coregs2_bench/aspec-run.sh` starts the reference night race in A-Spec (the press list without the Director's
+  Mode step; the only v2.00 A-Spec bench available) and scene frames 7600-7607 were captured at 3x with
+  `.gt4scene`/`.gt4tap`/`.gt4gs` (32,453,920 B, 8/8 frames, 0 refused) and the v2 `.gt4vram` (56,995,408 B; the S3
+  64-record bound was too small and was raised). `gt4_coregs3_render --hud-census` enumerates the panel pass: 55 PATH2
+  sprites + 42 PATH1 display-buffer draws; position/lap 7, lap/time 24, minimap 8, message 12, gear 2, digital speed 3,
+  **tachometer 9** (dial 0x3DE0 130x100 + 8 untextured needle strips), **speedometer 8** (0x3DA0 + 7 strips), gauge
+  background 1 and the G-force bar 9 decode; the **trip odometer** (page 0x3D60 uploaded only as its CT32 palette) and
+  the **fuel/tyre widget** (off-screen page 499, composite outside the panel) are refused by name. The tachometer is
+  implemented: `--hud-element tach` selects the right 130x100 T4 dial and the needle strips of its VU1 job, with a new
+  untextured Gouraud triangle-strip raster (1/16 subpixel, top-left rule, interpolated RGBA, `(Cs-Cd)*FIX+Cd` FIX 21,
+  ATE/CT16). New texture rules: a constant page uploaded by the stream as T4/T8 texels is real content
+  (`SlmImage::texel_covered`, the gear box and map dot), and the GT4F atlas applies at rotated pages
+  (`apply_hud_font_atlas(..., target_tbp0, ...)`; the A-Spec digits sample the GT4meter page at 0x3E40). The HUD raster
+  maps the captured 640x448 canvas to any output (TASK-214), so `--hud-element all` at 1920x1344 is a true 3x render:
+  on the alpha>0 contribution mask the tach is 1x PSNR 22.01 / SSIM 0.787 / mean 11.39 (851 px), 3x 19.22 / 0.644 /
+  15.55 (7,800 px); the full HUD is 1x 20.59 / 0.712 / 11.87 (30,671 px), 3x 17.31 / 0.635 / 18.29 (276,604 px), with
+  the dial/needle positions and needle angle matching. Gates: CTest coregs3 **19/19**, Python **17/17**, the night
+  speed element and both `--no-hud` renders **byte-identical** to `4345bcbd` (`425D66A6...`/`9D273FBB...`/
+  `F506F179...`), 3x off/shadow **COREGS3-NIGHT-CHECK-OK**. Residuals: world brightness behind the translucent HUD
+  (S2 material gap), trip-odometer page, fuel/tyre composite, Best/Last Lap labels in the pre-present overlay, minimap
+  palette-bank magenta bands, 1x texture pages at 3x. Evidence `build/evidence-hud-aspec/`.
+
+
+- **Live world (2026-11-11, branch `task/090-live-world`).** `GT4_COREGS3=present` now draws the captured course over
+  the CoreGS 2.0 image with the cars. `coregs3_live_world` keeps each VU1 job's texture/palette windows in memory (the
+  MTVU post site reports the item address, the GS worker copies the windows from its shadow before the job executes, no
+  flush/readback), `build_frame_texture_table` binds an item to its own job's pixels and to the K7 pass journal's
+  TEST/ALPHA/FRAME/ZBUF/XYOFFSET when no tap exists (PRIM measured default 0x3C), and the present layer adds a world
+  pipeline pair (24-byte captured-unit vertices, 112-byte push constant, R8G8B8A8 atlas, nearest level-0 MODULATE,
+  alpha test, FBMSK, depth GEQUAL shared with the cars) drawing the world before the cars at the presentation instant's
+  matrices. Night race, 3x validation scale, VBlanks 6600-7400: 3,853 items / 195,711 vertices / 108,677 triangles /
+  5,131 draw calls / 338 atlas textures, **0 atlas and draw refusals**; textures are the previous frame's job records
+  (3,972 stale, 0 live, 0 missing), 1,510 items untextured, 3,853 fog-deferred, 2,287 nearest-filtered, 4 level-0 mip
+  fallbacks; sky 80 / far 26 / reflection 61 items skipped by design. Guest clock and per-VBlank digest identical on
+  7,497 VBlanks and the 64 KiB state identical; car-pass counters unchanged (542 draws / 143,163 vertices). The
+  frame-locked A/B (on/off claim the same guest frames) gives a 98.5-98.7% world mask (the course includes the
+  buildings/billboards): mean |diff| 20.80, PSNR 16.11 dB vs the r8 reference 07400, luma 28.78 / 27.23 / 28.45. The
+  world-off path is inside the base present layer's own cross-run car-overlay noise (off vs base 1,185-1,715 px;
+  base vs base 663-1,363 px, same box) with identical counters and guest state. Resolution/aspect: the live path draws
+  in clip space through the composed image's viewport, with no 640x448 or integer-scale assumption (1080p 16:9 and
+  21:9 need no path change); the 3x is the evidence harness only. CTest coregs3 **20/20**, Python **17/17**, 3x
+  off/shadow gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames). Evidence
+  `build/evidence-live-world/`; design in [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §31. Merged with the host clock
+  (`origin/task/090-coregs3` `8547046b`): the world draws on every presentation tick through
+  `draw_presentation_tick`. The resolution left one extra brace in `render()`, removed in `1b9c4953`; the gates were
+  re-run from a clean rebuild (executable SHA-256 `78ef497f...`): CTest coregs3 **20/20**, Python **17/17**, the 3x
+  off/shadow gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames), the 60 Hz
+  frame-locked A/B gives world mask 2,533,610-2,538,072 px, mean 20.834, PSNR 16.108 dB, luma 28.759 / 27.216 /
+  28.444, and the 120 Hz run draws both ticks per guest frame (12 world ticks, 15,336 draw calls, 0 refusals).
+- **2D overlay split (2026-11-11, branch `task/090-2d-split`, implemented).** The live world covered the base HUD;
+  drawing the 2D after the 3D needed a CoreGS 2.0 UI-layer change. The census settled the cut: the EE panel marker is
+  written after the HUD draws (it is too late) and DISPFB names the buffer being scanned out during the frame (the game
+  flips it after the VBlank), so the split arms on the stream's measured present blit (`full-screen-present-blit`) and
+  cuts at the next batch into its target. CoreGS 2.0 composes a 3D checkpoint there, redirects the rest of the frame
+  into a transparent overlay target (RGBA8 words, alpha = accumulated coverage; the ROP/fill paths bypassed; a batch
+  that samples the split framebuffer stays in the 3D target and is counted) and at VBlank composes the 2D layer next to
+  the checkpoint; `GT4_COREGS3=present` draws the world into the checkpoint (unchanged) and composites the 2D layer
+  premultiplied source-over before the presenter/dump reads the image, every host-clock tick included.
+  `GT4_COREGS3_2D_OVERLAY=0` is the A/B; the faithful modes never enable the split. A-Spec night race, 3x, VBlanks
+  7600-7608: 1,564 frames split, 66,571 batches (42.5/frame), 9 overlay composes + 9 composites (23.22 Mpx), 0 refused
+  samples, 0 refused frames, 0 approximated DATE/FBMSK/destination-alpha draws, 1 dropped frame (a held VBlank); the
+  overlay covers 11.67% of frame 7600. The image shows the world with the full A-Spec HUD over it (position/lap, timer,
+  Best/Last Lap, minimap, FULL THROTTLE, both gauges and needles, gear, speed, odometer, fuel/tyre, G-force, gear
+  indicator). Checks: CTest coregs3 21/21 (new `native_coregs3_2d_split`), Python 17/17, no-present-layer path
+  byte-identical to the 43039a19 tool (9/9 frames), overlay-off A/B within the tool's own cross-run nondeterminism
+  (same claimed frames), 3x off/shadow gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 differences, 13/13
+  frames). Open: the split base is one stream frame newer than the faithful compose (a ping-pong of the pair across two
+  VBlanks would align it); HUD anchoring per aspect (TASK-214) and the VRR HUD remain. Design, mechanism and
+  measurements: [COREGS3-2D-SPLIT](docs/COREGS3-2D-SPLIT.md) §8 and [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §34.
+  Integrated with `task/090-coregs3` at `9e1257a7` (the dither option and the picture round): all three rounds work
+  together; on the merged tree CTest coregs3 21/21, Python 18/18 on the module and 820/820 on the full suite, the
+  no-present-layer path byte-identical to the 43039a19 tool (9/9 frames), the split counters unchanged and the 3x
+  off/shadow gate COREGS3-NIGHT-CHECK-OK.
+
+- **3D replace in the split (2026-11-11, branch `task/090-2d-split`).** The owner's photo showed ghosting: the present
+  drew the native world over the CoreGS 2.0 base, which still carried the game's 3D. With the split on and the live
+  world drawing, CoreGS 2.0 now composes the checkpoint as the display clear colour alone (the guest's 3D still runs;
+  it is not shown) and the present layer draws the native sky and far underlay before the course and the cars, so the
+  picture is native world + cars + the game HUD only. `GT4_COREGS3_REPLACE_3D=0` keeps the base's 3D for the A/B; an
+  explicit `GT4_COREGS3_WORLD_BACKGROUND=0` keeps the native sky/far off. Measured A-Spec, 3x, 7600-7608: 1,564/1,564
+  checkpoints replace the base 3D, counters otherwise unchanged (0 refused samples/frames, 1 dropped frame); old
+  default vs `REPLACE_3D=0` 15.6k-219.9k px (nondeterminism, the same envelope as two baseline runs), `REPLACE_3D=0`
+  vs the new default 932k-1.04M px; HUD
+  region unchanged. Faithful CoreGS 2.0 still byte-identical to the 43039a19 tool (9/9). CTest coregs3 21/21, Python
+  18/18 on the module and 820/820 on the full suite, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK on the clean rebuild (`c70afbcb...`). Limits: the 2048x2048 atlas
+  is full with sky/far on (atlas_refused 2,679), so the sky/far use vertex colours (darker) and world-missing items
+  are absent; world-materials follow-ups. Details: [COREGS3-2D-SPLIT](docs/COREGS3-2D-SPLIT.md) §8.6 and
+  [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §34.5.
+- **B-Spec split black-3D fix and the world-shading integration (2026-11-11, branch `task/090-2d-split`).** The
+  live-world round found the 2D split (default) blacked out the night B-Spec race (luma 2.291, HUD only; split off
+  22.377, A-Spec 28.02). Cause: after the present blit the B-Spec panel draws a full-screen unblended alpha-only
+  sprite into the display buffer (FBMSK 0x00FFFFFF) plus six small ones; the split's fragment stage ignored FBMSK and
+  wrote black RGB with coverage 255 into the RGBA8 overlay, covering the world. Fix: FBMSK maps onto the overlay's RGB
+  lanes and a fully RGB-protected draw is dropped (no visible content; the overlay alpha is coverage, not the GS alpha
+  lane); counters `fbmsk_masked` / `alpha_only_skipped`. Measured on the final merged executable (`624b2233...`, 3x):
+  B-Spec split on 24.50 luma, off 22.36, replace-off 24.17, counters 1,357 frames / 48,721 batches / 0 refusals /
+  fbmsk_masked 3,640 / alpha_only_skipped 909; A-Spec unchanged (1,564 frames, 66,571 batches, 0 refusals, 0/0).
+  `task/090-coregs3` at `fb59d776` (world shading + post chain + dither + picture round + HUD aspect + mip) is merged;
+  all switches coexist (split, 3D replace default on, post chain off by default). Faithful CoreGS 2.0 byte-identical
+  to the 43039a19 tool (9/9). CTest coregs3 21/21, Python 18/18 module and 820/820 full, 3x off/shadow gate
+  COREGS3-NIGHT-CHECK-OK. Details: [COREGS3-2D-SPLIT](docs/COREGS3-2D-SPLIT.md) §8.7 and
+  [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §34.6.
+- **Live world picture round (2026-11-11, branch `task/090-live-world`).** The live world now draws the captured course
+  with the **emitted per-vertex fog**, the **GS bilinear** and the **emitted per-item TEX0/TEX1/CLAMP state**, from an
+  in-memory tap built from the GS worker's job records (no `.gt4tap` file): the worker keeps every VU1 job's PATH1 GIF
+  records in emission order and the backend copies the frame-end GS local memory over blocks 0x2BC0..0x3FFF at the
+  VBlank flush; the world build synthesizes the tap view for its own packet addresses and pairs the emitted state, UVs
+  and fog. At VBlank 7400 the table bound **1,262 items from the emitted state** (offline 1,268), 41 record fallbacks,
+  **0 decode/state refusals**; the pre-round record path left 2,938 of the window's 5,112 items untextured (2,886
+  refused), the same window now has 52 (8 no-record, 44 no-UV) and 0 refusals, skipped by name leaving the base
+  pixel, never a bright vertex colour; the billboards now show their textures. Fog uses the GS integer mix toward FOGCOL
+  with a `noperspective` varying (a fit
+  study found the emitted fog is linear in clip w per item but its constants are not in the capture, so the emitted
+  record is the source); bilinear implements the GS four-tap arithmetic. Measured VBlanks 6600-7400: 3,853 items /
+  108,677 triangles / 749 atlas textures / 0 refusals, 3,688 fog items (13,776 vertices on the 255 identity), 3,769
+  bilinear items, 12 level-0 mip fallbacks, 475 blend-deferred (ABE still not reproduced). Frame-locked A/B at 7400:
+  world mask 2,505,741 px, mean |diff| 18.825, PSNR 17.346 dB, luma 24.687 / 27.423 / 28.628; fog vs no-fog 2,293,927 px
+  (mean 2.59, and fogged is closer to the reference: 18.83/17.35 vs 19.58/16.86); bilinear vs nearest 990,784 px (mean
+  3.17, bilinear closer: 18.83/17.35 vs 18.90/17.23). Switches `GT4_COREGS3_WORLD_FOG=0`, `GT4_COREGS3_WORLD_FILTER=nearest`.
+  Gates: CTest coregs3 **20/20**, Python **17/17**, the 3x off/shadow gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks,
+  1,686 racing, 0 differences, 13/13 frames), on a clean rebuild (object and executable rebuilt; executable SHA-256
+  b3ee396aece4e31f17af945f1f2301d31c5295c9344cee4cc009c94db018340f). Evidence `build/evidence-live-world/`; design in
+  [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §33.
+
+- **Dither integration into the live world (2026-11-11, branch `task/090-live-world`).** `origin/task/090-coregs3`
+  (`bd3e7147`, the dither round) merged as `51d972ab`; the present code merged without conflict and keeps the dither
+  parse/report (`GT4_COREGS3_DITHER`, default 0 in the modern path, pixels unchanged) beside the picture changes, and
+  the offline tool keeps `--dither` and `--fog-dump`. Docs: both entries kept; the picture HOOKS section renumbered
+  §33. Checks on the integrated build (`b3d7aa566d2cd8d4685e168c81423b1671c6d25aae8cbb4cc50553310833bec9`): CTest coregs3 **20/20**, Python
+  **18/18**, the 3x off/shadow gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames),
+  picture A/B at 7400 (world on/off mean 18.508, fog 2.599, bilinear 2.887, reference PSNR 17.339 dB). The cars'
+  grey/neutral look in the present is a pre-existing car-pass gap, not this round (journal; hooks §33.7).
+
+- **Captured post chain on the live pixels (2026-11-11, branch `task/090-live-world`).** The present's world and car
+  fragments now carry the captured chain (`hw_coregs3_post.hpp`, `coregs3_post.glsl`): the two full-screen multiplies
+  (`GT4_COREGS3_POST=1`), the faithful CT16 present model (`GT4_COREGS3_DITHER=1`) with the DIMX/DTHE/COLCLAMP and the
+  native display size noted at the VBlank flush, and the F8 counters. The A/B measured the captured multiplies
+  overshooting the reconstructed world (luma 44.40 against the reference's 28.54, PSNR 14.60 against 17.36 with the
+  chain off; off is the measured right operation), so the chain is opt-in and off by default; the default picture
+  matches the recorded 17.346 dB. Checks: CTest coregs3 **20/20**, Python **18/18**, the 3x gate
+  COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames, capture 4,496,552 B) on the clean rebuild (`e0898dc0edb12601e92c179da84f8abdd8003aed684b10248576b08767155132`). Journal entry of 2026-11-11;
+  hooks §36.
+- **HUD aspect anchoring (2026-11-11, branch `task/090-hud-aspect`, TASK-214).** The native HUD renderer is
+  aspect-aware. Every captured draw is expressed in the game's HUD canvas (480 units high, 480*R wide; TASK-080's
+  `l/r = 320 ∓ 240·R`) and gets a measured anchor: the position/lap block and the minimap left, the Best/Last Lap times
+  right, the central cluster (lap timer, message, both gauges, gear, digital speed, trip, G-force) centre.
+  `hud_classify_anchor` pins the A-Spec page rule (0x3C20..0x3C80 and 0x3B60..0x3C00 left; the race-font page 0x3000
+  split at x 500 into the centre timer/message and the right Best/Last) and falls back to the game's 96 px `wideOffset`
+  distance; `hud_aspect_layout` maps the canvas to the output and applies the anchor translation (left 0, centre half,
+  right all of the added width). At 16:9 the mapping is byte-identical to the previous tool; at 3440x1440 (2.3889:1,
+  passed as the exact output aspect) the position block/minimap stay at the left edge, the Best/Last block and the
+  B-Spec speed plate at the right, and the gauges keep their centre and their circular shape (the old captured stretch
+  elongated them). `gt4_coregs3_render --hud-aspect auto|W:H|WxH|R` and `--hud-anchor-report <csv>`; the six
+  captured-aspect renders (all/tach at 1x and 3x, speed at 1x/3x) and the world-only render are byte-identical to the
+  `34c6c2c2` tool, and the 16:9 1080p anchored render is byte-identical to the unanchored one. The live CoreGS 2.0
+  overlay still draws the game's own HUD at its forced 16:9; the native anchors apply when CoreGS 3.0 draws the HUD
+  itself (TASK-214). Evidence `build/evidence-hud-aspect/`; method [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §35.
+
+- **Integration: 2D split, HUD aspect, mip recapture and dither into the post-chain branch (2026-11-11, branch
+  `task/090-live-world`).** `origin/task/090-coregs3` merged as `a72dad9a`; the code merged without a content conflict
+  and the shared files carry both sides (the CoreGS 2.0 split with its per-tick overlay composite, and the present's
+  post chain, dither option and picture round). Docs: both entries kept; the post-chain HOOKS round renumbered §36 after
+  the incoming §34/§35. Checks on the integrated build (`887130b3798ddb12713e69fc9a6fa9d0137e332e2d63e45b2ab1e9ccc9c8eccf`): CTest coregs3 **21/21**,
+  Python **18/18**, the 3x gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames), and
+  the split A/B on the A-Spec 3x scene (split on vs `GT4_COREGS3_2D_OVERLAY=0`: 1,564 frames split, 9 overlay composes,
+  0 refusals; the HUD over the world in the split image, the world covering it in the A/B).
+
+- **Live world shading round (2026-11-11, branch `task/090-live-world`).** `build_world` now applies the offline
+  renderer's measured per-item VU1 lighting (`shade_mesh_items`, the item's selector/light block/carried state) to every
+  world vertex; `GT4_COREGS3_WORLD_LIGHT=0` keeps the base colours (the A/B) and the F8 world line gains the four light
+  counters. Night A/B (VBlank 7399 against the r8 reference 07400, world mask): PSNR 17.336 -> **18.546 dB**, mean 18.847
+  -> 17.333, left wall 12.57 -> 18.13 dB; 520/520 draws and 256,196/256,196 vertices lit, 0 fallbacks; the car pass is
+  untouched. Split finding: the night B-Spec scene's 3D is black with the 2D split on (A-Spec renders; split off
+  renders), pre-existing in the incoming split code and reported. Checks: CTest coregs3 **21/21**, Python **18/18**, the
+  3x gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames, capture 4,496,552 B), clean rebuild (`4c1cb1ee1e9f8cb1cc97d9e52d67a4c85a5884db981690a47f8760b555c4f7c7`). Journal entry of
+  2026-11-11; hooks §37.
+
+- **Car pass textures and reflection, first implementation (2026-11-11, branch `task/090-live-world`).** Following
+  `docs/COREGS3-CAR-PASS-STUDY.md`: the live store is decoupled from the world switch, `build_car_table` binds the car
+  items' live job textures + reflection (``build_frame_texture_table``, `world_channels=false`, `reflections=true`),
+  ``build_frame_textured`` emits per-item state/UV/fog ranges, and ``coregs3_car.vert/.frag`` sample the atlas with the
+  alpha test, DATE, the 8-bit ALPHA blend, FBMSK and the post chain; a no-depth-write pipeline draws ZMSK=1 items.
+  ``GT4_COREGS3_CAR_TEXTURES=0`` keeps the legacy path (code unchanged). Measured: the car changes (26,877/52,900 px,
+  mean 9.26) and matches the offline textured level (near-car mean 9.7/8.1/8.3 vs 9.5/9.3/8.4), but the aligned
+  acceptance gate is **not met** (PSNR 19.0-19.7, mean 12.7-14.8, pct_bad 37.6-45.8% vs 28 / 3 / 10%; the legacy control
+  reaches 31.4 / 1.97 / 5.9% against the offline base). Follow-up on merged `40faa459`: per frame the table matches the
+  offline frame-0 control exactly (116 draws, 335 items, 219 textured / 80 reflected / 36 no-record / 0 refused at
+  VBlanks 7398-7400); the earlier 146/54/24 averages divided the cumulative counters of four frames. The reflection
+  fragment count is instrumented (query 1 around the 80 reflection ranges, 8,460 vertices/frame), but the occlusion
+  readback returns 0 for every car query and the world query, so the +/-5% gate is unmeasured. Aligned comparison still
+  fails (18-20 dB textured; base control 24 dB on the offline ctex mask at (-12,-16) vs the study's 36 dB on its run).
+  Checks: CTest coregs3 **21/21**, Python **18/18**, the 3x gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0
+  clock/digest/state differences, 13/13 frames, capture 4,496,552 B), clean rebuild (`fedafd01a2ccc0282c9fecce7e94878b5666889409a18440517334f2c4ec7cdd`).
+  Query fix: the pool was created only when the world was on (every car-only run had no query); now created
+  unconditionally, and query 1 is read alone one frame later (queries 0..2 together return VK_NOT_READY with the world
+  off). Measured 1,042-1,260 reflection samples/frame against the offline 20,302 — the reflection content is the
+  remaining gap; the textured acceptance still fails. Final round: the capture pose reproduces with
+  `GT4_COREGS3_PRESENT_MODE=nearest` (live frame 7397 vs offline frame 0 at VBlank 7398, shift (0,0), base calibration
+  38.67 dB / 0.47 / 3.9% on the study-style mask, above the study's 36.08 control); perdraw comparison localizes the gap
+  (most near-car draws 52.9 dB; draw 271 body 25.6 dB textured vs 33.2 dB base; reflection draws 272-274 24-32 dB); the
+  reflection count is 1,172-1,260 vs the offline 20,302 and is unchanged under depth-test/DATE experiments, so the
+  reflection geometry/coverage is the gap. Textured acceptance at the correct alignment 20.34 dB / 12.97 / 46.6% on the
+  near-car mask (target 28 / 3 / 10) — not met.
+  Journal entry of 2026-11-11; hooks §38. The C: system volume was found full (0/510 GB); the build TEMP was redirected
+  to O: and the owner should free space.
+
+- **Car pass round, third follow-up: the paint, the atlas and the reflection depth (2026-11-11, branch
+  `task/090-live-world`).** Three live-side bugs fixed on top of the localized gap. (1) The car-only present never
+  copied the decoded texture atlas: `draw_tick` gated `vkCmdCopyBufferToImage` on the world upload, so with
+  `GT4_COREGS3_LIVE_WORLD=0` both fragment stages sampled an image never written; the copy now runs when either the
+  world or the car table uploads. (2) `coregs3_car.frag`/`coregs3_world.frag` decoded TEX0.TH from the low 32 bits and
+  TCC from `tex0_hi & 1`; TH (bits 30..33) and TCC (bit 34) straddle the word boundary, so the CT32 environment map
+  was sampled as TH 0 instead of 8 and 64x64 T4 textures as TH 2 instead of 6; both shaders now decode exactly as
+  `hw_gs_registers.hpp`. (3) The offline rasteriser refuses bindings outside its measured subset and keeps the opaque
+  lit-colour prefetch; the live path now applies `check_binding`/`check_reflection_binding` (5 refusals/frame, the
+  ALPHA 0x48 `(Cs-0)*As+Cd` items). Draw 271's 17 body_paint items now match the offline state item for item (CT32
+  0x2BC0, TW/TH 8/8, test 0x5400C, ALPHA 0x58, ZMSK 1, atlas placement). The reflection "coverage" blocker was a
+  measurement artifact: the occlusion query is overwritten by later begin/end spans on this driver, so 1,172-1,260 was
+  the last reflection draw's 1,251 px; it is replaced by a fragment-stage SSBO counter (written/world/DATE/entered,
+  read after the fence). The CPU projection proves the reflection geometry: draw 102 (offline 271) 15,251 px against
+  the offline perdraw mask's 15,192, 15,035 overlap, and 39,291 rasterised samples = the offline 39,291 exactly. The
+  offline's 1e-3 reflection depth tolerance is reproduced in the car vertex stage (clip z x 1.001 for reflection
+  ranges). Measured on the clean rebuild (`98d12fcbe33ed4d55b48bee37ffae7bb3be0ec9e5dc4519d4a0fcff3732c531c`),
+  VBlank 7398 against the offline frame 0 at shift (0,0), near-car mask 28,536 px: base calibration **39.52 / 0.33 /
+  1.8%**, textured **30.70 dB / 2.13 / 7.3%** (target 28 / 3 / 10) - **met**; draw 271 28.24 / 3.38 / 11.8 textured
+  against 38.39 / 0.39 / 1.8 base. Counters 116 draws / 335 items, **219 textured / 80 reflected / 36 no-record / 0
+  refused**. Reflection written fragments 17,820-19,202 against the offline 20,302 (87.8-94.6%): the +/-5% gate is
+  still open, the residual being the DATE destination-alpha environment (the live image carries the CoreGS 2.0
+  composed alpha under the car, the offline its car-only background alpha). `GT4_COREGS3_CAR_TEXTURES=0` keeps the
+  unchanged legacy path (the present scanout varies 900-914 px between separate runs of the same binary, so a
+  cross-run image hash is not an oracle; on/off differs by 20,001 px). Gates on that clean rebuild: CTest coregs3
+  **21/21**, Python **18/18**, the 3x identity gate **COREGS3-NIGHT-CHECK-OK** (`off` and `shadow` against the
+  reference: 8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames identical, capture
+  4,496,552 B). Evidence `build/evidence-car-debug/`; journal 2026-11-11; [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §38.
+
+- Next: the live world remaining effects (the 2D overlay split, fog/blending, bilinear filtering, the
+  tapped texture state, the reflection pass and the post chain); a recapture with
+  the mip windows so the road's level-1 chain is carried, and the per-material level spread (pages
+  0x3721/0x37B5/0x3E47); the remaining HUD elements (trip-odometer page 0x3D60, the fuel/tyre composite, the
+  Best/Last Lap labels of the pre-present overlay and the minimap palette-bank residual); the native HUD's live
+  anchors (TASK-214; the CoreGS 2.0 overlay already draws the game's own 16:9 HUD); VRR presentation and the
+  HUD at the variable rate; the effects/HUD capture additions; then the G-IMAGE/G-PERF gates.
+
+- **Dither option (2026-11-11, branch `task/090-dither`, based on `a59ce9c9`).** The dotted pattern the owner saw is
+  the PS2's CT16 scanout conversion, pinned in three places: the offline present model (`apply_present_ct16`) applies
+  the captured **DTHE 1 / DIMX `0x0001044501100554`** entry (six negative and ten non-negative cells, mean -1.125), the
+  five-bit truncation and `<< 3`; the CoreGS 3.0 live fragment stages write 8-bit RGBA8 words and never dither; the
+  CoreGS 2.0 composed base applies its own faithful DTHE/DIMX dither at native 4x4 cells. New `GT4_COREGS3_DITHER=0|1`
+  (`--dither 0|1` on `gt4_coregs3_render` too), **default 0 in the modern path**: `1` reproduces the captured conversion
+  byte for byte, `0` writes the modulated 8-bit colour with neither the dither nor the five-bit truncation (both are
+  one scanout model; keeping the truncation alone would leave 32-level banding against 129 levels). A/B on the A-Spec
+  capture at 1920x1344: PSNR **33.46 dB**, mean |diff| **4.51**, max **11**, **95.9%** of pixels differ, mean signed
+  **-4.43**; a flat road crop (1824,1152,48,48) is a constant colour without the dither and a 12x12-cell pattern with
+  it, and against the CoreGS 2.0 reference frame 7600 the faithful model is **PSNR 20.67 / mean 21.48** versus
+  **19.22 / 26.22** for the off image. In `GT4_COREGS3=present` the live pass's own pixels are dither-free in both
+  states and the CoreGS 2.0 base keeps its dither until phase 4. `GT4_HW_DITHER=off` is parsed but does not reach the
+  CoreGS 2.0 decisions in this build (measured: 0 differing pixels; a pre-existing gap, recorded), so there is no live
+  switch for the base yet. Checks: CTest coregs3 **20/20** (per-pixel switch arithmetic and parser refusals), Python **18/18** (new
+  `DitherAbTest`), the faithful car / world / world+gs / HUD renders **byte-identical** to the `a59ce9c9` tool, the 3x
+  off/shadow identity gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames on the
+  final binary), invalid values refused in both paths. Evidence `build/evidence-dither/`; method
+  [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §32, plan [COREGS3-PLAN](docs/COREGS3-PLAN.md) §5.5.
+
+- **Car pass study: the live present binds only the pre-texture base path (2026-11-11, branch `task/090-car-study`,
+  study done; implementation open).** Read-only study of why the live `present` car is a grey silhouette. The live
+  `build_frame` (`native/hw_gs/coregs3/hw_coregs3_present.cpp:1016`) emits position + lit vertex colour only (no UV, no
+  car `FrameTextureTable`, no TEST/ALPHA/FRAME/ZBUF/PRIM, alpha forced 255, depth write on) and draws the body/paint
+  items opaque instead of the measured CT32 256x256 page **0x2BC0** reflection pass (texgen S,T, DATE, ALPHA 0x58,
+  PRIM 0x7C, ZMSK=1, fog to black). Measured on the branch build (filtered v6 capture `night-mip.gt4scene`, VBlank 7398):
+  the live near car equals the offline `--no-textured` path at **36.08 dB, mean |d| 1.01, 2.9% over 8** (eroded mask,
+  after the 2-VBlank alignment) and differs from the offline textured+reflection path at **20.12 dB / 18.23 / 66.2%**;
+  the offline path binds 219 textured items over 139 T4/T8 pages with CT32 CLUTs and 80 reflection items (20,302
+  fragments at 3x, 9,139 DATE-failed). First diverging items and the minimal fix (decouple the per-job texture store
+  from `GT4_COREGS3_LIVE_WORLD`, car texture table with per-item ranges, blend/destination-alpha/FBMSK, reflection
+  pass with a depth-write-off pipeline, `GT4_COREGS3_CAR_TEXTURES=0` A/B) are in
+  [COREGS3-CAR-PASS-STUDY](docs/COREGS3-CAR-PASS-STUDY.md); acceptance gates and evidence
+  `build/analysis-car/`. Journal 2026-11-11.
 
 **Paused (owner, 2026-11-06), to resume later.** Phase 1 work is on branch `task/090-coregs3` at 4c3d3237 (pushed;
 worktree `C:\Antigravity\gt4-wt-090-coregs3`). The plan is `docs/COREGS3-PLAN.md`, and the state is in
@@ -4574,3 +5488,21 @@ Evidence in `build/evidence/t199/` (before and after screenshots).
 
 **State (2026-11-06):** done, branch `task/199-tooltip-layer`, pushed, no PR, no release. UI only
 (`launcher/crates/gt4l-tauri/ui`), so the same commit can be applied to the Android branch.
+### TASK-214 — CoreGS 3.0 native resolution and aspect (owner, 2026-11-11)
+Owner direction (2026-11-11, Telegram): the CoreGS 3.0 renderer must support any resolution and aspect ratio from birth.
+It is a native pipeline, not an upscale of the PS2 framebuffer: the output resolution is chosen natively (start at 1080p
+16:9, then 21:9 at 3440x1440; phones later), the game's own projection values (Width and Aspect, TASK-080 hooks) drive
+the 3D framing, and the HUD elements are anchored and repositioned per aspect and validated against the reference
+layouts. The integer 3x captures (1920x1344) are a validation scale only, not the shipping model.
+
+**Status (2026-11-11, TASK-090 HUD aspect round, branch `task/090-hud-aspect`).** The native HUD renderer
+(`native/coregs3/coregs3_hud.*`) is aspect-aware and validated: every captured draw is expressed in the game's HUD
+canvas (480 high, 480*R wide) and anchored left/centre/right by the measured A-Spec rule, `gt4_coregs3_render
+--hud-aspect auto|W:H|WxH|R` renders 16:9 at 1080p and the exact 3440x1440 aspect, and `--hud-anchor-report` measures
+each element. The 16:9 mapping is byte-identical to the captured layout; at 3440x1440 the UI keeps its design size
+(gauges stay circular) while the edge elements follow the screen edges. Evidence `build/evidence-hud-aspect/`, journal
+2026-11-11, [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §35. Open: the live native HUD (the CoreGS 2.0 overlay is the game's
+own HUD at its forced 16:9 and needs no anchoring today; the native anchors feed the phase-7 HUD, which tags elements
+from the game's display objects), the 21:9 ground truth (the capture is 16:9; the 3440x1440 boxes follow the rule and
+the measured elements, not a 21:9 reference frame), narrower aspects (the game's Vert+ HUD is not captured and is
+refused by name), and the live renderer's output-resolution parameterisation.

@@ -23,6 +23,8 @@
 #include "hw_gs_display.hpp"
 #include "hw_memory.hpp"
 #include "hw_gs_writeback_gpu.hpp"
+#include "../../coregs3/coregs3_vram.hpp"
+#include "../coregs3/hw_coregs3_post.hpp"
 
 namespace hwgs::core2 {
 class Renderer;
@@ -160,6 +162,10 @@ struct GpuFrame {
     std::uint64_t image = 0;  // the VkImage value (opaque here)
     bool fxaa = false;        // IN-376: `image` is the FXAA output (13.5) instead of the composed display image
     bool presentScaled = false;  // IN-432: `image` is resampled to the window rectangle (width x height)
+    // TASK-090 2D overlay split: `image` is the frame's 3D image (the checkpoint composed at the 2D boundary) and this
+    // is the 2D layer composed next to it (RGBA8 words, alpha = the accumulated coverage), same width x height. 0 when
+    // the frame was not split. The present draws the world into `image` and composites `overlay` over it.
+    std::uint64_t overlay = 0;
 };
 
 struct FrameOutput {
@@ -287,6 +293,11 @@ public:
 
     // GIF packets for path 1..3 (16-byte qwords). Path 0 and bad sizes are rejected.
     bool GifTransfer(std::uint32_t path, const std::uint8_t *bytes, std::size_t byteCount);
+    // TASK-090 pass textures: the K7 pass-begin / K1 draw SLM snapshots, forwarded to the CoreGS 2.0 renderer in
+    // CoreGS 2.0's own terms; a no-op on the legacy CoreGS 1.1 path. Called in GS stream order
+    // (native/coregs3/coregs3_vram.hpp).
+    void Coregs3Snapshot(std::uint32_t kind, std::uint32_t pass, std::uint32_t label, std::uint64_t vblank,
+                         const gt4::coregs3::vram::Window *windows, std::uint32_t window_count);
     bool GifBusy(std::uint32_t path) const;
     void GifReset(std::uint32_t pathMask);
 
@@ -321,6 +332,13 @@ public:
     void SetPresentSize(std::uint32_t width, std::uint32_t height);
     // IN-433 (core 2): GT4_HW_FILTER forced bilinear: 0 as the game asks, 1 every textured draw, 2 all but sprites.
     void SetForcedBilinear(std::uint32_t mode);
+    // TASK-090 2D overlay split: the CoreGS 3.0 present layer asks core 2 to compose a 3D checkpoint at each frame's
+    // 2D boundary and deliver the 2D layer next to it (GpuFrame::overlay). A no-op for the faithful modes; the
+    // GT4_COREGS3_2D_OVERLAY=0 A/B keeps the split off.
+    void SetCoregs3Overlay(bool enabled, bool replace3d);
+    // TASK-090 2D overlay split: composites the frame's 2D layer (GpuFrame::overlay) over the image the present layer
+    // drew the world into. False when the frame has no overlay or the composite cannot run (counted, never fatal).
+    bool CompositeCoregs3Overlay(const GpuFrame &frame);
     // Fixtures and checks: the pixels of a GPU frame (submits and waits).
     bool ReadGpuFrame(const GpuFrame &frame, std::vector<std::uint32_t> &pixels);
     FrameOutput Compose(ComposeKind kind = ComposeKind::Reference);
@@ -400,6 +418,11 @@ public:
 
     // CPU view of the SLM (4 MiB, GS layout). Resident draws are written back first.
     const std::uint8_t *Slm() const;
+    // TASK-090 live world: the core 2 shadow local memory the GS worker owns, no flush or readback.
+    const std::uint8_t *Coregs3Slm() const;
+    // TASK-090 live post chain: the GS dither registers and the native display size at this point (see
+    // coregs3/hw_coregs3_post.hpp). Only a caller on the stream-owning thread (the backend VBlank flush) may use it.
+    bool Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const;
 
     const Counters &GetCounters() const;
     const gpu::GpuStats &GpuCounters() const;
