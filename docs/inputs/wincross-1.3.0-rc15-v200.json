@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "purpose": "TASK-074: Windows game executable cross-compiled on Linux (scripts/windows-cross), for the fork release",
+  "target": "v200",
+  "commit": "082dffb8790bd19f98b53d12e00273d70ed91e12",
+  "toolchain": {
+    "compiler": "clang version 23.1.4",
+    "linker": "lld-link",
+    "sdk": "xwin 0.10.0 splat (MSVC CRT, Windows SDK)",
+    "crt_redistributable": "Microsoft.VC.14.44.17.14.CRT.Redist.X64.base 4aaf54db0bfc9435f7c3660e1a00237a4b556042bfeea64bde44c2e0194e6ee5",
+    "build": "plain Release, no PGO; GT4_WINDOWS_CROSS_TEST=ON (port main.cpp = slice191)"
+  },
+  "runtime": {
+    "path": "private/wincross-build/gt4vulkan.exe",
+    "size_bytes": 89135616,
+    "sha256": "67423ee18529daa737239244250eaa3c319708ecf2eab0f874bacd06c6548a2c"
+  },
+  "ee_library": {
+    "path": "private/wincross-ee-build/ps2game.lib",
+    "size_bytes": 146650322,
+    "sha256": "27f06ef420149dedcf541fcf1e35d52e95ea38d8f8ce8a996f20b5b27cf32f17"
+  },
+  "shader_capsule": "private/slice153-pacing-shaders",
+  "runtime_dependencies": [
+    {
+      "path": "private/slice153-pacing-shaders/upload.spv",
+      "size_bytes": 12336,
+      "sha256": "4e0ef1e4aaf00ad6c63e068b33886b56e4cb310df17904b0037e951c2070a72c"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/copy_read.spv",
+      "size_bytes": 7872,
+      "sha256": "b7ebe576bb96d554d225c11ce08a84f3b059cadebb71249bd29cd6b07c2dd1d6"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/copy_write.spv",
+      "size_bytes": 8892,
+      "sha256": "00a9f2b3bb3565d5a715a7ae4c78f839703dba1583c138428e4c70931e6cb23c"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/load_clut.spv",
+      "size_bytes": 10416,
+      "sha256": "a24f033fcf886084a3cf36c3c024b86893343761e6fa969b7e6366ba4f91cec9"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/display.spv",
+      "size_bytes": 9028,
+      "sha256": "d575ad4e572c7cc47ddb93d0f6980072d972f8048dfb08d544f0e4ec300ff6e2"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/raster.spv",
+      "size_bytes": 50520,
+      "sha256": "1d81e698dabc4102558e4df7b8f41d440c995d0a4f2c5286a2a974b8e4677f20"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/resolve.spv",
+      "size_bytes": 2320,
+      "sha256": "4e68027a902068135e8aef939363c72bb936f0d1bdba51090cd5c44f13be55d3"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/snapshot.spv",
+      "size_bytes": 2328,
+      "sha256": "bfcd7fd98d4999670f82de4cb824079bb021639a6d80dd08e82e2b04d3d0ffe7"
+    },
+    {
+      "path": "private/slice153-pacing-shaders/decode.spv",
+      "size_bytes": 13780,
+      "sha256": "df24d5e26904964d2dc1782aba006b125d5b1d4b54c735b0bdda7c03d0c38856"
+    }
+  ]
+}

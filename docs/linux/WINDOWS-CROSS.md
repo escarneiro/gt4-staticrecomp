@@ -1,10 +1,58 @@
-# TASK-074 side tool: a Windows test build cross-compiled on Linux, run under wine
+# TASK-074: Windows builds cross-compiled on Linux (games, launcher, setup program, portable zip)
 
-Why: this branch changes Windows files too (`native/window.cpp`, `native/CMakeLists.txt`, `configure.cmd`), and no Windows
-machine has built it. This build shows that the Windows code compiles with the release's compiler family and that it
-starts. **It is not a release recipe, and it does not replace a test on Windows:** the CRT and SDK come from xwin, not
-Visual Studio; the executable never equals a release pin; wine is not Windows (the responsiveness timer of decision 0076,
-XInput, driver behaviour are not tested by it).
+Started as a test build (2026-11-23: does the Windows code of this branch compile and start under wine); since 2026-12-02
+it also makes the fork's **Windows release packages**, the same files as the upstream release:
+`GT4Recomp-Setup-<version>.exe` and `GT4Recomp-<version>-portable.zip` (owner's choice: added to the fork's published
+v1.3.0-rc15 beside the Linux AppImages).
+
+Limits, still true: the CRT and SDK come from xwin, not Visual Studio; the executables never equal an upstream release pin
+(they get their own, `docs/inputs/wincross-<version>-*.json`); the games are plain Release (no PGO); the port's `main.cpp`
+is the slice191 one (`GT4_WINDOWS_CROSS_TEST`, below); wine is not Windows (decision 0076's responsiveness timer, XInput,
+WebView2 and driver behaviour are not tested by it).
+
+## Release recipe (2026-12-02)
+
+```
+scripts/windows-cross/tooling.sh                      # once: every tool under private/tooling (xwin licence accepted here)
+scripts/windows-cross/prepare-inputs.sh               # game inputs of both targets, each checked against its pin
+scripts/windows-cross/build.sh ee v200   && scripts/windows-cross/build.sh game v200
+scripts/windows-cross/build.sh ee spec2  && scripts/windows-cross/build.sh game spec2
+GT4_RELEASE_LABEL=rc15 scripts/windows-cross/launcher.sh installer
+GT4_RELEASE_LABEL=rc15 scripts/windows-cross/launcher.sh portable
+scripts/windows-cross/package.sh 1.3.0-rc15           # private/wincross-dist; writes or checks the wincross pins
+scripts/windows-cross/release.sh v1.3.0-rc15          # uploads to the fork release (+ docs/release-notes/windows/)
+```
+
+- **Tools** (`tooling.sh`): xwin 0.10.0 splat (MSVC CRT 14.44, SDK 10.0.26100); `msvc-redist/` = vcruntime140.dll,
+  msvcp140.dll, msvcp140_atomic_wait.dll from Microsoft's `Microsoft.VC.14.44.17.14.CRT.Redist.X64.base` package of the
+  same VS manifest (SHA-256 checked against the manifest), the DLLs `make_distribution.py` ships beside the games; SDL3
+  3.4.18 (pins of slice210); Vulkan import library; rustup (stable, `x86_64-pc-windows-msvc`) in `private/tooling/rust`;
+  the WebView2 Evergreen bootstrapper; makensis 3.09 in the docker image `gt4recomp-nsis:ubuntu24.04`.
+- **Launcher** (`launcher.sh`): `cargo tauri build --no-bundle --target x86_64-pc-windows-msvc`, with lld-link, clang-cl
+  and llvm-rc against the xwin sysroot, the path remapping of `build-release.ps1` and its scan for build paths. Cargo
+  feature **`no-self-update`** (owner, 2026-12-02): the fork's builds never ask for, offer or install a launcher version
+  (the update stream reads the upstream repository); gt4-gs updates stay. Static CRT, as the upstream launcher.
+- **Packages** (`package.sh`): `make_distribution.py` (game folder: gt4.exe, gt4-spec2.exe, the nine CoreGS 1.1 shaders,
+  SDL3, the CRT DLLs, licences, MANIFEST.json), `make_portable_zip.py`, and `installer/gt4recomp.nsi` unchanged. The portable
+  zip has exactly the file names of the upstream rc15 zip.
+- **Release** (`release.sh`): uploads the two packages with one `.sha256` file each; on a published release it never
+  replaces an asset (and leaves `SHA256SUMS`, which lists the AppImage, alone); appends the notes section after a marker.
+
+### Results (2026-12-02, commit 082dffb8, clang 23, wine 11.21 Staging, RX 6600 RADV)
+
+| Check | Result | Label |
+|---|---|---|
+| Inputs of both targets | all equal their pins (port main.cpp = slice191) | Confirmed |
+| gt4.exe / gt4-spec2.exe | `67423ee1...` / `5dbed7fd...` (pins `docs/inputs/wincross-1.3.0-rc15-*.json`) | Confirmed |
+| GT4Recomp.exe | installer and portable builds, no build path; imports no vcruntime (static CRT) | Confirmed |
+| Portable zip | same 27 names as upstream's rc15 zip | Confirmed |
+| v2.00 from the unpacked zip, headless, 60 s under wine | IOPRP300 reboot, 31,800 VBlanks, CoreGS 2.0 draws on the GPU, no halt | Confirmed |
+| Spec II from the unpacked zip, headless, 60 s under wine | DNAS310 reboot (LOADFILE 3100), IRX loads, no halt | Confirmed |
+| Portable launcher under wine | starts as `1.3.0-rc15 (Portable build)`; stops at its own "WebView2 missing" message (no WebView2 in wine) | Confirmed |
+| Launcher tests (Linux) | 779 pass, 14 fail (the known Linux failures; 778/14 before), update tests pass with `no-self-update` and `appimage` | Confirmed |
+| On a Windows PC (setup, launcher window, play) | not done | Unknown |
+
+## The 2026-11-23 test build
 
 ## Toolchain
 
