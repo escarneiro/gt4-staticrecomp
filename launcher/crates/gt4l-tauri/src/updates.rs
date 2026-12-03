@@ -125,6 +125,10 @@ fn check_with(
         if stream == Stream::Renderer && !include_renderer {
             continue;
         }
+        // TASK-074: a build that never updates itself asks GitHub for no launcher version.
+        if stream == Stream::Launcher && !gt4l_core::build_kind::SELF_UPDATE {
+            continue;
+        }
         match fetch_releases(stream) {
             Ok(list) => {
                 if let Some(offer) = update::decide(stream, channel, installed, &list, skipped) {
@@ -401,6 +405,11 @@ fn run_launcher_update(app: &AppHandle, dirs: &DataDirs, target: &Target) -> Res
         let _ = (app, dirs, target);
         return Err(messages::text("update.appimage_manual", state::current_language()).to_string());
     }
+    if !gt4l_core::build_kind::SELF_UPDATE {
+        // TASK-074: the fork's Windows builds; a new version is downloaded from the fork's releases by hand.
+        let _ = (app, dirs, target);
+        return Err(messages::text("update.manual", state::current_language()).to_string());
+    }
     if gt4l_core::build_kind::BUILD.is_portable() {
         start_portable_update(app, dirs, target)
     } else {
@@ -420,6 +429,13 @@ pub async fn list_launcher_versions(shared: State<'_, Shared>) -> Result<Value, 
             (state.dirs.clone(), UpdateChannel::of(&state.config.settings))
         };
         let language = state::current_language();
+        if !gt4l_core::build_kind::SELF_UPDATE {
+            return Err(messages::text(
+                if gt4l_core::build_kind::APPIMAGE { "update.appimage_manual" } else { "update.manual" },
+                language,
+            )
+            .to_string());
+        }
         let list = fetch(Stream::Launcher).map_err(|reason| {
             state::log_warn(&dirs, &format!("version list: {reason}"));
             messages::render("update.versions_failed", language, &[("reason", &reason)])
@@ -699,7 +715,7 @@ mod tests {
             requested.push(stream);
             Ok(Vec::new())
         });
-        assert_eq!(requested, vec![Stream::Launcher, Stream::Renderer]);
+        assert_eq!(requested, expected_streams());
         assert!(result.errors.is_empty());
         let _ = fs::remove_dir_all(root);
     }
@@ -713,8 +729,28 @@ mod tests {
             requested.push(stream);
             Ok(Vec::new())
         });
-        assert_eq!(requested, vec![Stream::Launcher, Stream::Renderer]);
+        assert_eq!(requested, expected_streams());
         assert!(result.errors.is_empty());
+        let _ = fs::remove_dir_all(root);
+    }
+
+    /// Both streams, or only gt4-gs in a build that never updates itself (TASK-074, `no-self-update`).
+    fn expected_streams() -> Vec<Stream> {
+        if gt4l_core::build_kind::SELF_UPDATE { vec![Stream::Launcher, Stream::Renderer] } else { vec![Stream::Renderer] }
+    }
+
+    #[test]
+    fn a_build_without_self_update_never_asks_for_launcher_versions() {
+        let root = std::env::temp_dir().join(format!("gt4l-no-self-update-{}", std::process::id()));
+        let dirs = DataDirs::new(&root);
+        let mut requested = Vec::new();
+        let result = check_with(&dirs, UpdateChannel::Beta, None, None, false, |stream| {
+            requested.push(stream);
+            Ok(Vec::new())
+        });
+        let launcher_asked = requested.contains(&Stream::Launcher);
+        assert_eq!(launcher_asked, gt4l_core::build_kind::SELF_UPDATE);
+        assert!(result.offers.iter().all(|offer| offer.stream != Stream::Launcher || gt4l_core::build_kind::SELF_UPDATE));
         let _ = fs::remove_dir_all(root);
     }
 

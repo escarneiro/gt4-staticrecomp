@@ -20,6 +20,8 @@ visual-check = []
 portable = ["gt4l-core/portable"]
 # TASK-074: the Linux AppImage build (scripts/linux/appimage.sh): portable, with its folders in ~/.local/share/GT4Recomp.
 appimage = ["portable", "gt4l-core/appimage"]
+# TASK-074: no launcher self-update and no launcher update offer (the fork's Windows builds, scripts/windows-cross/launcher.sh).
+no-self-update = ["gt4l-core/no-self-update"]
 
 [dependencies]
 gt4l-core.workspace = true

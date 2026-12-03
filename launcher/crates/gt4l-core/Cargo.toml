@@ -13,6 +13,9 @@ portable = []
 # TASK-074: the Linux AppImage build. A portable build whose `user` and `data` folders live in
 # `$XDG_DATA_HOME/GT4Recomp` (else `~/.local/share/GT4Recomp`), since the program files are a read-only image.
 appimage = ["portable"]
+# TASK-074: a build that never updates itself and offers no launcher update (the Windows build of the personal fork,
+# scripts/windows-cross/launcher.sh): a new version is downloaded from the fork's releases by hand. gt4-gs updates stay.
+no-self-update = []
 
 [dependencies]
 toml.workspace = true

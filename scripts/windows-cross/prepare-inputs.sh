@@ -121,4 +121,25 @@ cp "$private/linux074-vu0-image/vu0_image.bin" "$work/vu0image/"
 expect "$work/vu0image/vu0_image.bin" "$(pin "$release" vu0_aot image_sha256)" "vu0 image"
 keep "$work/vu0image" slice160-vu0-image
 
+# Spec II (configure.cmd spec2): its runtime capsule (receipt pinned as CRLF), its VU0 table and image. Port, shaders,
+# guard, memory card, IPU, SPU2, USB and the VU1 table are the v2.00 folders above (the same pins in slice408-spec2.json).
+spec2=$inputs/slice408-spec2.json
+spec2_runtime=$inputs/slice276-spec2-iop-runtime.json
+mkdir "$work/spec2-runtime"
+for f in dmac.cpp gif.cpp hw.cpp memory.cpp sif.cpp system.cpp vif.cpp vu_micro.cpp; do
+    cp "$private/linux074-spec2-iop-runtime/$f" "$work/spec2-runtime/$f"
+    expect "$work/spec2-runtime/$f" "$(pin "$spec2_runtime" source_sha256 "$f")" "spec2 runtime"
+done
+crlf "$private/linux074-spec2-iop-runtime/runtime.json" "$work/spec2-runtime/runtime.json"
+expect "$work/spec2-runtime/runtime.json" "$(pin "$spec2_runtime" receipt_sha256)" "spec2 runtime receipt"
+keep "$work/spec2-runtime" slice276-spec2-iop-runtime
+cp -r "$private/linux074-spec2-vu0-gen" "$work/spec2-vu0"
+expect "$work/spec2-vu0/vu0_generated.cpp" "$(pin "$spec2" vu0_aot table_sha256)" "spec2 vu0"
+expect "$work/spec2-vu0/manifest.json" "$(pin "$spec2" vu0_aot manifest_sha256)" "spec2 vu0"
+keep "$work/spec2-vu0" slice394-spec2-vu0-gen
+mkdir "$work/spec2-vu0image"
+cp "$private/linux074-spec2-vu0-image/vu0_image.bin" "$work/spec2-vu0image/"
+expect "$work/spec2-vu0image/vu0_image.bin" "$(pin "$spec2" vu0_aot image_sha256)" "spec2 vu0 image"
+keep "$work/spec2-vu0image" slice390-spec2-vu0-image
+
 echo "all Windows inputs equal their pins (port main.cpp: the slice191 one)"
