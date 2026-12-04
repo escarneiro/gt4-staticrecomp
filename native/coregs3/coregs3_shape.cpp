@@ -2,6 +2,7 @@
 #include "coregs3_shape.hpp"
 
 #include "coregs3_scene.hpp"
+#include "coregs3_world.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -238,6 +239,21 @@ bool position_region_all_float(const VifPacket &packet, std::uint32_t first, std
 }
 
 // The family rule of world_shape_status, on an already decoded packet.
+// TASK-090 C0 (docs/linux/L5-COREGS3.md): the family an item is decoded as. Program 0x14F8 (measured on licence test
+// B-1, 409 course items per frame, a quarter of the course's vertices) runs both VIF layouts: most items upload one key
+// (positions at 0x00, UVs at 0x40, colours at 0x80: the main view's layout) and a few upload the two-key morph layout
+// (the 0x00A0 arrays at 0x00/0x20, 0x40/0x60, 0x80/0xA0) with a captured morph factor. Evidence for the one-key reading:
+// every one of those items pairs with its own emitted GIF record by UV equality (the table's pairing rule), i.e. the
+// program emitted the first key's UVs unchanged. The two-key items decode as the morph family with the draw's factor.
+std::uint32_t resolve_world_dispatch(std::uint32_t raw_dispatch, const VifPacket &packet) {
+  const std::uint32_t dispatch = world_program_dispatch(raw_dispatch);  // the diagnostic aliases first
+  if (dispatch != 0x14F8u) return dispatch;
+  const WorldFamilyFacts facts = world_family_facts(packet);
+  const bool two_keys = facts.descriptor && facts.count != 0 && facts.positions_at_20 >= facts.count &&
+                        facts.colourA0 >= facts.count && facts.uv_at_60 >= facts.count;
+  return two_keys ? 0x00A0u : 0x0080u;
+}
+
 WorldShapeStatus world_shape_status_packet(const VifPacket &packet, std::uint32_t dispatch, const MorphBlend &morph,
                                            MorphKeyFacts *facts_out = nullptr) {
   const WorldFamilyFacts facts = world_family_facts(packet);
@@ -629,7 +645,7 @@ WorldShapeStatus world_shape_status(const std::uint8_t *packets, std::size_t pac
     return WorldShapeStatus::unsupported_program;
   const VifPacket packet = decode_packet(packets + item.packet_offset, item.packet_bytes);
   if (!packet.ok) return WorldShapeStatus::unsupported_program;
-  const std::uint32_t dispatch = item.run_valid != 0 ? (item.run_itop & 0x3FFu) * 8u : 0u;
+  const std::uint32_t dispatch = item.run_valid != 0 ? resolve_world_dispatch((item.run_itop & 0x3FFu) * 8u, packet) : 0u;
   return world_shape_status_packet(packet, dispatch, morph, facts);
 }
 
@@ -725,7 +741,7 @@ bool read_item_uv(const std::uint8_t *packets, std::size_t packet_bytes, const C
   // Format version 6: the 0x00A0 tap record's S/Q,T/Q are the post-morph UV, so the pairing compares that array. Only
   // the float key forms are blended (the VU1 multiplies the raw lanes as floats); an integer form keeps the first key,
   // exactly the path a factor-less capture uses.
-  const std::uint32_t dispatch = item.run_valid != 0 ? (item.run_itop & 0x3FFu) * 8u : 0u;
+  const std::uint32_t dispatch = item.run_valid != 0 ? resolve_world_dispatch((item.run_itop & 0x3FFu) * 8u, packet) : 0u;
   std::uint32_t descriptor = 0;
   std::memcpy(&descriptor, packet.packed.data() + 0xC0u * 16u, sizeof descriptor);
   const std::uint32_t count = descriptor & 0x7FFFu;
@@ -811,7 +827,7 @@ bool build_mesh(const std::uint8_t *packets, std::size_t packet_bytes, const Cap
     if (options.world_channels && info.has_descriptor) {
       // The descriptor-driven world path (TASK-090 track M1): one contiguous vertex list at qword 0, count from lane 0.
       // Format version 6: the draw's captured morph factor blends the 0x00A0 key arrays.
-      const std::uint32_t dispatch = item.run_valid != 0 ? (item.run_itop & 0x3FFu) * 8u : 0u;
+      const std::uint32_t dispatch = item.run_valid != 0 ? resolve_world_dispatch((item.run_itop & 0x3FFu) * 8u, packet) : 0u;
       if (!read_world_item(packet, info, dispatch, morph_blend_of(draw), options, data, error)) {
         error = "item " + std::to_string(index) + ": " + error;
         return false;

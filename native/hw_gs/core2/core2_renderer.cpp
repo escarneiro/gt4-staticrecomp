@@ -932,6 +932,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     // world). The checkpoint is then the display clear colour alone: the guest's 3D still runs and reaches the present
     // target, but the split does not show it, so the present's native world is not drawn over a duplicated 3D image.
     bool replace3d_ = false;
+    bool replace3dNow_ = true;  // TASK-090 C0: the present layer's per-frame verdict (SetCoregs3Replace3dNow)
     bool splitFrameActive_ = false;      // this frame's 2D layer is being redirected
     std::uint64_t splitFrameVblank_ = 0;  // the vblanks_ the split belongs to
     std::size_t splitOverlayIndex_ = kNoTargetSlot;   // the overlay target slot
@@ -5797,10 +5798,13 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     // starts. Returns false, counted, when the compose cannot run.
     bool ComposeSplitCheckpoint(std::size_t presentIndex) {
         Target &present = targets_[presentIndex];
+        // TASK-090 C0: replace only when the present layer says its world covers the course this frame.
+        const bool replace3d = replace3d_ && replace3dNow_;
+        if (replace3d_ && !replace3dNow_) stats.splitReplace3dWithheld++;
         // TASK-090 3D replace: the checkpoint is the display clear colour alone. The guest's 3D still runs and reaches
         // this target (no guest change); the split simply does not show it, so the present's native world is not drawn
         // over a second, misaligned copy of the game's 3D. GT4_COREGS3_REPLACE_3D=0 composes the target as before (A/B).
-        if (!replace3d_) {
+        if (!replace3d) {
             if (!ApplyDirty(present)) return false;
             // Diagnostics: the present target's own image at the cut, before the checkpoint compose.
             if (const char *dump = std::getenv("GT4_COREGS3_2D_DUMP"); dump != nullptr && DumpSplitLayerAt(vblanks_)) {
@@ -5834,7 +5838,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         // has MMOD = 1, ALP = 0 at the cut and MMOD = 0 at the VBlank). With 3D replace there is no circuit at all and
         // every pixel is the background colour.
         words[5] = 0u;
-        if (!replace3d_) {
+        if (!replace3d) {
             std::uint32_t *w = &words[6];
             w[0] = 1u;
             const Psm psm = present.view.psm;
@@ -5856,14 +5860,14 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
                          "bg=%08x alp=%u mmod=%u replace3d=%d\n",
                          static_cast<unsigned long long>(vblanks_), present.view.basePointer, present.view.bufferWidth,
                          static_cast<unsigned>(present.view.psm), present.width, present.height, outWidth, outHeight,
-                         words[3], words[4], words[5], replace3d_ ? 1 : 0);
+                         words[3], words[4], words[5], replace3d ? 1 : 0);
         }
-        const ImageId source = replace3d_ ? kNoImage : present.image;
+        const ImageId source = replace3d ? kNoImage : present.image;
         if (!gpu_.Compose(words, source, kNoImage, outWidth, outHeight, error)) {
             Fail(error);
             return false;
         }
-        if (replace3d_) stats.splitReplace3dFrames++;
+        if (replace3d) stats.splitReplace3dFrames++;
         std::uint32_t presentWidth = presentWidth_, presentHeight = presentHeight_;
         if (const char *forced = std::getenv("GT4_CORE2_PRESENT_SIZE")) {
             unsigned w2 = 0, h2 = 0;
@@ -6305,13 +6309,14 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
     if (c.splitFrames == 0 && c.splitRefusedFrames == 0 && c.splitUnavailableDraws == 0) return;
     std::fprintf(stderr,
                  "[coregs3] 2d split frames=%llu batches=%llu checkpoints=%llu replace3d=%llu refused_frames=%llu dropped_frames=%llu "
-                 "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu | overlay "
+                 "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu | overlay "
                  "composes=%llu merges=%llu merge_px=%.2fM refusals=%llu | fbmsk_masked=%llu alpha_only_skipped=%llu | "
                  "approximated date=%llu dst_alpha=%llu\n",
                  (unsigned long long)c.splitFrames, (unsigned long long)c.splitBatches,
                  (unsigned long long)c.splitCheckpoints, (unsigned long long)c.splitReplace3dFrames,
                  (unsigned long long)c.splitRefusedFrames, (unsigned long long)c.splitDroppedFrames, (unsigned long long)c.splitRefusedSamples,
                  (unsigned long long)c.splitLayoutChanges, (unsigned long long)c.splitUnavailableDraws,
+                 (unsigned long long)c.splitReplace3dWithheld,
                  (unsigned long long)g.overlayComposes, (unsigned long long)g.overlayMerges,
                  static_cast<double>(g.overlayMergePixels) / 1.0e6, (unsigned long long)g.overlayRefusals,
                  (unsigned long long)c.splitFbmskDraws, (unsigned long long)c.splitAlphaOnlyDraws,
@@ -6760,6 +6765,8 @@ void Renderer::SetOutputSettings(const writeback::OutputSettings &settings) {
 void Renderer::SetFxaa(bool enabled) { impl_->fxaa_ = enabled; }
 
 void Renderer::SetForcedBilinear(std::uint32_t mode) { impl_->forcedBilinear_ = mode; }
+
+void Renderer::SetCoregs3Replace3dNow(bool allowed) { impl_->replace3dNow_ = allowed; }
 
 void Renderer::SetCoregs3Overlay(bool enabled, bool replace3d) {
     Impl &s = *impl_;

@@ -2,6 +2,7 @@
 // the evidence. The body/paint formula is the round 12 module, unchanged; the per-item programs are round 14's measured
 // formulas, decoded from the version 4 per-item light state.
 #include "coregs3_lighting.hpp"
+#include "coregs3_world.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -293,7 +294,7 @@ const char *light_program_name(LightProgram program) noexcept {
 
 std::uint32_t item_dispatch(const CapturedItem &item) noexcept {
   if (item.run_valid == 0) return 0;
-  return (item.run_itop & 0x3FFu) * 8u;
+  return world_program_dispatch((item.run_itop & 0x3FFu) * 8u);
 }
 
 LightProgram light_program_from_dispatch(std::uint32_t dispatch) noexcept {
@@ -307,6 +308,9 @@ LightProgram light_program_from_dispatch(std::uint32_t dispatch) noexcept {
   case 0x14D8u: return LightProgram::three_qword_gain;
   case 0x1508u: return LightProgram::three_qword_gain;  // the sky's entry: the same clamp(q2 + q0*C, 0, q1)
   case 0x0080u: return LightProgram::passthrough;
+  // TASK-090 C0: both layouts of 0x14F8 pass the decoded colour through (the morph blend of the two-key layout happens
+  // in the mesh decode, as for 0x00A0, whose lighting family behaves the same).
+  case 0x14F8u: return LightProgram::passthrough;
   case 0x00A0u: return LightProgram::morph_passthrough;  // the course two-key morph pre-pass
   case 0x1278u: return LightProgram::body_prepass;       // the course float/normal pre-pass into the body output
   default: return LightProgram::none;

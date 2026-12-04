@@ -389,7 +389,7 @@ bool build_world_selection(const FrameSnapshot &frame, const FrameTextureTable &
       WorldItemInput input;
       input.pass = draw.pass;
       input.run_valid = source.run_valid != 0;
-      input.dispatch = input.run_valid ? (source.run_itop & 0x3FFu) * 8u : 0u;
+      input.dispatch = input.run_valid ? world_program_dispatch((source.run_itop & 0x3FFu) * 8u) : 0u;
       input.has_position = item < scan.items.size() && scan.items[item].has_position && source.packet_bytes != 0;
       // Format version 6: the draw's captured 0x00A0 morph factor turns the key substitutions into blends.
       const MorphBlend morph = morph_blend_of(draw);
@@ -524,6 +524,7 @@ int main(int argc, char **argv) {
   }
 
   bool list = false;
+  bool program_census = false;  // TASK-090 C0: items per pass and VU1 dispatch of one frame, and the live world's rule
   bool ndc = false;
   bool counts = false;
   bool no_programs = false;
@@ -588,6 +589,7 @@ int main(int argc, char **argv) {
   for (int index = 2; index < argc; ++index) {
     const std::string argument = argv[index];
     if (argument == "--list") list = true;
+    else if (argument == "--program-census") program_census = true;
     else if (argument == "--counts") counts = true;
     else if (argument == "--ndc") ndc = true;
     else if (argument == "--no-programs") no_programs = true;
@@ -774,6 +776,85 @@ int main(int argc, char **argv) {
       draw.morph_factor_valid = 0;
       draw.morph_uploads = 0;
     }
+  }
+
+  if (program_census) {
+    // TASK-090 C0 (docs/linux/L5-COREGS3.md): which VU1 programs the frame's items run, per pass, and how many
+    // vertices they carry, with the world rule's verdict (world_item_exclusion's program switch). The live world draws
+    // only the accepted programs; this names the ones the track loses.
+    if (frame_index < 0 || static_cast<std::size_t>(frame_index) >= frames.size()) {
+      std::fprintf(stderr, "gt4_coregs3_render: --program-census needs a valid --frame\n");
+      return 2;
+    }
+    const FrameSnapshot &frame = frames[frame_index];
+    struct Bucket {
+      std::uint64_t draws = 0, items = 0, vertices = 0;
+      std::uint32_t last_draw = ~0u;
+      std::string layout;  // the first item's UNPACK list: destination/format/vectors/mode
+      std::uint32_t example_draw = 0, example_item = 0;
+    };
+    std::map<std::pair<std::uint32_t, std::uint32_t>, Bucket> buckets;  // (pass, dispatch or 0xFFFFFFFF invalid)
+    for (const CapturedDraw &draw : frame.draws) {
+      const ChannelScan scan = scan_channels(frame.packets.data(), frame.packets.size(), draw, true);
+      for (std::uint32_t index = 0; index < draw.item_count; ++index) {
+        const CapturedItem &item = draw.items[index];
+        if (item.packet_bytes == 0) continue;
+        const std::uint32_t dispatch = item.run_valid != 0 ? (item.run_itop & 0x3FFu) * 8u : 0xFFFFFFFFu;
+        Bucket &bucket = buckets[{draw.pass, dispatch}];
+        if (bucket.last_draw != draw.sequence) {
+          bucket.last_draw = draw.sequence;
+          ++bucket.draws;
+        }
+        ++bucket.items;
+        if (index < scan.items.size()) bucket.vertices += scan.items[index].descriptor_vertices;
+        if (bucket.layout.empty() && item.packet_offset + item.packet_bytes <= frame.packets.size()) {
+          const VifPacket packet = decode_packet(frame.packets.data() + item.packet_offset, item.packet_bytes);
+          bucket.example_draw = draw.sequence;
+          bucket.example_item = index;
+          for (const VifCommand &command : packet.commands) {
+            if (!command.unpack) continue;
+            char part[64];
+            std::snprintf(part, sizeof part, " %s%03X:%s*%u%s", command.tops ? "" : "abs:", command.destination,
+                          channel_format_name(command.format), command.vectors,
+                          command.mode != 0 ? (command.mode == 2 ? "/acc" : "/sgn") : "");
+            bucket.layout += part;
+          }
+          if (bucket.layout.empty()) bucket.layout = " (no unpack)";
+        }
+      }
+    }
+    std::printf("program census: frame %u vblank %llu\n", frame.index, static_cast<unsigned long long>(frame.vblank));
+    std::printf("%-13s %-10s %7s %7s %9s  %s\n", "pass", "dispatch", "draws", "items", "vertices", "world rule");
+    for (const auto &[key, bucket] : buckets) {
+      const bool world_pass = key.first == kPassSky || key.first == kPassFarUnderlay || key.first == kPassCourse ||
+                              key.first == kPassReflection;
+      const char *verdict = "-";
+      if (world_pass) {
+        WorldItemInput input;
+        input.pass = key.first;
+        input.run_valid = key.second != 0xFFFFFFFFu;
+        input.dispatch = input.run_valid ? key.second : 0u;
+        input.has_position = true;
+        input.shape_status = WorldShapeStatus::ok;
+        input.state_known = input.xyoffset_known = input.test_known = true;
+        input.xyoffset = kMainViewXyOffset;
+        input.test = 1;
+        verdict = world_item_exclusion(input) == WorldExclusion::itop_other ? "program not drawn" : "program drawn";
+      }
+      char dispatch[16];
+      if (key.second == 0xFFFFFFFFu) std::snprintf(dispatch, sizeof dispatch, "invalid");
+      else std::snprintf(dispatch, sizeof dispatch, "0x%04X", key.second);
+      std::printf("%-13s %-10s %7llu %7llu %9llu  %s\n", pass_name(key.first), dispatch,
+                  static_cast<unsigned long long>(bucket.draws), static_cast<unsigned long long>(bucket.items),
+                  static_cast<unsigned long long>(bucket.vertices), verdict);
+    }
+    std::printf("\nexample layouts (first item of each bucket; destination:format*vectors, /acc = row accumulation):\n");
+    for (const auto &[key, bucket] : buckets) {
+      if (key.second == 0xFFFFFFFFu) continue;
+      std::printf("%-13s 0x%04X draw %u item %u:%s\n", pass_name(key.first), key.second, bucket.example_draw,
+                  bucket.example_item, bucket.layout.c_str());
+    }
+    return 0;
   }
 
   if (shade_dump != nullptr) {

@@ -222,6 +222,45 @@ frames, the whole HUD on top; sheet `private/linux090-evidence/speed/fxaa-sheet.
 live layer starts with FXAA on. The remaining artifacts are the native renderer's own state (black sky, darker picture,
 course items of programs it does not draw yet): milestone C.
 
+## Milestone C0: the whole track (2026-12-04, in progress)
+
+The tester's third window session: HUD visible, track mostly missing. The log: the live world drew 138,745 course
+items and refused 1,734,733 for their VU1 program (`excluded_itop`), and with 3D replace on the base had no 3D either.
+
+**The program census** (`gt4_coregs3_render <capture> --frame N --program-census`, new): items, draws and vertices per
+pass and VU1 dispatch, the world rule's verdict, and one example item's UNPACK layout per bucket. B-1 frame 0: the course
+runs `0x0080` (1,166 items, 62,161 vertices) and `0x14F8` (409 items, 22,996 vertices, refused). Layouts: `0x0080`
+`0C0:V3-32 000:V3-32 080:V4-8 040:V2-32`; `0x14F8` either the same one key or the morph's two keys
+`000/020:V3-32 080/0A0:V4-8 040/060:V2-32` (the 3 two-key draws carry a captured morph factor).
+
+**Program `0x14F8`** (`resolve_world_dispatch`, `coregs3_shape.cpp`): a one-key item decodes as the main view `0x0080`, a
+two-key item as the morph `0x00A0` with the draw's factor; lighting passthrough (the morph blend happens in the decode, as
+for `0x00A0`); the course rule accepts it, the reflection rule keeps its main-view-only program. Evidence (High
+confidence): the one-key items have the main view's layout, and every one of them pairs with its own emitted GIF record by
+UV equality (with `0x14F8` admitted the course items bound to a paired tapped state go from 1,166 to 1,594), i.e. the
+program emitted the first key's UVs unchanged. Not proven from the microcode: the generated VU1 code at this dispatch
+belongs to another upload than the `0x00A0` entry, so the two programs were not compared instruction by instruction.
+Fixture: `check_world_14f8_program` (one key = main view mesh, two keys = morph mesh, rule and lighting).
+Diagnostics: `GT4_COREGS3_MORPH_ALIAS=<hex>[:<hex>]` and `GT4_COREGS3_WORLD_EXTRA_DISPATCH=<hex>` decode a program as
+another family (experiments, never defaults); the live layer prints `live world excluded programs` every 600 builds.
+
+**World blending.** The live world drew every PRIM.ABE item opaque ("blend deferred"). With `0x14F8` admitted that
+turned its road marks into dark bands (blend-deferred items 17,947 -> 45,368 over the run). The world fragment stage now
+applies the item's ALPHA equation exactly as the car stage does (equation packed in flags bits 8..23, read-modify-write
+of the display word; the known unordered-RMW hazard of the R32 path, which C1/C2 remove). The car's shadow, a blended
+item that was drawn solid black, is fixed by the same change.
+
+**No holes: 3D replace per frame.** Each build counts its course items drawn and lost (excluded, untextured or refused by
+the atlas); `PresentLayer::replace_3d_now()` allows the replace only when drawn / (drawn + lost) is at least
+`GT4_COREGS3_REPLACE_3D_MIN_COVERAGE` (default 0.98); otherwise core 2 keeps its own 3D under the native layer for that
+frame (`Renderer::SetCoregs3Replace3dNow`, counted as `replace3d_withheld` on the split line). B-1: 0 excluded course
+items, 1,090 of 1,090 split frames replaced, 0 withheld.
+
+Checks: CTest 294 run, 293 passed + 1 skipped; the track fixture's new checks pass; Python 18/18. Offline world renders
+now include `0x14F8` (they differ from the earlier B-1 renders on purpose). Sheets:
+`private/linux090-evidence/b1-capture/render/sheet-14f8.png` (offline), `private/linux090-evidence/speed/c0-sheet2.png`
+(live: before / `0x14F8` opaque / `0x14F8` blended).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

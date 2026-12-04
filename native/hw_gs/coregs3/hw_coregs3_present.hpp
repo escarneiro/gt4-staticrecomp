@@ -84,6 +84,11 @@ class PresentLayer {
   // A/B). The backend passes it to core 2 when it enables the split; false means the checkpoint keeps the composed
   // CoreGS 2.0 image as before.
   bool replace_3d() const;
+  // TASK-090 C0: the per-frame form. True when replace_3d() and the newest finished build's world covers at least
+  // GT4_COREGS3_REPLACE_3D_MIN_COVERAGE (default 0.98) of the course items it saw (drawn / (drawn + excluded +
+  // untextured)); otherwise the frame keeps CoreGS 2.0's 3D under the native layer, so a missing piece shows the faithful
+  // picture instead of a hole. A build with no world items allows it (nothing to lose).
+  bool replace_3d_now();
 
  private:
   struct Impl;

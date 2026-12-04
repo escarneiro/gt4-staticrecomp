@@ -1,6 +1,12 @@
 // TASK-090 CoreGS 3.0: the world item selection rule. See coregs3_world.hpp.
 #include "coregs3_world.hpp"
 
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <utility>
+#include <vector>
+
 namespace gt4::coregs3 {
 
 const char *world_exclusion_name(WorldExclusion exclusion) noexcept {
@@ -14,6 +20,56 @@ const char *world_exclusion_name(WorldExclusion exclusion) noexcept {
   case WorldExclusion::mirror: return "mirror-view";
   }
   return "unknown";
+}
+
+// TASK-090 C0 diagnostic (docs/linux/L5-COREGS3.md): GT4_COREGS3_WORLD_EXTRA_DISPATCH=<hex>[,<hex>...] lets course
+// items of a program the rule does not know through, decoded as the main view. An experiment to measure a program
+// family; never a default.
+bool experimental_world_dispatch(std::uint32_t dispatch) noexcept {
+  static const std::vector<std::uint32_t> extra = [] {
+    std::vector<std::uint32_t> list;
+    if (const char *text = std::getenv("GT4_COREGS3_WORLD_EXTRA_DISPATCH")) {
+      const char *cursor = text;
+      while (*cursor != '\0') {
+        char *end = nullptr;
+        const unsigned long value = std::strtoul(cursor, &end, 16);
+        if (end == cursor) break;
+        list.push_back(static_cast<std::uint32_t>(value));
+        cursor = *end == ',' ? end + 1 : end;
+      }
+      std::fprintf(stderr, "[coregs3] world rule: experimental programs %s (decoded as the main view)\n", text);
+    }
+    return list;
+  }();
+  return std::find(extra.begin(), extra.end(), dispatch) != extra.end();
+}
+
+std::uint32_t world_program_dispatch(std::uint32_t raw_dispatch) noexcept {
+  // <hex>[:<hex>] pairs: the program and the family it is decoded as (default the morph 0x00A0).
+  static const std::vector<std::pair<std::uint32_t, std::uint32_t>> aliases = [] {
+    std::vector<std::pair<std::uint32_t, std::uint32_t>> list;
+    if (const char *text = std::getenv("GT4_COREGS3_MORPH_ALIAS")) {
+      const char *cursor = text;
+      while (*cursor != '\0') {
+        char *end = nullptr;
+        const unsigned long value = std::strtoul(cursor, &end, 16);
+        if (end == cursor) break;
+        unsigned long target = 0x00A0u;
+        if (*end == ':') {
+          const char *target_text = end + 1;
+          target = std::strtoul(target_text, &end, 16);
+          if (end == target_text) break;
+        }
+        list.emplace_back(static_cast<std::uint32_t>(value), static_cast<std::uint32_t>(target));
+        cursor = *end == ',' ? end + 1 : end;
+      }
+      std::fprintf(stderr, "[coregs3] world program aliases %s (experiment)\n", text);
+    }
+    return list;
+  }();
+  for (const auto &[program, family] : aliases)
+    if (program == raw_dispatch) return family;
+  return raw_dispatch;
 }
 
 WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
@@ -48,8 +104,11 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
   case 0x00A0u:  // the two-key morph family
   case 0x1278u:  // the float/normal pre-pass into the body/paint output
   case 0x0080u:  // the main view
+  case 0x14F8u:  // TASK-090 C0: the main view's layout, or the morph's two keys (coregs3_shape.cpp resolve_world_dispatch)
     break;
-  default: return WorldExclusion::itop_other;
+  default:
+    if (experimental_world_dispatch(item.dispatch)) break;
+    return WorldExclusion::itop_other;
   }
   if (!item.has_position) return WorldExclusion::no_position;
   if (item.shape_status != WorldShapeStatus::ok && item.shape_status != WorldShapeStatus::morph_uv_first_key &&

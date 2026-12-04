@@ -86,7 +86,10 @@ constexpr std::uint32_t kCarFlagCountReflection = 1u << 24;
 constexpr std::uint32_t kWorldFlagTextured = 1u << 0;
 constexpr std::uint32_t kWorldFlagAlphaTest = 1u << 1;
 constexpr std::uint32_t kWorldFlagFog = 1u << 2;  // the item's PRIM.FGE: apply the per-vertex fog toward FOGCOL
-constexpr std::uint32_t kWorldFlagBlendDeferred = 1u << 3;
+// TASK-090 C0: PRIM.ABE on: the fragment stage blends with the item's ALPHA equation, packed at bits 8..23 as the car
+// stage packs it (a, b, c, d two bits each, then FIX). It used to be "deferred" (drawn opaque), which turned the course's
+// blended decal layers (program 0x14F8's road marks) into solid dark shapes.
+constexpr std::uint32_t kWorldFlagBlend = 1u << 3;
 constexpr std::uint32_t kWorldFlagAlphaFailDefaulted = 1u << 4;
 constexpr std::uint32_t kWorldFlagLinear = 1u << 5;  // the item's TEX1 filter is linear: GS bilinear sampling
 
@@ -420,6 +423,7 @@ struct PresentLayer::Impl {
   // TASK-090 speed work: the decoded textures of earlier frames, one cache per table (coregs3_texture_frame.hpp).
   // GT4_COREGS3_DECODE_CACHE=0 decodes every texture every frame (the A/B).
   bool decode_cache_enabled = true;
+  double replace_min_coverage = 0.98;  // GT4_COREGS3_REPLACE_3D_MIN_COVERAGE (0..1)
   gt4::coregs3::TextureDecodeCache car_decode_cache;
   gt4::coregs3::TextureDecodeCache world_decode_cache;
   // The parsed tapped records, shared by both tables (the same stored records), and the job records a snapshot points
@@ -555,6 +559,9 @@ struct PresentLayer::Impl {
     std::vector<WorldRange> world_ranges;
     std::uint64_t world_built_vblank = ~0ull;
     bool world_valid = false;
+    // TASK-090 C0: the course coverage of the build (items drawn, items lost to an exclusion or a missing texture).
+    std::uint64_t world_items_drawn = 0;
+    std::uint64_t world_items_lost = 0;
   };
   FrameBuild builds[2];
   FrameBuild *front = &builds[0];
@@ -569,6 +576,10 @@ struct PresentLayer::Impl {
   bool builder_busy = false;
   bool builder_stop = false;
   std::uint64_t builds_skipped = 0;  // claimed frames the builder was still busy for (the draw kept the previous build)
+  // TASK-090 C0: world items the rule refused for their VU1 program, per raw dispatch (0xFFFFFFFF: no valid run),
+  // printed every 600 builds so a session's log names the programs its track still loses. Builder side only.
+  std::map<std::uint32_t, std::uint64_t> excluded_programs;
+  std::uint64_t builds_done = 0;
   std::vector<std::uint8_t> car_tap_data;
   std::vector<gt4::coregs3::TapFileRecord> car_tap_records;
   std::vector<CarRange> car_ranges;
@@ -2423,7 +2434,7 @@ struct PresentLayer::Impl {
         gt4::coregs3::WorldItemInput input;
         input.pass = draw.pass;
         input.run_valid = item.run_valid != 0;
-        input.dispatch = input.run_valid ? (item.run_itop & 0x3FFu) * 8u : 0u;
+        input.dispatch = input.run_valid ? gt4::coregs3::world_program_dispatch((item.run_itop & 0x3FFu) * 8u) : 0u;
         input.has_position = index < scan.items.size() && scan.items[index].has_position && item.packet_bytes != 0;
         const gt4::coregs3::MorphBlend morph = gt4::coregs3::morph_blend_of(draw);
         input.shape_status =
@@ -2442,7 +2453,10 @@ struct PresentLayer::Impl {
         }
         switch (gt4::coregs3::world_item_exclusion(input)) {
         case gt4::coregs3::WorldExclusion::none: item_mask[index] = 1; ++selected; break;
-        case gt4::coregs3::WorldExclusion::itop_other: ++counts.excluded_itop; break;
+        case gt4::coregs3::WorldExclusion::itop_other:
+          ++counts.excluded_itop;
+          ++excluded_programs[input.run_valid ? (item.run_itop & 0x3FFu) * 8u : 0xFFFFFFFFu];
+          break;
         case gt4::coregs3::WorldExclusion::shape_refused: ++counts.excluded_shape; break;
         case gt4::coregs3::WorldExclusion::no_position: ++counts.excluded_no_position; break;
         case gt4::coregs3::WorldExclusion::no_state: ++counts.excluded_no_state; break;
@@ -2528,8 +2542,11 @@ struct PresentLayer::Impl {
         if (live_world_fog && ((state.prim >> 5) & 1u) != 0 && draw.pass != gt4::coregs3::kPassSky)
           flags |= kWorldFlagFog;
         if (((state.prim >> 6) & 1u) != 0) {
-          flags |= kWorldFlagBlendDeferred;
-          ++counts.blend_deferred;
+          const gt4::coregs3::BlendEquation equation = gt4::coregs3::decode_blend_equation(state.alpha);
+          const std::uint32_t packed = (equation.a & 3u) | ((equation.b & 3u) << 2) | ((equation.c & 3u) << 4) |
+                                       ((equation.d & 3u) << 6) | ((equation.fix & 0xFFu) << 8);
+          flags |= kWorldFlagBlend | (packed << 8u);
+          ++counts.blend_deferred;  // the counter keeps its name: items drawn with the blend (no longer deferred)
         }
         if (draw.pass != gt4::coregs3::kPassSky) {
           // The world pipeline implements the measured course rule (ZTE on, ZTST GEQUAL). A pass or item whose journal
@@ -2652,6 +2669,9 @@ struct PresentLayer::Impl {
       close_range();
     }
     timing.lap(PhaseTimes::world_mesh);
+    b.world_items_drawn = counts.items >= counts.texture_untextured ? counts.items - counts.texture_untextured : 0;
+    b.world_items_lost = static_cast<std::uint64_t>(counts.excluded_itop) + counts.excluded_shape +
+                         counts.excluded_no_state + counts.excluded_no_position + counts.texture_untextured;
     counts.post_items = post_enabled ? counts.items : 0;
     counts.post_faithful = (post_enabled && post_faithful) ? counts.items : 0;
     counts.post_env_missing = post_env_missing_frame ? 1u : 0u;
@@ -2678,6 +2698,20 @@ struct PresentLayer::Impl {
       b.world_valid = false;
       b.world_vertices.clear();
       b.world_ranges.clear();
+    }
+    ++builds_done;
+    if (builds_done % 600 == 0 && !excluded_programs.empty()) {
+      std::vector<std::pair<std::uint64_t, std::uint32_t>> sorted;
+      for (const auto &[dispatch, items] : excluded_programs) sorted.emplace_back(items, dispatch);
+      std::sort(sorted.rbegin(), sorted.rend());
+      std::fprintf(stderr, "[coregs3] live world excluded programs (items over the session):");
+      for (std::size_t index = 0; index < sorted.size() && index < 8; ++index) {
+        if (sorted[index].second == 0xFFFFFFFFu)
+          std::fprintf(stderr, " invalid=%llu", static_cast<unsigned long long>(sorted[index].first));
+        else
+          std::fprintf(stderr, " 0x%04X=%llu", sorted[index].second, static_cast<unsigned long long>(sorted[index].first));
+      }
+      std::fprintf(stderr, "\n");
     }
     ++timing.frames;
     if (timing.on && timing.frames % PhaseTimes::kReportFrames == 0)
@@ -3260,6 +3294,15 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   s.timing.on = std::getenv("GT4_COREGS3_PRESENT_TIMING") != nullptr;
   s.tick_timing.on = s.timing.on;
   s.table_verify = std::getenv("GT4_COREGS3_TABLE_VERIFY") != nullptr;
+  if (const char *coverage = std::getenv("GT4_COREGS3_REPLACE_3D_MIN_COVERAGE")) {
+    char *end = nullptr;
+    const double value = std::strtod(coverage, &end);
+    if (end == coverage || *end != '\0' || !(value >= 0.0 && value <= 1.0)) {
+      error = std::string("GT4_COREGS3_REPLACE_3D_MIN_COVERAGE=") + coverage + " is not a number from 0 to 1";
+      return false;
+    }
+    s.replace_min_coverage = value;
+  }
   if (const char *cache = std::getenv("GT4_COREGS3_DECODE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
@@ -3347,6 +3390,17 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
 }
 
 bool PresentLayer::replace_3d() const { return impl_->replace3d; }
+
+bool PresentLayer::replace_3d_now() {
+  Impl &s = *impl_;
+  if (!s.replace3d) return false;
+  if (!s.live_world_enabled) return true;
+  const std::lock_guard<std::mutex> lock(s.world_mutex);
+  const auto &build = *s.front;
+  const std::uint64_t seen = build.world_items_drawn + build.world_items_lost;
+  if (seen == 0) return true;
+  return static_cast<double>(build.world_items_drawn) >= s.replace_min_coverage * static_cast<double>(seen);
+}
 
 void PresentLayer::shutdown() { impl_->shutdown(); }
 

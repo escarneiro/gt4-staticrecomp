@@ -3828,6 +3828,10 @@ void Renderer::SetCoregs3Overlay(bool enabled, bool replace3d) {
     if (core2_) core2_->SetCoregs3Overlay(enabled, replace3d);
 }
 
+void Renderer::SetCoregs3Replace3dNow(bool allowed) {
+    if (core2_) core2_->SetCoregs3Replace3dNow(allowed);
+}
+
 bool Renderer::CompositeCoregs3Overlay(const GpuFrame& frame) {
     if (core2_) return core2_->CompositeCoregs3Overlay(frame);
     return false;

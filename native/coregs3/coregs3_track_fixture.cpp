@@ -900,12 +900,73 @@ void check_world_render() {
 
 }  // namespace
 
+// TASK-090 C0 (docs/linux/L5-COREGS3.md): program 0x14F8 runs both layouts. A one-key packet decodes exactly as the main
+// view 0x0080, a two-key packet exactly as the morph 0x00A0; the course rule accepts it, the reflection rule keeps its
+// measured main-view-only rule, and its lighting passes the decoded colour through.
+void check_world_14f8_program() {
+  MeshOptions options;
+  options.world_channels = true;
+  std::string error;
+  const auto same_mesh = [](const Mesh &a, const Mesh &b) {
+    if (a.vertices.size() != b.vertices.size() || a.indices != b.indices) return false;
+    for (std::size_t index = 0; index < a.vertices.size(); ++index) {
+      const MeshVertex &x = a.vertices[index], &y = b.vertices[index];
+      if (x.position != y.position || x.color != y.color || x.uv != y.uv || x.item != y.item) return false;
+    }
+    return true;
+  };
+
+  const std::vector<std::uint8_t> one_key = make_world_packet();
+  CapturedDraw as_14f8 = make_draw(300, kPassCourse, one_key, 0);
+  CapturedDraw as_main = make_draw(301, kPassCourse, one_key, 0);
+  set_program(as_14f8, 0x14F8u);
+  set_program(as_main, 0x0080u);
+  require(world_shape_status(one_key.data(), one_key.size(), as_14f8.items[0]) == WorldShapeStatus::ok,
+          "a one-key 0x14F8 item passes the shape rule");
+  Mesh mesh_14f8, mesh_main;
+  if (!build_mesh(one_key.data(), one_key.size(), as_14f8, options, mesh_14f8, error) ||
+      !build_mesh(one_key.data(), one_key.size(), as_main, options, mesh_main, error))
+    throw std::runtime_error("the one-key packet builds as 0x14F8 and as 0x0080: " + error);
+  require(same_mesh(mesh_14f8, mesh_main), "a one-key 0x14F8 item decodes exactly as the main view");
+
+  const std::vector<std::uint8_t> two_keys = make_morph_packet(true);
+  CapturedDraw morph_14f8 = make_draw(302, kPassCourse, two_keys, 0);
+  CapturedDraw morph_a0 = make_draw(303, kPassCourse, two_keys, 0);
+  set_program(morph_14f8, 0x14F8u);
+  set_program(morph_a0, 0x00A0u);
+  set_morph(morph_14f8, 0.25f);
+  set_morph(morph_a0, 0.25f);
+  require(world_shape_status(two_keys.data(), two_keys.size(), morph_14f8.items[0], morph_blend_of(morph_14f8)) ==
+              world_shape_status(two_keys.data(), two_keys.size(), morph_a0.items[0], morph_blend_of(morph_a0)),
+          "a two-key 0x14F8 item gets the morph family's shape verdict");
+  if (!build_mesh(two_keys.data(), two_keys.size(), morph_14f8, options, mesh_14f8, error) ||
+      !build_mesh(two_keys.data(), two_keys.size(), morph_a0, options, mesh_main, error))
+    throw std::runtime_error("the two-key packet builds as 0x14F8 and as 0x00A0: " + error);
+  require(same_mesh(mesh_14f8, mesh_main), "a two-key 0x14F8 item decodes exactly as the 0x00A0 morph (factor applied)");
+
+  WorldItemInput item;
+  item.pass = kPassCourse;
+  item.run_valid = true;
+  item.dispatch = 0x14F8u;
+  item.has_position = true;
+  item.shape_status = WorldShapeStatus::ok;
+  item.state_known = item.xyoffset_known = item.test_known = true;
+  item.xyoffset = kMainViewXyOffset;
+  item.test = 0x5800Eu;
+  require(world_item_exclusion(item) == WorldExclusion::none, "the course rule draws 0x14F8 items");
+  item.pass = kPassReflection;
+  require(world_item_exclusion(item) == WorldExclusion::itop_other,
+          "the reflection rule keeps its measured main-view-only program");
+  require(light_program_from_dispatch(0x14F8u) == LightProgram::passthrough, "0x14F8 lighting passes the colour through");
+}
+
 int main() {
   try {
     check_vif_sign_rule();
     check_mode2_accumulation();
     check_world_shape();
     check_world_morph_family();
+    check_world_14f8_program();
     check_world_nine_family();
     check_world_body_family();
     check_world_family_status();

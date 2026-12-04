@@ -477,7 +477,11 @@ struct Backend::Impl {
     if (!coregs3_present->note_guest_frame(error)) {
       std::fprintf(stderr, "[coregs3] present timeline stopped: %s\n", error.c_str());
       coregs3_present.reset();
+      if (renderer) renderer->SetCoregs3Replace3dNow(false);
+      return;
     }
+    // TASK-090 C0: replace the base 3D only while the native world covers the course (otherwise keep it underneath).
+    if (renderer) renderer->SetCoregs3Replace3dNow(coregs3_present->replace_3d_now());
   }
 
   void overlay_coregs3(VkImage image, std::uint32_t width, std::uint32_t height) {

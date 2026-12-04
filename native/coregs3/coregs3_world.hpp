@@ -56,6 +56,13 @@ struct WorldItemInput {
 };
 
 // The selection of one captured item. `none` means the item is drawn; every other value is a counted exclusion.
+// TASK-090 C0 (docs/linux/L5-COREGS3.md): the dispatch an item's program is decoded as. GT4_COREGS3_MORPH_ALIAS=<hex>
+// [,<hex>...] decodes the named programs as the two-key morph family 0x00A0 (same VIF layout: position, UV and colour
+// keys at 0x00/0x20, 0x40/0x60, 0x80/0xA0); any other dispatch is returned unchanged. An experiment until measured.
+std::uint32_t world_program_dispatch(std::uint32_t raw_dispatch) noexcept;
+// TASK-090 C0 diagnostic: GT4_COREGS3_WORLD_EXTRA_DISPATCH lets a program through the world rule as the main view.
+bool experimental_world_dispatch(std::uint32_t dispatch) noexcept;
+
 WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept;
 
 }  // namespace gt4::coregs3

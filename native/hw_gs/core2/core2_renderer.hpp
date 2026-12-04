@@ -135,6 +135,7 @@ struct Core2Counters {
     // TASK-090 3D replace: split checkpoints composed as the display clear colour alone (the base 3D is not shown;
     // the guest's 3D still runs). GT4_COREGS3_REPLACE_3D=0 keeps the old checkpoint (A/B).
     std::uint64_t splitReplace3dFrames = 0;
+    std::uint64_t splitReplace3dWithheld = 0;  // TASK-090 C0: frames that kept the base 3D (the native world incomplete)
     std::uint64_t splitRefusedSamples = 0;
     std::uint64_t splitLayoutChanges = 0;
     std::uint64_t splitUnavailableDraws = 0;  // display-target draws of a layout the split cannot cut (menus, both circuits)
@@ -191,6 +192,9 @@ public:
     // images (docs/COREGS3-2D-SPLIT.md). False/enabled only from the present path; GT4_COREGS3_2D_OVERLAY=0 is the A/B
     // and leaves the faithful behavior byte for byte.
     void SetCoregs3Overlay(bool enabled, bool replace3d);
+    // TASK-090 C0: the present layer's per-frame verdict. With 3D replace on, a frame whose native world does not cover
+    // the course keeps the base 3D under the native layer instead of a hole (counted as withheld).
+    void SetCoregs3Replace3dNow(bool allowed);
     // Composites the frame's 2D layer (GpuFrame::overlay) over the image the present drew into. False (counted) when
     // the frame has no overlay or the composite cannot run.
     bool CompositeCoregs3Overlay(const writeback::GpuFrame &frame);

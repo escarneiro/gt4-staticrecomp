@@ -45,9 +45,24 @@ layout(location = 2) noperspective in float fog;
 const uint kFlagTextured = 1u;
 const uint kFlagAlphaTest = 2u;
 const uint kFlagFog = 4u;              // PRIM.FGE: the per-vertex fog toward FOGCOL is applied
-const uint kFlagBlendDeferred = 8u;    // PRIM.ABE on: the destination blend is not reproduced yet
+const uint kFlagBlend = 8u;            // PRIM.ABE on: the GS ALPHA blend, equation packed in flags bits 8..23 (C0)
 const uint kFlagAlphaFailDefaulted = 16u;  // AFAIL other than KEEP: the fragment still discards on fail
 const uint kFlagLinear = 32u;          // TEX1 linear: the GS bilinear
+
+// One channel of the GS ALPHA blend, the car stage's blend_channel (coregs3_sampler.cpp's blend_fragment):
+// ((A - B) * C) >> 7 + D with COLCLAMP. `equation` packs a(0-1), b(2-3), c(4-5), d(6-7) and FIX (8-15).
+int blend_channel(uint cs, uint cd, uint as, uint ad, uint equation) {
+    const uint a = equation & 3u;
+    const uint b = (equation >> 2) & 3u;
+    const uint c = (equation >> 4) & 3u;
+    const uint d = (equation >> 6) & 3u;
+    const uint fix = (equation >> 8) & 0xFFu;
+    const int factor = c == 0u ? int(as) : c == 1u ? int(ad) : int(fix);
+    const int av = a == 0u ? int(cs) : a == 1u ? int(cd) : 0;
+    const int bv = b == 0u ? int(cs) : b == 1u ? int(cd) : 0;
+    const int dv = d == 0u ? int(cs) : d == 1u ? int(cd) : 0;
+    return clamp((((av - bv) * factor) >> 7) + dv, 0, 255);
+}
 
 uint channel(float value) {
     return uint(clamp(value, 0.0, 1.0) * 255.0 + 0.5);
@@ -169,12 +184,26 @@ void main() {
         else pass = alpha != aref;             // NOTEQUAL
         if (!pass) discard;
     }
+    // TASK-090 C0: the GS ALPHA blend against the display word, as the car stage does (read-modify-write of the storage
+    // image; overlapping fragments of one draw are not ordered, the known hazard milestone C's attachments remove).
+    uint old_word = 0u;
+    bool old_read = false;
+    if ((flags & kFlagBlend) != 0u) {
+        old_word = imageLoad(display_image, ivec2(gl_FragCoord.xy)).x;
+        old_read = true;
+        const uint equation = flags >> 8u;
+        const uint as = result.w;
+        const uint ad = (old_word >> 24) & 0xFFu;
+        result = uvec4(uint(blend_channel(result.x, old_word & 0xFFu, as, ad, equation)),
+                       uint(blend_channel(result.y, (old_word >> 8) & 0xFFu, as, ad, equation)),
+                       uint(blend_channel(result.z, (old_word >> 16) & 0xFFu, as, ad, equation)), as);
+    }
     // The captured post chain on this fragment (coregs3_post.glsl): the two multiplies and the CT16 model.
     result = post_epilogue(result, world.post);
     uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
     const uint fbmsk = world.state.z;
     if (fbmsk != 0u) {
-        const uint old = imageLoad(display_image, ivec2(gl_FragCoord.xy)).x;
+        const uint old = old_read ? old_word : imageLoad(display_image, ivec2(gl_FragCoord.xy)).x;
         word = (old & fbmsk) | (word & ~fbmsk);
     }
     atomicAdd(counters.world_fragments, 1u);
