@@ -164,6 +164,32 @@ GS-bound (EE frame wall ~ GS worker busy). `present` without drawing anything co
 store, 36 M sources in the run) and the GS worker +2.5 ms (the 2D split and the 3D replace). The native GPU draw is not
 in this table (headless draws only on dumps); the window's F7/F8 measures it. This is the "before" of milestones C-E.
 
+## Speed: the live present's per-frame CPU build (2026-12-04, in progress)
+
+Bench: `CARD=private/my-card.ps2 scripts/linux/coregs3-speed.sh <name> [ENV=VAL ...]`: B-1 in `present`, headless, 1x,
+a frame dumped every VBlank (so the layer draws every frame, as in the window), VBlanks 14300-14600, with
+`GT4_COREGS3_PRESENT_TIMING=1` (phase times every 300 built frames). The reference build with the same dumps runs 251
+VBlanks/s.
+
+| Step | What changed | VBlanks/s | present ms/frame |
+|---|---|---|---|
+| start | | 8.1 | 119.9 |
+| pass filter | `TextureFrameOptions::pass_mask`: the car table is built over the car pass only, the world table over sky, far underlay and course (each was built over every draw and read for its own) | 9.9 | 93.6 |
+| no record copies | `JobTexture` holds its windows as a `VramRecord`; the tables point at it instead of copying every job's bytes each frame | 11.6 | 78.2 |
+| decode cache | `TextureDecodeCache`: decoded textures kept across frames, keyed by every decode input (register words, options, the 40-byte record's hash, the content hash of the base image and of the job's windows); the job windows are patched into the work image only on a miss. 41,337 hits, 439 misses per 300 frames | 15.4 | 57.2 |
+| parse cache, pointer snapshots | `GifParseCache` keyed by the store's unique emission sequence; `build_tap_snapshot(..., keep_alive)` hands out payload pointers instead of copying ~9 frames of records twice per frame | 17.7 | 46.9 |
+| prune by sequence, pairing index | the parse cache drops records older than the snapshot's first (a queue pop, not a scan of ~33,000 entries); pairing walks only the streams of the item's vertex count | 27.7 | 28.1 |
+
+Exactness (Confirmed): `GT4_COREGS3_TABLE_VERIFY=1` builds each live table a second time over every pass, uncached and
+from copied data, and compares every binding of the filtered passes (state, record, reflection, fog, Q, LOD, sampler
+fields and RGBA): after the pass filter 600 tables / 509,904 items, after the decode cache 600 / 510,802, after the parse
+cache 600 / 510,597, **0 differences** each time. The offline renders of the B-1 captures (`--world` frames 0 and 2, the
+car frame 0) and their reports are byte-identical before and after. CTest 293 passed + 1 skipped, Python 18/18.
+A/B switches: `GT4_COREGS3_DECODE_CACHE=0`, `GT4_COREGS3_PARSE_CACHE=0`.
+
+Where the 28 ms go now: the tables 17 (tapped-record streams 7, pairing 4.7, channel scan 1.8, base-image hash 0.9,
+decode 0.6), the world mesh and its lighting 6.4, the GPU draw 2.9.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

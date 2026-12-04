@@ -62,8 +62,9 @@ struct GifRecord {
 struct JobTexture {
   std::uint64_t job = 0;
   std::uint64_t vblank = 0;  // the GS worker's VBlank counter when the job executed
-  std::vector<vram::Window> windows;
-  std::vector<std::uint8_t> bytes;  // sum(windows.block_count) * 256, windows concatenated in order
+  // The windows and their bytes (sum(windows.block_count) * 256, concatenated in order) as a job texture record, with
+  // its content hash: the frame tables point at it directly (no per-frame copy) and key their decode cache on the hash.
+  VramRecord texture;
   std::vector<GifRecord> gif_records;  // the job's PATH1 emissions, in emission order
   std::vector<std::uint32_t> addresses;  // the packet addresses the job was posted for, in post order
 };
@@ -107,8 +108,12 @@ bool copy_vram_base(std::vector<std::uint8_t> &bytes, std::uint32_t &first_block
 // with `use_tap = true`, so the live world gets the emitted per-item state, UVs and per-vertex fog without a tap file.
 // Only the addresses the frame's world items name are included, so the snapshot stays small at 60 Hz. Returns false
 // when no address has a record or the snapshot exceeds `kMaxSnapshotBytes` (counted).
+// TASK-090 speed work: with `keep_alive`, nothing is copied: each GIF record's `payload` points into the stored record,
+// `sequence` is set, `data` stays empty, and `keep_alive` receives the job records that own those bytes (the caller
+// holds them while it reads the payloads). Without it, the payloads are copied into `data` as before.
 bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint32_t> &addresses,
-                        std::vector<std::uint8_t> &data, std::vector<TapFileRecord> &records) noexcept;
+                        std::vector<std::uint8_t> &data, std::vector<TapFileRecord> &records,
+                        std::vector<std::shared_ptr<const JobTexture>> *keep_alive = nullptr) noexcept;
 
 // The newest record published for `guest_address`, or null when the address has none. The shared pointer keeps the
 // record alive even when it is pruned from the store while the renderer still uses it.

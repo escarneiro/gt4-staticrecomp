@@ -22,6 +22,11 @@ struct TapFileRecord {
   std::size_t offset = 0;      // payload offset in the file image
   std::uint32_t address = 0;   // kind == source: the VIF packet's guest address
   std::uint32_t qwc = 0;       // kind == source: the REF QWC word as the tap recorded it
+  // TASK-090 speed work, in-memory records only (never read from or written to a file): the payload's address when the
+  // record points into memory the caller keeps alive (the live store), instead of `tap_data + offset`; and the store's
+  // emission sequence + 1, unique for the run, which keys the frame table's parse cache (0 = unknown, no caching).
+  const std::uint8_t *payload = nullptr;
+  std::uint64_t sequence = 0;
 };
 
 // Reads the whole file and its record table. Returns false with `error` for a bad magic, an unsupported version, a

@@ -3,10 +3,12 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <map>
 #include <set>
+#include <unordered_map>
 #include <utility>
 
 #include "coregs3_gif.hpp"
@@ -49,6 +51,22 @@ struct TapStream {
     std::uint8_t valid = 0;
   };
   std::vector<Stq> stq;
+};
+
+// Adds the wall time of its scope to a counter (TASK-090 speed work; reporting only).
+class SectionTimer {
+ public:
+  explicit SectionTimer(std::uint64_t &total) : total_(total), start_(std::chrono::steady_clock::now()) {}
+  ~SectionTimer() {
+    total_ += static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start_).count());
+  }
+  SectionTimer(const SectionTimer &) = delete;
+  SectionTimer &operator=(const SectionTimer &) = delete;
+
+ private:
+  std::uint64_t &total_;
+  std::chrono::steady_clock::time_point start_;
 };
 
 std::uint32_t bits(std::uint64_t value, unsigned low, unsigned high) {
@@ -151,12 +169,57 @@ SampleState world_pass_default_state(const FrameSnapshot &frame, std::uint32_t p
 
 }  // namespace
 
+std::size_t TextureDecodeCache::KeyHash::operator()(const Key &key) const noexcept {
+  return static_cast<std::size_t>(content_hash64(&key, sizeof key, 0x4B4559));
+}
+
+void GifParseCache::forget_before(std::uint64_t sequence) {
+  while (!order.empty() && order.front() < sequence) {
+    entries.erase(order.front());
+    order.pop_front();
+  }
+}
+
+void TextureDecodeCache::begin_frame() {
+  ++frame;
+  for (auto it = entries.begin(); it != entries.end();) {
+    if (frame - it->second.last_frame > max_age_frames) {
+      it = entries.erase(it);
+      ++evicted;
+    } else {
+      ++it;
+    }
+  }
+  if (entries.size() <= max_entries) return;
+  // Over the bound: drop the least recently used until it fits.
+  std::vector<std::pair<std::uint64_t, Key>> ages;
+  ages.reserve(entries.size());
+  for (const auto &[key, entry] : entries) ages.emplace_back(entry.last_frame, key);
+  std::sort(ages.begin(), ages.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+  for (std::size_t index = 0; index < ages.size() && entries.size() > max_entries; ++index) {
+    entries.erase(ages[index].second);
+    ++evicted;
+  }
+}
+
 bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, const std::uint8_t *tap_data,
                                const std::vector<TapFileRecord> &tap_records, const TextureFrameOptions &options,
                                FrameTextureTable &table, TextureFrameCounters &counters, std::string &error) {
   (void)error;
   table = FrameTextureTable{};
   counters = TextureFrameCounters{};
+  // TASK-090 speed work: the cross-frame decode cache needs the content of every image a decode can read. That is the
+  // caller's image (hashed here) and a live job record's windows over it (hashed when the store took them); the
+  // sidecar pass/draw/job images have no hash, so a build that uses them decodes everything.
+  TextureDecodeCache *decode_cache = options.decode_cache;
+  if (options.pass_slms != nullptr || options.draw_textures != nullptr || options.job_textures != nullptr)
+    decode_cache = nullptr;
+  std::uint64_t base_hash = 0;
+  if (decode_cache != nullptr) {
+    const SectionTimer timer(counters.us_base_hash);
+    base_hash = slm_image_hash(slm);
+  }
+  if (base_hash == 0) decode_cache = nullptr;
   table.draws.resize(frame.draws.size());
   table.sequence.resize(frame.draws.size());
   for (std::size_t index = 0; index < frame.draws.size(); ++index) table.sequence[index] = frame.draws[index].sequence;
@@ -180,12 +243,21 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     return pass == kPassSky || pass == kPassFarUnderlay || pass == kPassCourse || pass == kPassReflection;
   };
 
+  auto section_start = std::chrono::steady_clock::now();
+  const auto section_lap = [&](std::uint64_t &total) {
+    const auto now = std::chrono::steady_clock::now();
+    total += static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(now - section_start).count());
+    section_start = now;
+  };
   // ---- 1. The tapped vertex records of the jobs that posted this frame's item packets, with the state they ran under.
   std::vector<TapStream> streams;
   std::set<std::uint64_t> frame_jobs;
   std::map<std::uint32_t, std::vector<std::uint64_t>> address_jobs;
   std::map<std::uint32_t, std::uint32_t> job_of_address;
-  if (options.use_tap && tap_data != nullptr) {
+  // In-memory snapshots carry each record's payload address instead of a file image (TapFileRecord::payload).
+  const bool records_in_memory =
+      std::any_of(tap_records.begin(), tap_records.end(), [](const TapFileRecord &r) { return r.payload != nullptr; });
+  if (options.use_tap && (tap_data != nullptr || records_in_memory)) {
     for (const TapFileRecord &record : tap_records)
       if (record.kind == kTapKindSource && record.vblank == frame.vblank)
         address_jobs[record.address].push_back(record.job);
@@ -199,13 +271,43 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       // source record is the job the packet belongs to; the per-job SLM record is keyed by its low 32 bits.
       for (const auto &[address, jobs] : address_jobs)
         if (!jobs.empty()) job_of_address[address] = static_cast<std::uint32_t>(jobs.front() & 0xFFFFFFFFull);
+    if (options.parse_cache != nullptr) {
+      // Drop the parses of records that left the store: they precede the snapshot's first record.
+      for (const TapFileRecord &record : tap_records)
+        if (record.kind == kTapKindGif && record.sequence != 0) {
+          options.parse_cache->forget_before(record.sequence);
+          break;
+        }
+    }
     if (!frame_jobs.empty()) {
       TrackedState tracked;
       tracked.state = measured_sample_state();
       for (const TapFileRecord &record : tap_records) {
         if (record.kind != kTapKindGif) continue;
         counters.tap_records += 1;
-        const GifPacket packet = parse_gif(tap_data + record.offset, record.bytes);
+        const std::uint8_t *payload = record.payload != nullptr ? record.payload : tap_data + record.offset;
+        std::shared_ptr<const GifPacket> parsed;
+        GifPacket parsed_here;  // the uncached path (every offline tool) parses into this, as before
+        const GifPacket *packet_source = &parsed_here;
+        if (options.parse_cache != nullptr && record.payload != nullptr && record.sequence != 0) {
+          GifParseCache &cache = *options.parse_cache;
+          auto found = cache.entries.find(record.sequence);
+          if (found == cache.entries.end()) {
+            found = cache.entries.emplace(record.sequence,
+                                          GifParseCache::Entry{std::make_shared<const GifPacket>(parse_gif(payload, record.bytes)), 0})
+                        .first;
+            cache.order.push_back(record.sequence);
+            cache.misses += 1;
+          } else {
+            cache.hits += 1;
+          }
+          found->second.last_frame = cache.frame;
+          parsed = found->second.packet;
+          packet_source = parsed.get();
+        } else {
+          parsed_here = parse_gif(payload, record.bytes);
+        }
+        const GifPacket &packet = *packet_source;
         if (!packet.ok) continue;
         const bool in_frame_jobs = frame_jobs.count(record.job) != 0;
         if (in_frame_jobs && !packet.vertices.empty()) {
@@ -260,6 +362,19 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     }
   }
 
+  section_lap(counters.us_tap_streams);
+  // TASK-090 speed work: the streams of each vertex count, in stream order. Pairing only ever considers streams whose
+  // vertex count equals the item's, so walking this list visits exactly the candidates the full walk accepted, in the
+  // same order.
+  std::unordered_map<std::uint32_t, std::vector<std::size_t>> streams_by_vertices;
+  for (std::size_t stream = 0; stream < streams.size(); ++stream)
+    streams_by_vertices[streams[stream].vertices].push_back(stream);
+  static const std::vector<std::size_t> kNoStreams;
+  const auto streams_with = [&](std::uint32_t vertices) -> const std::vector<std::size_t> & {
+    const auto found = streams_by_vertices.find(vertices);
+    return found == streams_by_vertices.end() ? kNoStreams : found->second;
+  };
+
   // ---- 2. Per-item channel counts and the model UV flag (the same channel rule build_mesh applies).
   std::vector<std::vector<std::uint32_t>> counts(frame.draws.size());
   std::vector<std::vector<bool>> has_uv(frame.draws.size());
@@ -267,6 +382,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     const CapturedDraw &draw = frame.draws[draw_index];
     counts[draw_index].assign(draw.item_count, 0u);
     has_uv[draw_index].assign(draw.item_count, false);
+    if (draw.pass >= 32 || ((options.pass_mask >> draw.pass) & 1u) == 0) continue;
     const ChannelScan scan = scan_channels(frame.packets.data(), frame.packets.size(), draw, options.world_channels);
     for (const ShapeChannel &channel : scan.channels) {
       if (channel.item >= draw.item_count) continue;
@@ -285,6 +401,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     }
   }
 
+  section_lap(counters.us_scan);
   // ---- 3. The Format G key cache (decode once per key per frame), the per-record sampling states and, for the world
   // passes, the per-tapped-state sampling states.
   std::vector<std::pair<TextureKey, std::uint32_t>> cache;  // key -> payload slot
@@ -399,23 +516,100 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     return sampler;
   };
 
-  const auto decode_record = [&](std::uint32_t record_index, const CapturedTexture &record, const SlmImage &image,
-                                 std::uint32_t image_id) -> const SampledTexture * {
+  // TASK-090 pass textures: the overlay image is the default image with one record's windows patched in. Only one
+  // overlay is applied at a time: switching records restores the previous windows from the default first, so one
+  // draw's content never leaks into another's decode.
+  SlmImage working;
+  bool working_ready = false;
+  const VramRecord *applied_overlay = nullptr;
+  const auto apply_overlay = [&](const VramRecord *overlay) -> const SlmImage * {
+    if (overlay == nullptr) return nullptr;
+    const SectionTimer timer(counters.us_overlay);
+    if (overlay == applied_overlay) return &working;
+    if (!working_ready) {
+      working = slm;
+      working_ready = true;
+    }
+    if (applied_overlay != nullptr) {
+      working.covered = slm.covered;
+      for (const vram::Window &window : applied_overlay->windows) {
+        const std::size_t offset = static_cast<std::size_t>(window.first_block) * vram::kBlockBytes;
+        std::memcpy(working.local.bytes().data() + offset, slm.local.bytes().data() + offset,
+                    static_cast<std::size_t>(window.block_count) * vram::kBlockBytes);
+      }
+    }
+    applied_overlay = nullptr;
+    if (!apply_vram_record(*overlay, working, error)) {
+      if (overlay->kind == vram::kRecordJobTexture)
+        counters.world_job_slm_refused += 1;
+      else
+        counters.world_draw_slm_refused += 1;
+      return nullptr;
+    }
+    applied_overlay = overlay;
+    if (overlay->kind != vram::kRecordJobTexture) counters.world_draw_slm_draws += 1;
+    return &working;
+  };
+  // `image` is the image to decode from, or null when the item's job windows are still to be patched in (`overlay`, the
+  // cache path: patched only on a miss). `image_hash` is that image's content hash, 0 when unknown (no caching).
+  const auto decode_record_untimed = [&](std::uint32_t record_index, const CapturedTexture &record, const SlmImage *image,
+                                         std::uint64_t image_hash, const VramRecord *overlay,
+                                         std::uint32_t image_id) -> const SampledTexture * {
     const std::uint64_t key = (static_cast<std::uint64_t>(image_id) << 32) | record_index;
     RecordTexture &entry = record_texture[key];
     if (entry.decoded) return entry.sampler;
     entry.decoded = true;
-    DecodedTexture decoded;
-    std::string decode_error;
     TextureDecodeOptions decode_options;
     decode_options.level0_mip_fallback = options.world_channels;
     decode_options.decode_mip_levels = options.world_channels && options.world_mip;
-    if (decode_texture(image, record.bytes, sizeof record.bytes, decode_options, decoded, decode_error) !=
-        TextureStatus::ok) {
-      counters.records_refused += 1;
-      return nullptr;
+    const bool cacheable = decode_cache != nullptr && image_hash != 0;
+    TextureDecodeCache::Key cache_key;
+    if (cacheable) {
+      cache_key.kind = 1;
+      cache_key.flags = (decode_options.level0_mip_fallback ? 1u : 0u) | (decode_options.decode_mip_levels ? 2u : 0u);
+      cache_key.record_hash = content_hash64(record.bytes, sizeof record.bytes, 0x5245);
+      cache_key.image_hash = image_hash;
     }
-    counters.records_decoded += 1;
+    std::shared_ptr<const DecodedTexture> held;
+    if (cacheable) {
+      const auto found = decode_cache->entries.find(cache_key);
+      if (found != decode_cache->entries.end()) {
+        found->second.last_frame = decode_cache->frame;
+        decode_cache->hits += 1;
+        counters.decode_cache_hits += 1;
+        if (found->second.decoded == nullptr) {
+          counters.records_refused += 1;
+          return nullptr;
+        }
+        held = found->second.decoded;
+      }
+    }
+    if (held == nullptr) {
+      const SlmImage *source = image != nullptr ? image : apply_overlay(overlay);
+      if (source == nullptr) {
+        counters.records_refused += 1;
+        return nullptr;
+      }
+      auto decoded = std::make_shared<DecodedTexture>();
+      std::string decode_error;
+      const TextureStatus status =
+          decode_texture(*source, record.bytes, sizeof record.bytes, decode_options, *decoded, decode_error);
+      if (cacheable) {
+        TextureDecodeCache::Entry &stored = decode_cache->entries[cache_key];
+        stored.decoded = status == TextureStatus::ok ? decoded : nullptr;
+        stored.refusal = decode_error;
+        stored.last_frame = decode_cache->frame;
+        decode_cache->misses += 1;
+        counters.decode_cache_misses += 1;
+      }
+      if (status != TextureStatus::ok) {
+        counters.records_refused += 1;
+        return nullptr;
+      }
+      counters.records_decoded += 1;
+      held = std::move(decoded);
+    }
+    const DecodedTexture &decoded = *held;
     if (decoded.level0_mip_fallback) counters.records_level0_fallback += 1;
     if (decoded.mip_levels_missing != 0u) counters.records_mip_levels_missing += 1;
     if (!decoded.mip_levels.empty()) counters.records_mip_chains += 1;
@@ -428,8 +622,9 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
   // TASK-090 track textures: decode from the tapped GS state. The payload is shared with the record path by Format G
   // key; the sampler itself is per distinct state, because the filter/wrap fields come from the registers, not the
   // record. A refusal is counted and named, never substituted with the record.
-  const auto decode_state = [&](const TextureState &state, const SlmImage &image, std::uint32_t image_id,
-                                const CapturedTexture *record) -> const SampledTexture * {
+  const auto decode_state_untimed = [&](const TextureState &state, const SlmImage *image, std::uint64_t image_hash,
+                                        const VramRecord *overlay, std::uint32_t image_id,
+                                        const CapturedTexture *record) -> const SampledTexture * {
     // TASK-090 texture mip: the MIPTBP words. The tap wins when the VU1 stream wrote them; otherwise the item's 40-byte
     // record supplies them (the texture set's own words), counted as inherited. No source means the chain cannot be
     // proven and the level-0 fallback applies.
@@ -454,15 +649,69 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
                        miptbp1, miptbp2};
     for (const auto &[cached_key, cached_sampler] : state_cache)
       if (same_state(cached_key, key)) return cached_sampler;
-    DecodedTexture decoded;
-    std::string decode_error;
     TextureDecodeOptions decode_options;
     decode_options.level0_mip_fallback = options.world_channels;
     decode_options.decode_mip_levels = options.world_channels && options.world_mip;
     decode_options.mip_registers_known = mip_registers_known;
     decode_options.mip_bp1 = miptbp1;
     decode_options.mip_bp2 = miptbp2;
-    if (decode_texture_state(image, state, decode_options, decoded, decode_error) != TextureStatus::ok) {
+    // The decode reads only the state's own fields (decode_texture_state): the TEX0/TEX1/CLAMP words, the MIPTBP words
+    // (the tapped ones or the options') and the image. The key holds exactly those.
+    const bool cacheable = decode_cache != nullptr && image_hash != 0;
+    TextureDecodeCache::Key cache_key;
+    if (cacheable) {
+      cache_key.kind = 0;
+      cache_key.flags = (decode_options.level0_mip_fallback ? 1u : 0u) | (decode_options.decode_mip_levels ? 2u : 0u) |
+                        (mip_registers_known ? 4u : 0u) | (state.tex0_known ? 8u : 0u) | (state.tex1_known ? 16u : 0u) |
+                        (state.clamp_known ? 32u : 0u) | (state.miptbp1_known ? 64u : 0u) |
+                        (state.miptbp2_known ? 128u : 0u) | (state.tex2_known ? 256u : 0u);
+      cache_key.tex0 = state.tex0;
+      cache_key.tex1 = state.tex1;
+      cache_key.clamp = state.clamp;
+      cache_key.tex2 = state.tex2_known ? state.tex2 : 0u;
+      cache_key.miptbp1 = state.miptbp1_known ? state.miptbp1 : miptbp1;
+      cache_key.miptbp2 = state.miptbp2_known ? state.miptbp2 : miptbp2;
+      cache_key.image_hash = image_hash;
+    }
+    std::shared_ptr<const DecodedTexture> held;
+    std::string decode_error;
+    bool refused = false;
+    if (cacheable) {
+      const auto found = decode_cache->entries.find(cache_key);
+      if (found != decode_cache->entries.end()) {
+        found->second.last_frame = decode_cache->frame;
+        decode_cache->hits += 1;
+        counters.decode_cache_hits += 1;
+        held = found->second.decoded;
+        refused = held == nullptr;
+        decode_error = found->second.refusal;
+      }
+    }
+    if (held == nullptr && !refused) {
+      const SlmImage *source = image != nullptr ? image : apply_overlay(overlay);
+      auto decoded = std::make_shared<DecodedTexture>();
+      TextureStatus status = TextureStatus::refused_record;
+      if (source == nullptr) {
+        decode_error = "the item's job windows could not be applied";
+      } else {
+        status = decode_texture_state(*source, state, decode_options, *decoded, decode_error);
+      }
+      if (cacheable && source != nullptr) {
+        TextureDecodeCache::Entry &stored = decode_cache->entries[cache_key];
+        stored.decoded = status == TextureStatus::ok ? decoded : nullptr;
+        stored.refusal = decode_error;
+        stored.last_frame = decode_cache->frame;
+        decode_cache->misses += 1;
+        counters.decode_cache_misses += 1;
+      }
+      if (status == TextureStatus::ok) {
+        counters.records_decoded += 1;
+        held = std::move(decoded);
+      } else {
+        refused = true;
+      }
+    }
+    if (refused) {
       counters.world_state_refused += 1;
       if (counters.state_refusals.size() < 16) {
         char line[256];
@@ -474,7 +723,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
       return nullptr;
     }
-    counters.records_decoded += 1;
+    const DecodedTexture &decoded = *held;
     if (decoded.level0_mip_fallback) counters.records_level0_fallback += 1;
     if (decoded.mip_levels_missing != 0u) counters.records_mip_levels_missing += 1;
     if (!decoded.mip_levels.empty()) counters.records_mip_chains += 1;
@@ -484,6 +733,18 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     const SampledTexture *result = &table.textures.back();
     state_cache.emplace_back(key, result);
     return result;
+  };
+  const auto decode_record = [&](std::uint32_t record_index, const CapturedTexture &record, const SlmImage *image,
+                                 std::uint64_t image_hash, const VramRecord *overlay,
+                                 std::uint32_t image_id) -> const SampledTexture * {
+    const SectionTimer timer(counters.us_decode);
+    return decode_record_untimed(record_index, record, image, image_hash, overlay, image_id);
+  };
+  const auto decode_state = [&](const TextureState &state, const SlmImage *image, std::uint64_t image_hash,
+                                const VramRecord *overlay, std::uint32_t image_id,
+                                const CapturedTexture *record) -> const SampledTexture * {
+    const SectionTimer timer(counters.us_decode);
+    return decode_state_untimed(state, image, image_hash, overlay, image_id, record);
   };
 
   // TASK-090 texture mip: the explicit per-vertex LOD of one item (chapter 01.5/03.6). It needs a complete chain and
@@ -552,39 +813,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     counters.world_draw_slm_records = options.draw_textures->records->size();
   if (options.job_textures != nullptr && options.job_textures->records != nullptr)
     counters.world_job_slm_records = options.job_textures->records->size();
-  // TASK-090 pass textures: the overlay image is the default image with one record's windows patched in. Only one
-  // overlay is applied at a time: switching records restores the previous windows from the default first, so one
-  // draw's content never leaks into another's decode.
-  SlmImage working;
-  bool working_ready = false;
-  const VramRecord *applied_overlay = nullptr;
-  const auto apply_overlay = [&](const VramRecord *overlay) -> const SlmImage * {
-    if (overlay == nullptr) return nullptr;
-    if (overlay == applied_overlay) return &working;
-    if (!working_ready) {
-      working = slm;
-      working_ready = true;
-    }
-    if (applied_overlay != nullptr) {
-      working.covered = slm.covered;
-      for (const vram::Window &window : applied_overlay->windows) {
-        const std::size_t offset = static_cast<std::size_t>(window.first_block) * vram::kBlockBytes;
-        std::memcpy(working.local.bytes().data() + offset, slm.local.bytes().data() + offset,
-                    static_cast<std::size_t>(window.block_count) * vram::kBlockBytes);
-      }
-    }
-    applied_overlay = nullptr;
-    if (!apply_vram_record(*overlay, working, error)) {
-      if (overlay->kind == vram::kRecordJobTexture)
-        counters.world_job_slm_refused += 1;
-      else
-        counters.world_draw_slm_refused += 1;
-      return nullptr;
-    }
-    applied_overlay = overlay;
-    if (overlay->kind != vram::kRecordJobTexture) counters.world_draw_slm_draws += 1;
-    return &working;
-  };
+  const auto items_start = std::chrono::steady_clock::now();
   for (std::size_t draw_index = 0; draw_index < frame.draws.size(); ++draw_index) {
     const CapturedDraw &draw = frame.draws[draw_index];
     const std::uint32_t draw_image =
@@ -593,6 +822,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     const std::uint32_t draw_image_id = draw_image;
     std::vector<TextureBinding> &bindings = table.draws[draw_index];
     bindings.resize(draw.item_count);
+    if (draw.pass >= 32 || ((options.pass_mask >> draw.pass) & 1u) == 0) {
+      for (TextureBinding &binding : bindings) binding.state = measured_sample_state();
+      continue;
+    }
     std::size_t cursor = 0;
     // TASK-090 track M1: the last exact-UV-paired state of this draw, for the items whose own record cannot be
     // verified. The measured course items of one draw share their GS state (the per-item census: 1,226 of 1,284 items
@@ -636,7 +869,20 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       const SlmImage *item_slm = draw_slm;
       std::uint32_t item_image_id = draw_image_id;
       int overlay_kind = 0;
-      if (item_overlay != nullptr) {
+      // The cache path: the image's content is known without building it (the base image's hash and the job record's
+      // hash), so the job's windows are patched in only when a decode misses.
+      std::uint64_t item_image_hash = draw_slm == &slm ? base_hash : 0;
+      const VramRecord *deferred_overlay = nullptr;
+      if (item_overlay != nullptr && decode_cache != nullptr && item_overlay->kind == vram::kRecordJobTexture &&
+          item_overlay->content_hash != 0) {
+        item_slm = nullptr;
+        deferred_overlay = item_overlay;
+        overlay_kind = 2;
+        item_image_id = 0x80000000u | item_overlay->label;
+        const std::uint64_t parts[2] = {base_hash, item_overlay->content_hash};
+        item_image_hash = content_hash64(parts, sizeof parts, 0x4F56);
+      } else if (item_overlay != nullptr) {
+        item_image_hash = 0;
         if (const SlmImage *overlay_image = apply_overlay(item_overlay)) {
           item_slm = overlay_image;
           overlay_kind = item_overlay->kind == vram::kRecordJobTexture ? 2 : 1;
@@ -646,6 +892,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
 
       // The item's tapped state, when the tap paired it. The pairing advances across the item list in order.
+      std::uint64_t pairing_us = 0;
       std::size_t chosen = 0;
       bool matched = false;
       bool ambiguous_pick = false;  // the best UV match tied with another stream (a texture-binding risk)
@@ -654,6 +901,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       std::size_t texture_pick = 0;
       bool have_texture_pick = false;
       if (!streams.empty() && item.packet_bytes != 0 && counts[draw_index][index] != 0) {
+        const SectionTimer pairing_timer(pairing_us);
         const bool has_record = item.texture_record != kNoRecord && item.texture_record < frame.textures.size();
         std::uint32_t item_tbp0 = 0;
         std::uint32_t item_psm = 0;
@@ -673,8 +921,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           std::size_t best_stream = 0;
           std::uint32_t best_candidates = 0;
           std::vector<std::size_t> best_ties;
-          for (std::size_t stream = 0; stream < streams.size(); ++stream) {
-            if (streams[stream].vertices != counts[draw_index][index]) continue;
+          for (const std::size_t stream : streams_with(counts[draw_index][index])) {
             double error = 0.0;
             std::size_t samples = 0;
             const std::size_t count = std::min(uvs.size(), streams[stream].stq.size());
@@ -742,8 +989,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           }
         } else {
           std::uint32_t candidates = 0;
-          for (std::size_t stream = cursor; stream < streams.size(); ++stream) {
-            if (streams[stream].vertices != counts[draw_index][index]) continue;
+          const std::vector<std::size_t> &candidates_of_count = streams_with(counts[draw_index][index]);
+          for (auto it = std::lower_bound(candidates_of_count.begin(), candidates_of_count.end(), cursor);
+               it != candidates_of_count.end(); ++it) {
+            const std::size_t stream = *it;
             if (has_record &&
                 (!streams[stream].tex0_known || streams[stream].tbp0 != item_tbp0 ||
                  streams[stream].psm != item_psm))
@@ -766,6 +1015,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       } else if (!streams.empty()) {
         counters.tap_items_defaulted += 1;
       }
+      counters.us_pairing += pairing_us;
       if (options.world_channels && !options.use_tap) {
         // TASK-090 live world: without a `.gt4tap` the world items' GS state is the pass journal's (the K7 pass-begin
         // shadow): TEST, ALPHA, FRAME, ZBUF, XYOFFSET and FOGCOL are measured pass state, and the PRIM keeps the
@@ -884,7 +1134,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         const bool state_present = tapped != nullptr && tapped->any_register_known();
         if (tapped != nullptr && tapped->sampling_registers_known()) {
           const SampledTexture *sampler =
-              decode_state(*tapped, *item_slm, item_image_id,
+              decode_state(*tapped, item_slm, item_image_hash, deferred_overlay, item_image_id,
                            has_record ? &frame.textures[item.texture_record] : nullptr);
           if (sampler == nullptr) {
             counters.items_decode_refused += 1;
@@ -920,7 +1170,8 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         }
         counters.world_record_fallback += 1;
         const SampledTexture *sampler =
-            decode_record(item.texture_record, frame.textures[item.texture_record], *item_slm, item_image_id);
+            decode_record(item.texture_record, frame.textures[item.texture_record], item_slm, item_image_hash,
+                          deferred_overlay, item_image_id);
         if (sampler == nullptr) {
           counters.items_decode_refused += 1;
           counters.items_untextured += 1;
@@ -952,7 +1203,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           continue;
         }
         const SampledTexture *sampler =
-            decode_record(item.texture_record, frame.textures[item.texture_record], slm, 0u);
+            decode_record(item.texture_record, frame.textures[item.texture_record], &slm, base_hash, nullptr, 0u);
         if (sampler == nullptr) {
           counters.items_decode_refused += 1;
           counters.items_untextured += 1;
@@ -977,7 +1228,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         counters.items_untextured += 1;
         continue;
       }
-      const SampledTexture *sampler = decode_record(item.texture_record, frame.textures[item.texture_record], slm, 0u);
+      const SampledTexture *sampler = decode_record(item.texture_record, frame.textures[item.texture_record], &slm, base_hash, nullptr, 0u);
       if (sampler == nullptr) {
         counters.items_decode_refused += 1;
         counters.items_untextured += 1;
@@ -987,6 +1238,8 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       counters.items_textured += 1;
     }
   }
+  counters.us_items += static_cast<std::uint64_t>(
+      std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - items_start).count());
   return true;
 }
 

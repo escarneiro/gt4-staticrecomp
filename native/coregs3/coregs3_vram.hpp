@@ -59,6 +59,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace gt4::coregs3::vram {
 
@@ -318,3 +319,32 @@ SnapshotCounters snapshot_counters() noexcept;
 void reset_snapshot_counters() noexcept;
 
 }  // namespace gt4::coregs3::vram
+
+namespace gt4::coregs3 {
+
+// One GT4V sidecar record (or one live job's texture windows): the windows and their bytes.
+struct VramRecord {
+  std::uint32_t kind = 0;   // gt4::coregs3::vram::RecordKind
+  std::uint32_t pass = 0;   // PassId for a pass-begin record
+  std::uint32_t label = 0;  // CapturedDraw::sequence for a draw record
+  std::uint64_t vblank = 0;
+  std::vector<vram::Window> windows;
+  std::vector<std::uint8_t> bytes;  // sum(window.block_count) * 256, windows concatenated in order
+  // TASK-090 speed work: content_hash64 of the windows and bytes, or 0 when unknown (sidecar files). A nonzero value
+  // lets the frame table's decode cache recognise the same content in another frame or job.
+  std::uint64_t content_hash = 0;
+
+  std::uint32_t block_count() const noexcept {
+    std::uint32_t total = 0;
+    for (const vram::Window &window : windows) total += window.block_count;
+    return total;
+  }
+};
+
+// TASK-090 speed work: a 64-bit content hash (never 0) of `size` bytes, chained from `seed`. Used only as a cache key
+// together with the exact decode inputs; a collision would need two different contents with the same 64-bit value.
+std::uint64_t content_hash64(const void *data, std::size_t size, std::uint64_t seed) noexcept;
+// The hash of a record's windows and bytes (what VramRecord::content_hash holds).
+std::uint64_t vram_record_hash(const VramRecord &record) noexcept;
+
+}  // namespace gt4::coregs3

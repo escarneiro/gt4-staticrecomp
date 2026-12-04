@@ -27,10 +27,14 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <string>
+#include <memory>
+#include <unordered_map>
 #include <vector>
 
+#include "coregs3_gif.hpp"
 #include "coregs3_sampler.hpp"
 #include "coregs3_scene.hpp"
 #include "coregs3_texture.hpp"
@@ -39,6 +43,16 @@
 namespace gt4::coregs3 {
 
 struct TextureFrameCounters {
+  // TASK-090 speed work: wall microseconds per section of build_frame_texture_table (reporting only; never an input).
+  std::uint64_t us_tap_streams = 0;  // section 1: parse the tapped GIF records into streams
+  std::uint64_t us_scan = 0;         // section 2: per-item channel scan
+  std::uint64_t us_overlay = 0;      // patching each item's job windows into the working SLM image
+  std::uint64_t us_pairing = 0;      // pairing items with tapped streams
+  std::uint64_t us_decode = 0;       // texture decodes (cache misses and hits)
+  std::uint64_t us_base_hash = 0;    // hashing the caller's image for the decode cache
+  std::uint64_t us_items = 0;        // the whole per-item loop (includes pairing, overlay and decode)
+  std::uint64_t decode_cache_hits = 0;    // decodes the cross-frame cache answered
+  std::uint64_t decode_cache_misses = 0;  // decodes that ran and were stored
   std::uint64_t items_visited = 0;
   std::uint64_t records_decoded = 0;   // decode calls that actually ran (record- or state-path cache misses)
   std::uint64_t records_refused = 0;   // records the decoder refused
@@ -146,6 +160,56 @@ struct JobTextureImages {
   const std::map<std::uint32_t, const VramRecord *> *records = nullptr;  // job id (low 32 bits) -> record
 };
 
+// TASK-090 speed work (docs/linux/L5-COREGS3.md): decoded textures kept across frames. The key is every input of the
+// decode: the kind (tapped state or 40-byte record), the sampling and mip register words, the decode options, the
+// record bytes' hash and the content hash of the image the decode reads (the frame's base image and the item's job
+// windows over it). A decode is a pure function of those inputs, so a hit returns what a fresh decode would. Owned by
+// the caller (the live present keeps one per table); the offline tools pass none and decode every frame as before.
+struct TextureDecodeCache {
+  struct Key {
+    std::uint32_t kind = 0;   // 0 tapped state, 1 the 40-byte record
+    std::uint32_t flags = 0;  // decode options: bit 0 level-0 fallback, bit 1 mip levels, bit 2 mip registers known
+    std::uint64_t tex0 = 0, tex1 = 0, clamp = 0, tex2 = 0, miptbp1 = 0, miptbp2 = 0;
+    std::uint64_t record_hash = 0;  // the 40-byte record (kind 1)
+    std::uint64_t image_hash = 0;
+    bool operator==(const Key &) const = default;
+  };
+  struct KeyHash {
+    std::size_t operator()(const Key &key) const noexcept;
+  };
+  struct Entry {
+    std::shared_ptr<const DecodedTexture> decoded;  // null: the decode refused
+    std::string refusal;                           // the refusal's words (for the counted reasons)
+    std::uint64_t last_frame = 0;
+  };
+  std::unordered_map<Key, Entry, KeyHash> entries;
+  std::uint64_t frame = 0;
+  std::uint64_t hits = 0, misses = 0, evicted = 0;
+  std::uint64_t max_age_frames = 120;  // an entry unused this long is dropped
+  std::size_t max_entries = 16384;
+  // Starts a frame: drops entries not used within max_age_frames (and the oldest when over max_entries).
+  void begin_frame();
+};
+
+// TASK-090 speed work: parsed tapped GIF records kept across frames, keyed by the record's emission sequence (unique
+// in a run; TapFileRecord::sequence). A stored record never changes, so its parse is reused while it stays in the live
+// store's window. Owned by the caller; only records with a payload pointer and a sequence use it.
+struct GifParseCache {
+  struct Entry {
+    std::shared_ptr<const GifPacket> packet;
+    std::uint64_t last_frame = 0;
+  };
+  std::unordered_map<std::uint64_t, Entry> entries;
+  std::deque<std::uint64_t> order;  // the cached sequences in insertion order (ascending: snapshots are in order)
+  std::uint64_t frame = 0;
+  std::uint64_t hits = 0, misses = 0;
+  void begin_frame() { ++frame; }
+  // The store drops records oldest first and a snapshot lists every stored record in sequence order, so a sequence
+  // below the snapshot's first can never be asked for again: dropping them is a pop from the front, not a scan (a scan
+  // of the ~33,000 live entries cost ~5 ms per frame).
+  void forget_before(std::uint64_t sequence);
+};
+
 struct TextureFrameOptions {
   bool use_tap = false;       // false: every item keeps the measured default state and the counters say so
   bool texture_body = false;  // diagnostic only: let body/paint items through with the model UV (not the milestone)
@@ -175,6 +239,16 @@ struct TextureFrameOptions {
   // default (the recaptured sidecar carries the road's chain); a caller that leaves it false keeps the counted level-0
   // fallback, so the pre-recapture behaviour stays available without a code path change.
   bool world_mip = false;
+  // TASK-090 speed work (docs/linux/L5-COREGS3.md): one bit per PassId (bit `pass`). A draw whose pass bit is clear keeps
+  // empty default bindings and is not scanned, paired or decoded. The live present builds one table for the car pass
+  // and one for the world passes and reads each only for its own draws; the default (every pass) keeps every offline
+  // tool exactly as it was.
+  std::uint32_t pass_mask = 0xFFFFFFFFu;
+  // TASK-090 speed work: the cross-frame decode cache (see TextureDecodeCache). Used only when every image of the build
+  // has a known content (no pass images, no per-draw or per-job sidecar images); null decodes every texture.
+  TextureDecodeCache *decode_cache = nullptr;
+  // TASK-090 speed work: the parse cache (see GifParseCache); null parses every record.
+  GifParseCache *parse_cache = nullptr;
 };
 
 // Builds the table for `frame` from the decoded sidecar image `slm` and (when options.use_tap) the tap file. `tap_data`

@@ -6,6 +6,7 @@
 #include "coregs3_vram.hpp"
 
 #include <atomic>
+#include <cstring>
 
 namespace gt4::coregs3::vram {
 namespace {
@@ -76,3 +77,37 @@ void reset_snapshot_counters() noexcept {
 }
 
 }  // namespace gt4::coregs3::vram
+
+namespace gt4::coregs3 {
+
+std::uint64_t content_hash64(const void *data, std::size_t size, std::uint64_t seed) noexcept {
+  // Eight bytes at a time through a multiply/xor-shift mix (the 64-bit finaliser constants of SplitMix64), then the
+  // tail and the length. Fast enough to hash a frame's texture windows on the present path.
+  const auto mix = [](std::uint64_t value) {
+    value ^= value >> 30;
+    value *= 0xBF58476D1CE4E5B9ull;
+    value ^= value >> 27;
+    value *= 0x94D049BB133111EBull;
+    value ^= value >> 31;
+    return value;
+  };
+  const auto *bytes = static_cast<const std::uint8_t *>(data);
+  std::uint64_t hash = mix(seed ^ 0x9E3779B97F4A7C15ull);
+  std::size_t index = 0;
+  for (; index + 8 <= size; index += 8) {
+    std::uint64_t word;
+    std::memcpy(&word, bytes + index, 8);
+    hash = mix(hash ^ word) + 0x9E3779B97F4A7C15ull;
+  }
+  std::uint64_t tail = 0;
+  for (std::size_t shift = 0; index < size; ++index, shift += 8) tail |= static_cast<std::uint64_t>(bytes[index]) << shift;
+  hash = mix(hash ^ tail ^ (static_cast<std::uint64_t>(size) << 1));
+  return hash == 0 ? 1 : hash;
+}
+
+std::uint64_t vram_record_hash(const VramRecord &record) noexcept {
+  std::uint64_t hash = content_hash64(record.windows.data(), record.windows.size() * sizeof(vram::Window), 0x5652);
+  return content_hash64(record.bytes.data(), record.bytes.size(), hash);
+}
+
+}  // namespace gt4::coregs3

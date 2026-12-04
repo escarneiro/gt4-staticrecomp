@@ -451,6 +451,19 @@ bool parse_texture_record(const std::uint8_t *bytes, std::size_t size, TextureRe
   return true;
 }
 
+std::uint64_t slm_image_hash(const SlmImage &image) noexcept {
+  std::uint64_t hash = content_hash64(image.covered.data(), image.covered.size() * sizeof(vram::Window), 0x534C);
+  hash = content_hash64(image.texel_covered.data(), image.texel_covered.size() * sizeof(vram::Window), hash);
+  const auto bytes = image.local.bytes();
+  for (const vram::Window &window : image.covered) {
+    const std::size_t first = static_cast<std::size_t>(window.first_block) * vram::kBlockBytes;
+    const std::size_t count = static_cast<std::size_t>(window.block_count) * vram::kBlockBytes;
+    if (first + count > bytes.size()) return 0;  // malformed: no cache key
+    hash = content_hash64(bytes.data() + first, count, hash);
+  }
+  return hash;
+}
+
 bool SlmImage::covers(std::uint32_t block) const {
   // The GS block address wraps at 16 KiB; a record range never does (parse/build refuse a wrapping range).
   block &= vram::kBlocksTotal - 1u;

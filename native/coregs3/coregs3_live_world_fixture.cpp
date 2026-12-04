@@ -70,9 +70,9 @@ int main() {
   check(second != nullptr, "address 0x1004 has a record");
   check(first == second, "both addresses share one immutable record");
   check(first != nullptr && first->job == 100 && first->vblank == 10, "record names its job and VBlank");
-  check(first != nullptr && first->windows.size() == 2, "record keeps both windows");
+  check(first != nullptr && first->texture.windows.size() == 2, "record keeps both windows");
   const std::vector<std::uint8_t> expected = window_bytes(slm, windows, 2);
-  check(first != nullptr && first->bytes == expected, "record bytes are the windows' SLM content");
+  check(first != nullptr && first->texture.bytes == expected, "record bytes are the windows' SLM content");
 
   // ---- A missing address is counted, never guessed.
   check(find(0x2000) == nullptr, "an unposted address has no record");

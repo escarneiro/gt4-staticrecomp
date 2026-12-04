@@ -42,6 +42,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -220,6 +221,134 @@ gt4::coregs3::VertexColumns columns_from_upload_rows(const float *rows, gt4::cor
 
 }  // namespace
 
+// TASK-090 speed work (docs/linux/L5-COREGS3.md): the present layer's CPU phases, measured when
+// GT4_COREGS3_PRESENT_TIMING=1 and printed as ms per built frame every kReportFrames claimed frames. Off: no clock read.
+struct PhaseTimes {
+  enum Phase : std::size_t {
+    car_base, car_records, car_tap, car_table, car_items,
+    world_records, world_base, world_tap, world_table, world_mesh,
+    tick_geometry, tick_draw, count
+  };
+  static constexpr const char *kNames[count] = {
+      "car_base", "car_records", "car_tap", "car_table", "car_items", "world_records", "world_base", "world_tap",
+      "world_table", "world_mesh", "tick_geometry", "tick_draw"};
+  static constexpr std::uint64_t kReportFrames = 300;
+  bool on = false;
+  std::array<std::uint64_t, count> us{};
+  // build_frame_texture_table's own sections, both tables summed: tap streams, scan, overlay, pairing, decode.
+  std::array<std::uint64_t, 7> table_us{};
+  std::uint64_t cache_hits = 0, cache_misses = 0;
+  std::uint64_t upkeep_us = 0, call_us = 0;
+  std::size_t cache_entries = 0, parse_entries = 0;  // sizes after the last build  // cache begin_frame, and the whole build_frame_texture_table call
+  void add_table(const gt4::coregs3::TextureFrameCounters &c) {
+    if (!on) return;
+    table_us[0] += c.us_tap_streams;
+    table_us[1] += c.us_scan;
+    table_us[2] += c.us_overlay;
+    table_us[3] += c.us_pairing;
+    table_us[4] += c.us_decode;
+    table_us[5] += c.us_base_hash;
+    table_us[6] += c.us_items;
+  }
+  std::uint64_t frames = 0;  // frames whose tables were built
+  std::uint64_t ticks = 0;   // drawn presentation ticks
+  std::chrono::steady_clock::time_point last{};
+  void start() {
+    if (on) last = std::chrono::steady_clock::now();
+  }
+  void lap(Phase phase) {
+    if (!on) return;
+    const auto now = std::chrono::steady_clock::now();
+    us[phase] += static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::microseconds>(now - last).count());
+    last = now;
+  }
+  void report_if_due() {
+    if (!on || frames == 0 || frames % kReportFrames != 0) return;
+    std::fprintf(stderr, "[coregs3] present timing ms/frame over %llu frames, %llu ticks:",
+                 static_cast<unsigned long long>(frames), static_cast<unsigned long long>(ticks));
+    double total = 0;
+    for (std::size_t phase = 0; phase < count; ++phase) {
+      const double ms = static_cast<double>(us[phase]) / 1000.0 / static_cast<double>(frames);
+      total += ms;
+      std::fprintf(stderr, " %s=%.2f", kNames[phase], ms);
+    }
+    std::fprintf(stderr, " total=%.2f\n", total);
+    const double n = static_cast<double>(frames) * 1000.0;
+    std::fprintf(stderr,
+                 "[coregs3] present timing, inside the tables ms/frame: tap_streams=%.2f scan=%.2f overlay=%.2f "
+                 "pairing=%.2f decode=%.2f base_hash=%.2f item_loop=%.2f\n",
+                 table_us[0] / n, table_us[1] / n, table_us[2] / n, table_us[3] / n, table_us[4] / n,
+                 table_us[5] / n, table_us[6] / n);
+    std::fprintf(stderr, "[coregs3] present timing, decode cache: hits %llu misses %llu; cache upkeep %.2f ms/frame, "
+                 "table calls %.2f ms/frame; decode entries %zu, parse entries %zu\n",
+                 static_cast<unsigned long long>(cache_hits), static_cast<unsigned long long>(cache_misses),
+                 upkeep_us / n, call_us / n, cache_entries, parse_entries);
+    cache_hits = cache_misses = 0;
+    upkeep_us = call_us = 0;
+    table_us.fill(0);
+    us.fill(0);
+    frames = 0;
+    ticks = 0;
+  }
+};
+
+// TASK-090 speed work: GT4_COREGS3_TABLE_VERIFY=1 builds each live texture table a second time over every pass (the
+// pre-filter behaviour) and counts the items of the filtered passes whose binding differs. Equal means the pass filter
+// changed only the work, not a binding the live path reads.
+bool same_sampler(const gt4::coregs3::SampledTexture *a, const gt4::coregs3::SampledTexture *b) {
+  if (a == nullptr || b == nullptr) return a == b;
+  if (a->width != b->width || a->height != b->height || a->x0 != b->x0 || a->y0 != b->y0 ||
+      a->source_tex0 != b->source_tex0 || a->source_tex1 != b->source_tex1 || a->source_clamp != b->source_clamp ||
+      a->psm != b->psm || a->tcc != b->tcc || a->mmag != b->mmag || a->mmin != b->mmin || a->mxl != b->mxl ||
+      a->wms != b->wms || a->wmt != b->wmt || a->minu != b->minu || a->maxu != b->maxu || a->minv != b->minv ||
+      a->maxv != b->maxv || a->mip_ready != b->mip_ready || a->mip_levels.size() != b->mip_levels.size())
+    return false;
+  const std::size_t bytes = static_cast<std::size_t>(a->width) * a->height * 4u;
+  if ((a->rgba == nullptr) != (b->rgba == nullptr)) return false;
+  if (a->rgba != nullptr && std::memcmp(a->rgba, b->rgba, bytes) != 0) return false;
+  for (std::size_t level = 0; level < a->mip_levels.size(); ++level)
+    if (a->mip_levels[level].rgba != b->mip_levels[level].rgba) return false;
+  return true;
+}
+
+bool same_binding(const gt4::coregs3::TextureBinding &a, const gt4::coregs3::TextureBinding &b) {
+  const gt4::coregs3::SampleState &x = a.state, &y = b.state;
+  const bool state = x.from_tap == y.from_tap && x.test_known == y.test_known && x.alpha_known == y.alpha_known &&
+                     x.frame_known == y.frame_known && x.zbuf_known == y.zbuf_known && x.prim_known == y.prim_known &&
+                     x.test == y.test && x.alpha == y.alpha && x.fbmsk == y.fbmsk && x.zmsk == y.zmsk &&
+                     x.prim == y.prim && x.fog_colour == y.fog_colour && x.xyoffset == y.xyoffset &&
+                     x.xyoffset_known == y.xyoffset_known && x.world_pass_default == y.world_pass_default &&
+                     x.world_test_zero == y.world_test_zero;
+  return state && a.texture_record == b.texture_record && a.reflection == b.reflection &&
+         a.vertex_fog == b.vertex_fog && a.vertex_q == b.vertex_q && a.vertex_lod == b.vertex_lod &&
+         a.mip_base_level == b.mip_base_level && same_sampler(a.texture, b.texture);
+}
+
+// Items of the masked passes whose binding differs between the filtered and the all-pass table.
+std::uint64_t binding_mismatches(const gt4::coregs3::FrameSnapshot &frame, const gt4::coregs3::FrameTextureTable &filtered,
+                                 const gt4::coregs3::FrameTextureTable &all, std::uint32_t mask, std::uint64_t &compared) {
+  std::uint64_t differ = 0;
+  for (const gt4::coregs3::CapturedDraw &draw : frame.draws) {
+    if (draw.pass >= 32 || ((mask >> draw.pass) & 1u) == 0) continue;
+    const std::vector<gt4::coregs3::TextureBinding> *a = filtered.for_draw(draw.sequence);
+    const std::vector<gt4::coregs3::TextureBinding> *b = all.for_draw(draw.sequence);
+    if (a == nullptr || b == nullptr || a->size() != b->size()) {
+      differ += draw.item_count;
+      compared += draw.item_count;
+      continue;
+    }
+    for (std::size_t item = 0; item < a->size(); ++item) {
+      ++compared;
+      if (!same_binding((*a)[item], (*b)[item])) ++differ;
+    }
+  }
+  return differ;
+}
+
+constexpr std::uint32_t kCarPassMask = 1u << gt4::coregs3::kPassCars;
+constexpr std::uint32_t kWorldPassMask =
+    (1u << gt4::coregs3::kPassSky) | (1u << gt4::coregs3::kPassFarUnderlay) | (1u << gt4::coregs3::kPassCourse);
+
 struct PresentLayer::Impl {
   PresentConfig config;
   bool initialised = false;
@@ -267,6 +396,74 @@ struct PresentLayer::Impl {
   bool replace3d = false;              // TASK-090 3D replace: the split checkpoint has no base 3D (see init)
   bool live_world_light = true;        // GT4_COREGS3_WORLD_LIGHT=0 keeps the decoded base colours (the shading A/B)
   bool present_debug = false;          // GT4_COREGS3_PRESENT_DEBUG=1: one line per render with the claimed frame
+  PhaseTimes timing;                   // GT4_COREGS3_PRESENT_TIMING=1
+  bool table_verify = false;           // GT4_COREGS3_TABLE_VERIFY=1: compare the pass-filtered tables with all-pass ones
+  // TASK-090 speed work: the decoded textures of earlier frames, one cache per table (coregs3_texture_frame.hpp).
+  // GT4_COREGS3_DECODE_CACHE=0 decodes every texture every frame (the A/B).
+  bool decode_cache_enabled = true;
+  gt4::coregs3::TextureDecodeCache car_decode_cache;
+  gt4::coregs3::TextureDecodeCache world_decode_cache;
+  // The parsed tapped records, shared by both tables (the same stored records), and the job records a snapshot points
+  // into, held while the table reads them. GT4_COREGS3_PARSE_CACHE=0 copies and parses every record (the A/B).
+  bool parse_cache_enabled = true;
+  gt4::coregs3::GifParseCache parse_cache;
+  std::vector<std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> tap_keep_alive;
+  std::uint64_t verify_frames = 0, verify_items = 0, verify_differ = 0;
+  // Builds a table filtered to `mask` and, in the verify mode, the all-pass table it replaces; counts the differences.
+  bool build_filtered_table(const gt4::coregs3::SlmImage &slm, const std::uint8_t *tap,
+                            const std::vector<gt4::coregs3::TapFileRecord> &tap_records,
+                            gt4::coregs3::TextureFrameOptions options, std::uint32_t mask,
+                            gt4::coregs3::FrameTextureTable &table, gt4::coregs3::TextureFrameCounters &counters,
+                            std::string &error) {
+    options.pass_mask = mask;
+    gt4::coregs3::TextureDecodeCache &cache = mask == kCarPassMask ? car_decode_cache : world_decode_cache;
+    const auto upkeep_start = std::chrono::steady_clock::now();
+    if (decode_cache_enabled) {
+      cache.begin_frame();
+      options.decode_cache = &cache;
+    }
+    if (parse_cache_enabled) {
+      parse_cache.begin_frame();
+      options.parse_cache = &parse_cache;
+    }
+    const auto call_start = std::chrono::steady_clock::now();
+    if (timing.on)
+      timing.upkeep_us += static_cast<std::uint64_t>(
+          std::chrono::duration_cast<std::chrono::microseconds>(call_start - upkeep_start).count());
+    const bool built = gt4::coregs3::build_frame_texture_table(frame, slm, tap, tap_records, options, table, counters, error);
+    if (timing.on)
+      timing.call_us += static_cast<std::uint64_t>(
+          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - call_start).count());
+    if (!built) return false;
+    timing.add_table(counters);
+    timing.cache_entries = car_decode_cache.entries.size() + world_decode_cache.entries.size();
+    timing.parse_entries = parse_cache.entries.size();
+    timing.cache_hits += counters.decode_cache_hits;
+    timing.cache_misses += counters.decode_cache_misses;
+    if (!table_verify) return true;
+    // The reference build: every pass, no cache (each texture decoded and each record parsed from the frame's own data).
+    options.pass_mask = 0xFFFFFFFFu;
+    options.decode_cache = nullptr;
+    options.parse_cache = nullptr;
+    gt4::coregs3::FrameTextureTable all;
+    gt4::coregs3::TextureFrameCounters all_counters;
+    std::string all_error;
+    if (!gt4::coregs3::build_frame_texture_table(frame, slm, tap, tap_records, options, all, all_counters, all_error)) {
+      std::fprintf(stderr, "[coregs3] table verify: the all-pass table was refused: %s\n", all_error.c_str());
+      return true;
+    }
+    std::uint64_t compared = 0;
+    const std::uint64_t differ = binding_mismatches(frame, table, all, mask, compared);
+    ++verify_frames;
+    verify_items += compared;
+    verify_differ += differ;
+    if (differ != 0 || verify_frames % 300 == 0)
+      std::fprintf(stderr, "[coregs3] table verify: frame %llu mask 0x%X items %llu differ %llu (total: %llu tables, %llu items, %llu differ)\n",
+                   static_cast<unsigned long long>(frame.vblank), mask, static_cast<unsigned long long>(compared),
+                   static_cast<unsigned long long>(differ), static_cast<unsigned long long>(verify_frames),
+                   static_cast<unsigned long long>(verify_items), static_cast<unsigned long long>(verify_differ));
+    return true;
+  }
   // TASK-090 dither option (coregs3_dither.hpp): one setting across the offline chain and the live path. In `faithful`
   // the fragment stages apply the captured CT16 present model to the pixels they write (the dither round's model); in
   // `off` they keep the modulated 8-bit colour. The CoreGS 2.0 composed base keeps its own CT16 dither either way.
@@ -317,7 +514,8 @@ struct PresentLayer::Impl {
   std::vector<CarDrawState> car_draws;
   std::vector<std::uint8_t> car_tap_data;
   std::vector<gt4::coregs3::TapFileRecord> car_tap_records;
-  std::map<std::uint32_t, gt4::coregs3::VramRecord> car_live_records;
+  // The job records the car table binds, kept alive for the build (the map points at their texture records).
+  std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> car_live_records;
   std::map<std::uint32_t, const gt4::coregs3::VramRecord *> car_live_map;
   std::vector<CarRange> car_ranges;
   // The shared texture atlas placements of the frame (the car and the world pack into the same image).
@@ -1601,6 +1799,7 @@ struct PresentLayer::Impl {
       return;
     }
     reset_atlas();
+    timing.start();
     {
       std::vector<std::uint8_t> base_bytes;
       std::uint32_t base_first = 0, base_blocks = 0;
@@ -1616,6 +1815,7 @@ struct PresentLayer::Impl {
         }
       }
     }
+    timing.lap(PhaseTimes::car_base);
     car_live_records.clear();
     car_live_map.clear();
     std::uint32_t car_draws_seen = 0;
@@ -1635,23 +1835,20 @@ struct PresentLayer::Impl {
           ++car_missing_records;
           continue;
         }
-        gt4::coregs3::VramRecord vram;
-        vram.kind = gt4::coregs3::vram::kRecordJobTexture;
-        vram.label = static_cast<std::uint32_t>(record->job);
-        vram.vblank = record->vblank;
-        vram.windows = record->windows;
-        vram.bytes = record->bytes;
-        car_live_records.emplace(item.address, std::move(vram));
+        car_live_records.emplace(item.address, record);
         addresses.push_back(item.address);
       }
     }
-    for (const auto &entry : car_live_records) car_live_map.emplace(entry.first, &entry.second);
+    for (const auto &entry : car_live_records) car_live_map.emplace(entry.first, &entry.second->texture);
     std::sort(addresses.begin(), addresses.end());
     addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
+    timing.lap(PhaseTimes::car_records);
     car_tap_data.clear();
     car_tap_records.clear();
     const bool live_tap =
-        gt4::coregs3::live_world::build_tap_snapshot(frame.vblank, addresses, car_tap_data, car_tap_records);
+        gt4::coregs3::live_world::build_tap_snapshot(frame.vblank, addresses, car_tap_data, car_tap_records,
+                                                    parse_cache_enabled ? &tap_keep_alive : nullptr);
+    timing.lap(PhaseTimes::car_tap);
     gt4::coregs3::TextureFrameOptions options;
     options.use_tap = live_tap;
     options.live_job_textures = &car_live_map;
@@ -1660,12 +1857,19 @@ struct PresentLayer::Impl {
     car_table = gt4::coregs3::FrameTextureTable{};
     gt4::coregs3::TextureFrameCounters texture_counters;
     std::string table_error;
-    if (!gt4::coregs3::build_frame_texture_table(frame, world_base_slm, live_tap ? car_tap_data.data() : nullptr,
-                                                 car_tap_records, options, car_table, texture_counters, table_error)) {
+    const bool car_table_built =
+        build_filtered_table(world_base_slm, live_tap ? car_tap_data.data() : nullptr, car_tap_records, options,
+                             kCarPassMask, car_table, texture_counters, table_error);
+    // The records may point into job records only `tap_keep_alive` holds, which the world snapshot replaces: never keep
+    // them past the build.
+    car_tap_records.clear();
+    car_tap_data.clear();
+    if (!car_table_built) {
       std::fprintf(stderr, "[coregs3] car table refused: %s\n", table_error.c_str());
       car_pending = false;
       return;
     }
+    timing.lap(PhaseTimes::car_table);
     {
       gt4::coregs3::present::Counters &counters_out = gt4::coregs3::present::mutable_counters();
       counters_out.car_textured_items.fetch_add(texture_counters.items_textured, std::memory_order_relaxed);
@@ -1803,6 +2007,7 @@ struct PresentLayer::Impl {
     }
     car_valid = !car_draws.empty();
     car_pending = false;
+    timing.lap(PhaseTimes::car_items);
   }
 
   // TASK-090 car pass round: the textured car path. Same draw list and lit colours as build_frame, but every triangle is
@@ -1999,15 +2204,16 @@ struct PresentLayer::Impl {
     if (!car_textures_frame) reset_atlas();
     world_built_vblank = frame.vblank;
     gt4::coregs3::present::WorldFrameCounters counts;
+    timing.start();
     const auto is_world_draw = [](std::uint32_t pass) {
       return pass == gt4::coregs3::kPassSky || pass == gt4::coregs3::kPassFarUnderlay ||
              pass == gt4::coregs3::kPassCourse;
     };
 
     // 1. The pixels. Each world item's packet address names the VU1 job it was posted as; the live store holds the
-    // texture/palette windows that job sampled, copied before it executed. The VramRecord copies own their bytes and
-    // live in a stable map, so the table's pointers stay valid for the build.
-    std::map<std::uint32_t, gt4::coregs3::VramRecord> live_records;
+    // texture/palette windows that job sampled, copied before it executed. The map holds the immutable job records, so
+    // the table points at their texture records directly and they stay alive for the build (no per-frame copy).
+    std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> live_records;
     std::map<std::uint32_t, const gt4::coregs3::VramRecord *> live_map;
     std::vector<std::uint32_t> world_addresses;  // the addresses the tap snapshot needs (deduplicated below)
     for (const gt4::coregs3::CapturedDraw &draw : frame.draws) {
@@ -2029,17 +2235,12 @@ struct PresentLayer::Impl {
         } else {
           counts.texture_stale += 1;
         }
-        gt4::coregs3::VramRecord vram;
-        vram.kind = gt4::coregs3::vram::kRecordJobTexture;
-        vram.label = static_cast<std::uint32_t>(record->job);
-        vram.vblank = record->vblank;
-        vram.windows = record->windows;
-        vram.bytes = record->bytes;
-        live_records.emplace(item.address, std::move(vram));
+        live_records.emplace(item.address, record);
         world_addresses.push_back(item.address);
       }
     }
-    for (const auto &entry : live_records) live_map.emplace(entry.first, &entry.second);
+    for (const auto &entry : live_records) live_map.emplace(entry.first, &entry.second->texture);
+    timing.lap(PhaseTimes::world_records);
 
     // 2. The per-frame texture table: the emitted (live tap) or record state for the items, the pass journal for the
     // world items' GS state, and the live job record for their pixels. The base image is the frame-end GS local memory
@@ -2064,6 +2265,7 @@ struct PresentLayer::Impl {
                      base_blocks == 0 ? 0u : base_first + base_blocks - 1u,
                      static_cast<unsigned long long>(base_vblank));
     }
+    timing.lap(PhaseTimes::world_base);
     gt4::coregs3::TextureFrameOptions texture_options;
     texture_options.world_channels = true;
     texture_options.live_job_textures = &live_map;
@@ -2076,19 +2278,22 @@ struct PresentLayer::Impl {
     std::sort(world_addresses.begin(), world_addresses.end());
     world_addresses.erase(std::unique(world_addresses.begin(), world_addresses.end()), world_addresses.end());
     const bool live_tap =
-        gt4::coregs3::live_world::build_tap_snapshot(frame.vblank, world_addresses, tap_data, tap_records);
+        gt4::coregs3::live_world::build_tap_snapshot(frame.vblank, world_addresses, tap_data, tap_records,
+                                                    parse_cache_enabled ? &tap_keep_alive : nullptr);
+    timing.lap(PhaseTimes::world_tap);
     texture_options.use_tap = live_tap;
     gt4::coregs3::FrameTextureTable table;
     gt4::coregs3::TextureFrameCounters texture_counters;
     std::string table_error;
-    if (!gt4::coregs3::build_frame_texture_table(frame, world_base_slm, live_tap ? tap_data.data() : nullptr,
-                                                 tap_records, texture_options, table, texture_counters, table_error)) {
+    if (!build_filtered_table(world_base_slm, live_tap ? tap_data.data() : nullptr, tap_records, texture_options,
+                              kWorldPassMask, table, texture_counters, table_error)) {
       std::fprintf(stderr, "[coregs3] live world: texture table refused: %s\n", table_error.c_str());
       counts.refused_draws += 1;
       gt4::coregs3::present::note_world_frame(counts);
       return;
     }
     counts.mip_defaulted += static_cast<std::uint32_t>(texture_counters.records_level0_fallback);
+    timing.lap(PhaseTimes::world_table);
     if (present_debug)
       std::fprintf(stderr,
                    "[coregs3] world table: tap %d textured %llu no_record %llu no_uv %llu decode_refused %llu "
@@ -2392,6 +2597,7 @@ struct PresentLayer::Impl {
       }
       close_range();
     }
+    timing.lap(PhaseTimes::world_mesh);
     counts.post_items = post_enabled ? counts.items : 0;
     counts.post_faithful = (post_enabled && post_faithful) ? counts.items : 0;
     counts.post_env_missing = post_env_missing_frame ? 1u : 0u;
@@ -2770,11 +2976,17 @@ struct PresentLayer::Impl {
     // built ranges/vertices/atlas are used by every tick of that frame; one mutex covers the build and the draw. The
     // host clock calls this once per tick, so a tick handed to the presenter and the next one see the same world.
     const std::lock_guard<std::mutex> world_lock(world_mutex);
+    const bool building = (car_textures && car_pending) || (live_world_enabled && world_pending);
     if (car_textures && car_pending) build_car_table();
     if (live_world_enabled && world_pending) {
       build_world();
       world_pending = false;
     }
+    if (building) {
+      ++timing.frames;
+      timing.report_if_due();
+    }
+    timing.start();
     const std::uint64_t instant = batch.first + static_cast<std::uint64_t>(tick) * batch.step;
     gt4::coregs3::present::interpolated_transforms(instant, transforms, /*count=*/true);
     std::uint32_t refused = 0;
@@ -2796,10 +3008,13 @@ struct PresentLayer::Impl {
       dump_car_debug_mask(width, height, dump);
       dump_car_debug_depth(width, height);
     }
+    timing.lap(PhaseTimes::tick_geometry);
     if (!car_drawn) gt4::coregs3::present::note_pass_refused(refused);
     const bool world_drawn = live_world_enabled && world_valid && !world_ranges.empty();
     if (!car_drawn && !world_drawn) return true;
     if (!draw_tick(target, width, height, submit, !frame_drew_any, error)) return false;
+    timing.lap(PhaseTimes::tick_draw);
+    ++timing.ticks;
     frame_drew_any = true;
     drew = true;
     gt4::coregs3::present::note_draw_tick();
@@ -2935,6 +3150,12 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   }
   if (const char *dump = std::getenv("GT4_COREGS3_CAR_DEBUG_DUMP"); dump != nullptr) s.car_debug_dump = dump;
   s.present_debug = std::getenv("GT4_COREGS3_PRESENT_DEBUG") != nullptr;
+  s.timing.on = std::getenv("GT4_COREGS3_PRESENT_TIMING") != nullptr;
+  s.table_verify = std::getenv("GT4_COREGS3_TABLE_VERIFY") != nullptr;
+  if (const char *cache = std::getenv("GT4_COREGS3_DECODE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
+    s.decode_cache_enabled = false;
+  if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
+    s.parse_cache_enabled = false;
   // TASK-090 dither option: an invalid value refuses the layer instead of being interpreted. The mode does not change
   // this pass's pixels (they are written as 8-bit RGBA8 words); it is one setting across the offline and live paths.
   {

@@ -66,7 +66,7 @@ void prune(Store &s) noexcept {
       ++it;
       continue;
     }
-    std::uint64_t record_bytes = record.bytes.size();
+    std::uint64_t record_bytes = record.texture.bytes.size();
     for (const GifRecord &gif : record.gif_records) record_bytes += gif.bytes.size();
     s.bytes_held -= record_bytes;
     s.counters.records_pruned.fetch_add(1, std::memory_order_relaxed);
@@ -184,7 +184,7 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
         s.pending_streams.erase(job);
         return;
       }
-      record->windows.push_back(window);
+      record->texture.windows.push_back(window);
       total_blocks += window.block_count;
     }
   }
@@ -198,17 +198,21 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
     s.pending_streams.erase(job);
     return;
   }
-  record->bytes.reserve(static_cast<std::size_t>(total_blocks) * vram::kBlockBytes);
-  for (const vram::Window &window : record->windows) {
+  record->texture.bytes.reserve(static_cast<std::size_t>(total_blocks) * vram::kBlockBytes);
+  for (const vram::Window &window : record->texture.windows) {
     const std::size_t first = static_cast<std::size_t>(window.first_block) * vram::kBlockBytes;
     const std::size_t bytes = static_cast<std::size_t>(window.block_count) * vram::kBlockBytes;
-    record->bytes.insert(record->bytes.end(), slm + first, slm + first + bytes);
+    record->texture.bytes.insert(record->texture.bytes.end(), slm + first, slm + first + bytes);
   }
+  record->texture.kind = vram::kRecordJobTexture;
+  record->texture.label = static_cast<std::uint32_t>(job);
+  record->texture.vblank = vblank;
+  record->texture.content_hash = vram_record_hash(record->texture);
   if (vblank > s.newest_vblank) {
     s.newest_vblank = vblank;
     prune(s);
   }
-  s.bytes_held += record->bytes.size() + stream_bytes;
+  s.bytes_held += record->texture.bytes.size() + stream_bytes;
   s.counters.bytes_held.store(s.bytes_held, std::memory_order_relaxed);
   for (const std::uint32_t address : linked->second) s.address_textures[address] = record;
   s.records.emplace(job, record);
@@ -269,11 +273,13 @@ bool copy_vram_base(std::vector<std::uint8_t> &bytes, std::uint32_t &first_block
 }
 
 bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint32_t> &addresses,
-                        std::vector<std::uint8_t> &data, std::vector<TapFileRecord> &records) noexcept {
+                        std::vector<std::uint8_t> &data, std::vector<TapFileRecord> &records,
+                        std::vector<std::shared_ptr<const JobTexture>> *keep_alive) noexcept {
   Store &s = store();
   const std::lock_guard<std::mutex> lock(s.mutex);
   data.clear();
   records.clear();
+  if (keep_alive != nullptr) keep_alive->clear();
   if (!s.active || addresses.empty()) return false;
   // One source record per requested packet address, stamped with the captured frame so the table's pairing keeps it;
   // the GIF records of the jobs those addresses resolved to.
@@ -317,16 +323,25 @@ bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint3
     record.job = gif.job;
     record.vblank = gif.vblank;
     record.bytes = static_cast<std::uint32_t>(gif.bytes.size());
-    record.offset = data.size();
-    data.insert(data.end(), gif.bytes.begin(), gif.bytes.end());
+    record.sequence = gif.sequence + 1;
+    if (keep_alive != nullptr) {
+      record.payload = gif.bytes.data();
+    } else {
+      record.offset = data.size();
+      data.insert(data.end(), gif.bytes.begin(), gif.bytes.end());
+    }
     snapshot_bytes += gif.bytes.size();
     records.push_back(record);
     ++gif_records;
   }
+  if (keep_alive != nullptr) {
+    keep_alive->reserve(s.records.size());
+    for (const auto &job : s.records) keep_alive->push_back(job.second);
+  }
   s.counters.snapshots.fetch_add(1, std::memory_order_relaxed);
   s.counters.snapshot_jobs.store(jobs.size(), std::memory_order_relaxed);
   s.counters.snapshot_vertices.store(gif_records, std::memory_order_relaxed);
-  return !data.empty();
+  return gif_records != 0;
 }
 
 std::shared_ptr<const JobTexture> find(std::uint32_t guest_address) noexcept {
