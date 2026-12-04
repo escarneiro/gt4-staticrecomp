@@ -31,11 +31,13 @@ struct Store {
   std::uint64_t newest_vblank = 0;
   std::uint64_t stream_sequence = 0;  // emission order across jobs, for the tap walk
   std::uint64_t bytes_held = 0;
-  std::vector<std::uint8_t> base_bytes;
-  std::uint32_t base_first = 0;
-  std::uint32_t base_blocks = 0;
-  std::uint64_t base_vblank = 0;
-  bool base_valid = false;
+  struct BaseImage {
+    std::vector<std::uint8_t> bytes;
+    std::uint32_t first = 0;
+    std::uint32_t blocks = 0;
+    std::uint64_t vblank = 0;
+  };
+  std::deque<BaseImage> bases;  // oldest first, at most kBaseImages
   FrameEnv frame_env;
   Counters counters;
 };
@@ -252,23 +254,35 @@ void note_vram_base(std::uint64_t vblank, std::uint32_t first_block, std::uint32
       block_count > vram::kBlocksTotal - first_block) {
     return;
   }
-  s.base_bytes.assign(slm + static_cast<std::size_t>(first_block) * vram::kBlockBytes,
-                      slm + static_cast<std::size_t>(first_block + block_count) * vram::kBlockBytes);
-  s.base_first = first_block;
-  s.base_blocks = block_count;
-  s.base_vblank = vblank;
-  s.base_valid = true;
+  Store::BaseImage image;
+  if (s.bases.size() >= kBaseImages) {
+    image = std::move(s.bases.front());  // reuse the oldest buffer
+    s.bases.pop_front();
+  }
+  image.bytes.assign(slm + static_cast<std::size_t>(first_block) * vram::kBlockBytes,
+                     slm + static_cast<std::size_t>(first_block + block_count) * vram::kBlockBytes);
+  image.first = first_block;
+  image.blocks = block_count;
+  image.vblank = vblank;
+  s.bases.push_back(std::move(image));
 }
 
 bool copy_vram_base(std::vector<std::uint8_t> &bytes, std::uint32_t &first_block, std::uint32_t &block_count,
-                    std::uint64_t &vblank) noexcept {
+                    std::uint64_t &vblank, std::uint64_t wanted_vblank) noexcept {
   Store &s = store();
   const std::lock_guard<std::mutex> lock(s.mutex);
-  if (!s.base_valid) return false;
-  bytes = s.base_bytes;
-  first_block = s.base_first;
-  block_count = s.base_blocks;
-  vblank = s.base_vblank;
+  if (s.bases.empty()) return false;
+  const Store::BaseImage *chosen = &s.bases.back();
+  if (wanted_vblank != ~0ull)
+    for (const Store::BaseImage &image : s.bases)
+      if (image.vblank >= wanted_vblank) {
+        chosen = &image;
+        break;
+      }
+  bytes = chosen->bytes;
+  first_block = chosen->first;
+  block_count = chosen->blocks;
+  vblank = chosen->vblank;
   return true;
 }
 
@@ -394,8 +408,7 @@ void reset() noexcept {
   s.counters.snapshot_refused.store(0, std::memory_order_relaxed);
   s.counters.snapshot_jobs.store(0, std::memory_order_relaxed);
   s.counters.snapshot_vertices.store(0, std::memory_order_relaxed);
-  s.base_bytes.clear();
-  s.base_valid = false;
+  s.bases.clear();
 }
 
 }  // namespace gt4::coregs3::live_world

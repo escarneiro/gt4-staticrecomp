@@ -292,6 +292,36 @@ Replace now on 1,268 of 2,654 split frames (the rest withheld by the 98% gate: t
 - The player's car is wrong in some frames (VBlank 4300: grey with the 2048 atlas, garbage textures with 4096; 4900 is
   right), already before today's atlas changes. Cause Unknown.
 
+### C0: the texture each item samples (2026-12-04)
+
+**Garbage road textures (Confirmed cause, fixed).** On High Speed Ring two course textures decoded to noise (T4
+128x256: TEX0 `04078DA61D40BCCF`, a red/white kerb, and `02078DA61D40BE5E`, asphalt; CoreGS 2.0 dumps them correctly).
+The decode was right; the pixels were not: the game loads `0x3C60..0x3EA0` at the start of the frame (GS stream record
+38, job 366213), draws the road from it (job 366229), then reloads the region twice for later passes (job 366231 over
+`0x3CCF`, job 366239 over `0x3E5E`). The items were decoded against a later image: live, the newest job record for the
+packet address (a packet can be posted by several jobs); offline, the first job that posted it; and the car items never
+used a job record at all (the frame-end image). Job 366229's own snapshot differs from the frame-end bytes (sha1
+`003e5142…` vs `dec62566…`, `8d18b777…` vs `ebcbfe0b…`).
+Fix (`stream_job_image`, `coregs3_texture_frame.cpp`): a paired item decodes against the snapshot of the job that
+emitted its paired stream (`TapStream::job`); live through `TextureFrameOptions::live_job_records_by_job`, offline
+through the sidecar's per-job records; the world, car base and car reflection decodes all use it. Offline High Speed
+Ring: both textures decode as CoreGS 2.0's dumps, the garbage over the upper half is gone (sheet
+`private/linux090-evidence/hsr-capture/render/sheet-fix.png`). Live: 464 of 464 textured car decodes use their job.
+
+**The live base image is the frame's own (fix).** The live layer kept only the newest frame-end image, so a build that
+runs a frame or two behind decoded uncovered blocks from a later frame. The store now keeps the last eight
+(`kBaseImages`) and a build takes the one noted at its frame + 1 (the sidecar's rule; measured: frame 4312 -> base
+4313, 4324 -> 4325).
+
+**Still open:**
+- The sky: the 8-bit 800x256 sky textures (TEX0 `000690862933B3C0`, `000620862933B040`) decode to a blue block pattern
+  instead of clouds, offline and live. Not investigated yet.
+- The player's car at VBlank 4300 is untextured grey with green patches live (right offline, and right live at 4900
+  and 5500). Cause Unknown.
+- The no-record course items (~2%) that keep the 98% gate from replacing the base 3D on about half the frames.
+
+Tool fix: `gt4_coregs3_render --dump-textures` wrote Windows paths (`dir\name`); it now writes `dir/name`.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

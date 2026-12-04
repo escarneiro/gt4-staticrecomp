@@ -32,6 +32,7 @@ struct TrackedState {
 
 // One tapped vertex record of a job that also carries the frame's draws.
 struct TapStream {
+  std::uint64_t job = 0;  // TASK-090 C0: the VU1 job that emitted the record (its GS memory snapshot is the item's)
   std::uint32_t vertices = 0;
   bool tex0_known = false;  // the car pairing key: the last TEX0 write's TBP0/PSM
   std::uint32_t tbp0 = 0;
@@ -319,6 +320,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
                index < packet.ad_writes_at_first_vertex && index < packet.ad_writes.size(); ++index)
             apply_register(at_first, packet.ad_writes[index], nullptr);
           TapStream stream;
+          stream.job = record.job;
           stream.vertices = static_cast<std::uint32_t>(packet.vertices.size());
           stream.tex0_known = at_first.texture.tex0_known;
           stream.tbp0 = hwgs::tex0::Tbp0(at_first.texture.tex0);
@@ -747,6 +749,47 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     return decode_state_untimed(state, image, image_hash, overlay, image_id, record);
   };
 
+  // TASK-090 C0: the image a paired item decodes from. The stream it was paired with was emitted by one VU1 job, and
+  // that job's snapshot is the GS memory at the moment the item was drawn; the packet address can belong to several
+  // jobs of a frame (a reused packet), and the game re-uploads texture regions between passes (High Speed Ring reloads
+  // 0x3C60..0x3EA0 three times in one frame), so the address rule could pick a later job's pixels. When the stream's job
+  // has a record, `image`/`hash`/`deferred`/`image_id` are replaced by it (cached, or patched in now).
+  struct DecodeImage {
+    const SlmImage *image = nullptr;
+    std::uint64_t hash = 0;
+    const VramRecord *deferred = nullptr;
+    std::uint32_t image_id = 0;
+  };
+  const auto stream_job_image = [&](std::size_t stream, DecodeImage &target) {
+    if (stream >= streams.size()) return;
+    const VramRecord *record = nullptr;
+    const std::uint64_t job = streams[stream].job;
+    if (options.live_job_records_by_job != nullptr) {
+      const auto found = options.live_job_records_by_job->find(job);
+      if (found != options.live_job_records_by_job->end()) record = found->second;
+    } else if (options.job_textures != nullptr && options.job_textures->records != nullptr) {
+      const auto found = options.job_textures->records->find(static_cast<std::uint32_t>(job & 0xFFFFFFFFull));
+      if (found != options.job_textures->records->end()) record = found->second;
+    }
+    if (record == nullptr || record->windows.empty()) return;
+    const std::uint32_t image_id = 0x80000000u | record->label;
+    if (target.image_id == image_id && (target.image != nullptr || target.deferred == record)) return;
+    counters.stream_job_images += 1;
+    target.image_id = image_id;
+    if (decode_cache != nullptr && record->content_hash != 0) {
+      const std::uint64_t parts[2] = {base_hash, record->content_hash};
+      target.image = nullptr;
+      target.deferred = record;
+      target.hash = content_hash64(parts, sizeof parts, 0x4F56);
+      return;
+    }
+    if (const SlmImage *patched = apply_overlay(record)) {
+      target.image = patched;
+      target.deferred = nullptr;
+      target.hash = 0;
+    }
+  };
+
   // TASK-090 texture mip: the explicit per-vertex LOD of one item (chapter 01.5/03.6). It needs a complete chain and
   // the item's tapped STQ Q; a chain without Q keeps the counted level-0 fallback. The LOD is the GS formula
   // K/16 - log2|Q|*2^L (LCM = 0) or K/16 (LCM = 1), which is what the reference's CoreGS 2.0 shader samples with
@@ -1133,8 +1176,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         if (tapped == nullptr) counters.world_texture_pair_none += 1;
         const bool state_present = tapped != nullptr && tapped->any_register_known();
         if (tapped != nullptr && tapped->sampling_registers_known()) {
+          DecodeImage image{item_slm, item_image_hash, deferred_overlay, item_image_id};
+          if (have_texture_pick) stream_job_image(texture_pick, image);
           const SampledTexture *sampler =
-              decode_state(*tapped, item_slm, item_image_hash, deferred_overlay, item_image_id,
+              decode_state(*tapped, image.image, image.hash, image.deferred, image.image_id,
                            has_record ? &frame.textures[item.texture_record] : nullptr);
           if (sampler == nullptr) {
             counters.items_decode_refused += 1;
@@ -1202,8 +1247,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           counters.items_untextured += 1;
           continue;
         }
-        const SampledTexture *sampler =
-            decode_record(item.texture_record, frame.textures[item.texture_record], &slm, base_hash, nullptr, 0u);
+        DecodeImage image{&slm, base_hash, nullptr, 0u};
+        stream_job_image(chosen, image);
+        const SampledTexture *sampler = decode_record(item.texture_record, frame.textures[item.texture_record],
+                                                      image.image, image.hash, image.deferred, image.image_id);
         if (sampler == nullptr) {
           counters.items_decode_refused += 1;
           counters.items_untextured += 1;
@@ -1228,7 +1275,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         counters.items_untextured += 1;
         continue;
       }
-      const SampledTexture *sampler = decode_record(item.texture_record, frame.textures[item.texture_record], &slm, base_hash, nullptr, 0u);
+      DecodeImage image{&slm, base_hash, nullptr, 0u};
+      if (matched) stream_job_image(chosen, image);
+      const SampledTexture *sampler = decode_record(item.texture_record, frame.textures[item.texture_record],
+                                                    image.image, image.hash, image.deferred, image.image_id);
       if (sampler == nullptr) {
         counters.items_decode_refused += 1;
         counters.items_untextured += 1;

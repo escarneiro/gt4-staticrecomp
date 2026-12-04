@@ -1134,13 +1134,13 @@ int main(int argc, char **argv) {
       std::uint32_t index = 0;
       for (const SampledTexture &sampler : texture_table.textures) {
         char name[512];
-        std::snprintf(name, sizeof name, "%s\\bound_%03u_tex0_%016llX_psm%02X_%ux%u.png", dump_textures_dir, index,
+        std::snprintf(name, sizeof name, "%s/bound_%03u_tex0_%016llX_psm%02X_%ux%u.png", dump_textures_dir, index,
                       static_cast<unsigned long long>(sampler.source_tex0), static_cast<unsigned>(sampler.psm),
                       sampler.width, sampler.height);
         write_png_rgba(name, sampler.width, sampler.height, sampler.rgba);
         // TASK-090 texture mip: the decoded levels too, so the sampled chain is evidence, not a claim.
         for (const SampledTexture::MipLevel &mip : sampler.mip_levels) {
-          std::snprintf(name, sizeof name, "%s\\bound_%03u_mip%u_%ux%u.png", dump_textures_dir, index, mip.level,
+          std::snprintf(name, sizeof name, "%s/bound_%03u_mip%u_%ux%u.png", dump_textures_dir, index, mip.level,
                         mip.width, mip.height);
           write_png_rgba(name, mip.width, mip.height, mip.rgba.data());
         }

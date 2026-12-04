@@ -99,9 +99,15 @@ void note_job_stream(std::uint64_t job, std::uint64_t vblank, const std::uint8_t
 // covers falls back to this image, never to a zero fill). Called on the GS worker/EE thread at the VBlank flush.
 void note_vram_base(std::uint64_t vblank, std::uint32_t first_block, std::uint32_t block_count,
                     const std::uint8_t *slm) noexcept;
-// Copies the newest base image out; false when none was captured yet.
+// Copies a base image out; false when none was captured yet. TASK-090 C0: the store keeps the last kBaseImages, and
+// `wanted_vblank` picks the one noted at that VBlank (the capture frame V's frame-end image is the one noted at V + 1,
+// the sidecar's rule); without it, or when it is gone, the oldest kept image noted at or after it, else the newest. The
+// live build runs a frame or two behind the GS worker, and a newer frame-end image holds that frame's re-uploads (the
+// cars' texture regions are reloaded every frame), which decoded as garbage on High Speed Ring. `vblank` names the
+// image returned.
+inline constexpr std::size_t kBaseImages = 8;
 bool copy_vram_base(std::vector<std::uint8_t> &bytes, std::uint32_t &first_block, std::uint32_t &block_count,
-                    std::uint64_t &vblank) noexcept;
+                    std::uint64_t &vblank, std::uint64_t wanted_vblank = ~0ull) noexcept;
 
 // Synthesizes the `.gt4tap` view of the newest job records for one captured frame: one source record per requested
 // packet address (stamped `frame_vblank`) and the jobs' emitted GIF records. `build_frame_texture_table` consumes it

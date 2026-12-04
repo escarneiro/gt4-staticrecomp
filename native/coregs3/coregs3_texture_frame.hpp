@@ -53,6 +53,7 @@ struct TextureFrameCounters {
   std::uint64_t us_items = 0;        // the whole per-item loop (includes pairing, overlay and decode)
   std::uint64_t decode_cache_hits = 0;    // decodes the cross-frame cache answered
   std::uint64_t decode_cache_misses = 0;  // decodes that ran and were stored
+  std::uint64_t stream_job_images = 0;    // TASK-090 C0: decodes against the paired stream's own job snapshot
   std::uint64_t items_visited = 0;
   std::uint64_t records_decoded = 0;   // decode calls that actually ran (record- or state-path cache misses)
   std::uint64_t records_refused = 0;   // records the decoder refused
@@ -249,6 +250,10 @@ struct TextureFrameOptions {
   TextureDecodeCache *decode_cache = nullptr;
   // TASK-090 speed work: the parse cache (see GifParseCache); null parses every record.
   GifParseCache *parse_cache = nullptr;
+  // TASK-090 C0 (docs/linux/L5-COREGS3.md): the live store's job records by full job id. A paired item decodes against
+  // the snapshot of the job that emitted its paired stream (the GS memory at the moment that job drew it); without this
+  // map the offline per-job sidecar records (`job_textures`, by the job's low 32 bits) serve the same purpose.
+  const std::map<std::uint64_t, const VramRecord *> *live_job_records_by_job = nullptr;
 };
 
 // Builds the table for `frame` from the decoded sidecar image `slm` and (when options.use_tap) the tap file. `tap_data`

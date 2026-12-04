@@ -432,6 +432,15 @@ struct PresentLayer::Impl {
   bool parse_cache_enabled = true;
   gt4::coregs3::GifParseCache parse_cache;
   std::vector<std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> tap_keep_alive;
+  // TASK-090 C0: the snapshot's job records by job id (pointing into tap_keep_alive), so a paired item decodes against
+  // the job that emitted its stream (TextureFrameOptions::live_job_records_by_job).
+  std::map<std::uint64_t, const gt4::coregs3::VramRecord *> records_by_job;
+  const std::map<std::uint64_t, const gt4::coregs3::VramRecord *> *index_records_by_job() {
+    records_by_job.clear();
+    for (const auto &record : tap_keep_alive)
+      if (record != nullptr && !record->texture.windows.empty()) records_by_job.emplace(record->job, &record->texture);
+    return &records_by_job;
+  }
   std::uint64_t verify_frames = 0, verify_items = 0, verify_differ = 0;
   // Builds a table filtered to `mask` and, in the verify mode, the all-pass table it replaces; counts the differences.
   bool build_filtered_table(const gt4::coregs3::FrameSnapshot &frame, const gt4::coregs3::SlmImage &slm,
@@ -1876,7 +1885,7 @@ struct PresentLayer::Impl {
       auto bytes = world_base_slm.local.bytes();
       std::fill(bytes.begin(), bytes.end(), 0);
       world_base_slm.covered.clear();
-      if (gt4::coregs3::live_world::copy_vram_base(base_bytes, base_first, base_blocks, base_vblank)) {
+      if (gt4::coregs3::live_world::copy_vram_base(base_bytes, base_first, base_blocks, base_vblank, b.frame.vblank + 1u)) {
         const std::size_t at = static_cast<std::size_t>(base_first) * gt4::coregs3::vram::kBlockBytes;
         if (at + base_bytes.size() <= bytes.size()) {
           std::memcpy(bytes.data() + at, base_bytes.data(), base_bytes.size());
@@ -1921,6 +1930,7 @@ struct PresentLayer::Impl {
     gt4::coregs3::TextureFrameOptions options;
     options.use_tap = live_tap;
     options.live_job_textures = &b.car_live_map;
+    if (live_tap && parse_cache_enabled) options.live_job_records_by_job = index_records_by_job();
     options.reflections = true;
     options.world_channels = false;
     b.car_table = gt4::coregs3::FrameTextureTable{};
@@ -1949,13 +1959,14 @@ struct PresentLayer::Impl {
     if (present_debug)
       std::fprintf(stderr,
                    "[coregs3] car table: VBlank %llu draws %u items %u unique %zu live records %zu missing %u live "
-                   "tap %d textured %llu reflected %llu no_texture %llu refused %llu\n",
+                   "tap %d textured %llu reflected %llu no_texture %llu refused %llu stream_job_images %llu\n",
                    static_cast<unsigned long long>(b.frame.vblank), car_draws_seen, car_items_seen, addresses.size(),
                    b.car_live_records.size(), car_missing_records, live_tap ? 1 : 0,
                    static_cast<unsigned long long>(texture_counters.items_textured),
                    static_cast<unsigned long long>(texture_counters.items_reflected),
                    static_cast<unsigned long long>(texture_counters.items_no_texture),
-                   static_cast<unsigned long long>(texture_counters.records_refused));
+                   static_cast<unsigned long long>(texture_counters.records_refused),
+                   static_cast<unsigned long long>(texture_counters.stream_job_images));
     b.car_draws.reserve(b.frame.draws.size());
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
@@ -2325,7 +2336,7 @@ struct PresentLayer::Impl {
       auto bytes = world_base_slm.local.bytes();
       std::fill(bytes.begin(), bytes.end(), 0);
       world_base_slm.covered.clear();
-      if (gt4::coregs3::live_world::copy_vram_base(base_bytes, base_first, base_blocks, base_vblank)) {
+      if (gt4::coregs3::live_world::copy_vram_base(base_bytes, base_first, base_blocks, base_vblank, b.frame.vblank + 1u)) {
         const std::size_t at = static_cast<std::size_t>(base_first) * gt4::coregs3::vram::kBlockBytes;
         if (at + base_bytes.size() <= bytes.size()) {
           std::memcpy(bytes.data() + at, base_bytes.data(), base_bytes.size());
@@ -2354,6 +2365,7 @@ struct PresentLayer::Impl {
                                                     parse_cache_enabled ? &tap_keep_alive : nullptr);
     timing.lap(PhaseTimes::world_tap);
     texture_options.use_tap = live_tap;
+    if (live_tap && parse_cache_enabled) texture_options.live_job_records_by_job = index_records_by_job();
     gt4::coregs3::FrameTextureTable table;
     gt4::coregs3::TextureFrameCounters texture_counters;
     std::string table_error;
