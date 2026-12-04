@@ -212,6 +212,16 @@ differences. CTest 293 + 1 skipped. The dumped frames of the inline and async ru
 the tester's first `present` window session (2026-12-04 09:33, before any of this work): only one thread was left in
 the core, at an unmapped address, and the binary has been rebuilt since, so the thread is Unknown.
 
+**Window retest (tester, 2026-12-04 evening): 60 FPS, sound unbroken, no crash at quit; the race full of artifacts and
+the timer and the course map mostly hidden.** Cause (Confirmed): `play.sh` turns FXAA on by default and the 2D split
+refuses every FXAA frame (`SplitLayoutUsable`: a post-process over the whole picture cannot keep the HUD apart), so the
+log shows `2d split frames=0 ... unavailable_draws=8198` and the native 3D was drawn over the HUD. Reproduced headless
+(`GT4_HW_POSTFX=fxaa`: split frames 0, the speed/gear/rev HUD under the native car and road; without FXAA 1,090 split
+frames, the whole HUD on top; sheet `private/linux090-evidence/speed/fxaa-sheet.png`). Fix: with `GT4_COREGS3=present`
+`play.sh` defaults FXAA off (`GT4_LINUX_FXAA=1` still forces it, with a note), and the backend prints a warning when the
+live layer starts with FXAA on. The remaining artifacts are the native renderer's own state (black sky, darker picture,
+course items of programs it does not draw yet): milestone C.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

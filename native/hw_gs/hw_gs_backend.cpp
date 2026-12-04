@@ -2112,6 +2112,9 @@ bool Backend::init(const Options &options, std::string &error) {
   s.renderer->SetDecodeReuse(options.decode_reuse);
   // 13.5 GT4_HW_POSTFX=fxaa (IN-376): progressive presentation frames (races) pass through the edge-only FXAA.
   s.renderer->SetFxaa((options.postfx & postfx_fxaa) != 0);
+  if (s.coregs3_present && (options.postfx & postfx_fxaa) != 0)
+    std::fprintf(stderr, "[coregs3] warning: FXAA is on (GT4_HW_POSTFX=fxaa): the 2D split refuses every FXAA frame, so "
+                         "the native 3D is drawn over the HUD; turn FXAA off for the live layer\n");
   // IN-433: GT4_HW_FILTER=forced / forced_no_sprite (core 2).
   s.renderer->SetForcedBilinear(options.filter == Filter::forced ? 1u : options.filter == Filter::forced_no_sprite ? 2u : 0u);
   s.renderer->SetClutDefer(options.clut_defer);

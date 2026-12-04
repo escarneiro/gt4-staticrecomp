@@ -13,7 +13,7 @@
 #                       private/linux074-spec2-elf/SCUS_974.36 for spec2)
 #   GT4_LINUX_RENDERER  coregs2 (default) or coregs1 (the native Vulkan backend)
 #   GT4_HW_SCALE        CoreGS 2.0 internal resolution multiplier, 1..12 (default 3)
-#   GT4_LINUX_FXAA      1 (default) or 0
+#   GT4_LINUX_FXAA      1 (default) or 0; 0 by default with GT4_COREGS3=present (the HUD split refuses FXAA)
 #   GT4_LINUX_FRAME_RATE  CoreGS 2.0 races: 60 (default, frames left out only when behind), 30 or off; the frame skip
 #                       needs a build with the slice376 guard capsule (docs/linux/L2-FRAME-SKIP.md)
 #   GT4_WHEEL_FILE      a wheel.toml with enabled = true: the racing wheel drives the virtual Driving Force Pro
@@ -51,7 +51,14 @@ export GT4_TRIGGER_FULL_RANGE=${GT4_TRIGGER_FULL_RANGE:-1}
 if [[ ${GT4_LINUX_RENDERER:-coregs2} == coregs2 ]]; then
     export GT4_RENDERER=hw GT4_HW_CORE=2
     export GT4_HW_SCALE=${GT4_HW_SCALE:-3}
-    if [[ ${GT4_LINUX_FXAA:-1} == 1 ]]; then export GT4_HW_POSTFX=${GT4_HW_POSTFX:-fxaa}; fi
+    # TASK-090: the CoreGS 3.0 live layer (GT4_COREGS3=present) keeps the HUD on its own layer only without FXAA (the
+    # 2D split refuses an FXAA frame, and the native 3D is then drawn over the HUD), so FXAA defaults to off there.
+    fxaa_default=1
+    if [[ ${GT4_COREGS3:-off} == present ]]; then
+        fxaa_default=0
+        [[ ${GT4_LINUX_FXAA:-0} == 1 ]] && echo "play.sh: FXAA with GT4_COREGS3=present hides the HUD under the native 3D" >&2
+    fi
+    if [[ ${GT4_LINUX_FXAA:-$fxaa_default} == 1 ]]; then export GT4_HW_POSTFX=${GT4_HW_POSTFX:-fxaa}; fi
     # The launcher's Frame rate (TASK-082/TASK-146): 60 (default) leaves frames out in a race only when the PC falls behind,
     # 30 draws one frame in two; the game keeps its 60 Hz speed. GT4_LINUX_FRAME_RATE=off draws every frame.
     case ${GT4_LINUX_FRAME_RATE:-60} in
