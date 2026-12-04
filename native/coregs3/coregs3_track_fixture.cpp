@@ -782,9 +782,15 @@ void check_world_selection() {
   require(world_item_exclusion(other) == WorldExclusion::none, "the 0xA0 morph family is selected");
   other.dispatch = 0x1278u;
   require(world_item_exclusion(other) == WorldExclusion::none, "the 0x1278 body pre-pass family is selected");
+  // TASK-090 C0: High Speed Ring draws course geometry with the sky's program 0x1508 and with 0x12C8 (both UV-paired
+  // with the tap); a program no capture has measured yet stays excluded and counted.
   other.dispatch = 0x1508u;
+  require(world_item_exclusion(other) == WorldExclusion::none, "the sky's 0x1508 is selected in the course pass");
+  other.dispatch = 0x12C8u;
+  require(world_item_exclusion(other) == WorldExclusion::none, "High Speed Ring's 0x12C8 is selected");
+  other.dispatch = 0x0EA0u;
   require(world_item_exclusion(other) == WorldExclusion::itop_other,
-          "the sky's dispatch is not a course family and is excluded in the course pass");
+          "an unmeasured program is not a course family and is excluded in the course pass");
   WorldItemInput refused = item;
   refused.dispatch = 0x00A0u;
   refused.shape_status = WorldShapeStatus::morph_keys_differ;
