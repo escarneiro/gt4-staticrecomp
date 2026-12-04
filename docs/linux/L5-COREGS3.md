@@ -116,8 +116,31 @@ no crash, 14,799 frames published, 0 dropped, 0 refused frames or draws; live wo
 car textures 22,029 textured / 544 reflection / 98 refused; 2D split 1,280 frames, 0 refused. The dumped frames show the
 native course and Demio under the CoreGS 2.0 HUD, with the black sky and darker picture upstream documents (sheet
 `b1-present/sheet.png`). Headless, the native layer draws only when a frame is dumped (`draw_ticks` = dumps, 0 without).
-Not yet: a run with the Vulkan validation layers (not installed here: openSUSE package `vulkan-validationlayers`) and
-the tester in the window.
+**In the window (tester, 2026-12-04, Wayland, 1280x720, `GT4_PERF=1`, validation layers on; log
+`private/coregs3-window.log`).** Menus hold 60 VBlanks/s with no late frames. In the race the game falls to **6-10
+VBlanks/s** (frame median 100-170 ms, audio underruns every frame); no crash, 8,267 of 10,199 claimed frames refused by
+the present layer. One validation error in the whole session, at start-up, before the present layer exists: CoreGS 2.0's
+`vkCreateRenderPass` self-dependency without `VK_DEPENDENCY_BY_REGION_BIT` (VUID-VkSubpassDependency-srcSubpass-02243);
+harmless on RADV, worth a one-line fix in CoreGS 2.0 later.
+
+**Cause (Confirmed).** Headless with a frame dumped every VBlank (so the present layer draws every frame, as in the
+window), B-1 VBlanks 14300-14600 at 1x:
+
+| Run | VBlanks/s | MTVU output ms/frame |
+|---|---|---|
+| reference build, same dumps | 251.4 | 0.36 |
+| `present`, live world off (`GT4_COREGS3_LIVE_WORLD=0`, car only) | 27.0 | 33.0 |
+| `present` (world and car) | 8.1 | 118.5 |
+
+Eight gdb stack samples of the drawn `present` run (the game started under gdb, SIGINT every 6 s; `ptrace_scope=1`
+forbids attaching): in 7 the GS worker thread is inside `PresentLayer::Impl::build_world` (`build_frame_texture_table`,
+`decode_texture_state`/`ComputeFormatGKey`, `parse_gif`, `scan_channels`, `live_world::build_tap_snapshot` copying GIF
+records, `live_world::find`) or waiting on its fence in `draw_tick`, called from `Backend::scanout` ->
+`overlay_coregs3`. The present layer rebuilds the whole native world and car tables on the CPU every frame, on the GS
+worker thread; the CoreGS 2.0 stream waits behind it, the MTVU output ring fills (the worker's output time is its wait)
+and the EE waits in `GsWorker::push`. It is not a lock problem. Upstream never recorded the live mode's speed; this is
+the design state of upstream's `present` (no caches, the tap snapshot rebuilt per frame: handoff P1 and P3), not a
+Linux defect. Headless runs without dumps never draw, which is why B4's table did not show it.
 
 ### B4: the per-subsystem baseline
 
@@ -143,5 +166,6 @@ in this table (headless draws only on dumps); the window's F7/F8 measures it. Th
 
 ## Next
 
-B3's window part (the tester, with the validation layers if they get installed); then milestone C (synthetic Vulkan
-tests for the attachment backend). Optional: a scripted race with AI cars, for a scene closer to upstream's 116 car draws.
+The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
+of milestones C-F may change for that: see the record above); then milestone C (synthetic Vulkan tests for the
+attachment backend). Optional: a scripted race with AI cars, for a scene closer to upstream's 116 car draws.
