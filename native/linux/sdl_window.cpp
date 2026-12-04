@@ -19,6 +19,9 @@
 #include "window.hpp"
 
 #include "controls.hpp"
+#ifdef GT4_COREGS3_HOOKS
+#include "coregs3/coregs3_hooks.hpp"
+#endif
 #include "cursor_autohide.hpp"
 #include "display_aspect.hpp"
 #include "display_refresh.hpp"
@@ -405,6 +408,9 @@ void on_vblank() {
 #endif
   release_frame();
   ++g_vblank;
+#ifdef GT4_COREGS3_HOOKS
+  gt4::coregs3::at_vblank(g_vblank);  // TASK-090: stamps the captured frame with its guest VBlank
+#endif
   note_frame_skip_vblank();
   GT4_PERF_SCOPE(gt4::perf::Category::host_vblank);
   poll_events();
@@ -583,6 +589,9 @@ bool install_input_replay_without_window() {
     ps2::g_options.on_vblank = [] {
       apply_pad(g_player->at(++g_vblank));
       note_frame_skip_vblank();
+#ifdef GT4_COREGS3_HOOKS
+      gt4::coregs3::at_vblank(g_vblank);  // TASK-090: the guest VBlank of a headless capture
+#endif
     };
     return true;
   }
@@ -592,8 +601,16 @@ bool install_input_replay_without_window() {
     ps2::g_options.on_vblank = [] {
       ++g_vblank;
       note_frame_skip_vblank();
+#ifdef GT4_COREGS3_HOOKS
+      gt4::coregs3::at_vblank(g_vblank);  // TASK-090: the guest VBlank of a headless capture
+#endif
     };
   }
+#ifdef GT4_COREGS3_HOOKS
+  else if (gt4::coregs3::active()) {
+    ps2::g_options.on_vblank = [] { gt4::coregs3::at_vblank(++g_vblank); };  // TASK-090: a headless capture's VBlank
+  }
+#endif
   return true;
 }
 

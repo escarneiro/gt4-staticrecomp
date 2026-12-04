@@ -2441,6 +2441,14 @@ Next, in order:
 5. Settle the 5 ambiguous record matches.
 6. Write down the exact VU1 cull rule (580 facing exceptions, High confidence).
 
+**Fork, Linux (2026-12-03, branch `task/090-linux`, milestone A of `TASK-090-ANALYSIS.md`):** upstream's
+`task/090-coregs3` (b987f50e) merged into the Linux line; it builds on Linux with `GT4_COREGS3` off and on (new
+`cmake/LinuxCoreGS3.cmake`; the hooks wired into `native/linux/`), CTest 294/294 in both builds (21 `native_coregs3*`),
+Python `test_coregs3_units.py` 18/18, and the identity gate `scripts/linux/coregs3-b1.sh` (licence B-1 by scripted
+presses from a GT Mode card) passes: clock, digest and state identical for `off` and `shadow`, frames identical at 1x.
+At 3x the reference build is not frame-deterministic against itself on Linux, so frames are reported, not counted.
+Details: [L5-COREGS3](docs/linux/L5-COREGS3.md).
+
 ### TASK-087 — GS readbacks without stalls
 **Owner decision 2026-10-21: CoreGS 2.0 only.** gt4-gs (the PCSX2 GS fork) gets no more feature work; at most texture
 replacement is switched on (its implementation already exists) with a launcher option (TASK-048). So the gt4-gs steps

@@ -315,9 +315,15 @@ set_tests_properties(native_mtvu_measure native_mtvu_ring native_mtvu_journal na
     PROPERTIES RUN_SERIAL TRUE TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
 # TASK-074: CoreGS 2.0 (native/hw_gs) libraries, shaders and their tests; off by default (cmake/LinuxCoreGS.cmake).
+# TASK-090: the CoreGS 3.0 core library comes first, because CoreGS 2.0's backend links it (cmake/LinuxCoreGS3.cmake);
+# its texture part needs CoreGS 2.0's libraries and follows them.
+set(GT4_COREGS3_LINUX_PART core)
+include("${CMAKE_SOURCE_DIR}/cmake/LinuxCoreGS3.cmake")
 option(GT4_LINUX_HW_GS "Build CoreGS 2.0 (native/hw_gs) on Linux" OFF)
 if(GT4_LINUX_HW_GS)
     include("${CMAKE_SOURCE_DIR}/cmake/LinuxCoreGS.cmake")
+    set(GT4_COREGS3_LINUX_PART textures)
+    include("${CMAKE_SOURCE_DIR}/cmake/LinuxCoreGS3.cmake")
 endif()
 
 # Optional TASK-074 L1 targets, all off by default (the host-only build above needs none of them):
@@ -546,7 +552,9 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         set_source_files_properties(${gt4_vu_generated} PROPERTIES COMPILE_OPTIONS "-Wno-unused-label")
         list(APPEND gt4_donor_runtime ${gt4_vu_generated} "${CMAKE_SOURCE_DIR}/tools/vu_recomp/src/sha256.cpp"
             "${GT4_NATIVE}/mtvu_bridge.cpp")
-        gt4_host_library(gt4_mtvu_runtime mtvu_runtime.cpp)
+        # TASK-090: the VU1 tap and the `.gt4gs` recorder live with the worker (an unconfigured tap is one branch).
+        gt4_host_library(gt4_mtvu_runtime mtvu_runtime.cpp coregs3/coregs3_tap.cpp coregs3/coregs3_gsstream.cpp)
+        target_include_directories(gt4_mtvu_runtime PUBLIC "${GT4_NATIVE}/coregs3")
         target_link_libraries(gt4_mtvu_runtime PUBLIC gt4_mtvu_journal gt4_mtvu_measure gt4_perf_probe gt4_quickfix)
         # The perf accounting layout must match in every unit (native/CMakeLists.txt does the same).
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT GT4_VU0_AOT)
@@ -743,26 +751,59 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
     # TASK-074 game patches: the game library from the release's translated units (the slice217 aspect units with the
     # hook sites of scripts/camera360_units.py), built with the fast headers as the release builds it. The folder must
     # equal the slice408 output inventory pin, else the build stops.
+    #
+    # TASK-090 (docs/linux/L5-COREGS3.md): with GT4_COREGS3=ON the folder must instead be scripts/coregs3_units.py's
+    # output from those units. The check then takes the CoreGS 3.0 insertions out of the five instrumented units (and
+    # requires that putting them back gives the files byte for byte), and the result must equal the same slice408 pin:
+    # the hooks are the only difference from the release.
     set(GT4_LINUX_GAME_UNITS "" CACHE PATH "camera360_units.py output equal to the release's units (slice408 pin)")
+    option(GT4_COREGS3 "Link the CoreGS 3.0 observe-only capture hooks (GT4_LINUX_GAME_UNITS from scripts/coregs3_units.py)"
+        OFF)
     if(GT4_LINUX_GAME_UNITS)
         if(NOT GT4_FAST_HEADERS)
             message(FATAL_ERROR "The release units are built with the fast headers (GT4_FAST_HEADERS=ON)")
         endif()
+        if(GT4_COREGS3)
+            set(gt4_units_mode coregs3)
+        else()
+            set(gt4_units_mode release)
+        endif()
         execute_process(COMMAND "${GT4_PYTHON}" -c [=[
-import json, sys
+import hashlib, json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import camera360_units as units
-digest = units.inventory_digest(units.inventory(Path(sys.argv[2])))
-pin = json.load(open(sys.argv[3]))['camera360_units']['output_inventory_sha256']
+folder, pin_file, mode = Path(sys.argv[2]), sys.argv[3], sys.argv[4]
+records = units.inventory(folder)
+if mode == 'coregs3':
+    import coregs3_units
+    instrumented = {unit for unit, *_ in coregs3_units.INSERTS}
+    for record in records:
+        if record['path'] not in instrumented:
+            continue
+        text = (folder / record['path']).read_text(encoding='utf-8')
+        original = coregs3_units.remove_insertions(record['path'], text)
+        if coregs3_units.apply_insertions(record['path'], original) != text:
+            print('the CoreGS 3.0 insertions of ' + record['path'] + ' are not exactly the scripted ones')
+            sys.exit(1)
+        data = original.encode('utf-8')
+        record['size_bytes'] = len(data)
+        record['sha256'] = hashlib.sha256(data).hexdigest()
+digest = units.inventory_digest(records)
+pin = json.load(open(pin_file))['camera360_units']['output_inventory_sha256']
 print(digest)
 sys.exit(0 if digest == pin else 1)
-]=] "${CMAKE_SOURCE_DIR}/scripts" "${GT4_LINUX_GAME_UNITS}" "${gt4_release_manifest_file}"
+]=] "${CMAKE_SOURCE_DIR}/scripts" "${GT4_LINUX_GAME_UNITS}" "${gt4_release_manifest_file}" "${gt4_units_mode}"
             RESULT_VARIABLE gt4_units_result OUTPUT_VARIABLE gt4_units_digest OUTPUT_STRIP_TRAILING_WHITESPACE)
         if(NOT gt4_units_result EQUAL 0)
-            message(FATAL_ERROR "GT4_LINUX_GAME_UNITS inventory ${gt4_units_digest} differs from the slice408 pin")
+            message(FATAL_ERROR "GT4_LINUX_GAME_UNITS (${gt4_units_mode}) inventory ${gt4_units_digest} differs from the "
+                                "slice408 pin")
         endif()
-        message(STATUS "Linux game units: release inventory ${gt4_units_digest}")
+        if(GT4_COREGS3)
+            message(STATUS "Linux game units: release inventory ${gt4_units_digest} plus the CoreGS 3.0 hooks")
+        else()
+            message(STATUS "Linux game units: release inventory ${gt4_units_digest}")
+        endif()
         file(GLOB gt4_game_unit_sources "${GT4_LINUX_GAME_UNITS}/*.cpp")
         add_library(gt4_game_units STATIC ${gt4_game_unit_sources})
         target_include_directories(gt4_game_units BEFORE PRIVATE "${gt4_fast_headers}")
@@ -778,6 +819,15 @@ sys.exit(0 if digest == pin else 1)
         "${GT4_NATIVE}/display_aspect_hook.cpp")
     target_link_libraries(gt4_patch_hooks PUBLIC gt4_ps2runtime_vulkan gt4_quickfix)
     target_compile_options(gt4_patch_hooks PRIVATE ${GT4_WARNINGS})
+    # TASK-090: the host side of the observe-only hooks scripts/coregs3_units.py inserts (only with those units).
+    if(GT4_COREGS3)
+        if(NOT GT4_LINUX_GAME_UNITS)
+            message(FATAL_ERROR "GT4_COREGS3=ON needs GT4_LINUX_GAME_UNITS from scripts/coregs3_units.py")
+        endif()
+        target_sources(gt4_patch_hooks PRIVATE "${GT4_NATIVE}/coregs3/coregs3_hooks.cpp")
+        target_link_libraries(gt4_patch_hooks PUBLIC gt4_coregs3)
+        target_compile_definitions(gt4_patch_hooks PUBLIC GT4_COREGS3_HOOKS)
+    endif()
 
     if(gt4_linux_aot)
         target_include_directories(gt4_ps2runtime_vulkan PUBLIC "${CMAKE_SOURCE_DIR}/tools/vu_recomp/src")

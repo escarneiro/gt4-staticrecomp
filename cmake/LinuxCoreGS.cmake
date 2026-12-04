@@ -38,7 +38,7 @@ add_library(gt4_hw_core STATIC
     "${GT4_HW}/clut/hw_clut.cpp" "${GT4_HW}/frontend/hw_gs_registers.cpp" "${GT4_HW}/frontend/hw_gif_parser.cpp"
     "${GT4_HW}/frontend/hw_transfers.cpp" "${GT4_HW}/frontend/hw_batch.cpp" "${GT4_HW}/frontend/hw_front_end.cpp"
     "${GT4_HW}/pixel/hw_gs_pixel.cpp" "${GT4_HW}/display/hw_gs_display.cpp" "${GT4_HW}/core2/core2_upload.cpp"
-    "${GT4_HW}/core2/core2_depth_alias.cpp")
+    "${GT4_HW}/core2/core2_depth_alias.cpp" "${GT4_HW}/core2/core2_2d_split.cpp")
 target_include_directories(gt4_hw_core PUBLIC "${GT4_HW}/cpuref" "${GT4_HW}/memory" "${GT4_HW}/clut"
     "${GT4_HW}/frontend" "${GT4_HW}/pixel" "${GT4_HW}/display")
 gt4_hw_compile(gt4_hw_core)
@@ -111,8 +111,10 @@ target_link_libraries(hw_hud_fixture PRIVATE gt4_hw_hud)
 add_test(NAME hw_hud COMMAND hw_hud_fixture)
 
 add_library(gt4_hw_backend STATIC "${GT4_HW}/hw_gs_backend.cpp" "${GT4_HW}/hw_gs_dispatch.cpp"
-    "${GT4_HW}/hud/hw_hud_layer.cpp")
-target_link_libraries(gt4_hw_backend PUBLIC gt4_hw_hud gt4_hw_options gt4_pacing gt4_hw_writeback gt4_hw_vulkan_loader)
+    "${GT4_HW}/hud/hw_hud_layer.cpp" "${GT4_HW}/coregs3/hw_coregs3_present.cpp")
+# TASK-090 M4: the live `present` layer reads the CoreGS 3.0 frame ring (gt4_coregs3, cmake/LinuxCoreGS3.cmake).
+target_link_libraries(gt4_hw_backend PUBLIC gt4_hw_hud gt4_hw_options gt4_pacing gt4_hw_writeback gt4_hw_vulkan_loader
+    gt4_coregs3)
 gt4_hw_compile(gt4_hw_backend)
 
 add_executable(hw_options_fixture "${GT4_HW}/hw_options_fixture.cpp")
@@ -125,6 +127,11 @@ add_executable(hw_core2_depth_alias_fixture "${GT4_HW}/core2/core2_depth_alias_f
 target_include_directories(hw_core2_depth_alias_fixture PRIVATE "${GT4_HW}")
 target_link_libraries(hw_core2_depth_alias_fixture PRIVATE gt4_hw_core)
 add_test(NAME hw_core2_depth_alias COMMAND hw_core2_depth_alias_fixture)
+# TASK-090 2D overlay split: the stream-side cut rule.
+add_executable(hw_core2_2d_split_fixture "${GT4_HW}/core2/core2_2d_split_fixture.cpp")
+target_include_directories(hw_core2_2d_split_fixture PRIVATE "${GT4_HW}")
+target_link_libraries(hw_core2_2d_split_fixture PRIVATE gt4_hw_core)
+add_test(NAME native_coregs3_2d_split COMMAND hw_core2_2d_split_fixture)
 foreach(cpu_fixture IN ITEMS flare_table present_latency present_spacing)
     add_executable(hw_${cpu_fixture}_fixture "${GT4_HW}/hw_${cpu_fixture}_fixture.cpp")
     target_include_directories(hw_${cpu_fixture}_fixture PRIVATE "${GT4_HW}" "${GT4_NATIVE}")
