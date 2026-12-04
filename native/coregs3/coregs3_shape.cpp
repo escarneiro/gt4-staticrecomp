@@ -247,6 +247,10 @@ bool position_region_all_float(const VifPacket &packet, std::uint32_t first, std
 // program emitted the first key's UVs unchanged. The two-key items decode as the morph family with the draw's factor.
 std::uint32_t resolve_world_dispatch(std::uint32_t raw_dispatch, const VifPacket &packet) {
   const std::uint32_t dispatch = world_program_dispatch(raw_dispatch);  // the diagnostic aliases first
+  // 0x12C8 (High Speed Ring, 408 course items per frame): positions at 0x00, V4-8 colours at 0x80 and a V3-32 array at
+  // 0x40 whose first two lanes are the UV; decoded as the main view. Evidence: its items pair with their emitted GIF
+  // records by UV equality on that reading (the table binds every one to a tapped state).
+  if (dispatch == 0x12C8u) return 0x0080u;
   if (dispatch != 0x14F8u) return dispatch;
   const WorldFamilyFacts facts = world_family_facts(packet);
   const bool two_keys = facts.descriptor && facts.count != 0 && facts.positions_at_20 >= facts.count &&

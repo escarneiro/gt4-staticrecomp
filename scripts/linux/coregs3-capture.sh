@@ -10,10 +10,11 @@
 # Usage: CARD=<GT Mode card> scripts/linux/coregs3-capture.sh <GT4_COREGS3=ON build>
 # env:   AT=<first captured VBlank, default 14300>  COUNT=<captured VBlanks, default 5>  SCALE=<default 3>
 #        PRESSES/FRAMES (default: the B-1 scene of coregs3-b1.sh, FRAMES = AT + COUNT + 12)  OUT=<folder>
+#        REPLAY=<input recording> drives the game from a recording instead of the presses (GT4_INPUT_REPLAY)
 #        ALL_DRAWS=0 records the car pass only (what the offline car render reads; 1 = every pass, for --world)
 #        DISC, ELF as in coregs3-check.sh. The card is copied, never written.
 set -euo pipefail
-if [[ $# -ne 1 ]]; then sed -n '2,17p' "$0" >&2; exit 2; fi
+if [[ $# -ne 1 ]]; then sed -n '2,18p' "$0" >&2; exit 2; fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 build=$(cd "$1" && pwd)
 card=$(realpath "${CARD:?CARD must name a memory card file (it is copied, never written)}")
@@ -31,7 +32,12 @@ mkdir -p "$out/frames"
 out=$(cd "$out" && pwd)
 cp "$card" "$out/card.ps2"
 args=()
-for press in $presses; do args+=(--press "$press"); done
+replay=()
+if [[ -n ${REPLAY:-} ]]; then
+    replay=(GT4_INPUT_REPLAY="$(realpath "$REPLAY")")
+else
+    for press in $presses; do args+=(--press "$press"); done
+fi
 echo "evidence: $out (VBlanks $at-$last, scale $scale)"
 (cd "$out" && env -u GT4_COREGS3 GT4_RENDERER=hw GT4_HW_CORE=2 GT4_FORCE_480P=1 GT4_FORCE_WIDESCREEN=1 \
     GT4_HW_SCALE=$scale GT4_HW_DUMP_SOURCE=upscaled GT4_HW_DUMP_DIR=frames GT4_HW_DUMP_EVERY=1 \
@@ -42,7 +48,7 @@ echo "evidence: $out (VBlanks $at-$last, scale $scale)"
     GT4_COREGS3_VRAM=capture.gt4vram GT4_COREGS3_VRAM_VBLANKS=$at-$((last + 1)) \
     GT4_COREGS3_VRAM_BLOCKS=0x2BC0-0x3FFF GT4_COREGS3_VRAM_PASSES=5 GT4_COREGS3_VRAM_DRAWS=0 \
     GT4_COREGS3_VRAM_MAX_FRAMES=8192 \
-    GT4_COREGS3_GS=capture.gt4gs GT4_COREGS3_GS_VBLANKS=$at-$last \
+    GT4_COREGS3_GS=capture.gt4gs GT4_COREGS3_GS_VBLANKS=$at-$last "${replay[@]}" \
     "$build/gt4_linux_window" "$elf" --ntsc --disc "$disc" --memcard card.ps2 --frames "$frames" "${args[@]}" \
     > log.txt 2>&1) || { echo "the run failed, see $out/log.txt" >&2; exit 1; }
 shopt -s nullglob

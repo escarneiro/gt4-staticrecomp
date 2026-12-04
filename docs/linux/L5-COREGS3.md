@@ -261,6 +261,37 @@ now include `0x14F8` (they differ from the earlier B-1 renders on purpose). Shee
 `private/linux090-evidence/b1-capture/render/sheet-14f8.png` (offline), `private/linux090-evidence/speed/c0-sheet2.png`
 (live: before / `0x14F8` opaque / `0x14F8` blended).
 
+### C0 on High Speed Ring (tester's race, 2026-12-04)
+
+Tester: a two-lap race on High Speed Ring with the track visible and the HUD, menus, sound and leaderboards right; cars
+drawn twice ("ghosts"). The log explains both: the coverage gate withheld the replace on 14,340 of 14,356 split frames,
+so CoreGS 2.0's 3D stayed under the native layer; the native course had refused 2,286,896 items of `0x1508`, 463,931 of
+`0x12C8` and 133,735 of `0x0EA0`, and the atlas refused 233,304.
+
+The tester recorded the race as input (`private/hsr-race.rec`, 5,965 VBlanks, race clock 3678-5673); it replays headless
+from the same card (`REPLAY=` in `coregs3-capture.sh` and `coregs3-speed.sh`). Capture at VBlanks 4300-4304: 0 read
+failures, 0 overflow, 0 refusals. Census: the course runs only `0x12C8` (408 items, 22,687 vertices) and `0x1508` (343
+items, 15,492 vertices); no `0x0080` at all, so the native course had nothing to draw.
+
+| Change | Result (High Speed Ring, replay, 1x) |
+|---|---|
+| `0x1508` in the course (the sky's program: decode and three-qword gain lighting already measured) | accepted, every item bound to a paired tapped state |
+| `0x12C8` as the main view (positions 0x00, V4-8 colour 0x80, V3-32 at 0x40 read as UV); lighting passthrough | accepted, its items UV-pair with the tap (geometry/UV High confidence; the colour rule Unknown, not yet checked against the emitted RGBA) |
+| offline world | course exclusions 0; bridge, boards, walls and road where CoreGS 2.0 has them (sheet `private/linux090-evidence/hsr-capture/render/sheet.png`) |
+| atlas placement keyed by the decoded pixels, not the sampler | atlas refusals 184,108 -> 168,718 |
+| atlas 2048 -> 4096 | atlas refusals 0, speed unchanged (98 VBlanks/s, 2.4 ms per tick on the drawing thread) |
+| TME-off items drawn with their colour (`untextured_drawn`) | none on this course: the 5,237 remaining no-record items had neither a paired state nor a record |
+
+Replace now on 1,268 of 2,654 split frames (the rest withheld by the 98% gate: the ~2% no-record items).
+
+**Open (seen in the live frames, `private/linux090-evidence/speed/hsr-sheet.png`, `hsr-car.png`):**
+- The sky backdrop is garbage: the `0x1508` course items that draw it sample a T4 512x256 texture (TEX0
+  `06078CE625423D1E`: TBP 0x3D1E, CBP 0x3C67, CSA 6, palette through TEX2) that decodes to blocky noise, offline too.
+  The pattern looks like wrong indices, not a wrong palette. Cause Unknown; next: compare the decode with CoreGS 2.0's
+  texture dump of the same frame.
+- The player's car is wrong in some frames (VBlank 4300: grey with the 2048 atlas, garbage textures with 4096; 4900 is
+  right), already before today's atlas changes. Cause Unknown.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

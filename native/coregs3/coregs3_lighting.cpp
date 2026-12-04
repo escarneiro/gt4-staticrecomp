@@ -311,6 +311,10 @@ LightProgram light_program_from_dispatch(std::uint32_t dispatch) noexcept {
   // TASK-090 C0: both layouts of 0x14F8 pass the decoded colour through (the morph blend of the two-key layout happens
   // in the mesh decode, as for 0x00A0, whose lighting family behaves the same).
   case 0x14F8u: return LightProgram::passthrough;
+  // TASK-090 C0: 0x12C8 (High Speed Ring's course) passes the V4-8 colour through as the main view does. The geometry
+  // and UV reading are measured against the tap; the colour rule is an assumption not yet checked against the emitted
+  // RGBA (Unknown).
+  case 0x12C8u: return LightProgram::passthrough;
   case 0x00A0u: return LightProgram::morph_passthrough;  // the course two-key morph pre-pass
   case 0x1278u: return LightProgram::body_prepass;       // the course float/normal pre-pass into the body output
   default: return LightProgram::none;

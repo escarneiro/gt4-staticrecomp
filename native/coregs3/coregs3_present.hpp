@@ -59,6 +59,7 @@ struct WorldFrameCounters {
   std::uint32_t texture_refused = 0;   // items whose decode or sampler state was refused
   std::uint32_t texture_untextured = 0;  // items skipped because no usable texture binding exists (the base stays)
   std::uint32_t texture_no_record = 0;   // ... no 40-byte texture record
+  std::uint32_t untextured_drawn = 0;    // TASK-090 C0: items whose tapped PRIM has TME off, drawn with their colour
   std::uint32_t texture_no_uv = 0;       // ... no model UV channel (the emitted UV pairing could not start)
   std::uint32_t texture_texgen = 0;      // ... the body/paint texgen family (no model UV path)
   std::uint32_t fog_items = 0;           // ranges whose PRIM.FGE applies the fog
@@ -143,6 +144,7 @@ struct Counters {
   std::atomic<std::uint64_t> world_texture_refused{0};
   std::atomic<std::uint64_t> world_texture_untextured{0};
   std::atomic<std::uint64_t> world_texture_no_record{0};
+  std::atomic<std::uint64_t> world_untextured_drawn{0};
   std::atomic<std::uint64_t> world_texture_no_uv{0};
   std::atomic<std::uint64_t> world_texture_texgen{0};
   std::atomic<std::uint64_t> world_fog_items{0};

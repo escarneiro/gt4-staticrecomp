@@ -54,6 +54,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -70,8 +71,8 @@ constexpr VkDeviceSize kInitialVertexBytes = 1u << 20;
 // alpha test and FRAME.FBMSK (see shaders/coregs3_world.frag). Depth is 1/cw like the car pass, so both pipelines share
 // the private D32 image and the world occludes the car correctly (and the car occludes the world).
 constexpr VkFormat kAtlasFormat = VK_FORMAT_R8G8B8A8_UNORM;
-constexpr std::uint32_t kAtlasWidth = 2048;
-constexpr std::uint32_t kAtlasHeight = 2048;
+constexpr std::uint32_t kAtlasWidth = 4096;
+constexpr std::uint32_t kAtlasHeight = 4096;
 constexpr std::uint32_t kMaxWorldVertices = 1u << 19;  // 524,288 vertices = 12 MiB
 constexpr VkDeviceSize kInitialWorldVertexBytes = 1u << 20;
 
@@ -547,7 +548,10 @@ struct PresentLayer::Impl {
     std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> car_live_records;
     std::map<std::uint32_t, const gt4::coregs3::VramRecord *> car_live_map;
     // The shared texture atlas of the build (the car and the world pack into the same image).
-    std::map<const gt4::coregs3::SampledTexture *, AtlasPlacement> atlas_placements;
+    // Keyed by the decoded pixels (the table shares one RGBA buffer per content key), not by the sampler: many samplers
+    // (one per job image and register state) carry the same pixels, and packing each copy filled the 2048x2048 atlas
+    // on High Speed Ring (184,108 items refused). The sampling fields stay per item in the push constants.
+    std::map<std::tuple<const std::uint8_t *, std::uint32_t, std::uint32_t>, AtlasPlacement> atlas_placements;
     std::uint32_t atlas_x = 0;
     std::uint32_t atlas_y = 0;
     std::uint32_t atlas_row_height = 0;
@@ -1674,7 +1678,8 @@ struct PresentLayer::Impl {
   // Packs one decoded texture into the atlas (the world build's measured shelf packing) and returns its placement, or
   // false when it does not fit (the caller counts the refusal; the item keeps the base colour).
   bool pack_atlas_texture(FrameBuild &b, const gt4::coregs3::SampledTexture &sampler, AtlasPlacement &placement) {
-    auto found = b.atlas_placements.find(&sampler);
+    const auto key = std::make_tuple(sampler.rgba, sampler.width, sampler.height);
+    auto found = b.atlas_placements.find(key);
     if (found != b.atlas_placements.end()) {
       placement = found->second;
       return true;
@@ -1699,7 +1704,7 @@ struct PresentLayer::Impl {
     b.atlas_row_height = std::max(b.atlas_row_height, sampler.height);
     b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
     b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
-    b.atlas_placements.emplace(&sampler, placement);
+    b.atlas_placements.emplace(key, placement);
     return true;
   }
 
@@ -2017,7 +2022,9 @@ struct PresentLayer::Impl {
         }
         if (texture_usable) {
           const gt4::coregs3::SampledTexture &sampler = *binding.texture;
-          const bool placed_before = b.atlas_placements.find(&sampler) != b.atlas_placements.end();
+          const bool placed_before =
+              b.atlas_placements.find(std::make_tuple(sampler.rgba, sampler.width, sampler.height)) !=
+              b.atlas_placements.end();
           AtlasPlacement placement;
           if (pack_atlas_texture(b, sampler, placement)) {
             if (!placed_before) ++gt4::coregs3::present::mutable_counters().car_atlas_textures;
@@ -2559,7 +2566,9 @@ struct PresentLayer::Impl {
         if (binding != nullptr && binding->texture != nullptr &&
             gt4::coregs3::check_world_binding(*binding) == gt4::coregs3::BindingStatus::ok) {
           const gt4::coregs3::SampledTexture &sampler = *binding->texture;
-          const bool placed_before = b.atlas_placements.find(&sampler) != b.atlas_placements.end();
+          const bool placed_before =
+              b.atlas_placements.find(std::make_tuple(sampler.rgba, sampler.width, sampler.height)) !=
+              b.atlas_placements.end();
           AtlasPlacement placement;
           const bool placed = pack_atlas_texture(b, sampler, placement);
           if (!placed) {
@@ -2584,6 +2593,16 @@ struct PresentLayer::Impl {
               }
             }
           }
+        }
+        if (!textured && binding != nullptr && binding->state.from_tap && binding->state.prim_known &&
+            ((binding->state.prim >> 4) & 1u) == 0) {
+          // TASK-090 C0: the item's emitted PRIM has TME off: the GS draws it with its Gouraud colour alone, so the native
+          // world does too (no texture flag) instead of leaving a hole when the base 3D is replaced.
+          ++counts.untextured_drawn;
+          push.flags = flags;
+          current = next;
+          have_range = true;
+          return true;
         }
         if (!textured) {
           // Name the reason and leave the pixel to the CoreGS 2.0 base: a missing binding never becomes a bright

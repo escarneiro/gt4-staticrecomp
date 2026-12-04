@@ -352,6 +352,7 @@ void note_world_frame(const WorldFrameCounters &counts) noexcept {
   add(c.world_texture_refused, counts.texture_refused);
   add(c.world_texture_untextured, counts.texture_untextured);
   add(c.world_texture_no_record, counts.texture_no_record);
+  add(c.world_untextured_drawn, counts.untextured_drawn);
   add(c.world_texture_no_uv, counts.texture_no_uv);
   add(c.world_texture_texgen, counts.texture_texgen);
   add(c.world_fog_items, counts.fog_items);
