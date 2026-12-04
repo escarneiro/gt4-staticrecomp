@@ -42,6 +42,8 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <condition_variable>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -51,6 +53,7 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -233,6 +236,7 @@ struct PhaseTimes {
       "car_base", "car_records", "car_tap", "car_table", "car_items", "world_records", "world_base", "world_tap",
       "world_table", "world_mesh", "tick_geometry", "tick_draw"};
   static constexpr std::uint64_t kReportFrames = 300;
+  const char *label = "build";
   bool on = false;
   std::array<std::uint64_t, count> us{};
   // build_frame_texture_table's own sections, both tables summed: tap streams, scan, overlay, pairing, decode.
@@ -253,6 +257,8 @@ struct PhaseTimes {
   std::uint64_t frames = 0;  // frames whose tables were built
   std::uint64_t ticks = 0;   // drawn presentation ticks
   std::chrono::steady_clock::time_point last{};
+  PhaseTimes() = default;
+  explicit PhaseTimes(const char *name) : label(name) {}
   void start() {
     if (on) last = std::chrono::steady_clock::now();
   }
@@ -264,16 +270,23 @@ struct PhaseTimes {
   }
   void report_if_due() {
     if (!on || frames == 0 || frames % kReportFrames != 0) return;
-    std::fprintf(stderr, "[coregs3] present timing ms/frame over %llu frames, %llu ticks:",
+    std::fprintf(stderr, "[coregs3] present timing (%s) ms/frame over %llu frames, %llu ticks:", label,
                  static_cast<unsigned long long>(frames), static_cast<unsigned long long>(ticks));
     double total = 0;
     for (std::size_t phase = 0; phase < count; ++phase) {
+      if (us[phase] == 0) continue;
       const double ms = static_cast<double>(us[phase]) / 1000.0 / static_cast<double>(frames);
       total += ms;
       std::fprintf(stderr, " %s=%.2f", kNames[phase], ms);
     }
     std::fprintf(stderr, " total=%.2f\n", total);
     const double n = static_cast<double>(frames) * 1000.0;
+    if (std::strcmp(label, "build") != 0) {
+      us.fill(0);
+      frames = 0;
+      ticks = 0;
+      return;
+    }
     std::fprintf(stderr,
                  "[coregs3] present timing, inside the tables ms/frame: tap_streams=%.2f scan=%.2f overlay=%.2f "
                  "pairing=%.2f decode=%.2f base_hash=%.2f item_loop=%.2f\n",
@@ -345,6 +358,11 @@ std::uint64_t binding_mismatches(const gt4::coregs3::FrameSnapshot &frame, const
   return differ;
 }
 
+// The layer whose builder thread runs, for the exit handler below. The backend that owns the layer is never destroyed
+// (the Vulkan device must not be torn down during process exit), so without the handler the builder would keep reading
+// the frame ring and the live store while exit() destroys them (measured: a SIGSEGV in a build at exit).
+std::atomic<void (*)()> g_stop_builder_at_exit{nullptr};
+
 constexpr std::uint32_t kCarPassMask = 1u << gt4::coregs3::kPassCars;
 constexpr std::uint32_t kWorldPassMask =
     (1u << gt4::coregs3::kPassSky) | (1u << gt4::coregs3::kPassFarUnderlay) | (1u << gt4::coregs3::kPassCourse);
@@ -396,7 +414,8 @@ struct PresentLayer::Impl {
   bool replace3d = false;              // TASK-090 3D replace: the split checkpoint has no base 3D (see init)
   bool live_world_light = true;        // GT4_COREGS3_WORLD_LIGHT=0 keeps the decoded base colours (the shading A/B)
   bool present_debug = false;          // GT4_COREGS3_PRESENT_DEBUG=1: one line per render with the claimed frame
-  PhaseTimes timing;                   // GT4_COREGS3_PRESENT_TIMING=1
+  PhaseTimes timing;                   // GT4_COREGS3_PRESENT_TIMING=1: the build's phases (car_*, world_*)
+  PhaseTimes tick_timing{"tick"};      // the draw's phases (tick_*), on the drawing thread
   bool table_verify = false;           // GT4_COREGS3_TABLE_VERIFY=1: compare the pass-filtered tables with all-pass ones
   // TASK-090 speed work: the decoded textures of earlier frames, one cache per table (coregs3_texture_frame.hpp).
   // GT4_COREGS3_DECODE_CACHE=0 decodes every texture every frame (the A/B).
@@ -410,7 +429,8 @@ struct PresentLayer::Impl {
   std::vector<std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> tap_keep_alive;
   std::uint64_t verify_frames = 0, verify_items = 0, verify_differ = 0;
   // Builds a table filtered to `mask` and, in the verify mode, the all-pass table it replaces; counts the differences.
-  bool build_filtered_table(const gt4::coregs3::SlmImage &slm, const std::uint8_t *tap,
+  bool build_filtered_table(const gt4::coregs3::FrameSnapshot &frame, const gt4::coregs3::SlmImage &slm,
+                            const std::uint8_t *tap,
                             const std::vector<gt4::coregs3::TapFileRecord> &tap_records,
                             gt4::coregs3::TextureFrameOptions options, std::uint32_t mask,
                             gt4::coregs3::FrameTextureTable &table, gt4::coregs3::TextureFrameCounters &counters,
@@ -457,7 +477,7 @@ struct PresentLayer::Impl {
     ++verify_frames;
     verify_items += compared;
     verify_differ += differ;
-    if (differ != 0 || verify_frames % 300 == 0)
+    if (differ != 0 || verify_frames % 50 == 0)
       std::fprintf(stderr, "[coregs3] table verify: frame %llu mask 0x%X items %llu differ %llu (total: %llu tables, %llu items, %llu differ)\n",
                    static_cast<unsigned long long>(frame.vblank), mask, static_cast<unsigned long long>(compared),
                    static_cast<unsigned long long>(differ), static_cast<unsigned long long>(verify_frames),
@@ -476,25 +496,21 @@ struct PresentLayer::Impl {
   bool post_enabled = false;   // GT4_COREGS3_POST=1: the captured multiplies (off by default, the measured right operation)
   bool post_fix127 = true;     // GT4_COREGS3_POST_FIX127=0
   bool post_fix255 = true;     // GT4_COREGS3_POST_FIX255=0
-  bool post_faithful = false;  // the effective faithful mode: the switch is 1 and a frame environment was noted
-  bool post_env_missing_frame = false;  // this frame asked for faithful with no noted dither environment
+  // Written by the draw (update_post_words), read by the world build's counters: atomic, the build may be elsewhere.
+  std::atomic<bool> post_faithful{false};  // the effective faithful mode: the switch is 1 and a frame environment was noted
+  std::atomic<bool> post_env_missing_frame{false};  // this frame asked for faithful with no noted dither environment
   std::uint32_t post_words[4] = {0u, 0u, 0u, 0u};  // the packed push word the fragment stages read
   // TASK-090 car pass round: the textured + reflection car path. GT4_COREGS3_CAR_TEXTURES=0 keeps the legacy path (lit
   // vertex colour only) byte for byte and is the A/B.
   bool car_textures = true;
-  bool car_textures_frame = false;  // the switch in force for the claimed frame (the A/B path was built)
-  bool car_pending = false;         // a claimed frame the car table has not been built for yet
-  bool car_valid = false;
-  std::uint64_t car_built_vblank = ~0ull;
+  std::atomic<bool> car_pending{false};  // a claimed frame the car table has not been built for yet
   std::uint64_t car_uploaded_vblank = ~0ull;
   // TASK-090 car round diagnostics: GT4_COREGS3_CAR_DEBUG=<captured draw sequence> prints one draw's per-item binding
   // state at build time and dumps its ranges' projected coverage after the build. GT4_COREGS3_CAR_DEBUG_DUMP=<path>
   // writes the projected pixel masks (the `<path>` all-ranges mask and `<path>.refl.pgm` reflection-only mask).
   std::int64_t car_debug_sequence = -1;
   std::string car_debug_dump;
-  bool car_debug_reported = false;
-  std::uint32_t car_atlas_refused = 0;  // items whose texture could not be placed in the frame atlas (car fallback)
-  std::uint32_t car_binding_refused = 0;  // items the offline car subset refuses (lit-colour prefetch, the same rule)
+  std::atomic<bool> car_debug_reported{false};  // set by the build, read by the draw
 
   // The car table cache of the newest claimed frame (built on its first presentation tick, under world_mutex).
   struct CarItemState {
@@ -510,19 +526,52 @@ struct PresentLayer::Impl {
     std::uint64_t sequence = 0;
     std::vector<CarItemState> items;
   };
-  gt4::coregs3::FrameTextureTable car_table;
-  std::vector<CarDrawState> car_draws;
+  // TASK-090 speed work: everything one claimed frame's CPU build produces. Two of them: the draw reads `front` (under
+  // world_mutex) while the builder fills `back`; a finished build is swapped in under world_mutex. Built on the builder
+  // thread (GT4_COREGS3_ASYNC_BUILD, default on) or inline on the first presentation tick of a claimed frame (=0).
+  struct FrameBuild {
+    gt4::coregs3::FrameSnapshot frame;  // the claimed frame this build is for (the car geometry is drawn from it)
+    // Car pass.
+    bool car_textures_frame = false;  // the switch in force for the build (the A/B path was built)
+    bool car_valid = false;
+    std::uint64_t car_built_vblank = ~0ull;
+    std::uint32_t car_atlas_refused = 0;    // items whose texture could not be placed in the frame atlas
+    std::uint32_t car_binding_refused = 0;  // items the offline car subset refuses (lit-colour prefetch)
+    gt4::coregs3::FrameTextureTable car_table;
+    std::vector<CarDrawState> car_draws;
+    // The job records the car table binds, kept alive for the build (the map points at their texture records).
+    std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> car_live_records;
+    std::map<std::uint32_t, const gt4::coregs3::VramRecord *> car_live_map;
+    // The shared texture atlas of the build (the car and the world pack into the same image).
+    std::map<const gt4::coregs3::SampledTexture *, AtlasPlacement> atlas_placements;
+    std::uint32_t atlas_x = 0;
+    std::uint32_t atlas_y = 0;
+    std::uint32_t atlas_row_height = 0;
+    std::vector<std::uint8_t> world_atlas_pixels;  // kAtlasWidth x kAtlasHeight x 4, only the used rows are meaningful
+    std::uint32_t world_atlas_used_w = 0;
+    std::uint32_t world_atlas_used_h = 0;
+    // World passes.
+    std::vector<WorldVertex> world_vertices;
+    std::vector<WorldRange> world_ranges;
+    std::uint64_t world_built_vblank = ~0ull;
+    bool world_valid = false;
+  };
+  FrameBuild builds[2];
+  FrameBuild *front = &builds[0];
+  FrameBuild *back = &builds[1];
+  // The builder thread (GT4_COREGS3_ASYNC_BUILD=0 builds inline instead). build_mutex guards the request state; the
+  // claim copies the newest frame into `back` only while the builder is idle.
+  bool async_build = true;
+  std::thread builder;
+  std::mutex build_mutex;
+  std::condition_variable build_cv;
+  bool build_requested = false;
+  bool builder_busy = false;
+  bool builder_stop = false;
+  std::uint64_t builds_skipped = 0;  // claimed frames the builder was still busy for (the draw kept the previous build)
   std::vector<std::uint8_t> car_tap_data;
   std::vector<gt4::coregs3::TapFileRecord> car_tap_records;
-  // The job records the car table binds, kept alive for the build (the map points at their texture records).
-  std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> car_live_records;
-  std::map<std::uint32_t, const gt4::coregs3::VramRecord *> car_live_map;
   std::vector<CarRange> car_ranges;
-  // The shared texture atlas placements of the frame (the car and the world pack into the same image).
-  std::map<const gt4::coregs3::SampledTexture *, AtlasPlacement> atlas_placements;
-  std::uint32_t atlas_x = 0;
-  std::uint32_t atlas_y = 0;
-  std::uint32_t atlas_row_height = 0;
 
   VkShaderModule car_vertex_module = VK_NULL_HANDLE;
   VkShaderModule car_fragment_module = VK_NULL_HANDLE;
@@ -560,14 +609,7 @@ struct PresentLayer::Impl {
   // The world build of the newest claimed frame. Written by note_guest_frame (the claim thread) and read by render; one
   // mutex covers both sides. The texture table is local to the build (the ranges hold copies of what they need).
   std::mutex world_mutex;
-  std::vector<WorldVertex> world_vertices;
-  std::vector<WorldRange> world_ranges;
-  std::vector<std::uint8_t> world_atlas_pixels;  // kAtlasWidth x kAtlasHeight x 4, only the used rows are meaningful
-  std::uint32_t world_atlas_used_w = 0;
-  std::uint32_t world_atlas_used_h = 0;
-  std::uint64_t world_built_vblank = ~0ull;
   std::uint64_t world_uploaded_vblank = ~0ull;
-  bool world_valid = false;
   bool world_pending = false;  // a claimed frame the world has not been built for yet
   std::uint64_t last_world_samples = 0;  // occlusion-query samples of the last tick's world draws
   std::uint64_t last_reflection_samples = 0;  // fragments the car reflection ranges wrote (the fragment counter)
@@ -679,7 +721,17 @@ struct PresentLayer::Impl {
     fragment_count_memory = VK_NULL_HANDLE;
   }
 
+  void stop_builder() {
+    {
+      const std::lock_guard<std::mutex> lock(build_mutex);
+      builder_stop = true;
+    }
+    build_cv.notify_all();
+    if (builder.joinable()) builder.join();
+  }
+
   void shutdown() {
+    stop_builder();
     const VkDevice device = config.device;
     if (device == VK_NULL_HANDLE) return;
     destroy_depth();
@@ -1273,7 +1325,8 @@ struct PresentLayer::Impl {
       error = "vkMapMemory failed for the CoreGS 3.0 world atlas staging";
       return false;
     }
-    world_atlas_pixels.assign(static_cast<std::size_t>(kAtlasWidth) * kAtlasHeight * 4u, 0);
+    for (FrameBuild &build : builds)
+      build.world_atlas_pixels.assign(static_cast<std::size_t>(kAtlasWidth) * kAtlasHeight * 4u, 0);
     return true;
   }
 
@@ -1598,44 +1651,44 @@ struct PresentLayer::Impl {
 
   // The shared texture atlas of the frame: the car table and the world table pack their decoded textures into the same
   // image, which both pipelines bind. Reset once per claimed frame by the first build.
-  void reset_atlas() {
-    atlas_placements.clear();
-    atlas_x = 0;
-    atlas_y = 0;
-    atlas_row_height = 0;
-    world_atlas_used_w = 0;
-    world_atlas_used_h = 0;
+  void reset_atlas(FrameBuild &b) {
+    b.atlas_placements.clear();
+    b.atlas_x = 0;
+    b.atlas_y = 0;
+    b.atlas_row_height = 0;
+    b.world_atlas_used_w = 0;
+    b.world_atlas_used_h = 0;
   }
 
   // Packs one decoded texture into the atlas (the world build's measured shelf packing) and returns its placement, or
   // false when it does not fit (the caller counts the refusal; the item keeps the base colour).
-  bool pack_atlas_texture(const gt4::coregs3::SampledTexture &sampler, AtlasPlacement &placement) {
-    auto found = atlas_placements.find(&sampler);
-    if (found != atlas_placements.end()) {
+  bool pack_atlas_texture(FrameBuild &b, const gt4::coregs3::SampledTexture &sampler, AtlasPlacement &placement) {
+    auto found = b.atlas_placements.find(&sampler);
+    if (found != b.atlas_placements.end()) {
       placement = found->second;
       return true;
     }
     if (sampler.rgba == nullptr || sampler.width == 0 || sampler.height == 0 || sampler.width > kAtlasWidth ||
         sampler.height > kAtlasHeight)
       return false;
-    if (atlas_x + sampler.width > kAtlasWidth) {
-      atlas_x = 0;
-      atlas_y += atlas_row_height;
-      atlas_row_height = 0;
+    if (b.atlas_x + sampler.width > kAtlasWidth) {
+      b.atlas_x = 0;
+      b.atlas_y += b.atlas_row_height;
+      b.atlas_row_height = 0;
     }
-    if (atlas_y + sampler.height > kAtlasHeight) return false;
-    placement.x = atlas_x;
-    placement.y = atlas_y;
+    if (b.atlas_y + sampler.height > kAtlasHeight) return false;
+    placement.x = b.atlas_x;
+    placement.y = b.atlas_y;
     for (std::uint32_t row = 0; row < sampler.height; ++row)
-      std::memcpy(world_atlas_pixels.data() +
+      std::memcpy(b.world_atlas_pixels.data() +
                       (static_cast<std::size_t>(placement.y + row) * kAtlasWidth + placement.x) * 4u,
                   sampler.rgba + static_cast<std::size_t>(row) * sampler.width * 4u,
                   static_cast<std::size_t>(sampler.width) * 4u);
-    atlas_x += sampler.width;
-    atlas_row_height = std::max(atlas_row_height, sampler.height);
-    world_atlas_used_w = std::max(world_atlas_used_w, placement.x + sampler.width);
-    world_atlas_used_h = std::max(world_atlas_used_h, placement.y + sampler.height);
-    atlas_placements.emplace(&sampler, placement);
+    b.atlas_x += sampler.width;
+    b.atlas_row_height = std::max(b.atlas_row_height, sampler.height);
+    b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
+    b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
+    b.atlas_placements.emplace(&sampler, placement);
     return true;
   }
 
@@ -1786,19 +1839,19 @@ struct PresentLayer::Impl {
   // presentation tick, under world_mutex, from the same live job records the world uses (the store is on in `present`).
   // The table binds the car items' T4/T8 textures and the body/paint CT32 environment-map reflection, exactly as the
   // offline car path does (use_tap, reflections, world_channels = false). The atlas is shared with the world build.
-  void build_car_table() {
-    car_valid = false;
-    car_draws.clear();
-    car_built_vblank = frame.vblank;
-    car_textures_frame = car_textures;
+  void build_car_table(FrameBuild &b) {
+    b.car_valid = false;
+    b.car_draws.clear();
+    b.car_built_vblank = b.frame.vblank;
+    b.car_textures_frame = car_textures;
     car_debug_reported = false;
-    car_atlas_refused = 0;
-    car_binding_refused = 0;
+    b.car_atlas_refused = 0;
+    b.car_binding_refused = 0;
     if (!car_textures) {
       car_pending = false;
       return;
     }
-    reset_atlas();
+    reset_atlas(b);
     timing.start();
     {
       std::vector<std::uint8_t> base_bytes;
@@ -1816,50 +1869,50 @@ struct PresentLayer::Impl {
       }
     }
     timing.lap(PhaseTimes::car_base);
-    car_live_records.clear();
-    car_live_map.clear();
+    b.car_live_records.clear();
+    b.car_live_map.clear();
     std::uint32_t car_draws_seen = 0;
     std::uint32_t car_items_seen = 0;
     std::uint32_t car_missing_records = 0;
     std::vector<std::uint32_t> addresses;
-    for (const gt4::coregs3::CapturedDraw &draw : frame.draws) {
+    for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
       ++car_draws_seen;
       car_items_seen += draw.item_count;
       for (std::uint32_t index = 0; index < draw.item_count; ++index) {
         const gt4::coregs3::CapturedItem &item = draw.items[index];
-        if (item.packet_bytes == 0 || car_live_map.count(item.address) != 0) continue;
+        if (item.packet_bytes == 0 || b.car_live_map.count(item.address) != 0) continue;
         const std::shared_ptr<const gt4::coregs3::live_world::JobTexture> record =
             gt4::coregs3::live_world::find(item.address);
         if (record == nullptr) {
           ++car_missing_records;
           continue;
         }
-        car_live_records.emplace(item.address, record);
+        b.car_live_records.emplace(item.address, record);
         addresses.push_back(item.address);
       }
     }
-    for (const auto &entry : car_live_records) car_live_map.emplace(entry.first, &entry.second->texture);
+    for (const auto &entry : b.car_live_records) b.car_live_map.emplace(entry.first, &entry.second->texture);
     std::sort(addresses.begin(), addresses.end());
     addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
     timing.lap(PhaseTimes::car_records);
     car_tap_data.clear();
     car_tap_records.clear();
     const bool live_tap =
-        gt4::coregs3::live_world::build_tap_snapshot(frame.vblank, addresses, car_tap_data, car_tap_records,
+        gt4::coregs3::live_world::build_tap_snapshot(b.frame.vblank, addresses, car_tap_data, car_tap_records,
                                                     parse_cache_enabled ? &tap_keep_alive : nullptr);
     timing.lap(PhaseTimes::car_tap);
     gt4::coregs3::TextureFrameOptions options;
     options.use_tap = live_tap;
-    options.live_job_textures = &car_live_map;
+    options.live_job_textures = &b.car_live_map;
     options.reflections = true;
     options.world_channels = false;
-    car_table = gt4::coregs3::FrameTextureTable{};
+    b.car_table = gt4::coregs3::FrameTextureTable{};
     gt4::coregs3::TextureFrameCounters texture_counters;
     std::string table_error;
     const bool car_table_built =
-        build_filtered_table(world_base_slm, live_tap ? car_tap_data.data() : nullptr, car_tap_records, options,
-                             kCarPassMask, car_table, texture_counters, table_error);
+        build_filtered_table(b.frame, world_base_slm, live_tap ? car_tap_data.data() : nullptr, car_tap_records, options,
+                             kCarPassMask, b.car_table, texture_counters, table_error);
     // The records may point into job records only `tap_keep_alive` holds, which the world snapshot replaces: never keep
     // them past the build.
     car_tap_records.clear();
@@ -1881,19 +1934,19 @@ struct PresentLayer::Impl {
       std::fprintf(stderr,
                    "[coregs3] car table: VBlank %llu draws %u items %u unique %zu live records %zu missing %u live "
                    "tap %d textured %llu reflected %llu no_texture %llu refused %llu\n",
-                   static_cast<unsigned long long>(frame.vblank), car_draws_seen, car_items_seen, addresses.size(),
-                   car_live_records.size(), car_missing_records, live_tap ? 1 : 0,
+                   static_cast<unsigned long long>(b.frame.vblank), car_draws_seen, car_items_seen, addresses.size(),
+                   b.car_live_records.size(), car_missing_records, live_tap ? 1 : 0,
                    static_cast<unsigned long long>(texture_counters.items_textured),
                    static_cast<unsigned long long>(texture_counters.items_reflected),
                    static_cast<unsigned long long>(texture_counters.items_no_texture),
                    static_cast<unsigned long long>(texture_counters.records_refused));
-    car_draws.reserve(frame.draws.size());
-    for (const gt4::coregs3::CapturedDraw &draw : frame.draws) {
+    b.car_draws.reserve(b.frame.draws.size());
+    for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
       CarDrawState state;
       state.sequence = draw.sequence;
       state.items.resize(draw.item_count);
-      const std::vector<gt4::coregs3::TextureBinding> *bindings = car_table.for_draw(draw.sequence);
+      const std::vector<gt4::coregs3::TextureBinding> *bindings = b.car_table.for_draw(draw.sequence);
       for (std::uint32_t index = 0; index < draw.item_count; ++index) {
         CarItemState &item = state.items[index];
         if (bindings == nullptr || index >= bindings->size()) continue;
@@ -1927,7 +1980,7 @@ struct PresentLayer::Impl {
         // The offline car rasteriser validates each item's binding before it samples (coregs3_sampler.hpp check_binding
         // for the base items, coregs3_reflection.hpp check_reflection_binding for the reflection pass) and keeps the
         // opaque lit-colour prefetch for an item outside the measured subset. The live path must refuse the same items;
-        // in the measured frame that is the five items carrying ALPHA 0x48, `(Cs-0)*As+Cd`, an equation the offline
+        // in the measured b.frame that is the five items carrying ALPHA 0x48, `(Cs-0)*As+Cd`, an equation the offline
         // sampler refuses (the blend is neither the normal 0x44 nor the additive 0x58 form). Sampling them would write
         // the texture unblended, which is what made the lamp bars and the far-car trim differ.
         bool texture_usable = binding.texture != nullptr;
@@ -1938,12 +1991,12 @@ struct PresentLayer::Impl {
                   : gt4::coregs3::check_binding(binding) == gt4::coregs3::BindingStatus::ok;
           if (!accepted) {
             texture_usable = false;
-            ++car_binding_refused;
+            ++b.car_binding_refused;
             if (static_cast<std::int64_t>(draw.sequence) == car_debug_sequence)
               std::fprintf(stderr,
                            "[coregs3] car debug vblank %llu draw %llu item %u: binding refused (%s); lit-colour "
                            "prefetch\n",
-                           static_cast<unsigned long long>(frame.vblank),
+                           static_cast<unsigned long long>(b.frame.vblank),
                            static_cast<unsigned long long>(draw.sequence), index,
                            binding.reflection
                                ? gt4::coregs3::reflection_binding_status_name(
@@ -1953,9 +2006,9 @@ struct PresentLayer::Impl {
         }
         if (texture_usable) {
           const gt4::coregs3::SampledTexture &sampler = *binding.texture;
-          const bool placed_before = atlas_placements.find(&sampler) != atlas_placements.end();
+          const bool placed_before = b.atlas_placements.find(&sampler) != b.atlas_placements.end();
           AtlasPlacement placement;
-          if (pack_atlas_texture(sampler, placement)) {
+          if (pack_atlas_texture(b, sampler, placement)) {
             if (!placed_before) ++gt4::coregs3::present::mutable_counters().car_atlas_textures;
             item.push.tex0_lo = static_cast<std::uint32_t>(sampler.source_tex0 & 0xFFFFFFFFu);
             item.push.tex0_hi = static_cast<std::uint32_t>(sampler.source_tex0 >> 32);
@@ -1968,7 +2021,7 @@ struct PresentLayer::Impl {
             if (sampler.mmag != 0 || sampler.mmin != 0) flags |= kWorldFlagLinear;
             item.textured = true;
           } else {
-            ++car_atlas_refused;
+            ++b.car_atlas_refused;
           }
           if (static_cast<std::int64_t>(draw.sequence) == car_debug_sequence)
             std::fprintf(stderr,
@@ -1976,7 +2029,7 @@ struct PresentLayer::Impl {
                          "clamp %016llX wms %u wmt %u region %u..%u / %u..%u mmag %u mmin %u tcc %u tbp0 0x%04X "
                          "atlas %s %u,%u refl %d test %08llX alpha %08llX fbmsk %08X zmsk %u prim %02X fogcol %06X "
                          "blend %d date %d zwrite %d\n",
-                         static_cast<unsigned long long>(frame.vblank), static_cast<unsigned long long>(draw.sequence), index,
+                         static_cast<unsigned long long>(b.frame.vblank), static_cast<unsigned long long>(draw.sequence), index,
                          static_cast<unsigned long long>(sampler.source_tex0),
                          static_cast<unsigned>(sampler.psm), static_cast<unsigned>(sampler.tw),
                          static_cast<unsigned>(sampler.th), static_cast<unsigned>(sampler.width),
@@ -1996,16 +2049,16 @@ struct PresentLayer::Impl {
         } else if (static_cast<std::int64_t>(draw.sequence) == car_debug_sequence) {
           std::fprintf(stderr, "[coregs3] car debug vblank %llu draw %llu item %u: no texture (binding %s) refl %d test %08llX "
                                "alpha %08llX fbmsk %08X zmsk %u prim %02X\n",
-                       static_cast<unsigned long long>(frame.vblank), static_cast<unsigned long long>(draw.sequence), index,
+                       static_cast<unsigned long long>(b.frame.vblank), static_cast<unsigned long long>(draw.sequence), index,
                        bindings == nullptr ? "missing" : "null", binding.reflection ? 1 : 0,
                        static_cast<unsigned long long>(sample.test), static_cast<unsigned long long>(sample.alpha),
                        sample.fbmsk, sample.zmsk, static_cast<unsigned>(sample.prim));
         }
         item.push.flags = flags;
       }
-      car_draws.push_back(std::move(state));
+      b.car_draws.push_back(std::move(state));
     }
-    car_valid = !car_draws.empty();
+    b.car_valid = !b.car_draws.empty();
     car_pending = false;
     timing.lap(PhaseTimes::car_items);
   }
@@ -2017,22 +2070,23 @@ struct PresentLayer::Impl {
   bool build_frame_textured(const std::vector<gt4::coregs3::DrawTransform> *overrides, std::uint32_t &refused,
                             std::uint32_t &unlit_draws, std::uint64_t &unlit_vertices,
                             gt4::coregs3::LightCounters &lighting) {
+    const FrameBuild &fb = *front;  // the newest finished build (read under world_mutex)
     vertices.clear();
     car_ranges.clear();
     refused = 0;
     unlit_draws = 0;
     unlit_vertices = 0;
-    if (!car_valid) return false;
+    if (!fb.car_valid) return false;
     std::vector<gt4::coregs3::ShadedVertex> shades;
     std::vector<std::pair<std::uint64_t, std::uint32_t>> instances;
     std::size_t draw_index = 0;
-    for (const gt4::coregs3::CapturedDraw &draw : frame.draws) {
+    for (const gt4::coregs3::CapturedDraw &draw : fb.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
-      if (draw_index >= car_draws.size() || car_draws[draw_index].sequence != draw.sequence) {
+      if (draw_index >= fb.car_draws.size() || fb.car_draws[draw_index].sequence != draw.sequence) {
         ++draw_index;
         continue;
       }
-      const CarDrawState &car_state = car_draws[draw_index++];
+      const CarDrawState &car_state = fb.car_draws[draw_index++];
       const gt4::coregs3::DrawMatrix matrix = gt4::coregs3::draw_matrix(draw);
       if (!matrix.valid) {
         ++refused;
@@ -2065,7 +2119,7 @@ struct PresentLayer::Impl {
       }
       gt4::coregs3::Mesh mesh;
       std::string mesh_error;
-      if (!gt4::coregs3::build_mesh(frame.packets.data(), frame.packets.size(), draw, gt4::coregs3::MeshOptions{},
+      if (!gt4::coregs3::build_mesh(fb.frame.packets.data(), fb.frame.packets.size(), draw, gt4::coregs3::MeshOptions{},
                                     mesh, mesh_error) ||
           mesh.indices.empty()) {
         ++refused;
@@ -2197,12 +2251,12 @@ struct PresentLayer::Impl {
   // state is the K7 pass journal (no `.gt4tap` exists in the live path, so the table's journal branch supplies it), and
   // the pixels come from the live per-job store (`coregs3_live_world.hpp`). Every exclusion, refusal and simplification
   // is counted; nothing is guessed. Called on the claim thread with `world_mutex` held.
-  void build_world() {
-    world_valid = false;
-    world_vertices.clear();
-    world_ranges.clear();
-    if (!car_textures_frame) reset_atlas();
-    world_built_vblank = frame.vblank;
+  void build_world(FrameBuild &b) {
+    b.world_valid = false;
+    b.world_vertices.clear();
+    b.world_ranges.clear();
+    if (!b.car_textures_frame) reset_atlas(b);
+    b.world_built_vblank = b.frame.vblank;
     gt4::coregs3::present::WorldFrameCounters counts;
     timing.start();
     const auto is_world_draw = [](std::uint32_t pass) {
@@ -2212,11 +2266,11 @@ struct PresentLayer::Impl {
 
     // 1. The pixels. Each world item's packet address names the VU1 job it was posted as; the live store holds the
     // texture/palette windows that job sampled, copied before it executed. The map holds the immutable job records, so
-    // the table points at their texture records directly and they stay alive for the build (no per-frame copy).
+    // the table points at their texture records directly and they stay alive for the build (no per-b.frame copy).
     std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> live_records;
     std::map<std::uint32_t, const gt4::coregs3::VramRecord *> live_map;
     std::vector<std::uint32_t> world_addresses;  // the addresses the tap snapshot needs (deduplicated below)
-    for (const gt4::coregs3::CapturedDraw &draw : frame.draws) {
+    for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (!is_world_draw(draw.pass)) continue;
       for (std::uint32_t index = 0; index < draw.item_count; ++index) {
         const gt4::coregs3::CapturedItem &item = draw.items[index];
@@ -2227,10 +2281,10 @@ struct PresentLayer::Impl {
           counts.texture_missing += 1;
           continue;
         }
-        // The measured phase: the worker's VBlank counter at a job is the capture frame's own + 1 (the tap's records
-        // carry the same relation). A record at or above that is this frame's; anything older is the same material
-        // uploaded into the same pages in an earlier frame, a counted fallback.
-        if (record->vblank >= frame.vblank + 1) {
+        // The measured phase: the worker's VBlank counter at a job is the capture b.frame's own + 1 (the tap's records
+        // carry the same relation). A record at or above that is this b.frame's; anything older is the same material
+        // uploaded into the same pages in an earlier b.frame, a counted fallback.
+        if (record->vblank >= b.frame.vblank + 1) {
           counts.texture_live += 1;
         } else {
           counts.texture_stale += 1;
@@ -2242,8 +2296,8 @@ struct PresentLayer::Impl {
     for (const auto &entry : live_records) live_map.emplace(entry.first, &entry.second->texture);
     timing.lap(PhaseTimes::world_records);
 
-    // 2. The per-frame texture table: the emitted (live tap) or record state for the items, the pass journal for the
-    // world items' GS state, and the live job record for their pixels. The base image is the frame-end GS local memory
+    // 2. The per-b.frame texture table: the emitted (live tap) or record state for the items, the pass journal for the
+    // world items' GS state, and the live job record for their pixels. The base image is the b.frame-end GS local memory
     // over the measured world range (the `.gt4vram` vblank record's role offline): a page no job window covers decodes
     // from it, never from a zero fill. Without a base yet the table refuses those decodes and counts them.
     {
@@ -2278,14 +2332,14 @@ struct PresentLayer::Impl {
     std::sort(world_addresses.begin(), world_addresses.end());
     world_addresses.erase(std::unique(world_addresses.begin(), world_addresses.end()), world_addresses.end());
     const bool live_tap =
-        gt4::coregs3::live_world::build_tap_snapshot(frame.vblank, world_addresses, tap_data, tap_records,
+        gt4::coregs3::live_world::build_tap_snapshot(b.frame.vblank, world_addresses, tap_data, tap_records,
                                                     parse_cache_enabled ? &tap_keep_alive : nullptr);
     timing.lap(PhaseTimes::world_tap);
     texture_options.use_tap = live_tap;
     gt4::coregs3::FrameTextureTable table;
     gt4::coregs3::TextureFrameCounters texture_counters;
     std::string table_error;
-    if (!build_filtered_table(world_base_slm, live_tap ? tap_data.data() : nullptr, tap_records, texture_options,
+    if (!build_filtered_table(b.frame, world_base_slm, live_tap ? tap_data.data() : nullptr, tap_records, texture_options,
                               kWorldPassMask, table, texture_counters, table_error)) {
       std::fprintf(stderr, "[coregs3] live world: texture table refused: %s\n", table_error.c_str());
       counts.refused_draws += 1;
@@ -2324,7 +2378,7 @@ struct PresentLayer::Impl {
     // 3. Select and build. Instance numbering is the timeline's exactly (accepted draws in draw order, per id), so the
     // per-tick overrides find the same object.
     std::vector<std::pair<std::uint64_t, std::uint32_t>> instances;
-    for (const gt4::coregs3::CapturedDraw &draw : frame.draws) {
+    for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       const gt4::coregs3::DrawMatrix matrix = gt4::coregs3::draw_matrix(draw);
       if (!matrix.valid) continue;
       gt4::coregs3::ObjectKey key = gt4::coregs3::object_key(draw);
@@ -2360,7 +2414,7 @@ struct PresentLayer::Impl {
       }
 
       const gt4::coregs3::ChannelScan scan =
-          gt4::coregs3::scan_channels(frame.packets.data(), frame.packets.size(), draw, true);
+          gt4::coregs3::scan_channels(b.frame.packets.data(), b.frame.packets.size(), draw, true);
       const std::vector<gt4::coregs3::TextureBinding> *bindings = table.for_draw(draw.sequence);
       std::vector<std::uint8_t> item_mask(draw.item_count, 0);
       std::uint32_t selected = 0;
@@ -2374,7 +2428,7 @@ struct PresentLayer::Impl {
         const gt4::coregs3::MorphBlend morph = gt4::coregs3::morph_blend_of(draw);
         input.shape_status =
             item.packet_bytes != 0
-                ? gt4::coregs3::world_shape_status(frame.packets.data(), frame.packets.size(), item, morph, nullptr)
+                ? gt4::coregs3::world_shape_status(b.frame.packets.data(), b.frame.packets.size(), item, morph, nullptr)
                 : gt4::coregs3::WorldShapeStatus::unsupported_program;
         const gt4::coregs3::SampleState *state =
             bindings != nullptr && index < bindings->size() ? &(*bindings)[index].state : nullptr;
@@ -2402,7 +2456,7 @@ struct PresentLayer::Impl {
       mesh_options.item_mask = item_mask.data();
       gt4::coregs3::Mesh mesh;
       std::string mesh_error;
-      if (!gt4::coregs3::build_mesh(frame.packets.data(), frame.packets.size(), draw, mesh_options, mesh, mesh_error) ||
+      if (!gt4::coregs3::build_mesh(b.frame.packets.data(), b.frame.packets.size(), draw, mesh_options, mesh, mesh_error) ||
           mesh.indices.empty()) {
         ++counts.refused_draws;
         continue;
@@ -2439,7 +2493,7 @@ struct PresentLayer::Impl {
       bool current_fog_on = false;
       const auto close_range = [&] {
         if (!have_range) return;
-        if (current.count != 0) world_ranges.push_back(current);
+        if (current.count != 0) b.world_ranges.push_back(current);
         have_range = false;
       };
       // Fills `next` with the item's state and texture; false when the item has no usable binding (counted by reason).
@@ -2488,9 +2542,9 @@ struct PresentLayer::Impl {
         if (binding != nullptr && binding->texture != nullptr &&
             gt4::coregs3::check_world_binding(*binding) == gt4::coregs3::BindingStatus::ok) {
           const gt4::coregs3::SampledTexture &sampler = *binding->texture;
-          const bool placed_before = atlas_placements.find(&sampler) != atlas_placements.end();
+          const bool placed_before = b.atlas_placements.find(&sampler) != b.atlas_placements.end();
           AtlasPlacement placement;
-          const bool placed = pack_atlas_texture(sampler, placement);
+          const bool placed = pack_atlas_texture(b, sampler, placement);
           if (!placed) {
             ++counts.atlas_refused;
           } else {
@@ -2558,7 +2612,7 @@ struct PresentLayer::Impl {
           current_fog = binding != nullptr && !binding->vertex_fog.empty() ? &binding->vertex_fog : nullptr;
           current_first = first_vertex[first.item];
           current_fog_on = (current.push.flags & kWorldFlagFog) != 0;
-          current.first = static_cast<std::uint32_t>(world_vertices.size());
+          current.first = static_cast<std::uint32_t>(b.world_vertices.size());
           if (current_fog_on && current_fog != nullptr) ++counts.fog_items;
         }
         for (std::uint32_t corner = 0; corner < 3; ++corner) {
@@ -2591,7 +2645,7 @@ struct PresentLayer::Impl {
               ++counts.fog_missing;  // the 255 identity keeps the colour; counted, never guessed
             }
           }
-          world_vertices.push_back(vertex);
+          b.world_vertices.push_back(vertex);
           current.count += 1;
         }
       }
@@ -2601,18 +2655,69 @@ struct PresentLayer::Impl {
     counts.post_items = post_enabled ? counts.items : 0;
     counts.post_faithful = (post_enabled && post_faithful) ? counts.items : 0;
     counts.post_env_missing = post_env_missing_frame ? 1u : 0u;
-    world_valid = !world_ranges.empty();
-    if (!world_valid && (counts.draws != 0 || counts.excluded_itop + counts.excluded_shape +
+    b.world_valid = !b.world_ranges.empty();
+    if (!b.world_valid && (counts.draws != 0 || counts.excluded_itop + counts.excluded_shape +
                                               counts.excluded_no_state + counts.excluded_mirror +
                                               counts.excluded_no_position != 0)) {
-      std::fprintf(stderr, "[coregs3] live world: no drawable world ranges in frame %llu (draws %u)\n",
-                   static_cast<unsigned long long>(frame.vblank), counts.draws);
+      std::fprintf(stderr, "[coregs3] live world: no drawable world ranges in b.frame %llu (draws %u)\n",
+                   static_cast<unsigned long long>(b.frame.vblank), counts.draws);
     }
     gt4::coregs3::present::note_world_frame(counts);
   }
 
   // Claims the newest complete captured frame and records it in the presentation timeline. Called once per guest
   // VBlank by the backend, whether or not a picture is drawn: the timeline must sample every 60 Hz guest state.
+  // One claimed frame's CPU build into `b` (b.frame holds the frame): the car table, then the world. On the builder
+  // thread (async) or on the drawing thread (GT4_COREGS3_ASYNC_BUILD=0); nothing here touches Vulkan or `front`.
+  void run_build(FrameBuild &b, const gt4::coregs3::FrameSnapshot &claimed) {
+    if (&claimed != &b.frame) b.frame = claimed;
+    build_car_table(b);
+    if (live_world_enabled) {
+      build_world(b);
+    } else {
+      b.world_valid = false;
+      b.world_vertices.clear();
+      b.world_ranges.clear();
+    }
+    ++timing.frames;
+    if (timing.on && timing.frames % PhaseTimes::kReportFrames == 0)
+      std::fprintf(stderr, "[coregs3] present builds: %s, claimed frames skipped while the builder was busy %llu\n",
+                   async_build ? "builder thread" : "inline", static_cast<unsigned long long>(builds_skipped));
+    timing.report_if_due();
+  }
+
+  void builder_main() {
+    std::unique_lock<std::mutex> lock(build_mutex);
+    for (;;) {
+      build_cv.wait(lock, [this] { return builder_stop || build_requested; });
+      if (builder_stop) return;
+      build_requested = false;
+      builder_busy = true;
+      FrameBuild *target = back;
+      lock.unlock();
+      run_build(*target, target->frame);
+      {
+        const std::lock_guard<std::mutex> swap_lock(world_mutex);
+        std::swap(front, back);
+      }
+      lock.lock();
+      builder_busy = false;
+    }
+  }
+
+  // The claim side of the builder: copy the newest claimed frame into `back` and wake the builder, unless it is still
+  // building an earlier frame (the draw then keeps the previous build; the next claim asks again).
+  void request_build() {
+    const std::lock_guard<std::mutex> lock(build_mutex);
+    if (builder_busy || build_requested) {
+      ++builds_skipped;
+      return;
+    }
+    back->frame = frame;
+    build_requested = true;
+    build_cv.notify_one();
+  }
+
   bool note_guest_frame(std::string &error) {
     if (!initialised) {
       error = "the CoreGS 3.0 present layer is not initialised";
@@ -2628,11 +2733,12 @@ struct PresentLayer::Impl {
     gt4::coregs3::present::note_guest_frame(frame);
     if (car_textures) car_pending = true;
     if (live_world_enabled) {
-      // The build itself is lazy (render() runs it when a tick is due), so a headless run that draws one frame in 200
+      // The inline build is lazy (render() runs it when a tick is due), so a headless run that draws one frame in 200
       // does not pay the world's CPU work on the other 199. The flag is set under the mutex that also guards the build.
       const std::lock_guard<std::mutex> lock(world_mutex);
       world_pending = true;
     }
+    if (async_build && (car_textures || live_world_enabled)) request_build();
     return true;
   }
 
@@ -2690,6 +2796,7 @@ struct PresentLayer::Impl {
   // restoring the composed base). Waits for the submission before returning.
   bool draw_tick(std::uint64_t target, std::uint32_t width, std::uint32_t height, const SubmitOverlay &submit,
                  bool first_tick, std::string &error) {
+    const FrameBuild &fb = *front;  // the newest finished build (read under world_mutex)
     const VkDevice device = config.device;
     const VkDeviceSize vertex_bytes = static_cast<VkDeviceSize>(vertices.size()) * sizeof(PresentVertex);
     if (!ensure_vertex_buffer(vertex_bytes, error)) return false;
@@ -2708,25 +2815,25 @@ struct PresentLayer::Impl {
 
     // TASK-090 live world: a new frame's world data is uploaded once, before its first tick. The claim thread built it
     // under `world_mutex` (render holds it for the whole tick loop), and the previous submission was waited for above.
-    const bool upload_world = live_world_enabled && world_valid && world_uploaded_vblank != world_built_vblank;
-    const bool upload_car_atlas = car_textures_frame && car_built_vblank != car_uploaded_vblank;
+    const bool upload_world = live_world_enabled && fb.world_valid && world_uploaded_vblank != fb.world_built_vblank;
+    const bool upload_car_atlas = fb.car_textures_frame && fb.car_built_vblank != car_uploaded_vblank;
     if (upload_world) {
-      const VkDeviceSize world_bytes = static_cast<VkDeviceSize>(world_vertices.size()) * sizeof(WorldVertex);
+      const VkDeviceSize world_bytes = static_cast<VkDeviceSize>(fb.world_vertices.size()) * sizeof(WorldVertex);
       if (!ensure_world_vertex_buffer(world_bytes, error)) return false;
       if (world_bytes != 0)
-        std::memcpy(world_vertex_mapped, world_vertices.data(), static_cast<std::size_t>(world_bytes));
+        std::memcpy(world_vertex_mapped, fb.world_vertices.data(), static_cast<std::size_t>(world_bytes));
     }
     if (upload_world || upload_car_atlas) {
       // The atlas staging holds only the used top-left rectangle, row by row, which is the region copied to the image.
-      if (world_atlas_used_w != 0 && world_atlas_used_h != 0) {
+      if (fb.world_atlas_used_w != 0 && fb.world_atlas_used_h != 0) {
         std::uint8_t *mapped = static_cast<std::uint8_t *>(atlas_staging_mapped);
-        for (std::uint32_t row = 0; row < world_atlas_used_h; ++row)
-          std::memcpy(mapped + static_cast<std::size_t>(row) * world_atlas_used_w * 4u,
-                      world_atlas_pixels.data() + static_cast<std::size_t>(row) * kAtlasWidth * 4u,
-                      static_cast<std::size_t>(world_atlas_used_w) * 4u);
+        for (std::uint32_t row = 0; row < fb.world_atlas_used_h; ++row)
+          std::memcpy(mapped + static_cast<std::size_t>(row) * fb.world_atlas_used_w * 4u,
+                      fb.world_atlas_pixels.data() + static_cast<std::size_t>(row) * kAtlasWidth * 4u,
+                      static_cast<std::size_t>(fb.world_atlas_used_w) * 4u);
       }
-      world_uploaded_vblank = world_built_vblank;
-      car_uploaded_vblank = car_built_vblank;
+      world_uploaded_vblank = fb.world_built_vblank;
+      car_uploaded_vblank = fb.car_built_vblank;
     }
 
     VkImageView target_view = VK_NULL_HANDLE;
@@ -2769,7 +2876,7 @@ struct PresentLayer::Impl {
     // barrier below hands it to the transfer stage and back to the fragment stage as a readable storage image. Both the
     // world and the car-only build pack into the same atlas, so either upload must reach the image: gating this on the
     // world alone left the car-only A/B (GT4_COREGS3_LIVE_WORLD=0) sampling an image that was never copied.
-    if ((upload_world || upload_car_atlas) && world_atlas_used_w != 0 && world_atlas_used_h != 0) {
+    if ((upload_world || upload_car_atlas) && fb.world_atlas_used_w != 0 && fb.world_atlas_used_h != 0) {
       VkImageMemoryBarrier to_transfer{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
       to_transfer.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
       to_transfer.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -2783,8 +2890,8 @@ struct PresentLayer::Impl {
                                   nullptr, 0, nullptr, 1, &to_transfer);
       VkBufferImageCopy region{};
       region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-      region.imageExtent = {world_atlas_used_w, world_atlas_used_h, 1};
-      region.bufferRowLength = world_atlas_used_w;
+      region.imageExtent = {fb.world_atlas_used_w, fb.world_atlas_used_h, 1};
+      region.bufferRowLength = fb.world_atlas_used_w;
       gt4_hwd_vkCmdCopyBufferToImage(command, atlas_staging, atlas_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
                                      &region);
       VkImageMemoryBarrier to_shader = to_transfer;
@@ -2814,7 +2921,7 @@ struct PresentLayer::Impl {
     last_world_draw_calls = 0;
     // TASK-090 live world: the sky first (background: no depth test or write), then the far underlay and the course
     // (depth = 1/cw, GEQUAL like the car pass, so the world and the cars occlude each other correctly), then the cars.
-    if (live_world_enabled && world_valid && !world_ranges.empty()) {
+    if (live_world_enabled && fb.world_valid && !fb.world_ranges.empty()) {
       const VkDeviceSize world_offset = 0;
       gt4_hwd_vkCmdBindVertexBuffers(command, 0, 1, &world_vertex_buffer, &world_offset);
       gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, world_sky_pipeline);
@@ -2835,15 +2942,15 @@ struct PresentLayer::Impl {
         gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
         ++last_world_draw_calls;
       };
-      for (const WorldRange &range : world_ranges)
+      for (const WorldRange &range : fb.world_ranges)
         if (range.sky) draw_world_range(range);
       gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, world_pipeline);
-      for (const WorldRange &range : world_ranges)
+      for (const WorldRange &range : fb.world_ranges)
         if (!range.sky) draw_world_range(range);
     }
     const VkDeviceSize offset = 0;
     gt4_hwd_vkCmdBindVertexBuffers(command, 0, 1, &vertex_buffer, &offset);
-    if (car_textures_frame) {
+    if (fb.car_textures_frame) {
       // TASK-090 car pass round: the textured path, one draw per per-item range; the depth-write selection is the
       // ZBUF.ZMSK rule (the reflection and the alpha-only glass/shadow items use the no-write pipeline). The reflection
       // ranges' written fragments are counted by the fragment stage itself (kCarFlagCountReflection), which is the
@@ -2919,7 +3026,7 @@ struct PresentLayer::Impl {
                                                                                std::memory_order_relaxed);
       std::memset(fragment_count_mapped, 0, 16);
     }
-    if (present_debug && car_textures_frame) {
+    if (present_debug && fb.car_textures_frame) {
       std::size_t reflection_ranges = 0;
       std::uint64_t reflection_vertices = 0;
       for (const CarRange &range : car_ranges)
@@ -2935,7 +3042,7 @@ struct PresentLayer::Impl {
                    static_cast<unsigned long long>(last_reflection_samples),
                    static_cast<unsigned long long>(last_reflection_entered),
                    static_cast<unsigned long long>(last_reflection_date_failed),
-                   static_cast<unsigned long long>(last_world_samples), car_atlas_refused, car_binding_refused);
+                   static_cast<unsigned long long>(last_world_samples), fb.car_atlas_refused, fb.car_binding_refused);
     }
     destroy_target_view();
     return true;
@@ -2972,21 +3079,19 @@ struct PresentLayer::Impl {
                               std::string &error) {
     drew = false;
     update_post_words(width, height);
-    // TASK-090 live world: the world build of a newly claimed frame happens on its first presentation tick, and the
-    // built ranges/vertices/atlas are used by every tick of that frame; one mutex covers the build and the draw. The
-    // host clock calls this once per tick, so a tick handed to the presenter and the next one see the same world.
+    // TASK-090 live world: the ticks draw the newest finished build (`front`); every tick of a guest frame sees the same
+    // build, because a finished build is swapped in only under world_mutex, which a tick holds for its whole draw. The
+    // builder thread builds outside this lock; with GT4_COREGS3_ASYNC_BUILD=0 the build of a newly claimed frame runs
+    // here, on its first presentation tick, as before.
     const std::lock_guard<std::mutex> world_lock(world_mutex);
-    const bool building = (car_textures && car_pending) || (live_world_enabled && world_pending);
-    if (car_textures && car_pending) build_car_table();
-    if (live_world_enabled && world_pending) {
-      build_world();
+    if (!async_build && ((car_textures && car_pending) || (live_world_enabled && world_pending))) {
+      run_build(*back, frame);
+      std::swap(front, back);
+      car_pending = false;
       world_pending = false;
     }
-    if (building) {
-      ++timing.frames;
-      timing.report_if_due();
-    }
-    timing.start();
+    const FrameBuild &fb = *front;
+    tick_timing.start();
     const std::uint64_t instant = batch.first + static_cast<std::uint64_t>(tick) * batch.step;
     gt4::coregs3::present::interpolated_transforms(instant, transforms, /*count=*/true);
     std::uint32_t refused = 0;
@@ -2994,13 +3099,13 @@ struct PresentLayer::Impl {
     std::uint64_t unlit_vertices = 0;
     gt4::coregs3::LightCounters lighting;
     const bool car_drawn =
-        frame.draw_count != 0 &&
-        (car_textures_frame
+        (fb.car_textures_frame ? fb.frame.draw_count : frame.draw_count) != 0 &&
+        (fb.car_textures_frame
              ? build_frame_textured(transforms.empty() ? nullptr : &transforms, refused, unlit_draws, unlit_vertices,
                                     lighting)
              : build_frame(transforms.empty() ? nullptr : &transforms, refused, unlit_draws, unlit_vertices,
                            lighting));
-    if (car_textures_frame && car_debug_sequence >= 0 && !car_debug_reported) {
+    if (fb.car_textures_frame && car_debug_sequence >= 0 && !car_debug_reported) {
       // One debug dump per claimed frame's first tick: the same geometry the GPU receives, projected on the CPU.
       car_debug_reported = true;
       const std::string dump =
@@ -3008,13 +3113,15 @@ struct PresentLayer::Impl {
       dump_car_debug_mask(width, height, dump);
       dump_car_debug_depth(width, height);
     }
-    timing.lap(PhaseTimes::tick_geometry);
+    tick_timing.lap(PhaseTimes::tick_geometry);
     if (!car_drawn) gt4::coregs3::present::note_pass_refused(refused);
-    const bool world_drawn = live_world_enabled && world_valid && !world_ranges.empty();
+    const bool world_drawn = live_world_enabled && fb.world_valid && !fb.world_ranges.empty();
     if (!car_drawn && !world_drawn) return true;
     if (!draw_tick(target, width, height, submit, !frame_drew_any, error)) return false;
-    timing.lap(PhaseTimes::tick_draw);
-    ++timing.ticks;
+    tick_timing.lap(PhaseTimes::tick_draw);
+    ++tick_timing.ticks;
+    ++tick_timing.frames;
+    tick_timing.report_if_due();
     frame_drew_any = true;
     drew = true;
     gt4::coregs3::present::note_draw_tick();
@@ -3151,6 +3258,7 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   if (const char *dump = std::getenv("GT4_COREGS3_CAR_DEBUG_DUMP"); dump != nullptr) s.car_debug_dump = dump;
   s.present_debug = std::getenv("GT4_COREGS3_PRESENT_DEBUG") != nullptr;
   s.timing.on = std::getenv("GT4_COREGS3_PRESENT_TIMING") != nullptr;
+  s.tick_timing.on = s.timing.on;
   s.table_verify = std::getenv("GT4_COREGS3_TABLE_VERIFY") != nullptr;
   if (const char *cache = std::getenv("GT4_COREGS3_DECODE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.decode_cache_enabled = false;
@@ -3195,6 +3303,22 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   if (!s.create_objects(error)) {
     s.shutdown();
     return false;
+  }
+  // TASK-090 speed work: the per-frame CPU build on its own thread (GT4_COREGS3_ASYNC_BUILD=0 builds inline on the
+  // drawing thread, as before).
+  if (const char *async = std::getenv("GT4_COREGS3_ASYNC_BUILD"); async != nullptr && std::strcmp(async, "0") == 0)
+    s.async_build = false;
+  if (s.async_build) {
+    s.builder = std::thread([&s] { s.builder_main(); });
+    // Registered after the statics the build reads were constructed, so it runs before their destructors. The frame
+    // ring is a namespace-scope static; the live store is a function-local one, constructed here if the hooks have not.
+    (void)gt4::coregs3::live_world::active();
+    static Impl *stopping = nullptr;
+    stopping = &s;
+    if (g_stop_builder_at_exit.exchange(+[] { if (stopping != nullptr) stopping->stop_builder(); }) == nullptr)
+      std::atexit([] {
+        if (void (*stop)() = g_stop_builder_at_exit.load()) stop();
+      });
   }
   // The presentation timeline is configured by the hooks at startup; when they did not run (an unusual build order),
   // parse the same variables here rather than defaulting silently.

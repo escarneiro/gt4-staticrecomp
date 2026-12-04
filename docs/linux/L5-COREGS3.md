@@ -190,6 +190,28 @@ A/B switches: `GT4_COREGS3_DECODE_CACHE=0`, `GT4_COREGS3_PARSE_CACHE=0`.
 Where the 28 ms go now: the tables 17 (tapped-record streams 7, pairing 4.7, channel scan 1.8, base-image hash 0.9,
 decode 0.6), the world mesh and its lighting 6.4, the GPU draw 2.9.
 
+**The build on its own thread** (`GT4_COREGS3_ASYNC_BUILD`, default on; `=0` builds inline as before). Everything a
+claimed frame's CPU build produces (the frame copy, the car table and draw states, the job records, the atlas, the
+world vertices and ranges) is a `FrameBuild`; there are two. The claim copies the newest frame into `back` and wakes
+the builder unless it is still busy (the frame is then skipped and counted); the builder swaps the finished build in
+under `world_mutex`, which a presentation tick holds for its whole draw, so every tick of a guest frame sees one build.
+The ticks draw `front`: the car geometry, the textures and the world ranges of the build's frame, with each object's
+matrix taken from the presentation timeline at the tick's instant (the per-object overrides the layer already applied),
+so objects sit where they are now while their pixels may be a frame or two old. An exit handler stops the builder
+before exit() destroys the frame ring and the live store (one SIGSEGV at exit was measured before it).
+
+| B-1 drawn bench, 1x | VBlanks/s | GS-thread present ms/tick | build ms/frame |
+|---|---|---|---|
+| inline (`GT4_COREGS3_ASYNC_BUILD=0`) | 26.5 | 3.29 | 24.9 |
+| builder thread | 101.6 (three repeats 98.2 / 99.5 / 101.7) | 1.58 | 22.5 |
+
+Checks (Confirmed): the simulation is untouched: inline and async runs agree on 14,607 VBlanks (401 racing), 0 clock
+and 0 digest differences. `GT4_COREGS3_TABLE_VERIFY=1` on the builder thread: 16,000 tables, 58,006 race items, 0
+differences. CTest 293 + 1 skipped. The dumped frames of the inline and async runs show the same car, course and HUD
+(sheet `private/linux090-evidence/speed/async-sheet.png`). Not yet: the window (the tester), and a quit-time SIGSEGV in
+the tester's first `present` window session (2026-12-04 09:33, before any of this work): only one thread was left in
+the core, at an unmapped address, and the binary has been rebuilt since, so the thread is Unknown.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
