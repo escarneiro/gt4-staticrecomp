@@ -322,6 +322,20 @@ runs a frame or two behind decoded uncovered blocks from a later frame. The stor
 
 Tool fix: `gt4_coregs3_render --dump-textures` wrote Windows paths (`dir\name`); it now writes `dir/name`.
 
+### C0: the sky and the car (2026-12-04, late)
+
+**Sky (Confirmed cause, fixed).** `coregs3_texwin.hpp` capped a texture window at 512 blocks; High Speed Ring's sky
+(T8, TBW 14, 256 rows = 896 blocks) was cut in two and its lower half decoded from other pixels. Cap now 4096 blocks
+(1 MiB); TBW is read as 6 bits (it was masked to 4). The sky decodes as clouds offline and live; the player's car,
+whose environment map alone is 1024 blocks, also decodes right in most runs.
+**Live store.** Full windows need ~110 MB; the 96 MB bound refused 205,054 jobs (garbage road at VBlank 5500).
+`kMaxBytes` is now 256 MB. Refusals are counted by reason (empty / records / window / bytes); the remaining 71,834
+are all "empty" (no windows and no stream). Speed: High Speed Ring drawn bench 87-91 VBlanks/s (was 96-109).
+**Player's car at VBlank 4300: still wrong in about half the live runs (intermittent; offline right).** Ruled out: the
+base image from a later frame (fixed; still intermittent), GPU targets missing from GS memory (write-back before each
+snapshot: half the speed and still wrong once in three; `GT4_HW_SYNC_MODE=writeback`: still wrong once in two).
+Cause Unknown. Next: dump the live car table's decoded textures in a failing run and compare with a good one.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

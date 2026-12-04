@@ -42,7 +42,7 @@ namespace gt4::coregs3::live_world {
 inline constexpr std::uint64_t kRetentionVblanks = 8;
 // Bounds. A record over these is refused and counted, never truncated silently.
 inline constexpr std::uint32_t kMaxRecords = 4096u;
-inline constexpr std::uint64_t kMaxBytes = 96u * 1024u * 1024u;
+inline constexpr std::uint64_t kMaxBytes = 256u * 1024u * 1024u;  // TASK-090 C0: full texture windows need ~110 MB on High Speed Ring (96 MB refused 205,054 jobs)
 // Pending sources whose job never executed (a dropped job): the oldest are forgotten past this bound.
 inline constexpr std::uint32_t kMaxPendingJobs = 16384u;
 // The synthesized tap snapshot for one frame: bounded like the tap file (the world build refuses over it and counts).
@@ -146,6 +146,11 @@ struct Counters {
   std::atomic<std::uint64_t> job_records{0};     // job records published
   std::atomic<std::uint64_t> jobs_unlinked{0};   // a job executed with no pending source address: dropped, counted
   std::atomic<std::uint64_t> jobs_refused{0};    // no windows / malformed windows / over the bounds
+  // TASK-090 C0: the refusals by reason (they sum to jobs_refused).
+  std::atomic<std::uint64_t> refused_empty{0};    // neither windows nor an emitted stream, or too many windows
+  std::atomic<std::uint64_t> refused_records{0};  // the store held kMaxRecords
+  std::atomic<std::uint64_t> refused_window{0};   // a window outside the 4 MiB image
+  std::atomic<std::uint64_t> refused_bytes{0};    // the store held kMaxBytes
   std::atomic<std::uint64_t> records_pruned{0};  // records dropped by the retention window
   std::atomic<std::uint64_t> bytes_held{0};      // bytes of the records currently held (approximate, atomically updated)
   std::atomic<std::uint64_t> lookups{0};

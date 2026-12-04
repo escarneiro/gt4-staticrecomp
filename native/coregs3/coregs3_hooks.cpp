@@ -995,12 +995,16 @@ void print_report(std::FILE *out) noexcept {
   if (lw.sources.load(std::memory_order_relaxed) != 0 || lw.job_records.load(std::memory_order_relaxed) != 0)
     std::fprintf(out,
                  "[coregs3] live world store sources %llu dropped_sources %llu records %llu unlinked %llu refused "
-                 "%llu pruned %llu bytes %llu lookups %llu missing %llu\n",
+                 "%llu (empty %llu records %llu window %llu bytes %llu) pruned %llu bytes %llu lookups %llu missing %llu\n",
                  static_cast<unsigned long long>(lw.sources.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.sources_dropped.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.job_records.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.jobs_unlinked.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.jobs_refused.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.refused_empty.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.refused_records.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.refused_window.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.refused_bytes.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.records_pruned.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.bytes_held.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.lookups.load(std::memory_order_relaxed)),

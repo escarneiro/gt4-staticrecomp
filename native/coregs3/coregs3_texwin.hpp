@@ -14,7 +14,10 @@
 
 namespace gt4::coregs3 {
 
-inline constexpr std::uint32_t kMaxTextureWindowBlocks = 512u;
+// TASK-090 C0 (docs/linux/L5-COREGS3.md): 4096 blocks = 1 MiB, a T8 1024x1024 texture. The earlier bound of 512 cut
+// High Speed Ring's sky (T8, TBW 14, 256 rows: 7 x 4 pages = 896 blocks) in two, and the uncovered half was decoded
+// from a later image (a blocky lower sky).
+inline constexpr std::uint32_t kMaxTextureWindowBlocks = 4096u;
 
 struct TexturePageGeometry {
   std::uint32_t width;
@@ -48,7 +51,7 @@ inline void add_texture_window(vram::Window *windows, std::uint32_t &count, std:
 // decoder refuses it).
 inline void texture_windows_from_tex0(std::uint64_t tex0, vram::Window *windows, std::uint32_t &count) noexcept {
   const std::uint32_t tbp0 = static_cast<std::uint32_t>(tex0 & 0x3FFFu);
-  const std::uint32_t tbw = static_cast<std::uint32_t>((tex0 >> 14) & 0xFu);
+  const std::uint32_t tbw = static_cast<std::uint32_t>((tex0 >> 14) & 0x3Fu);  // TBW is 6 bits (bits 14-19)
   const std::uint32_t psm = static_cast<std::uint32_t>((tex0 >> 20) & 0x3Fu);
   const std::uint32_t tw = static_cast<std::uint32_t>((tex0 >> 26) & 0xFu);
   const std::uint32_t th = static_cast<std::uint32_t>((tex0 >> 30) & 0xFu);

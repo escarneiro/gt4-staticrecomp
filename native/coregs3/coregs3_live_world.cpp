@@ -163,11 +163,13 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
   if ((!has_windows && !has_stream) || window_count > vram::kMaxCaptureWindows ||
       (has_windows && slm == nullptr)) {
     s.counters.jobs_refused.fetch_add(1, std::memory_order_relaxed);
+    s.counters.refused_empty.fetch_add(1, std::memory_order_relaxed);
     s.pending_streams.erase(job);
     return;
   }
   if (s.records.size() >= kMaxRecords) {
     s.counters.jobs_refused.fetch_add(1, std::memory_order_relaxed);
+    s.counters.refused_records.fetch_add(1, std::memory_order_relaxed);
     s.pending_streams.erase(job);
     return;
   }
@@ -183,6 +185,7 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
       if (window.block_count == 0 || window.first_block >= vram::kBlocksTotal ||
           window.block_count > vram::kBlocksTotal - window.first_block) {
         s.counters.jobs_refused.fetch_add(1, std::memory_order_relaxed);
+        s.counters.refused_window.fetch_add(1, std::memory_order_relaxed);
         s.pending_streams.erase(job);
         return;
       }
@@ -197,6 +200,7 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
   }
   if (s.bytes_held + static_cast<std::uint64_t>(total_blocks) * vram::kBlockBytes + stream_bytes > kMaxBytes) {
     s.counters.jobs_refused.fetch_add(1, std::memory_order_relaxed);
+    s.counters.refused_bytes.fetch_add(1, std::memory_order_relaxed);
     s.pending_streams.erase(job);
     return;
   }
