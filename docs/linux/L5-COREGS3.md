@@ -67,8 +67,81 @@ CoreGS 3.0 effect, and probably the same cause as the known `hw_cache_equals_wri
 differ, ~5%). Cause: Unknown (not investigated). The gate therefore reports frame differences and counts them only with
 `STRICT_FRAMES=1`; clock, digest and state stay strict.
 
-## Next (milestone B)
+## Milestone B: see what upstream sees, on Linux (2026-12-04)
 
-Capture with the VU1 tap and the GS-memory sidecar on Linux and render textured pictures offline; run
-`GT4_COREGS3=present` in the window on RADV with the validation layers; a per-subsystem baseline (F7/F8) for B-1 and a
-race with cars in view.
+Everything below is on licence test B-1 (one car, Twin Ring Motegi test course by day), headless, 3x, from the user's
+card; upstream's evidence is the night race with six cars and 116 car draws, which needs the owner's bench card. Builds:
+reference `fbaefc2c…`, hooks `c4328bff…` (both with the headless perf interval below).
+
+### B1: capture with the tap, the GS-memory sidecar and the GS stream
+
+`scripts/linux/coregs3-capture.sh <hook build>` runs the scene once in `shadow` and writes `capture.gt4scene`,
+`capture.gt4tap`, `capture.gt4vram` (upstream's per-job recipe, §24.4 of `docs/COREGS3-HOOKS.md`) and `capture.gt4gs`
+for VBlanks `AT..AT+COUNT-1` (default 14300-14304, the car accelerating), plus the CoreGS 2.0 frames of the same VBlanks.
+`ALL_DRAWS=0` records the car pass only, which is what the offline car render reads; the default records every pass, for
+`--world`. `GT4_COREGS3_ALL_DRAWS` is a presence switch: the script leaves it unset for 0. About 30 s per run.
+
+| Capture (VBlanks 14300-14304) | Result | Label |
+|---|---|---|
+| All passes | 5 frames, 235 draws per frame (env map 52, sky 4, far underlay 6, course 113, reflection 4, cars 24, flares 24, concourse 8), 0 read failures, 0 overflow, 0 refused | Confirmed |
+| Tap | 27,963 records, 55.5 MB, 0 refused | Confirmed |
+| Sidecar | 452 records (6 vblank, 6 pass-begin, 440 job), 39.8 MB, 0 refused | Confirmed |
+| GS stream | 2,270 records (PATH2 620, PATH3 1,510), 6.9 MB, 5 of 5 frames closed, 0 refused | Confirmed |
+| Car pass only (`ALL_DRAWS=0`) | 24 draws per frame, 123 items; tap 27,873 records, 0 refused | Confirmed |
+
+The B1 "116 car draws" acceptance belongs to upstream's scene; B-1 has one car (24 draws). A race with AI cars needs its
+own scripted presses (not done).
+
+### B2: offline pictures
+
+```
+gt4_coregs3_render capture.gt4scene --frame 0 --out world.png --world --tap capture.gt4tap --vram capture.gt4vram \
+    --gs capture.gt4gs --no-post-chain --report world.txt          # the every-pass capture
+gt4_coregs3_render capture.gt4scene --frame 0 --out car.png --tap capture.gt4tap --vram capture.gt4vram  # car pass only
+```
+
+| Render (frame 0 = VBlank 14300) | Result | Label |
+|---|---|---|
+| World | 92 draws, 0 refused, 1,166 items textured from their own VU1 job's snapshot (440 job records, 0 refused); course, pits, gantry and sky band drawn; 409 course items of other programs (itop not 0x80) excluded, which leaves black and grey blocks on the road | Confirmed |
+| Post chain | refused ("no full-screen wet composite"): upstream's chain is the night race's wet-road composite; `--no-post-chain` is required on a dry scene | Confirmed |
+| Car | 24 draws, 0 refused, 86 items textured, 32 reflected, 5 without a record; the Demio's plate, badge and lamps are recognisable, the body is far darker than CoreGS 2.0 | Confirmed |
+| A car render from the every-pass capture | draws every pass in car space (a full-screen smear): the car path needs the car-only capture | Confirmed |
+
+Sheet: `private/linux090-evidence/b1-capture/render/sheet-f0.png` (CoreGS 2.0, offline world, offline car).
+
+### B3: the live `present` layer on RADV
+
+Headless B-1 in `GT4_COREGS3=present` with frame dumps every 50 VBlanks (`private/linux090-evidence/b1-present/`):
+no crash, 14,799 frames published, 0 dropped, 0 refused frames or draws; live world 17 frames, 687 draws, 0 refused;
+car textures 22,029 textured / 544 reflection / 98 refused; 2D split 1,280 frames, 0 refused. The dumped frames show the
+native course and Demio under the CoreGS 2.0 HUD, with the black sky and darker picture upstream documents (sheet
+`b1-present/sheet.png`). Headless, the native layer draws only when a frame is dumped (`draw_ticks` = dumps, 0 without).
+Not yet: a run with the Vulkan validation layers (not installed here: openSUSE package `vulkan-validationlayers`) and
+the tester in the window.
+
+### B4: the per-subsystem baseline
+
+The window's F7/F8 now has a headless form: `GT4_PERF_VBLANKS=a-b` (`native/linux/sdl_window.cpp`) starts the interval at
+VBlank a and prints the report at b, then stops the accounting. It needs `GT4_PERF=1` for the MTVU worker's times (the
+worker joins the accounting only when it is on at start). `scripts/linux/coregs3-baseline.sh <ref> <hook build>` runs
+`ref`, `off` and `present` on B-1 VBlanks 14250-14800 (throttle held) and prints the table; GS worker busy is
+`skip.csv`'s `gs_cost_us` (a 1/16 moving average of the worker's busy time per drawn frame) averaged over the interval.
+
+Two runs, ms per VBlank (unpaced, so the EE waits for nothing; Ryzen 5 9600X, RX 6600 on RADV, Mesa 26.2.5):
+
+| Mode | VBlanks/s | EE frame median | EE thread CPU | EE dispatch | VU0 AOT | VIF/GIF | MTVU VU1 programs | MTVU output | GS worker busy |
+|---|---|---|---|---|---|---|---|---|---|
+| ref | 261.9 / 257.7 | 3.79 / 3.84 | 2.80 / 2.97 | 1.20 / 1.30 | 0.70 / 0.71 | 0.50 / 0.54 | 2.57 / 2.64 | 0.28 / 0.25 | 3.84 / 3.91 |
+| off | 264.8 / 261.6 | 3.77 / 3.80 | 2.77 / 2.84 | 1.19 / 1.22 | 0.70 / 0.70 | 0.50 / 0.51 | 2.57 / 2.61 | 0.29 / 0.29 | 3.80 / 3.85 |
+| present | 157.7 / 151.7 | 6.39 / 6.55 | 3.86 / 4.05 | 2.17 / 2.30 | 0.70 / 0.70 | 0.54 / 0.58 | 2.62 / 2.67 | 2.78 / 2.95 | 6.37 / 6.61 |
+
+Reading (Confirmed for the numbers, High confidence for the causes): `off` costs nothing. Headless the run is
+GS-bound (EE frame wall ~ GS worker busy). `present` without drawing anything costs ~2.6 ms more per VBlank: the EE side
++1 ms (the capture ring and the hooks), the MTVU worker's output +2.5 ms (every posted packet goes to the live world
+store, 36 M sources in the run) and the GS worker +2.5 ms (the 2D split and the 3D replace). The native GPU draw is not
+in this table (headless draws only on dumps); the window's F7/F8 measures it. This is the "before" of milestones C-E.
+
+## Next
+
+B3's window part (the tester, with the validation layers if they get installed); then milestone C (synthetic Vulkan
+tests for the attachment backend). Optional: a scripted race with AI cars, for a scene closer to upstream's 116 car draws.
