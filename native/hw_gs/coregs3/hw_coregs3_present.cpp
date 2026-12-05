@@ -3053,6 +3053,7 @@ struct PresentLayer::Impl {
       // indices, for strips and lists alike), and the sign of the triangle's screen area under the range's columns (0
       // when a corner is at or behind the eye, or the triangle is edge-on).
       const std::vector<std::uint8_t> *current_adc = nullptr;
+      const std::vector<std::uint32_t> *current_rgba = nullptr;  // the emitted colours of the current item, if used
       int current_back_sign = 0;
       const auto triangle_kick = [&](std::size_t at) {
         return static_cast<std::uint32_t>(std::max({mesh.indices[at], mesh.indices[at + 1], mesh.indices[at + 2]}));
@@ -3098,6 +3099,17 @@ struct PresentLayer::Impl {
           skipped_item = 0xFFFFFFFFu;
           current_fog = binding != nullptr && !binding->vertex_fog.empty() ? &binding->vertex_fog : nullptr;
           current_first = first_vertex[first.item];
+          // TASK-090 C0: an item whose VU1 lighting program is not modelled (High Speed Ring's point-lit 0x0EA0) takes
+          // the colour the VU1 emitted for each vertex, from its paired stream; without one it keeps the decoded colour,
+          // counted.
+          current_rgba = nullptr;
+          if (first.item < draw.item_count &&
+              gt4::coregs3::light_program_of_item(draw.items[first.item]) == gt4::coregs3::LightProgram::none) {
+            if (binding != nullptr && !binding->vertex_rgba.empty()) {
+              current_rgba = &binding->vertex_rgba;
+              ++counts.colour_emitted;
+            }
+          }
           // TASK-090 C0: the VU1 culls back faces by emitting the closing vertex without a drawing kick (XYZ ADC). The
           // paired stream's flags say which triangles the GS skipped; the item's drawn triangles give its front winding
           // in this frame's projection. A skipped triangle facing the other way is a culled back face and is dropped
@@ -3174,6 +3186,18 @@ struct PresentLayer::Impl {
           vertex.green = source.color[1];
           vertex.blue = source.color[2];
           vertex.alpha = source.color[3];
+          if (current_rgba != nullptr) {
+            const std::uint32_t local = static_cast<std::uint32_t>(mesh.indices[triangle + corner]) - current_first;
+            if (local < current_rgba->size()) {
+              const std::uint32_t rgba = (*current_rgba)[local];
+              vertex.red = static_cast<std::uint8_t>(rgba & 0xFFu);
+              vertex.green = static_cast<std::uint8_t>((rgba >> 8) & 0xFFu);
+              vertex.blue = static_cast<std::uint8_t>((rgba >> 16) & 0xFFu);
+              vertex.alpha = static_cast<std::uint8_t>(rgba >> 24);
+            } else {
+              ++counts.colour_emitted_missing;
+            }
+          }
           vertex.u = source.uv[0];
           vertex.v = source.uv[1];
           if (current_fog_on) {

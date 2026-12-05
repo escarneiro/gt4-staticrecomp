@@ -56,6 +56,9 @@ struct TapStream {
   // TASK-090 C0: each vertex's XYZ ADC flag (1: the VU1 emitted it without a drawing kick, so the triangle it closes is
   // not drawn: a culled back face, or a triangle the VU1 clipped and re-emitted elsewhere), in emission order.
   std::vector<std::uint8_t> adc;
+  // TASK-090 C0: each vertex's emitted RGBAQ colour (R | G << 8 | B << 16 | A << 24, 0x80 = 1.0), in emission order;
+  // empty when no vertex of the record carried one. The VU1's lit result, for programs whose lighting is not modelled.
+  std::vector<std::uint32_t> rgba;
 };
 
 // Adds the wall time of its scope to a counter (TASK-090 speed work; reporting only).
@@ -339,9 +342,15 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           stream.fog.reserve(packet.vertices.size());
           stream.stq.reserve(packet.vertices.size());
           stream.adc.reserve(packet.vertices.size());
+          stream.rgba.reserve(packet.vertices.size());
+          bool any_rgba = false;
           for (const GifVertex &vertex : packet.vertices) {
             if (vertex.has_fog) any_fog = true;
             stream.adc.push_back(vertex.adc ? 1u : 0u);
+            if (vertex.has_rgba) any_rgba = true;
+            stream.rgba.push_back(static_cast<std::uint32_t>(vertex.r) | (static_cast<std::uint32_t>(vertex.g) << 8) |
+                                  (static_cast<std::uint32_t>(vertex.b) << 16) |
+                                  (static_cast<std::uint32_t>(vertex.a) << 24));
             stream.fog.push_back(vertex.has_fog ? vertex.fog : 255u);
             TapStream::Stq sample;
             if (vertex.has_st && vertex.q != 0.0f) {
@@ -352,6 +361,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
             }
             stream.stq.push_back(sample);
           }
+          if (!any_rgba) stream.rgba.clear();
           if (!any_fog) {
             stream.fog.clear();
             counters.reflection_fog_missing += 1;
@@ -1211,7 +1221,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
       if (options.world_channels && matched && binding.vertex_fog.empty())
         binding.vertex_fog = streams[chosen].fog;
-      if (options.world_channels && matched) binding.vertex_adc = streams[chosen].adc;
+      if (options.world_channels && matched) {
+        binding.vertex_adc = streams[chosen].adc;
+        binding.vertex_rgba = streams[chosen].rgba;
+      }
       if (options.world_channels && !matched && draw.pass == kPassCourse) {
         // No exact-UV record for this item (a split/8-bit UV array or a record without STQ): use the draw's last paired
         // course state, or the course pass journal when the draw has none, and count the item. A mirror-view item is

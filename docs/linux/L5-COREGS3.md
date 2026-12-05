@@ -758,6 +758,41 @@ Result: over VBlanks 5,700-5,900 of the lap, 23 frames closer to CoreGS 2.0 and 
 Still open: the build itself is slower than a 60 Hz frame. Its geometry, lighting and textures still update at about
 the builder's rate (under 30 builds per second in a race), while positions now follow every frame.
 
+### C0: missing scenery, VU1 program 0x0EA0 (2026-12-05)
+
+On the same lap the cable-stayed bridge (VBlank 6,554), the grandstands and the Shell stand at the corner (6,092) were
+missing, with the hills behind showing through. Every one of the lap's 67,332 excluded course items had one VU1
+program: dispatch 0x0EA0, which the course rule did not know (`live world excluded programs`).
+
+What 0x0EA0 is (Confirmed from the recompiled program, `L_0EA0` in `private/linux074-vu1-gen`): a point-lit
+course program. Per vertex it takes the position (TOPS+0x00) minus a point at TOPS+204 and normalises it with RSQRT.
+It dots that with three light rows (TOPS+201..203) and the V3-8 normal at TOPS+0x80, clamps at 0, raises the result
+by repeated squaring and scales by the colour at TOPS+205.
+
+Fix:
+
+- **Admitted.** The course rule selects 0x0EA0, decoded with the main view's layout (positions 0x00, UVs 0x40).
+  Evidence: its items pair with their emitted GIF records by UV equality, as 0x12C8's do.
+- **Colour.** Its lighting is not modelled. An item whose VU1 program has no lighting model takes the RGBA the VU1
+  emitted for each vertex, from its paired stream (`TextureBinding::vertex_rgba`, kept with the stream's ADC flags).
+  It keeps its decoded colour when the stream carries none. Counted: `colour_emitted`, `colour_emitted_missing`.
+
+Result:
+- VBlanks 6,050-6,600: 271 frames closer to CoreGS 2.0 and none worse (20.45 -> 14.94). Every 0x0EA0 item took its
+  emitted colour (252,679 items, none missing).
+- Whole lap: 2,282 of 3,145 frames closer (16.07 -> 15.49).
+- The older race scan and B-1 do not pass this scenery and are unchanged.
+- Sheet: `private/linux090-evidence/speed/scenery-ab.png` (VBlanks 6,092 and 6,554; CoreGS 2.0, before, after).
+- CTest 295 + 1 skipped (the track fixture now selects 0x0EA0 and keeps 0x0F00 as its unmeasured program).
+
+Still open:
+- The bridge's top beam shows Polyphony lettering where CoreGS 2.0 has plain grey.
+- Intermittent (Confirmed not caused by this change): in the pre-race close-up (VBlanks 3,634-3,648) the player's
+  car is sometimes white and black. One of two runs showed it; the synchronous build never did. This is a timing
+  race in the car textures during the intro.
+- The emitted colour is a tap dependency, like the fog and the texture state (handoff P1): a modelled 0x0EA0 light
+  would remove it.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

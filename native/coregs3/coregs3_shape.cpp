@@ -251,6 +251,10 @@ std::uint32_t resolve_world_dispatch(std::uint32_t raw_dispatch, const VifPacket
   // 0x40 whose first two lanes are the UV; decoded as the main view. Evidence: its items pair with their emitted GIF
   // records by UV equality on that reading (the table binds every one to a tapped state).
   if (dispatch == 0x12C8u) return 0x0080u;
+  // 0x0EA0 (High Speed Ring: the cable-stayed bridge, the grandstands, the Shell stand): positions at 0x00, UVs at
+  // 0x40 and V3-8 normals at 0x80 for its point light, decoded as the main view. Evidence: its items pair with their
+  // emitted GIF records by UV equality. Its colour is the lit one the VU1 emitted (TextureBinding::vertex_rgba).
+  if (dispatch == 0x0EA0u) return 0x0080u;
   if (dispatch != 0x14F8u) return dispatch;
   const WorldFamilyFacts facts = world_family_facts(packet);
   const bool two_keys = facts.descriptor && facts.count != 0 && facts.positions_at_20 >= facts.count &&

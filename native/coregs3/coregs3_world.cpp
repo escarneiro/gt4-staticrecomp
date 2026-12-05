@@ -107,6 +107,7 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
   case 0x14F8u:  // TASK-090 C0: the main view's layout, or the morph's two keys (coregs3_shape.cpp resolve_world_dispatch)
   case 0x1508u:  // TASK-090 C0: the sky's three-qword gain program, High Speed Ring's course geometry too
   case 0x12C8u:  // TASK-090 C0: High Speed Ring's main course program, the main view's layout with a V3-32 UV array
+  case 0x0EA0u:  // TASK-090 C0: High Speed Ring's point-lit course program (bridge, grandstands): the main view's layout
     break;
   default:
     if (experimental_world_dispatch(item.dispatch)) break;

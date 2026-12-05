@@ -789,6 +789,8 @@ void check_world_selection() {
   other.dispatch = 0x12C8u;
   require(world_item_exclusion(other) == WorldExclusion::none, "High Speed Ring's 0x12C8 is selected");
   other.dispatch = 0x0EA0u;
+  require(world_item_exclusion(other) == WorldExclusion::none, "High Speed Ring's point-lit 0x0EA0 is selected");
+  other.dispatch = 0x0F00u;
   require(world_item_exclusion(other) == WorldExclusion::itop_other,
           "an unmeasured program is not a course family and is excluded in the course pass");
   WorldItemInput refused = item;
