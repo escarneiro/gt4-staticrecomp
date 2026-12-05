@@ -351,9 +351,10 @@ the frame-end image for the car items (the same wrong frames with either); GPU-d
 (writing them back before each job snapshot: still wrong, and 62 instead of 82 VBlanks/s; reverted); the atlas upload
 (per-tick log: uploaded = built for every drawn build); the decoded pixels (builds 4280 and 4286 decode 169 of 171
 shared textures identically, the environment map included).
-Leading hypothesis (not tested): `present` mode changes CoreGS 2.0's own work (the 2D split and the 3D replace), and
-with it which targets are written back into GS memory and when, so the live layer reads memory the shadow-mode capture
-never sees. Next: the same inline run with the split off (`GT4_COREGS3_2D_OVERLAY=0`) and with the replace off.
+Also ruled out: `present` mode's own CoreGS 2.0 changes (inline runs with `GT4_COREGS3_2D_OVERLAY=0` and with
+`GT4_COREGS3_REPLACE_3D=0` give the same wrong frames 4278/4280/4282 and the right 4284).
+Next: compare the live claimed frame with the capture's frame 4280 directly (the draws, each car item's texture record
+index and record bytes): the live layer may bind the player's items to other records than the capture holds.
 
 Kept from this round: `live_world::records_for_frame` (a build takes the job the GS worker ran at its frame + 1, else
 the newest older one, never a later frame's unless there is none, counted as `later_frame`), the 16-VBlank retention,
