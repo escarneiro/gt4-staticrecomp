@@ -2400,8 +2400,9 @@ int main(int argc, char **argv) {
                  static_cast<unsigned long long>(texture_counters.records_decoded),
                  static_cast<unsigned long long>(texture_counters.records_refused),
                  static_cast<unsigned long long>(texture_counters.cache_hits));
-    std::fprintf(file, "textures tap paired %llu defaulted %llu ambiguous %llu records %llu state-writes %llu\n",
+    std::fprintf(file, "textures tap paired %llu (moved %llu) defaulted %llu ambiguous %llu records %llu state-writes %llu\n",
                  static_cast<unsigned long long>(texture_counters.tap_items_paired),
+                 static_cast<unsigned long long>(texture_counters.tap_items_paired_moved),
                  static_cast<unsigned long long>(texture_counters.tap_items_defaulted),
                  static_cast<unsigned long long>(texture_counters.tap_items_ambiguous),
                  static_cast<unsigned long long>(texture_counters.tap_records),

@@ -155,6 +155,10 @@ struct TextureBinding {
   // The rasteriser interpolates the explicit LOD linearly, as the GPU sampler the reference (CoreGS 2.0) uses does.
   std::vector<float> vertex_lod;
   std::uint32_t mip_base_level = 0;
+  // TASK-090 C0 diagnostics: the tapped stream the item was paired with (its VU1 job and the VBlank the tap recorded),
+  // or 0/0 when it was not paired. Reports only; nothing draws from these.
+  std::uint64_t stream_job = 0;
+  std::uint64_t stream_vblank = 0;
 };
 
 // The frame's per-item bindings, one inner vector per captured draw (sized to item_count) keyed by the draw's sequence,

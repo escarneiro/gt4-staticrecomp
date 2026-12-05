@@ -431,6 +431,41 @@ global: B-1 far stands fit `ref = 0.8 x native + 20`, the near road `0.92 x nati
 at the top; the cars' paint is darker than CoreGS 2.0, flags are missing from their poles, and a High Speed Ring wall is
 drawn black. The chain's FIX values are taken as measured (127, 255); a fade that changes them is not followed yet.
 
+### C0: car textures across a GS memory re-pack (2026-12-05)
+
+The player's car on High Speed Ring was drawn in wrong colours for two or three VBlanks at a time (white and blue
+patches, garbled windows and lights). In the race recording `private/hsr-race.rec` (2,944 input changes, up to VBlank
+15,905) 63 of 696 sampled frames between VBlanks 4,110 and 5,500 were wrong around the player's car; other cars of the
+field showed it as well.
+
+Cause (Confirmed). The game re-packs car textures in GS memory during the race: a car's 40-byte texture record gets a
+new TEX0 (TBP0, CBP and sometimes PSM) in place, as often as every few dozen VBlanks, and sometimes twice in a row. A car
+item is paired with the GS stream the VU1 job emitted for it by vertex count plus the record's TBP0/PSM, in draw order,
+and decodes its texels from that stream's job snapshot. The streams lag the records (two VBlanks at 30 fps), so for two
+or three VBlanks after a re-pack:
+
+- no stream carries the record's new key and the item falls back to the record alone, whose new address does not hold
+  the texture yet in the snapshot (VBlanks 4,333-4,335: 167 car items, the player's body among them); or
+- a stream does carry the new key, but in the old layout that address held another texture (a swap), so the item
+  pairs with the wrong draw.
+
+Fix. `CarPairMemory` (coregs3_texture_frame.hpp) keeps each texture record's last four keys with the frame VBlank each
+appeared at, keyed by the record's guest address (the item address is shared by every car of a model). A candidate
+stream emitted at VBlank v must carry the newest key that appeared before v (measured: keys 0x3080 -> 0x3000 at 4,489 ->
+0x2FE0 at 4,490; streams 4,488 carry 0x3080, 4,490 0x3000). An item paired with an older key decodes with that stream's
+TEX0 (the CLD bits of the record kept), in its own record-cache slot. A stream the history cannot place is accepted with
+any kept key and counted (`key_fallback`). Fixture: `native_coregs3_car_pair_memory`.
+
+Result on the same scan: 0 of 696 frames off around the player's car (the car-region difference to CoreGS 2.0 is now
+33-38 on every frame, the same as the frames that were already right; before, 63 frames were above 45 and the worst at
+100). The whole-frame difference fell from 22.8 to 22.5, with no frame worse. Car table counters over the scan: 27,948
+item pairings through an older key, 19 fallbacks. B-1 speed unchanged (best of two runs 79.6 committed, 79.7 with the
+fix; this machine varies 59-80 between runs). Sheet: `private/linux090-evidence/speed/car-repack-sheet.png`
+(CoreGS 2.0, before, after). CTest 294 + 1 skipped.
+
+The atlas dump (`GT4_COREGS3_ATLAS_DUMP`) now writes the whole used atlas and, per car item, its address, record, and
+the paired stream's job and VBlank.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

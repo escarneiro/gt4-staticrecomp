@@ -93,6 +93,8 @@ struct TextureFrameCounters {
   std::uint64_t tap_items_uv_unverified = 0;  // world items with no exact-UV record: state taken from the pass journal
   std::uint64_t tap_items_course_journal_state = 0;  // course items whose TEST/ALPHA came from the pass journal
   std::uint64_t tap_items_ambiguous = 0;    // pairings with more than one candidate vertex record
+  std::uint64_t tap_items_paired_moved = 0;  // car items paired with their previous key across a texture re-pack
+  std::uint64_t tap_items_pair_key_fallback = 0;  // re-pack items whose stream matched only the other key
   std::uint64_t tap_records = 0;            // tap records walked
   std::uint64_t tap_state_writes = 0;       // A+D writes applied to the tracked state
   // TASK-090 track textures: the world passes (sky/far-underlay/course) bind the GS state the tap measured, not the
@@ -169,6 +171,40 @@ struct JobTextureImages {
 // record bytes' hash and the content hash of the image the decode reads (the frame's base image and the item's job
 // windows over it). A decode is a pure function of those inputs, so a hit returns what a fresh decode would. Owned by
 // the caller (the live present keeps one per table); the offline tools pass none and decode every frame as before.
+// TASK-090 C0: the car pairing's memory across frames. A car item is paired with a GS stream by its record's TBP0/PSM;
+// when the game re-packs car textures in GS memory, the record names the new address a few VBlanks before the paired
+// streams (two VBlanks old at 30 fps) draw from it, and the new address can hold another texture in those streams (a
+// swap), and two re-packs can follow each other before the streams catch up (VBlanks 4489 and 4490). Each record keeps
+// its last keys with the frame VBlank each one appeared at; a stream emitted at VBlank v carries the newest key that
+// appeared before v (the oldest one kept when none did). Keyed by the texture
+// record's guest address (one per car instance, rewritten in place by a re-pack; the item address is shared by every
+// car of a model); a key is TBP0 | PSM << 16.
+struct CarPairMemory {
+  static constexpr std::size_t kHistory = 4;
+  struct Entry {
+    std::uint32_t keys[kHistory] = {};       // newest first
+    std::uint64_t since[kHistory] = {};      // the frame VBlank each key appeared at
+    std::uint32_t count = 0;
+    // The key a stream emitted at `stream_vblank` carries.
+    std::uint32_t key_for(std::uint64_t stream_vblank) const noexcept {
+      for (std::uint32_t slot = 0; slot < count; ++slot)
+        if (since[slot] < stream_vblank) return keys[slot];
+      return keys[count - 1];
+    }
+    void note(std::uint32_t key, std::uint64_t vblank) noexcept {
+      if (count != 0 && keys[0] == key) return;
+      for (std::size_t slot = kHistory - 1; slot > 0; --slot) {
+        keys[slot] = keys[slot - 1];
+        since[slot] = since[slot - 1];
+      }
+      keys[0] = key;
+      since[0] = vblank;
+      if (count < kHistory) ++count;
+    }
+  };
+  std::unordered_map<std::uint32_t, Entry> items;
+};
+
 struct TextureDecodeCache {
   struct Key {
     std::uint32_t kind = 0;   // 0 tapped state, 1 the 40-byte record
@@ -253,6 +289,8 @@ struct TextureFrameOptions {
   TextureDecodeCache *decode_cache = nullptr;
   // TASK-090 speed work: the parse cache (see GifParseCache); null parses every record.
   GifParseCache *parse_cache = nullptr;
+  // TASK-090 C0: the car pairing's memory across texture re-packs (see CarPairMemory); null pairs by the record only.
+  CarPairMemory *car_pair_memory = nullptr;
   // TASK-090 C0 (docs/linux/L5-COREGS3.md): the live store's job records by full job id. A paired item decodes against
   // the snapshot of the job that emitted its paired stream (the GS memory at the moment that job drew it); without this
   // map the offline per-job sidecar records (`job_textures`, by the job's low 32 bits) serve the same purpose.

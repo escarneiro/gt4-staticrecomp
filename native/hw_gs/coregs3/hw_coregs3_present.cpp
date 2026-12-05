@@ -428,6 +428,7 @@ struct PresentLayer::Impl {
   double replace_min_coverage = 0.98;  // GT4_COREGS3_REPLACE_3D_MIN_COVERAGE (0..1)
   gt4::coregs3::TextureDecodeCache car_decode_cache;
   gt4::coregs3::TextureDecodeCache world_decode_cache;
+  gt4::coregs3::CarPairMemory car_pair_memory;  // the car pairing's keys across texture re-packs
   // The parsed tapped records, shared by both tables (the same stored records), and the job records a snapshot points
   // into, held while the table reads them. GT4_COREGS3_PARSE_CACHE=0 copies and parses every record (the A/B).
   bool parse_cache_enabled = true;
@@ -460,6 +461,10 @@ struct PresentLayer::Impl {
     if (parse_cache_enabled) {
       parse_cache.begin_frame();
       options.parse_cache = &parse_cache;
+    }
+    if (mask == kCarPassMask) {
+      if (car_pair_memory.items.size() > 65536) car_pair_memory.items.clear();  // a bound, never reached in a race
+      options.car_pair_memory = &car_pair_memory;
     }
     const auto call_start = std::chrono::steady_clock::now();
     if (timing.on)
@@ -1619,9 +1624,10 @@ struct PresentLayer::Impl {
       const std::uint32_t pixels = static_cast<std::uint32_t>(range.reflection ? reflection_samples : samples) -
                                    samples_before;
       std::fprintf(stderr,
-                   "[coregs3] car debug range %llu item %u first %u count %u refl %d tex %d blend %d date %d zwrite %d "
+                   "[coregs3] car debug range %llu seq %llu item %u tex0 %08X%08X origin %08X first %u count %u refl %d tex %d blend %d date %d zwrite %d "
                    "screen x %.1f..%.1f y %.1f..%.1f w %.3f..%.3f cov %u uv %.3f..%.3f / %.3f..%.3f fog %.0f..%.0f\n",
-                   static_cast<unsigned long long>(ranges), range.item, range.first, range.count,
+                   static_cast<unsigned long long>(ranges), static_cast<unsigned long long>(range.sequence), range.item,
+                   range.push.tex0_hi, range.push.tex0_lo, range.push.atlas_origin, range.first, range.count,
                    range.reflection ? 1 : 0, range.textured ? 1 : 0, range.blend ? 1 : 0, range.date ? 1 : 0,
                    range.depth_write ? 1 : 0, static_cast<double>(scr_min[0]), static_cast<double>(scr_max[0]),
                    static_cast<double>(scr_min[1]), static_cast<double>(scr_max[1]), static_cast<double>(w_min),
@@ -2018,14 +2024,17 @@ struct PresentLayer::Impl {
     if (present_debug)
       std::fprintf(stderr,
                    "[coregs3] car table: VBlank %llu draws %u items %u unique %zu live records %zu missing %u live "
-                   "tap %d textured %llu reflected %llu no_texture %llu refused %llu stream_job_images %llu\n",
+                   "tap %d textured %llu reflected %llu no_texture %llu refused %llu stream_job_images %llu moved %llu "
+                   "key_fallback %llu\n",
                    static_cast<unsigned long long>(b.frame.vblank), car_draws_seen, car_items_seen, addresses.size(),
                    b.car_live_records.size(), car_missing_records, live_tap ? 1 : 0,
                    static_cast<unsigned long long>(texture_counters.items_textured),
                    static_cast<unsigned long long>(texture_counters.items_reflected),
                    static_cast<unsigned long long>(texture_counters.items_no_texture),
                    static_cast<unsigned long long>(texture_counters.records_refused),
-                   static_cast<unsigned long long>(texture_counters.stream_job_images));
+                   static_cast<unsigned long long>(texture_counters.stream_job_images),
+                   static_cast<unsigned long long>(texture_counters.tap_items_paired_moved),
+                   static_cast<unsigned long long>(texture_counters.tap_items_pair_key_fallback));
     b.car_draws.reserve(b.frame.draws.size());
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
@@ -2786,7 +2795,7 @@ struct PresentLayer::Impl {
   // atlas origin/size, reflection). Builder thread only; never on by default.
   void maybe_dump_atlas(const FrameBuild &b) {
     // GT4_COREGS3_ATLAS_DUMP=<first>-<last>:<path>: every build whose frame is in the range, as <path>.<frame>.ppm (the
-    // atlas's top 512 rows, where the car table packs first) and <path>.<frame>.txt (the car items).
+    // atlas's used rectangle) and <path>.<frame>.txt (the car items, with each one's paired stream).
     static const std::tuple<long long, long long, std::string> target = [] {
       std::tuple<long long, long long, std::string> value{-1, -1, {}};
       if (const char *text = std::getenv("GT4_COREGS3_ATLAS_DUMP")) {
@@ -2801,7 +2810,7 @@ struct PresentLayer::Impl {
     const long long frame_vblank = static_cast<long long>(b.frame.vblank);
     if (std::get<0>(target) < 0 || frame_vblank < std::get<0>(target) || frame_vblank > std::get<1>(target)) return;
     const std::string base = std::get<2>(target) + "." + std::to_string(frame_vblank);
-    const std::uint32_t w = b.world_atlas_used_w, h = std::min<std::uint32_t>(b.world_atlas_used_h, 512u);
+    const std::uint32_t w = b.world_atlas_used_w, h = b.world_atlas_used_h;
     if (std::FILE *file = std::fopen((base + ".ppm").c_str(), "wb")) {
       std::fprintf(file, "P6\n%u %u\n255\n", w, h);
       for (std::uint32_t y = 0; y < h; ++y)
@@ -2810,16 +2819,31 @@ struct PresentLayer::Impl {
       std::fclose(file);
     }
     if (std::FILE *file = std::fopen((base + ".txt").c_str(), "w")) {
-      std::fprintf(file, "# frame %llu\n# draw item textured reflection flags tex0 origin size rect\n",
+      std::fprintf(file,
+                   "# frame %llu\n# draw item textured reflection flags tex0 origin size rect address record stream_job "
+                   "stream_vblank\n",
                    static_cast<unsigned long long>(b.frame.vblank));
-      for (const CarDrawState &draw : b.car_draws)
+      for (const CarDrawState &draw : b.car_draws) {
+        const std::vector<gt4::coregs3::TextureBinding> *bindings =
+            b.car_table.for_draw(static_cast<std::uint32_t>(draw.sequence));
+        const gt4::coregs3::CapturedDraw *captured = nullptr;
+        for (const gt4::coregs3::CapturedDraw &candidate : b.frame.draws)
+          if (candidate.sequence == draw.sequence) captured = &candidate;
         for (std::size_t index = 0; index < draw.items.size(); ++index) {
           const CarItemState &item = draw.items[index];
-          std::fprintf(file, "%llu %zu %d %d %08X %08X%08X %08X %08X %08X\n",
+          const gt4::coregs3::TextureBinding *binding =
+              bindings != nullptr && index < bindings->size() ? &(*bindings)[index] : nullptr;
+          const std::uint32_t address =
+              captured != nullptr && index < captured->item_count ? captured->items[index].address : 0u;
+          std::fprintf(file, "%llu %zu %d %d %08X %08X%08X %08X %08X %08X %08X %u %llu %llu\n",
                        static_cast<unsigned long long>(draw.sequence), index, item.textured ? 1 : 0,
                        item.reflection ? 1 : 0, item.push.flags, item.push.tex0_hi, item.push.tex0_lo,
-                       item.push.atlas_origin, item.push.atlas_size, item.push.atlas_rect);
+                       item.push.atlas_origin, item.push.atlas_size, item.push.atlas_rect, address,
+                       binding != nullptr ? binding->texture_record : 0xFFFFFFFFu,
+                       static_cast<unsigned long long>(binding != nullptr ? binding->stream_job : 0),
+                       static_cast<unsigned long long>(binding != nullptr ? binding->stream_vblank : 0));
         }
+      }
       std::fclose(file);
     }
   }

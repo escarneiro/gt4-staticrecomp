@@ -33,6 +33,7 @@ struct TrackedState {
 // One tapped vertex record of a job that also carries the frame's draws.
 struct TapStream {
   std::uint64_t job = 0;  // TASK-090 C0: the VU1 job that emitted the record (its GS memory snapshot is the item's)
+  std::uint64_t vblank = 0;  // the VBlank the tap recorded the record at (the car pairing's re-pack rule)
   std::uint32_t vertices = 0;
   bool tex0_known = false;  // the car pairing key: the last TEX0 write's TBP0/PSM
   std::uint32_t tbp0 = 0;
@@ -321,6 +322,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
             apply_register(at_first, packet.ad_writes[index], nullptr);
           TapStream stream;
           stream.job = record.job;
+          stream.vblank = record.vblank;
           stream.vertices = static_cast<std::uint32_t>(packet.vertices.size());
           stream.tex0_known = at_first.texture.tex0_known;
           stream.tbp0 = hwgs::tex0::Tbp0(at_first.texture.tex0);
@@ -939,6 +941,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       std::uint64_t pairing_us = 0;
       std::size_t chosen = 0;
       bool matched = false;
+      bool moved_pair = false;  // a car item paired across a texture re-pack (its record names the new TBP)
       bool ambiguous_pick = false;  // the best UV match tied with another stream (a texture-binding risk)
       // TASK-090 track textures: the stream the texture state is taken from. It is `chosen` unless the UV match tied:
       // then the tied stream whose TEX0 matches the item's record is preferred, because a tie carries no other signal.
@@ -1095,18 +1098,46 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         } else {
           std::uint32_t candidates = 0;
           const std::vector<std::size_t> &candidates_of_count = streams_with(counts[draw_index][index]);
-          for (auto it = std::lower_bound(candidates_of_count.begin(), candidates_of_count.end(), cursor);
-               it != candidates_of_count.end(); ++it) {
-            const std::size_t stream = *it;
-            if (has_record &&
-                (!streams[stream].tex0_known || streams[stream].tbp0 != item_tbp0 ||
-                 streams[stream].psm != item_psm))
-              continue;
-            if (!matched) {
-              chosen = stream;
-              matched = true;
+          // The key a stream must carry: the record's, or across a texture re-pack (see CarPairMemory) the previous key
+          // for a stream emitted at or before the change. `flip` asks for the other key of the pair.
+          const std::uint32_t record_key = item_tbp0 | (item_psm << 16);
+          const CarPairMemory::Entry *memory = nullptr;
+          if (has_record && options.car_pair_memory != nullptr) {
+            CarPairMemory::Entry &entry = options.car_pair_memory->items[frame.textures[item.texture_record].address];
+            entry.note(record_key, frame.vblank);
+            if (entry.count > 1) memory = &entry;
+          }
+          // `fallback` accepts any key the record held (a stream whose VBlank the history does not place).
+          const auto key_matches = [&](std::size_t stream, bool fallback) {
+            const std::uint32_t stream_key = streams[stream].tbp0 | (streams[stream].psm << 16);
+            if (memory == nullptr) return stream_key == record_key;
+            if (!fallback) return stream_key == memory->key_for(streams[stream].vblank);
+            for (std::uint32_t slot = 0; slot < memory->count; ++slot)
+              if (stream_key == memory->keys[slot]) return true;
+            return false;
+          };
+          const auto search = [&](bool fallback) {
+            for (auto it = std::lower_bound(candidates_of_count.begin(), candidates_of_count.end(), cursor);
+                 it != candidates_of_count.end(); ++it) {
+              const std::size_t stream = *it;
+              if (has_record && (!streams[stream].tex0_known || !key_matches(stream, fallback))) continue;
+              if (!matched) {
+                chosen = stream;
+                matched = true;
+              }
+              ++candidates;
             }
-            ++candidates;
+          };
+          search(false);
+          if (!matched && memory != nullptr) {
+            search(true);
+            if (matched) counters.tap_items_pair_key_fallback += 1;
+          }
+          // A texture re-pack (High Speed Ring race, VBlanks 4333-4335: 167 car items, the player's body drawn from the
+          // wrong memory): a stream that still carries the previous key is decoded with its own TEX0 (below).
+          if (matched && memory != nullptr && (streams[chosen].tbp0 | (streams[chosen].psm << 16)) != record_key) {
+            moved_pair = true;
+            counters.tap_items_paired_moved += 1;
           }
           if (matched) {
             binding.state = streams[chosen].state;
@@ -1133,6 +1164,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           binding.state = world_pass_default_state(frame, draw.pass);
           counters.world_pass_journal_state += 1;
         }
+      }
+      if (matched) {
+        binding.stream_job = streams[chosen].job;
+        binding.stream_vblank = streams[chosen].vblank;
       }
       if (options.world_channels && matched && binding.vertex_fog.empty())
         binding.vertex_fog = streams[chosen].fog;
@@ -1297,6 +1332,21 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         counters.items_untextured += 1;
         continue;
       }
+      // The record a car item decodes with. Across a texture re-pack the stream's GS memory still has the old layout,
+      // so the record's TEX0 (new TBP, CBP and format) is replaced by the paired stream's, the load-control CLD bits
+      // kept; the copy gets its own record-cache slot (bit 31 of the index) and the decode cache keys on its bytes.
+      std::uint32_t decode_index = item.texture_record;
+      const CapturedTexture *decode_source = &frame.textures[item.texture_record];
+      CapturedTexture moved_record;
+      if (moved_pair && streams[chosen].texture.tex0_known) {
+        moved_record = frame.textures[item.texture_record];
+        const std::uint64_t cld_bits = 7ull << 61;
+        const std::uint64_t tex0 = (vram::read_u64(moved_record.bytes, 0) & cld_bits) |
+                                   (streams[chosen].texture.tex0 & ~cld_bits);
+        std::memcpy(moved_record.bytes, &tex0, sizeof tex0);
+        decode_index = item.texture_record | 0x80000000u;
+        decode_source = &moved_record;
+      }
       const LightProgram program = light_program_of_item(item);
       if (program == LightProgram::body_paint && options.reflections) {
         // The reflection milestone: the item's second pass samples its CT32 environment map with the pinned texgen S,T
@@ -1311,8 +1361,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         }
         DecodeImage image{&slm, base_hash, nullptr, 0u};
         stream_job_image(chosen, image);
-        const SampledTexture *sampler = decode_record(item.texture_record, frame.textures[item.texture_record],
-                                                      image.image, image.hash, image.deferred, image.image_id);
+        const SampledTexture *sampler = decode_record(decode_index, *decode_source, image.image, image.hash, image.deferred, image.image_id);
         if (sampler == nullptr) {
           counters.items_decode_refused += 1;
           counters.items_untextured += 1;
@@ -1339,7 +1388,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
       DecodeImage image{&slm, base_hash, nullptr, 0u};
       if (matched) stream_job_image(chosen, image);
-      const SampledTexture *sampler = decode_record(item.texture_record, frame.textures[item.texture_record],
+      const SampledTexture *sampler = decode_record(decode_index, *decode_source,
                                                     image.image, image.hash, image.deferred, image.image_id);
       if (sampler == nullptr) {
         counters.items_decode_refused += 1;
