@@ -379,6 +379,7 @@ void note_world_frame(const WorldFrameCounters &counts) noexcept {
   add(c.world_adc_front_kept, counts.adc_front_kept);
   add(c.world_colour_emitted, counts.colour_emitted);
   add(c.world_colour_emitted_missing, counts.colour_emitted_missing);
+  add(c.world_uv_emitted, counts.uv_emitted);
   add(c.world_filter_linear, counts.filter_linear);
   add(c.world_filter_defaulted, counts.filter_defaulted);
   add(c.world_mip_defaulted, counts.mip_defaulted);

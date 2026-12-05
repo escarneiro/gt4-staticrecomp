@@ -144,7 +144,9 @@ inline constexpr std::uint32_t kMaxLightBlockQwords = 16u;
 // per-frame fallback) and counted, never truncated.
 inline constexpr std::uint32_t kMaxDrawsPerFrame = 4096u;
 inline constexpr std::uint32_t kMaxItemsPerDraw = 256u;
-inline constexpr std::uint32_t kMaxTextureRecords = 512u;
+// TASK-090 C0: 512 refused 910 frames of Tokyo R246's start (the grid and the city in view: overflow 0x4), and the live
+// present kept drawing the last published frame. The records are read on demand (no fixed-size storage).
+inline constexpr std::uint32_t kMaxTextureRecords = 2048u;
 inline constexpr std::uint32_t kMaxMaterialRecords = 256u;
 inline constexpr std::uint32_t kMaxPacketBytesPerFrame = 64u * 1024u * 1024u;
 inline constexpr std::uint32_t kMaxPacketBytesPerDraw = 1024u * 1024u;
@@ -509,6 +511,7 @@ struct CaptureCounters {
   std::uint32_t largest_items = 0;    // largest item table seen in one draw (capacity evidence)
   std::uint32_t largest_draw_bytes = 0;   // largest packet total of one draw
   std::uint32_t largest_frame_bytes = 0;  // largest packet total of one frame
+  std::uint32_t largest_textures = 0;     // most texture records in one frame (bounded by kMaxTextureRecords)
 };
 
 }  // namespace gt4::coregs3

@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "coregs3_chain.hpp"
@@ -81,6 +82,10 @@ struct State {
   bool frame_overflow = false;
   std::uint64_t frame_overflow_flags = 0;
   FrameSnapshot frame;
+  // TASK-090 C0: find_texture's index (address -> slot) of the frame's texture list, and which list it describes.
+  std::unordered_map<std::uint32_t, std::uint32_t> texture_slots;
+  std::uint32_t texture_slots_count = 0;
+  const void *texture_slots_frame = nullptr;
   std::vector<std::uint8_t> block;
   std::vector<std::vector<std::uint8_t>> pending_blocks;  // frame blocks waiting for the shutdown flush
   CaptureCounters counters;
@@ -298,9 +303,19 @@ std::uint32_t material_record_address(const RecordTables &tables, std::uint16_t 
 }
 
 std::uint32_t find_texture(const FrameSnapshot &frame, std::uint32_t address) noexcept {
-  for (std::uint32_t index = 0; index < frame.texture_count; ++index)
-    if (frame.textures[index].address == address) return index;
-  return kNoRecord;
+  // TASK-090 C0: the frame's slot by guest address, kept in step with the texture list (a linear search over up to
+  // kMaxTextureRecords on the game's thread for every item was the alternative). Rebuilt when a new frame starts.
+  if (g.texture_slots_frame != frame.textures.data() || g.texture_slots_count > frame.texture_count) {
+    g.texture_slots.clear();
+    g.texture_slots_count = 0;
+    g.texture_slots_frame = frame.textures.data();
+  }
+  while (g.texture_slots_count < frame.texture_count) {
+    g.texture_slots.emplace(frame.textures[g.texture_slots_count].address, g.texture_slots_count);
+    g.texture_slots_count += 1;
+  }
+  const auto found = g.texture_slots.find(address);
+  return found == g.texture_slots.end() ? kNoRecord : found->second;
 }
 
 std::uint32_t find_material(const FrameSnapshot &frame, std::uint32_t address) noexcept {
@@ -321,6 +336,8 @@ void reset_frame() noexcept {
   g.frame.material_count = 0;
   g.frame.draws.clear();
   g.frame.textures.clear();
+  g.texture_slots.clear();
+  g.texture_slots_count = 0;
   g.frame.materials.clear();
   g.frame.packets.clear();
   g.frame.pass_states.clear();
@@ -833,6 +850,7 @@ void before_shape_call(ps2::Cpu &cpu, std::uint32_t call_site) noexcept {
   }
   draw.item_count = count;
   if (copied_bytes > g.counters.largest_draw_bytes) g.counters.largest_draw_bytes = copied_bytes;
+  if (g.frame.texture_count > g.counters.largest_textures) g.counters.largest_textures = g.frame.texture_count;
   if (g.frame.packets.size() > g.counters.largest_frame_bytes)
     g.counters.largest_frame_bytes = static_cast<std::uint32_t>(g.frame.packets.size());
   g.frame.draws.push_back(draw);
@@ -934,7 +952,7 @@ void print_report(std::FILE *out) noexcept {
   std::fprintf(out,
                "[coregs3] mode %s frames %llu written %llu refused %llu calls %llu captured %llu outside %llu packets %llu "
                "records %llu bytes %llu reads_failed %llu overflow 0x%llx vblank %llu max_items %u max_draw %u "
-               "max_frame %u passes %llu orphan_ends %llu lights %llu lights_missing %llu selectors %llu "
+               "max_frame %u max_textures %u passes %llu orphan_ends %llu lights %llu lights_missing %llu selectors %llu "
                "selectors_missing %llu light_items %llu light_carried %llu light_uncertain %llu light_none %llu "
                "program_items %llu program_items_missing %llu program_variants %llu program_mscal_variants %llu "
                "chain_calls %llu chain_gaps %llu chain_incomplete %llu morph_uploads %llu morph_draws %llu "
@@ -946,7 +964,8 @@ void print_report(std::FILE *out) noexcept {
                static_cast<unsigned long long>(c.item_packets), static_cast<unsigned long long>(c.records),
                static_cast<unsigned long long>(c.bytes_written), static_cast<unsigned long long>(c.guest_read_failures),
                static_cast<unsigned long long>(c.overflow), static_cast<unsigned long long>(g.vblank), c.largest_items,
-               c.largest_draw_bytes, c.largest_frame_bytes, static_cast<unsigned long long>(g.pass_count),
+               c.largest_draw_bytes, c.largest_frame_bytes, c.largest_textures,
+               static_cast<unsigned long long>(g.pass_count),
                static_cast<unsigned long long>(g.orphan_pass_ends), static_cast<unsigned long long>(c.light_blocks),
                static_cast<unsigned long long>(c.light_blocks_missing),
                static_cast<unsigned long long>(c.program_selectors),
@@ -1107,7 +1126,7 @@ void print_report(std::FILE *out) noexcept {
                  "texture_stale %llu texture_missing %llu texture_refused %llu refused_draws %llu excluded_itop %llu "
                  "excluded_shape %llu excluded_no_state %llu excluded_mirror %llu excluded_no_position %llu "
                  "skipped_reflection %llu sky_skipped %llu far_skipped %llu fog_items %llu fog_missing %llu "
-                 "back_faces_culled %llu adc_front_kept %llu colour_emitted %llu colour_emitted_missing %llu "
+                 "back_faces_culled %llu adc_front_kept %llu colour_emitted %llu colour_emitted_missing %llu uv_emitted %llu "
                  "blend_deferred %llu depth_defaulted %llu alpha_fail_defaulted %llu texture_untextured %llu "
                  "texture_no_record %llu untextured_drawn %llu texture_no_uv %llu texture_texgen %llu filter_linear %llu filter_defaulted %llu "
                  "mip_defaulted %llu post_items %llu post_faithful %llu post_env_missing %llu post_pass_ticks %llu post_fragment_ticks %llu light_draws_lit %llu "
@@ -1141,6 +1160,7 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(load(p.world_adc_front_kept)),
                  static_cast<unsigned long long>(load(p.world_colour_emitted)),
                  static_cast<unsigned long long>(load(p.world_colour_emitted_missing)),
+                 static_cast<unsigned long long>(load(p.world_uv_emitted)),
                  static_cast<unsigned long long>(load(p.world_blend_deferred)),
                  static_cast<unsigned long long>(load(p.world_depth_defaulted)),
                  static_cast<unsigned long long>(load(p.world_alpha_fail_defaulted)),

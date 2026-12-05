@@ -315,7 +315,11 @@ WorldShapeStatus world_shape_status_packet(const VifPacket &packet, std::uint32_
   }
   if (dispatch == 0x1278u) {
     if (first_positions < count) return WorldShapeStatus::position_count;
-    if (facts.normal40 < count) return WorldShapeStatus::missing_normal40;
+    if (facts.normal40 < count) {
+      // The V2-32 form of the 0x40 region (Tokyo R246): accepted with the emitted colour and texture coordinates.
+      if (facts.uv_at_40 >= count && facts.colour80 >= count) return WorldShapeStatus::emitted_attributes;
+      return WorldShapeStatus::missing_normal40;
+    }
     if (facts.colour80 < count) return WorldShapeStatus::missing_colour;
     return WorldShapeStatus::ok;
   }
@@ -452,7 +456,7 @@ bool read_world_item(const VifPacket &packet, const ChannelScan::ItemInfo &info,
   }
   const WorldShapeStatus status = world_shape_status_packet(packet, dispatch, morph);
   if (status != WorldShapeStatus::ok && status != WorldShapeStatus::morph_uv_first_key &&
-      status != WorldShapeStatus::morph_colour_first_key) {
+      status != WorldShapeStatus::morph_colour_first_key && status != WorldShapeStatus::emitted_attributes) {
     error = world_shape_status_name(status);
     return false;
   }
@@ -649,6 +653,7 @@ const char *world_shape_status_name(WorldShapeStatus status) noexcept {
   case WorldShapeStatus::morph_keys_differ: return "morph-keys-differ";
   case WorldShapeStatus::morph_uv_first_key: return "morph-uv-first-key";
   case WorldShapeStatus::morph_colour_first_key: return "morph-colour-first-key";
+  case WorldShapeStatus::emitted_attributes: return "emitted-attributes";
   case WorldShapeStatus::position_count: return "position-count";
   case WorldShapeStatus::missing_normal40: return "missing-normal-0x40";
   case WorldShapeStatus::missing_normal80: return "missing-normal-0x80";

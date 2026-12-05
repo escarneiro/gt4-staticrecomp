@@ -73,6 +73,10 @@ enum class WorldShapeStatus : std::uint8_t {
   morph_position_format,  // 0x00A0 with the factor: the differing position keys are not V3-32 floats
   morph_uv_format,        // 0x00A0 with the factor: the differing UV keys are not V2-32/V3-32 floats
   morph_uv_region,        // 0x00A0 with differing UV keys and a vertex count above 32 (0x40..0x7F holds 64 qwords)
+  // TASK-090 C0: 0x1278 whose 0x40 region is a V2-32 array (plus a masked V1-8 lane) instead of the measured V3-8
+  // normal (Tokyo R246: the tree-lined sections). Accepted with the decoded positions; the item's colour and texture
+  // coordinates are the ones the VU1 emitted (its paired stream), since this 0x12C8 lighting input is not modelled.
+  emitted_attributes,
 };
 const char *world_shape_status_name(WorldShapeStatus status) noexcept;
 

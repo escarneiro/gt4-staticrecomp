@@ -827,6 +827,47 @@ skipped.
 Left in the build (both halves summed): GIF stream building 4.6 ms, the world mesh 3.5 ms (after the join),
 footprint hashing 1.8 ms, the channel scan 1.3 ms. The atlas is still repacked and fully uploaded every build (F1).
 
+### C0: Tokyo R246, the frozen start and the white sections (2026-12-05)
+
+The owner's recording `private/hsr-tokyo-race.rec` (Tokyo R246, up to VBlank 14,663; the race starts near 3,300)
+showed two faults against CoreGS 2.0 (`tk-ref`).
+
+**Frozen start (VBlanks ~3,000-3,800).** Our 3D stayed on the pre-race close-up of the car while CoreGS 2.0 showed
+the race. Cause (Confirmed): the hooks refused 910 frames with overflow 0x4 (`kOverflowTextures`): the start, with the
+grid and the city in view, references more than `kMaxTextureRecords` (512) texture records. A refused frame is never
+published, so the layer kept drawing the last one. Fix: the limit is 2,048. The race's busiest frame needs 644
+(`max_textures` on the hooks' report). The texture lookup on the game's thread is now a per-frame hash map instead of a
+linear search.
+
+**White sections (from about 50 s, VBlanks ~6,200-6,600 and ~7,000-7,800).** The road, trees, walls and boards
+vanished: only the far backdrop, the cars and a white background remained. Cause (Confirmed by a shape-refusal count
+per program and reason, now logged as `live world shape refusals`): every refused item was VU1 program 0x1278 with
+`missing-normal-0x40`. In these sections its 0x40 region holds a V2-32 array plus a masked V1-8 lane, not the V3-8
+normal measured on B-1 (layout `0x00 V3-32, 0x40 V2-32 + V1-8 masked, 0x80 V4-8`). 0x1278 is a conversion pre-pass
+(ITOF0, 0x40 times 1/127) into the lighting program at 0x12C8 (`0x1278 + 0x50`), which reads 0x40 as the normal.
+
+Fix:
+- **Admitted.** The shape rule admits this form as `emitted_attributes`, with the decoded positions; the existing
+  heuristic reads its V3-32 positions as floats. Forcing integer lanes measured wrong: VBlank 7,200 went to 164.0
+  against 23.4.
+- **Colour and texture coordinates** are the ones the VU1 emitted. The item pairs with its stream through the UV-less
+  rule (its own job, same vertex count, emission order), and the binding carries the stream's S/Q, T/Q
+  (`TextureBinding::vertex_uv`) and RGBA. Counted: `uv_emitted`, `colour_emitted`.
+
+Result, mean difference to CoreGS 2.0 by 400-VBlank stretch:
+
+| Stretch | Before | After |
+|---|---|---|
+| start (3,000-3,800) | 53.6-58.9 | 23.0-24.5 |
+| 6,200-6,600 | 108.6 | 25.1 |
+| 7,000-7,800 | 120-135 | 25-27 |
+
+Other stretches are unchanged. 0 refused frames, 0 shape exclusions; 342,848 items drawn with emitted colour and UV. B-1
+unchanged. Sheet: `private/linux090-evidence/speed/tokyo-ab.png` (VBlanks 3,300, 3,500, 6,300, 7,200; CoreGS 2.0,
+before, after).
+
+Still open: at the start some tall buildings show colourful noise textures (VBlanks 3,300-3,500).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

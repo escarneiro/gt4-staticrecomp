@@ -726,6 +726,9 @@ struct PresentLayer::Impl {
   // TASK-090 C0: world items the rule refused for their VU1 program, per raw dispatch (0xFFFFFFFF: no valid run),
   // printed every 600 builds so a session's log names the programs its track still loses. Builder side only.
   std::map<std::uint32_t, std::uint64_t> excluded_programs;
+  // TASK-090 C0: the shape rule's refusals over the session by (program << 8 | WorldShapeStatus), reported with the
+  // excluded programs.
+  std::map<std::uint64_t, std::uint64_t> shape_refusals;
   std::uint64_t builds_done = 0;
   std::vector<std::uint8_t> car_tap_data;
   std::vector<gt4::coregs3::TapFileRecord> car_tap_records;
@@ -2865,6 +2868,8 @@ struct PresentLayer::Impl {
           gt4::coregs3::scan_channels(b.frame.packets.data(), b.frame.packets.size(), draw, true);
       const std::vector<gt4::coregs3::TextureBinding> *bindings = table.for_draw(draw.sequence);
       std::vector<std::uint8_t> item_mask(draw.item_count, 0);
+      // TASK-090 C0: each item's shape status (an emitted-attributes item takes its colour and UV from its stream).
+      std::vector<gt4::coregs3::WorldShapeStatus> item_status(draw.item_count, gt4::coregs3::WorldShapeStatus::ok);
       std::uint32_t selected = 0;
       for (std::uint32_t index = 0; index < draw.item_count; ++index) {
         const gt4::coregs3::CapturedItem &item = draw.items[index];
@@ -2889,12 +2894,20 @@ struct PresentLayer::Impl {
           input.test_zero = state->world_test_zero;
         }
         switch (gt4::coregs3::world_item_exclusion(input)) {
-        case gt4::coregs3::WorldExclusion::none: item_mask[index] = 1; ++selected; break;
+        case gt4::coregs3::WorldExclusion::none:
+          item_mask[index] = 1;
+          item_status[index] = input.shape_status;
+          ++selected;
+          break;
         case gt4::coregs3::WorldExclusion::itop_other:
           ++counts.excluded_itop;
           ++excluded_programs[input.run_valid ? (item.run_itop & 0x3FFu) * 8u : 0xFFFFFFFFu];
           break;
-        case gt4::coregs3::WorldExclusion::shape_refused: ++counts.excluded_shape; break;
+        case gt4::coregs3::WorldExclusion::shape_refused:
+          ++counts.excluded_shape;
+          ++shape_refusals[(static_cast<std::uint64_t>(input.dispatch) << 8) |
+                           static_cast<std::uint64_t>(input.shape_status)];
+          break;
         case gt4::coregs3::WorldExclusion::no_position: ++counts.excluded_no_position; break;
         case gt4::coregs3::WorldExclusion::no_state: ++counts.excluded_no_state; break;
         case gt4::coregs3::WorldExclusion::mirror: ++counts.excluded_mirror; break;
@@ -3068,6 +3081,7 @@ struct PresentLayer::Impl {
       // when a corner is at or behind the eye, or the triangle is edge-on).
       const std::vector<std::uint8_t> *current_adc = nullptr;
       const std::vector<std::uint32_t> *current_rgba = nullptr;  // the emitted colours of the current item, if used
+      const std::vector<std::array<float, 2>> *current_uv = nullptr;  // its emitted texture coordinates, if used
       int current_back_sign = 0;
       const auto triangle_kick = [&](std::size_t at) {
         return static_cast<std::uint32_t>(std::max({mesh.indices[at], mesh.indices[at + 1], mesh.indices[at + 2]}));
@@ -3117,12 +3131,22 @@ struct PresentLayer::Impl {
           // the colour the VU1 emitted for each vertex, from its paired stream; without one it keeps the decoded colour,
           // counted.
           current_rgba = nullptr;
+          current_uv = nullptr;
+          const bool emitted_attributes =
+              first.item < item_status.size() &&
+              item_status[first.item] == gt4::coregs3::WorldShapeStatus::emitted_attributes;
           if (first.item < draw.item_count &&
-              gt4::coregs3::light_program_of_item(draw.items[first.item]) == gt4::coregs3::LightProgram::none) {
+              (emitted_attributes ||
+               gt4::coregs3::light_program_of_item(draw.items[first.item]) == gt4::coregs3::LightProgram::none)) {
             if (binding != nullptr && !binding->vertex_rgba.empty()) {
               current_rgba = &binding->vertex_rgba;
               ++counts.colour_emitted;
             }
+          }
+          // TASK-090 C0: 0x1278's V2-32 form: the texture coordinates the VU1 emitted (S/Q, T/Q), from the stream.
+          if (emitted_attributes && binding != nullptr && !binding->vertex_uv.empty()) {
+            current_uv = &binding->vertex_uv;
+            ++counts.uv_emitted;
           }
           // TASK-090 C0: the VU1 culls back faces by emitting the closing vertex without a drawing kick (XYZ ADC). The
           // paired stream's flags say which triangles the GS skipped; the item's drawn triangles give its front winding
@@ -3214,6 +3238,13 @@ struct PresentLayer::Impl {
           }
           vertex.u = source.uv[0];
           vertex.v = source.uv[1];
+          if (current_uv != nullptr) {
+            const std::uint32_t local = static_cast<std::uint32_t>(mesh.indices[triangle + corner]) - current_first;
+            if (local < current_uv->size()) {
+              vertex.u = (*current_uv)[local][0];
+              vertex.v = (*current_uv)[local][1];
+            }
+          }
           if (current_fog_on) {
             const std::uint32_t local = static_cast<std::uint32_t>(mesh.indices[triangle + corner]) - current_first;
             if (current_fog != nullptr && local < current_fog->size()) {
@@ -3474,6 +3505,14 @@ struct PresentLayer::Impl {
           std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - wall_start).count());
     maybe_dump_atlas(b);
     ++builds_done;
+    if (builds_done % 600 == 0 && !shape_refusals.empty()) {
+      std::fprintf(stderr, "[coregs3] live world shape refusals (items over the session):");
+      for (const auto &[key, items] : shape_refusals)
+        std::fprintf(stderr, " 0x%04llX:%s=%llu", static_cast<unsigned long long>(key >> 8),
+                     gt4::coregs3::world_shape_status_name(static_cast<gt4::coregs3::WorldShapeStatus>(key & 0xFFu)),
+                     static_cast<unsigned long long>(items));
+      std::fprintf(stderr, "\n");
+    }
     if (builds_done % 600 == 0 && !excluded_programs.empty()) {
       std::vector<std::pair<std::uint64_t, std::uint32_t>> sorted;
       for (const auto &[dispatch, items] : excluded_programs) sorted.emplace_back(items, dispatch);

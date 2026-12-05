@@ -167,6 +167,9 @@ struct TextureBinding {
   // TASK-090 C0: the paired stream's per-vertex emitted colour (R | G << 8 | B << 16 | A << 24), in mesh order; empty
   // when unpaired or the record carried none. A course item whose VU1 lighting program is not modelled takes it.
   std::vector<std::uint32_t> vertex_rgba;
+  // TASK-090 C0: the paired stream's per-vertex S/Q, T/Q (the emitted texture coordinates), in mesh order; empty when
+  // unpaired or the record carried no STQ. Used by items whose texture coordinates are not modelled.
+  std::vector<std::array<float, 2>> vertex_uv;
 };
 
 // The frame's per-item bindings, one inner vector per captured draw (sized to item_count) keyed by the draw's sequence,

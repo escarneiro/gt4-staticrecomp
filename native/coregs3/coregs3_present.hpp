@@ -72,6 +72,7 @@ struct WorldFrameCounters {
   std::uint32_t adc_front_kept = 0;      // ADC triangles facing the front (the VU1's clipping), drawn
   std::uint32_t colour_emitted = 0;      // items of an unmodelled lighting program coloured from their emitted RGBA
   std::uint32_t colour_emitted_missing = 0;  // ... of those, vertices with no emitted colour (decoded colour kept)
+  std::uint32_t uv_emitted = 0;          // items drawn with their emitted texture coordinates (0x1278's V2-32 form)
   std::uint32_t filter_linear = 0;       // items sampled with the GS bilinear
   std::uint32_t filter_defaulted = 0;    // linear items sampled nearest because GT4_COREGS3_WORLD_FILTER=nearest
   std::uint32_t mip_defaulted = 0;       // textures decoded at level 0 with TEX1.MXL > 0 (the table's fallback)
@@ -164,6 +165,7 @@ struct Counters {
   std::atomic<std::uint64_t> world_adc_front_kept{0};
   std::atomic<std::uint64_t> world_colour_emitted{0};
   std::atomic<std::uint64_t> world_colour_emitted_missing{0};
+  std::atomic<std::uint64_t> world_uv_emitted{0};
   std::atomic<std::uint64_t> world_filter_linear{0};
   std::atomic<std::uint64_t> world_filter_defaulted{0};
   std::atomic<std::uint64_t> world_mip_defaulted{0};

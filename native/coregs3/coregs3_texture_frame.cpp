@@ -997,6 +997,8 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       std::size_t chosen = 0;
       bool matched = false;
       bool moved_pair = false;  // a car item paired across a texture re-pack (its record names the new TBP)
+      // TASK-090 C0: the item's colour and texture coordinates come from its stream (0x1278's V2-32 form).
+      bool emitted_attributes = false;
       bool ambiguous_pick = false;  // the best UV match tied with another stream (a texture-binding risk)
       // TASK-090 track textures: the stream the texture state is taken from. It is `chosen` unless the UV match tied:
       // then the tied stream whose TEX0 matches the item's record is preferred, because a tie carries no other signal.
@@ -1019,6 +1021,14 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           std::vector<std::array<float, 2>> uvs;
           // Format version 6: a 0x00A0 item's tapped S/Q,T/Q is its post-morph UV, so the pairing compares the blend.
           read_item_uv(frame.packets.data(), frame.packets.size(), item, 16, uvs, morph_blend_of(draw));
+          // TASK-090 C0: an item whose colour and texture coordinates come from its stream (0x1278's V2-32 form) has
+          // no model UV to compare: it pairs through the UV-less rule below (its own job, same vertex count, order).
+          if (!uvs.empty() && world_shape_status(frame.packets.data(), frame.packets.size(), item,
+                                                 morph_blend_of(draw), nullptr) == WorldShapeStatus::emitted_attributes) {
+            uvs.clear();
+            emitted_attributes = true;
+            counters.world_pair_emitted += 1;
+          }
           // TASK-090 C0 (B-1 sky): a tie is a UV match within float rounding, not only an exactly equal residual. The
           // sky's layers repeat one UV strip with different textures (TEX0 0x31A1/0x3120 in one job, 0x32C1/0x3240 in
           // the next), and the four tapped streams differ by ~1e-8 from rounding, so the strict minimum bound every
@@ -1263,6 +1273,13 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       if (options.world_channels && matched) {
         binding.vertex_adc = streams[chosen].adc;
         binding.vertex_rgba = streams[chosen].rgba;
+        binding.vertex_uv.clear();
+        bool any_uv = false;
+        for (const TapStream::Stq &sample : streams[chosen].stq) {
+          binding.vertex_uv.push_back({sample.u, sample.v});
+          any_uv = any_uv || sample.valid != 0;
+        }
+        if (!any_uv) binding.vertex_uv.clear();
       }
       if (options.world_channels && !matched && draw.pass == kPassCourse) {
         // No exact-UV record for this item (a split/8-bit UV array or a record without STQ): use the draw's last paired
@@ -1348,7 +1365,9 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           continue;
         }
         if (program == LightProgram::none) counters.items_program_unknown += 1;
-        if (!has_uv[draw_index][index]) {
+        // An emitted-attributes item samples with the texture coordinates its paired stream carried.
+        const bool stream_uv = emitted_attributes && matched && !binding.vertex_uv.empty();
+        if (!has_uv[draw_index][index] && !stream_uv) {
           counters.items_no_uv += 1;
           counters.items_untextured += 1;
           continue;
