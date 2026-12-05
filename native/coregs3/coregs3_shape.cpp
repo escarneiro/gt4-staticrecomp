@@ -481,7 +481,22 @@ bool read_world_item(const VifPacket &packet, const ChannelScan::ItemInfo &info,
   data.descriptor_selector = info.descriptor_selector;
   data.descriptor_signature = info.descriptor_signature;
   const float one_minus = 1.0f - morph.factor;
-  if (info.mode2_positions) {
+  // TASK-090 C0 (B-1 sky, docs/linux/L5-COREGS3.md): licence test B-1's far underlay (the cloud layer, program 0x0080)
+  // uploads its positions with a V3-32 UNPACK under an explicit STMOD 0, but the lanes are integers (x 15169,
+  // y -29292, z 1128955), the units the MODE 2 course family's ITOF0 reads. Read as floats they are denormals and NaNs,
+  // which no model float is, so the whole item is decoded as integer lanes when any lane has a zero exponent with a
+  // non-zero mantissa or the all-ones exponent. The tap's screen positions of the same items confirm the reading.
+  bool integer_lanes = info.mode2_positions;
+  if (!integer_lanes && info.first_position_format == ChannelFormat::v3_32 && !morph_positions_blended) {
+    for (const VifVector &vector : vectors) {
+      for (std::uint32_t lane = 0; lane < 3 && !integer_lanes; ++lane) {
+        const std::uint32_t exponent = (vector.v[lane] >> 23) & 0xFFu;
+        if ((exponent == 0u && (vector.v[lane] & 0x7FFFFFu) != 0u) || exponent == 0xFFu) integer_lanes = true;
+      }
+      if (integer_lanes) break;
+    }
+  }
+  if (integer_lanes) {
     data.encoding = PositionEncoding::integer_32;
     data.raw16 = false;
     for (const VifVector &vector : vectors) {

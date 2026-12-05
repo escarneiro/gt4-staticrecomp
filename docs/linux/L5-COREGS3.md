@@ -361,6 +361,32 @@ the newest older one, never a later frame's unless there is none, counted as `la
 and the diagnostic `GT4_COREGS3_ATLAS_DUMP=<first>-<last>:<path>` (each build's atlas top rows and car item list, plus
 a per-tick line naming the drawn build and the atlas upload).
 
+### C0: the B-1 sky (2026-12-05)
+
+Licence test B-1 drew a black sky live and a plain dark gradient offline. Four causes, each measured on the B-1 capture
+(`private/linux090-evidence/b1-capture`, VBlank 14300) and fixed:
+
+| Cause | Evidence | Fix |
+|---|---|---|
+| The live tap snapshot was refused on every B-1 frame (and on High Speed Ring's race start): `build_tap_snapshot` walked every GIF record in the store, and with the 16-VBlank retention that exceeds `kMaxSnapshotBytes` (64 MB). The world and car tables then ran without any tapped state: every item kept the default PRIM 0x3C (no blend, no TME-off items), its 40-byte record and the pass journal | live `world table: tap 0 ... paired 0`, `world tap: ... refused 703` | the snapshot walks only the VBlanks of the frame's own jobs plus the one before (the state records the first jobs inherit): `tap 1, paired 1484, defaulted 1`; fixture `coregs3_live_world` |
+| The cloud layer (far underlay, program 0x0080) uploads integer positions (x 15169, y -29292, z 1128955) through a V3-32 UNPACK under an explicit STMOD 0; read as floats they are denormals and NaNs, so every triangle was dropped as non-finite (0/2, 0/4) | VIF dump of draws 56-61; the tap's screen positions match the integer reading (draw 56: x 202-329, tap 201.5-317.4) | an item whose V3-32 lanes decode to a denormal or NaN/Inf is read as integer lanes (`read_world_item`, the MODE 2 family's ITOF0 units); fixture `coregs3_track_fixture` |
+| The sky's textured strips bound one texture: the four streams (TEX0 0x31A1/0x3120 in job 248788, 0x32C1/0x3240 in 248792) carry the same UVs to within float rounding (3e-8 vs 6e-8), and the pairing took the strict minimum, so the TEX0 tie-break never ran | per-candidate UV errors; each item's own record names its own TEX0 | a tie is a UV match within 1e-5 per vertex (a real UV step is >= 2.4e-4); ties narrow to the item's own VU1 job's streams, then the record TEX0 tie-break. The same rule moved 9 course items that rounding had paired with mirror-view streams back to the main view (they were the only "mirror" items, each inside a main-view draw) |
+| The sky dome (60- and 20-vertex items, positions and colours only, PRIM 0x2C, TME off) has no UV to pair by, so it had no tapped state and live left it to the base, which 3D replace removes | `uvs 0` for draws 53/55 | a UV-less world item pairs with its own job's stream of the same vertex count, in emission order (High Speed Ring's dome is four 54-vertex items in one job); counted (`no-UV job pairs`, B-1 5, High Speed Ring 16, 0 ambiguous) |
+
+Live B-1 (`speed/b1-sky-sheet.png`, before/after at VBlank 14550): the sky is the dome's gradient with the clouds
+blended over it, the Demio is its own blue (it was blotchy grey: the car table had lost its tap too), and the road
+markings show. The sky is still darker than CoreGS 2.0 (about 2.3x at every sampled point), and that is not the sky:
+the VU1 emits the dome at RGB 13,22,35 to 15,26,41 (tap record 9359), as dark as the native picture, so the brighter
+CoreGS 2.0 sky comes from the game's later full-screen passes, the known "darker picture" of the whole native layer.
+Offline High Speed Ring (`hsr-capture2/render/skyfix-ab.png`): the dome draws its own gradient under the cloud layers
+instead of every layer repeating one texture.
+
+Speed: B-1 drawn bench 86 VBlanks/s (82 before, when the tables skipped the tap work by being refused), High Speed Ring
+82 VBlanks/s (unchanged). CTest 293 passed + 1 skipped.
+
+The player's car on High Speed Ring is not fixed by the snapshot fix: inline builds still show it wrong at VBlanks
+4278/4280/4282 and right from 4300 (`speed/hsr-snap-sheet.png`).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

@@ -857,6 +857,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
   if (options.job_textures != nullptr && options.job_textures->records != nullptr)
     counters.world_job_slm_records = options.job_textures->records->size();
   const auto items_start = std::chrono::steady_clock::now();
+  std::set<std::size_t> no_uv_streams_taken;  // the streams UV-less world items already paired with (frame-wide)
   for (std::size_t draw_index = 0; draw_index < frame.draws.size(); ++draw_index) {
     const CapturedDraw &draw = frame.draws[draw_index];
     const std::uint32_t draw_image =
@@ -960,10 +961,18 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           std::vector<std::array<float, 2>> uvs;
           // Format version 6: a 0x00A0 item's tapped S/Q,T/Q is its post-morph UV, so the pairing compares the blend.
           read_item_uv(frame.packets.data(), frame.packets.size(), item, 16, uvs, morph_blend_of(draw));
-          double best_error = 1e30;
-          std::size_t best_stream = 0;
-          std::uint32_t best_candidates = 0;
-          std::vector<std::size_t> best_ties;
+          // TASK-090 C0 (B-1 sky): a tie is a UV match within float rounding, not only an exactly equal residual. The
+          // sky's layers repeat one UV strip with different textures (TEX0 0x31A1/0x3120 in one job, 0x32C1/0x3240 in
+          // the next), and the four tapped streams differ by ~1e-8 from rounding, so the strict minimum bound every
+          // layer to one stream (one texture). A real UV difference is at least one texel step of the 16-bit/4096 UV
+          // (2.4e-4), far above the 1e-5 per vertex allowed here.
+          constexpr double kTiePerSample = 1e-5;
+          struct Candidate {
+            std::size_t stream;
+            double error;
+            std::size_t samples;
+          };
+          std::vector<Candidate> candidates;
           for (const std::size_t stream : streams_with(counts[draw_index][index])) {
             double error = 0.0;
             std::size_t samples = 0;
@@ -975,20 +984,73 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
               ++samples;
             }
             if (samples == 0) continue;
-            if (error < best_error) {
-              best_error = error;
-              best_stream = stream;
-              best_candidates = 1;
-              best_ties.clear();
-              best_ties.push_back(stream);
-            } else if (error == best_error) {
-              best_candidates += 1;
-              best_ties.push_back(stream);
+            candidates.push_back({stream, error, samples});
+          }
+          // TASK-090 C0 (B-1 sky): an item without a UV array (the sky dome: positions and colours only, PRIM 0x2C,
+          // TME off) has nothing to compare, so it pairs with a stream of its own VU1 job that emitted the same number
+          // of vertices. On B-1 the dome's 60- and 20-vertex items each have exactly one such stream in their job; High
+          // Speed Ring's dome is four 54-vertex items in one job, so the items take the job's streams in emission order
+          // (the first one no earlier UV-less item took). An item left with none stays unpaired, as before; one that has
+          // to reuse a stream is counted.
+          if (candidates.empty() && uvs.empty() && item_overlay != nullptr &&
+              item_overlay->kind == vram::kRecordJobTexture) {
+            std::size_t reused = streams.size();
+            for (const std::size_t stream : streams_with(counts[draw_index][index])) {
+              if (static_cast<std::uint32_t>(streams[stream].job & 0xFFFFFFFFull) != item_overlay->label) continue;
+              if (no_uv_streams_taken.count(stream) == 0) {
+                candidates.push_back({stream, 0.0, 0});
+                break;
+              }
+              if (reused == streams.size()) reused = stream;
+            }
+            if (candidates.empty() && reused != streams.size()) {
+              candidates.push_back({reused, 0.0, 0});
+              counters.world_pair_no_uv_job_ambiguous += 1;
+            }
+            if (!candidates.empty()) {
+              no_uv_streams_taken.insert(candidates.front().stream);
+              counters.world_pair_no_uv_job += 1;
             }
           }
+          double best_error = 1e30;
+          std::size_t best_stream = 0;
+          for (const Candidate &candidate : candidates) {
+            if (candidate.error < best_error) {
+              best_error = candidate.error;
+              best_stream = candidate.stream;
+            }
+          }
+          std::vector<std::size_t> best_ties;
+          for (const Candidate &candidate : candidates)
+            if (candidate.error <= best_error + kTiePerSample * static_cast<double>(candidate.samples))
+              best_ties.push_back(candidate.stream);
+          // Among tied streams, the ones the item's own VU1 job emitted (its job record's label) come first: a stream of
+          // another job is the same geometry drawn for another layer or another frame's job.
+          if (best_ties.size() > 1 && item_overlay != nullptr && item_overlay->kind == vram::kRecordJobTexture) {
+            std::vector<std::size_t> own_job;
+            for (const std::size_t stream : best_ties)
+              if (static_cast<std::uint32_t>(streams[stream].job & 0xFFFFFFFFull) == item_overlay->label)
+                own_job.push_back(stream);
+            if (!own_job.empty() && own_job.size() < best_ties.size()) {
+              best_ties = std::move(own_job);
+              counters.world_texture_pair_own_job += 1;
+            }
+          }
+          if (!best_ties.empty() && std::find(best_ties.begin(), best_ties.end(), best_stream) == best_ties.end()) {
+            best_error = 1e30;  // the smallest residual among the item's own job's streams
+            for (const Candidate &candidate : candidates) {
+              if (candidate.error < best_error &&
+                  std::find(best_ties.begin(), best_ties.end(), candidate.stream) != best_ties.end()) {
+                best_error = candidate.error;
+                best_stream = candidate.stream;
+              }
+            }
+          }
+          const std::uint32_t best_candidates = static_cast<std::uint32_t>(best_ties.size());
           // The item-state study accepts the best UV match; the summed residual is only a tie-breaker. A best match with
           // no UV sample at all cannot be verified and stays a counted default (the item is then excluded from the
-          // selected world picture), never a guessed XYOFFSET/TEST.
+          // selected world picture), never a guessed XYOFFSET/TEST; the UV-less items paired by their own job above are
+          // the one exception, and they are counted.
           if (best_error <= 4.0) {
             binding.state = streams[best_stream].state;
             chosen = best_stream;

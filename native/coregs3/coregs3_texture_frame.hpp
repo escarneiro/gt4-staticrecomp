@@ -111,6 +111,9 @@ struct TextureFrameCounters {
   std::uint64_t world_live_job = 0;            // world items decoded against their own job's live record
   std::uint64_t world_live_job_missing = 0;    // world items with no live record for their packet address
   std::uint64_t world_texture_pair_tiebreak = 0;  // texture state from a tied stream that matched the item's record
+  std::uint64_t world_pair_no_uv_job = 0;           // UV-less world items paired by their own job and vertex count
+  std::uint64_t world_pair_no_uv_job_ambiguous = 0; // ... where every such stream was already taken (one reused)
+  std::uint64_t world_texture_pair_own_job = 0;   // a UV tie narrowed to the streams of the item's own VU1 job
   std::uint64_t world_texture_pair_ambiguous = 0; // a tie with no record-matching stream: the first stream was used
   std::uint64_t world_texture_pair_none = 0;      // no tapped stream: the record fallback
   // TASK-090 pass textures: the world items decode against the SLM image captured at their own pass begin (sky, far

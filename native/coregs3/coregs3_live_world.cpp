@@ -371,11 +371,24 @@ bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint3
     records.push_back(record);
   }
   // The state the VU1 emits before an item's vertices can come from records another job emitted (the vertex-less
-  // TEX0/TEX1/CLAMP records), so the snapshot keeps every stored record in emission order, exactly the offline tap
-  // file's walk; the source records above stay filtered to the requested addresses.
+  // TEX0/TEX1/CLAMP records), so the snapshot keeps the stored records of every job in emission order, as the offline
+  // tap file's walk does; the source records above stay filtered to the requested addresses.
+  // TASK-090 C0: only the records of the VBlanks the frame's jobs ran in, plus the one before (the vertex-less state
+  // records a frame's first jobs inherit). The store keeps kRetentionVblanks of records; walking all of them made the
+  // snapshot exceed kMaxSnapshotBytes on every B-1 frame and on High Speed Ring's race start, and a refused snapshot
+  // leaves the world and car tables without any tapped state (default PRIM, no blend, record-order texture binding).
+  std::uint64_t first_vblank = ~0ull;
+  std::uint64_t last_vblank = 0;
+  for (const auto &job : jobs) {
+    first_vblank = std::min(first_vblank, job.second->vblank);
+    last_vblank = std::max(last_vblank, job.second->vblank);
+  }
+  if (first_vblank > 0) first_vblank -= 1;
   std::vector<std::pair<std::uint64_t, const GifRecord *>> ordered;  // (sequence, record)
-  for (const auto &job : s.records)
+  for (const auto &job : s.records) {
+    if (job.second->vblank < first_vblank || job.second->vblank > last_vblank) continue;
     for (const GifRecord &gif : job.second->gif_records) ordered.emplace_back(gif.sequence, &gif);
+  }
   std::sort(ordered.begin(), ordered.end(),
             [](const auto &a, const auto &b) { return a.first < b.first; });
   std::uint64_t snapshot_bytes = 0;
@@ -406,7 +419,8 @@ bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint3
   }
   if (keep_alive != nullptr) {
     keep_alive->reserve(s.records.size());
-    for (const auto &job : s.records) keep_alive->push_back(job.second);
+    for (const auto &job : s.records)
+      if (job.second->vblank >= first_vblank && job.second->vblank <= last_vblank) keep_alive->push_back(job.second);
   }
   s.counters.snapshots.fetch_add(1, std::memory_order_relaxed);
   s.counters.snapshot_jobs.store(jobs.size(), std::memory_order_relaxed);

@@ -966,11 +966,78 @@ void check_world_14f8_program() {
   require(light_program_from_dispatch(0x14F8u) == LightProgram::passthrough, "0x14F8 lighting passes the colour through");
 }
 
+// TASK-090 C0 (B-1 sky): licence test B-1's far underlay (the clouds, program 0x0080) uploads its positions with a V3-32
+// UNPACK under an explicit STMOD 0, but the lanes are integers (the captured item's first vertex: 15169, -29292,
+// 1128955); read as floats they are denormals and NaNs. Such an item decodes as integer lanes; real float positions
+// (the course's V3-32 items) stay the float family.
+std::vector<std::uint8_t> make_far_underlay_packet(bool integer_lanes) {
+  std::vector<std::uint8_t> packet;
+  put_u32(packet, unpack(2, 0, 1, 0xC0, true, false));
+  put_u32(packet, 0x8000u | 4u);
+  put_u32(packet, 0x303E4000u);
+  put_u32(packet, 0x1412u);
+  put_stmod(packet, 0);
+  put_u32(packet, unpack(2, 0, 4, 0x00, true, false));  // V3-32 x4
+  const std::int32_t lanes[4][3] = {
+      {15169, -29292, 1128955}, {-526173, 11163, 1027267}, {17057, 188926, 959589}, {-477702, 164916, 898577}};
+  const float floats[4][3] = {{-1203.89f, 4.20f, -264.83f},
+                              {-1204.43f, 4.16f, -272.81f},
+                              {-1232.41f, 2.67f, -263.38f},
+                              {-1233.00f, 2.60f, -270.00f}};
+  for (int vertex = 0; vertex < 4; ++vertex)
+    for (int lane = 0; lane < 3; ++lane)
+      put_u32(packet, integer_lanes ? static_cast<std::uint32_t>(lanes[vertex][lane]) : float_bits(floats[vertex][lane]));
+  put_u32(packet, unpack(3, 2, 4, 0x80, true, true));  // V4-8 colour x4
+  for (int vertex = 0; vertex < 4; ++vertex) put_u32(packet, 0x807F7F7Fu);
+  put_u32(packet, unpack(1, 1, 4, 0x40, true, false));  // V2-16 UV x4
+  for (int vertex = 0; vertex < 4; ++vertex) {
+    put_u16(packet, static_cast<std::uint16_t>(0x800 * (vertex & 1)));
+    put_u16(packet, static_cast<std::uint16_t>(0x800 * (vertex >> 1)));
+  }
+  put_stmask(packet, 0x3F3F3F3Fu);
+  put_u32(packet, 0x10000000u | unpack(0, 2, 2, 0x40, true, true));  // strip table x2
+  put_u8(packet, 1);
+  put_u8(packet, 6);  // 3 * (4 - 2): one strip of 4 vertices
+  put_u8(packet, 0);
+  put_u8(packet, 0);
+  return packet;
+}
+
+void check_world_integer_lanes() {
+  MeshOptions options;
+  options.world_channels = true;
+  std::string error;
+  const std::vector<std::uint8_t> integer_packet = make_far_underlay_packet(true);
+  CapturedDraw draw = make_draw(0, kPassFarUnderlay, integer_packet, 0);
+  set_program(draw, 0x0080u);
+  Mesh mesh;
+  if (!build_mesh(integer_packet.data(), integer_packet.size(), draw, options, mesh, error))
+    throw std::runtime_error("the integer-lane far underlay builds a mesh: " + error);
+  require(mesh.vertices.size() == 4, "the far underlay has its 4 vertices");
+  require(mesh.vertices[0].encoding == PositionEncoding::integer_32 && mesh.vertices[0].has_lane_position,
+          "denormal/NaN V3-32 lanes under STMOD 0 select the int32 lane family");
+  require(mesh.vertices[0].lane_position[0] == 15169 && mesh.vertices[0].lane_position[1] == -29292 &&
+              mesh.vertices[0].lane_position[2] == 1128955,
+          "the integer lanes are kept exactly");
+  require(std::fabs(mesh.vertices[2].position[1] - 188926.0f) < 1e-3f, "the float position mirrors the lane");
+
+  const std::vector<std::uint8_t> float_packet = make_far_underlay_packet(false);
+  CapturedDraw float_draw = make_draw(1, kPassFarUnderlay, float_packet, 0);
+  set_program(float_draw, 0x0080u);
+  Mesh float_mesh;
+  if (!build_mesh(float_packet.data(), float_packet.size(), float_draw, options, float_mesh, error))
+    throw std::runtime_error("the float far underlay builds a mesh: " + error);
+  require(float_mesh.vertices.size() == 4 && float_mesh.vertices[0].encoding == PositionEncoding::float_32,
+          "real float lanes stay the float family");
+  require(std::fabs(float_mesh.vertices[0].position[0] + 1203.89f) < 1e-3f, "the stored float is used");
+}
+
 int main() {
   try {
     check_vif_sign_rule();
     check_mode2_accumulation();
     check_world_shape();
+    check_world_integer_lanes();
     check_world_morph_family();
     check_world_14f8_program();
     check_world_nine_family();

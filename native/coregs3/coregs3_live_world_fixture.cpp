@@ -3,6 +3,8 @@
 // job samples, with the staleness, replacement, refusal and retention rules, and every refusal counted.
 // MIT License. Copyright (c) 2026 João Alano and GT4Recomp contributors.
 #include "coregs3_live_world.hpp"
+#include "coregs3_tap.hpp"
+#include "coregs3_tap_file.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -132,6 +134,40 @@ int main() {
   check(counters().sources_dropped.load() != 0, "pending sources are bounded and the loss is counted");
   note_job_textures(1000, 40, window2, 1, slm.data());
   check(counters().jobs_unlinked.load() == 1, "a forgotten source makes its job unlinked");
+
+  // ---- TASK-090 C0: the tap snapshot holds only the frame's own VBlanks. One address is reposted every VBlank by a new
+  // job (as the game does), each job emitting one GIF record. The store keeps kRetentionVblanks of them; a snapshot that
+  // walked them all exceeded kMaxSnapshotBytes on B-1 and left the live tables without any tapped state.
+  reset_store(true);
+  const std::uint8_t gif_payload[16] = {0x01, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  const std::uint32_t gif_offset = 0;
+  const std::uint32_t gif_size = sizeof gif_payload;
+  for (std::uint64_t vblank = 10; vblank <= 20; ++vblank) {
+    const std::uint64_t job = 500 + vblank;
+    note_job_source(job, 0x9000);
+    note_job_stream(job, vblank, gif_payload, &gif_offset, &gif_size, 1);
+    note_job_textures(job, vblank, window2, 1, slm.data());
+  }
+  std::vector<std::uint8_t> snapshot_data;
+  std::vector<gt4::coregs3::TapFileRecord> snapshot_records;
+  const bool snapshot =
+      build_tap_snapshot(15, std::vector<std::uint32_t>{0x9000}, snapshot_data, snapshot_records, nullptr);
+  check(snapshot, "the frame's snapshot is built");
+  std::uint32_t source_records = 0, gif_records = 0;
+  std::uint64_t source_job = 0, first_gif_vblank = ~0ull, last_gif_vblank = 0;
+  for (const gt4::coregs3::TapFileRecord &record : snapshot_records) {
+    if (record.kind == gt4::coregs3::kTapKindSource) {
+      ++source_records;
+      source_job = record.job;
+    } else if (record.kind == gt4::coregs3::kTapKindGif) {
+      ++gif_records;
+      first_gif_vblank = record.vblank < first_gif_vblank ? record.vblank : first_gif_vblank;
+      last_gif_vblank = record.vblank > last_gif_vblank ? record.vblank : last_gif_vblank;
+    }
+  }
+  check(source_records == 1 && source_job == 516, "the source is the job the worker ran at frame + 1");
+  check(gif_records == 2 && first_gif_vblank == 15 && last_gif_vblank == 16,
+        "the snapshot holds the job's VBlank and the one before, not the whole retention window");
 
   if (failures == 0) {
     std::printf("coregs3_live_world: all checks passed\n");
