@@ -2495,30 +2495,41 @@ struct PresentLayer::Impl {
     std::vector<gt4::coregs3::ShadedVertex> shades;
     std::vector<std::pair<std::uint64_t, std::uint32_t>> instances;
     std::size_t draw_index = 0;
+    // TASK-090 C0: the build may be older than the claimed frame (the builder thread falls behind on about a third of
+    // the frames in a race). The timeline's matrices are the claimed frame's, so a car then takes them even when they
+    // are the newest captured ones, or it stands still for a frame and jumps against a world that moves every frame
+    // (the opponents looked laggy at a full 60 fps).
+    const bool build_behind = fb.frame.vblank != frame.vblank;
     for (const gt4::coregs3::CapturedDraw &draw : fb.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
+      // The instance number exactly as timeline_frame gives it: every draw with a valid, finite matrix, in draw order,
+      // per id, counted before a draw missing from the car table is skipped (otherwise the next car of the same model
+      // took its matrix).
+      const gt4::coregs3::DrawMatrix matrix = gt4::coregs3::draw_matrix(draw);
+      const bool numbered = matrix.valid && finite_rows(&matrix.row[0][0]);
+      gt4::coregs3::ObjectKey key = gt4::coregs3::object_key(draw);
+      std::uint32_t instance = 0;
+      if (numbered) {
+        bool known = false;
+        for (auto &entry : instances)
+          if (entry.first == key.id) {
+            instance = entry.second;
+            entry.second += 1;
+            known = true;
+            break;
+          }
+        if (!known) instances.push_back({key.id, 1u});
+      }
+      key.instance = instance;
       if (draw_index >= fb.car_draws.size() || fb.car_draws[draw_index].sequence != draw.sequence) {
         ++draw_index;
         continue;
       }
       const CarDrawState &car_state = fb.car_draws[draw_index++];
-      const gt4::coregs3::DrawMatrix matrix = gt4::coregs3::draw_matrix(draw);
       if (!matrix.valid) {
         ++refused;
         continue;
       }
-      gt4::coregs3::ObjectKey key = gt4::coregs3::object_key(draw);
-      std::uint32_t instance = 0;
-      bool known = false;
-      for (auto &entry : instances)
-        if (entry.first == key.id) {
-          instance = entry.second;
-          entry.second += 1;
-          known = true;
-          break;
-        }
-      if (!known) instances.push_back({key.id, 1u});
-      key.instance = instance;
       const gt4::coregs3::DrawTransform *override = nullptr;
       if (overrides != nullptr)
         for (const gt4::coregs3::DrawTransform &candidate : *overrides)
@@ -2527,7 +2538,8 @@ struct PresentLayer::Impl {
             break;
           }
       const bool blend_override =
-          override != nullptr && override->source != gt4::coregs3::TransformSource::captured_newer;
+          override != nullptr &&
+          (override->source != gt4::coregs3::TransformSource::captured_newer || build_behind);
       if (blend_override && !finite_rows(override->matrix)) {
         ++refused;
         continue;

@@ -734,6 +734,30 @@ range with a triangle over display pixel (x, y). Per range: draw, item, packet a
 atlas origin, mean vertex colour, and the back-face votes. Per covering triangle: winding, depth and the
 perspective-correct UV.
 
+### C0: laggy opponent cars, the car pass and an older build (2026-12-05)
+
+The owner's full-lap recording (`private/hsr2-race.rec`, re-recorded: start to finish and the screens after it, up
+to VBlank 10,305) showed the opponents moving jerkily while the game ran at 60 fps.
+
+Cause (Confirmed). The background builder needs about 35 ms per frame in a race (car table 10.7 ms, world table
+13.8 ms, world mesh 6.8 ms; `GT4_COREGS3_PRESENT_TIMING=1`). Over the lap it built 4,700 frames for 6,705 drawn
+VBlanks, so about a third of the ticks draw an older build. Every tick takes the claimed frame's matrices from the
+presentation timeline. The world ranges always apply them, but the textured car pass applied a timeline matrix only
+when it was interpolated: for the newest captured frame (every tick at 60 Hz) it kept the build's own draw matrix.
+With an older build the cars stood still for a frame and jumped, against a world that moved every frame. The same
+mismatch drew wrong pieces (the player's car without its roof at VBlank 5,854).
+
+Fix. The car pass applies the timeline's matrix whenever the build is older than the claimed frame. Its instance
+numbering now follows `timeline_frame` exactly: every car draw with a valid, finite matrix, counted before a draw
+missing from the car table is skipped. Before, the next car of the same model could take a missing car's matrix.
+
+Result: over VBlanks 5,700-5,900 of the lap, 23 frames closer to CoreGS 2.0 and 8 slightly further (mean 20.09 ->
+19.98). The change touches only frames whose build is behind. Sheet: `private/linux090-evidence/speed/opponents-ab.png`
+(VBlank 5,854; CoreGS 2.0, before, after).
+
+Still open: the build itself is slower than a 60 Hz frame. Its geometry, lighting and textures still update at about
+the builder's rate (under 30 builds per second in a race), while positions now follow every frame.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
