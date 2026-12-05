@@ -72,7 +72,10 @@ class PresentLayer {
   // (gt4::coregs3::present::note_guest_frame: timestamp, camera, presentation clock). Called once per guest VBlank,
   // whether or not the frame is drawn, so the timeline samples every 60 Hz guest state. True when there was no new
   // frame (the previous one stays the reference); false with `error` on a hard failure.
-  bool note_guest_frame(std::string &error);
+  // TASK-090 C0: `worker_vblank` is the GS worker's VBlank count (its VU1 jobs' stamp, already incremented for this
+  // VBlank). A frame V's jobs run at V + 1, so the frames whose jobs have all run are V <= worker_vblank - 2; the layer
+  // claims the newest of those (GT4_COREGS3_CLAIM=newest claims the newest published frame instead, the A/B).
+  bool note_guest_frame(std::uint64_t worker_vblank, std::string &error);
 
   // Draws the presentation ticks that became due with the frame last noted over `target` (a VkImage in
   // VK_IMAGE_LAYOUT_GENERAL, VK_FORMAT_R32_UINT, width x height), then waits for the submission. At a rate above the

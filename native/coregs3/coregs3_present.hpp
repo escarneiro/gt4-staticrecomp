@@ -38,6 +38,10 @@ void publish(FrameSnapshot &frame) noexcept;
 // frame was ever published (or none since the last claim). The caller's previous buffers go into the ring for reuse.
 // Not noexcept: the ring lock may in principle fail to lock (std::system_error); the producer's try_lock never waits.
 bool claim_latest(FrameSnapshot &frame);
+// TASK-090 C0: as claim_latest, but the newest unclaimed frame whose VBlank is at most `last_vblank`; newer frames stay
+// in the ring for a later claim. The present layer passes the newest frame whose VU1 jobs the GS worker has run, so
+// the live world finds each item's own job record instead of the one an older frame left at the same packet address.
+bool claim_through(FrameSnapshot &frame, std::uint64_t last_vblank);
 
 // Counters. The producer updates published/dropped, the consumer the render figures, and the report reads them from
 // another thread; every field is atomic with relaxed ordering, which is enough for diagnostics.

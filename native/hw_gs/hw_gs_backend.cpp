@@ -471,10 +471,10 @@ struct Backend::Impl {
 
   // Draws the newest complete captured car pass over a composed display image, once per frame, on the rendering queue.
   // A Vulkan failure disables the layer and never the game: `present` is a diagnostic, not the faithful path.
-  void coregs3_guest_frame() {
+  void coregs3_guest_frame(std::uint64_t worker_vblank) {
     if (!coregs3_present) return;
     std::string error;
-    if (!coregs3_present->note_guest_frame(error)) {
+    if (!coregs3_present->note_guest_frame(worker_vblank, error)) {
       std::fprintf(stderr, "[coregs3] present timeline stopped: %s\n", error.c_str());
       coregs3_present.reset();
       if (renderer) renderer->SetCoregs3Replace3dNow(false);
@@ -2246,7 +2246,7 @@ void Backend::coregs3_live_textures(std::uint64_t job, std::uint64_t vblank,
 
 void Backend::next_frame() { impl_->stats.frames++; }
 
-void Backend::coregs3_guest_frame() { impl_->coregs3_guest_frame(); }
+void Backend::coregs3_guest_frame(std::uint64_t worker_vblank) { impl_->coregs3_guest_frame(worker_vblank); }
 
 void Backend::set_display_field(bool odd) {
   if (impl_->renderer) impl_->renderer->SetDisplayField(odd);

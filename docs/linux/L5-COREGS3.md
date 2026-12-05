@@ -579,6 +579,34 @@ identical). B-1 does not use the program (unchanged). Sheet: `private/linux090-e
 Still open: depth committed on a discard (handoff P0, second half), grey Polyphony boards, and the course's choice of
 texture record being sensitive to the build's timing.
 
+### C0: Polyphony boards and course signs, the frame the present claims (2026-12-05)
+
+The trackside boards came out wrong: on the main straight (High Speed Ring VBlanks 4642, 4858) the "HIGH SPEED" board
+next to the navy Polyphony board drew as a second Polyphony board, the Michelin bridge banner showed a blurred copy,
+and other signs swapped their art. Every course item was textured from `texture_stale`, a record an older frame had
+left at the same packet address (signs that share a packet address across frames take each frame's own texture).
+
+Cause (Confirmed). The present layer claimed the newest frame the game had published, but the GS worker runs about
+three VBlanks behind the game: at the claim, the newest job record the worker had stored was the claimed frame's
+VBlank - 2 (logged: wanted 4866, newest 4863), so `records_for_frame` fell back to an older frame's record for every
+item.
+
+Fix. `present::claim_through(frame, last_vblank)` claims the newest unclaimed frame at or before `last_vblank` and
+leaves newer ones in the ring. The present layer passes `worker_vblank - 2` (a frame V's jobs run at the worker's
+V + 1, and `vsync_now` has already counted this VBlank), so every item finds its own frame's job record.
+`GT4_COREGS3_CLAIM=newest` keeps the old rule for A/B (`worker`, the default, is the new one). The picture is now the
+frame the GS worker has drawn, as CoreGS 2.0's base image is; the cost is that the CoreGS 3.0 layer no longer runs
+two VBlanks ahead of it.
+
+Result: `texture_stale` 0 and `texture_missing` 0 over the whole race (1,252,732 items live, sync build; the async
+build has none stale either). All 696 race frames closer to CoreGS 2.0 (17.59 -> 14.76), none worse; the four
+timing-shifted frames of the spoiler change are gone with the stale records. B-1 closer (14,400: 12.52 -> 12.07;
+14,550: 12.91 -> 12.44). Speed unchanged (82.6 VBlanks/s on B-1). Sheet:
+`private/linux090-evidence/speed/claim-ab.png` (VBlanks 4642, 4858, 4560; CoreGS 2.0, before, after). The ring check
+in `native_coregs3` covers `claim_through`; CTest 295 + 1 skipped.
+
+Still open: depth committed on a discard (handoff P0, second half).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

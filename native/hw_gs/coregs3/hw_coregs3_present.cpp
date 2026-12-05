@@ -435,6 +435,7 @@ struct PresentLayer::Impl {
   bool live_world_fog = true;          // GT4_COREGS3_WORLD_FOG=0 is the fog A/B
   bool replace3d = false;              // TASK-090 3D replace: the split checkpoint has no base 3D (see init)
   bool live_world_light = true;        // GT4_COREGS3_WORLD_LIGHT=0 keeps the decoded base colours (the shading A/B)
+  bool claim_newest = false;           // GT4_COREGS3_CLAIM=newest: the newest published frame (the A/B of claim_through)
   bool present_debug = false;          // GT4_COREGS3_PRESENT_DEBUG=1: one line per render with the claimed frame
   PhaseTimes timing;                   // GT4_COREGS3_PRESENT_TIMING=1: the build's phases (car_*, world_*)
   PhaseTimes tick_timing{"tick"};      // the draw's phases (tick_*), on the drawing thread
@@ -3141,12 +3142,18 @@ struct PresentLayer::Impl {
     build_cv.notify_one();
   }
 
-  bool note_guest_frame(std::string &error) {
+  bool note_guest_frame(std::uint64_t worker_vblank, std::string &error) {
     if (!initialised) {
       error = "the CoreGS 3.0 present layer is not initialised";
       return false;
     }
-    if (!gt4::coregs3::present::claim_latest(frame)) {
+    // TASK-090 C0: the newest frame whose VU1 jobs the GS worker has run (V + 1 <= worker_vblank - 1), so every item
+    // finds its own job record. The worker runs about three VBlanks behind the game; claiming the newest published
+    // frame bound the course to the record an older frame left at the same packet address (wrong signs and boards).
+    const bool claimed = claim_newest || worker_vblank < 2u
+                             ? gt4::coregs3::present::claim_latest(frame)
+                             : gt4::coregs3::present::claim_through(frame, worker_vblank - 2u);
+    if (!claimed) {
       // No new complete frame: the previous batch must not be drawn (or presented) again.
       gt4::coregs3::present::clear_host_clock_plan();
       return true;
@@ -3732,6 +3739,14 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   }
   if (const char *dump = std::getenv("GT4_COREGS3_CAR_DEBUG_DUMP"); dump != nullptr) s.car_debug_dump = dump;
   s.present_debug = std::getenv("GT4_COREGS3_PRESENT_DEBUG") != nullptr;
+  if (const char *claim = std::getenv("GT4_COREGS3_CLAIM"); claim != nullptr) {
+    if (std::strcmp(claim, "newest") == 0) {
+      s.claim_newest = true;
+    } else if (std::strcmp(claim, "worker") != 0) {
+      error = std::string("GT4_COREGS3_CLAIM=") + claim + " is not worker or newest";
+      return false;
+    }
+  }
   s.timing.on = std::getenv("GT4_COREGS3_PRESENT_TIMING") != nullptr;
   s.tick_timing.on = s.timing.on;
   s.table_verify = std::getenv("GT4_COREGS3_TABLE_VERIFY") != nullptr;
@@ -3849,7 +3864,9 @@ void PresentLayer::note_base(bool replaced3d) {
 
 void PresentLayer::shutdown() { impl_->shutdown(); }
 
-bool PresentLayer::note_guest_frame(std::string &error) { return impl_->note_guest_frame(error); }
+bool PresentLayer::note_guest_frame(std::uint64_t worker_vblank, std::string &error) {
+  return impl_->note_guest_frame(worker_vblank, error);
+}
 
 bool PresentLayer::render(std::uint64_t target, std::uint32_t width, std::uint32_t height, const SubmitOverlay &submit,
                           std::string &error) {

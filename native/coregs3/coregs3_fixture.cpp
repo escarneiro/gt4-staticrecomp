@@ -1096,6 +1096,22 @@ void check_present_ring() {
   require(present::claim_latest(claimed), "a later frame is claimable");
   require(claimed.vblank == 43, "the later frame replaces the claimed one");
 
+  // TASK-090 C0: claim_through takes the newest unclaimed frame at or before the GS worker's last finished frame and
+  // leaves newer ones in the ring (the present layer passes worker_vblank - 2, so every item finds its own job record).
+  FrameSnapshot frame_44, frame_45, frame_46;
+  frame_44.vblank = 44;
+  frame_45.vblank = 45;
+  frame_46.vblank = 46;
+  present::publish(frame_44);
+  present::publish(frame_45);
+  present::publish(frame_46);
+  require(!present::claim_through(claimed, 43), "no unclaimed frame is old enough: nothing is claimed");
+  require(present::claim_through(claimed, 45), "a frame the worker has finished is claimable");
+  require(claimed.vblank == 45, "the newest finished frame is claimed, not the newest published one");
+  require(!present::claim_through(claimed, 45), "an older frame is never claimed after a newer one");
+  require(present::claim_through(claimed, 46), "the newer frame stayed in the ring");
+  require(claimed.vblank == 46, "the newer frame is claimed once the worker reaches it");
+
   present::set_active(false);
   require(!present::active(), "the present active flag clears");
 }

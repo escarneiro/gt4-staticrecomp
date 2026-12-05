@@ -287,6 +287,24 @@ void publish(FrameSnapshot &frame) noexcept {
   g_counters.published.fetch_add(1, std::memory_order_relaxed);
 }
 
+bool claim_through(FrameSnapshot &frame, std::uint64_t last_vblank) {
+  const std::lock_guard<std::mutex> lock(g_ring.mutex);
+  Slot *chosen = nullptr;
+  for (Slot &slot : g_ring.slots) {
+    if (slot.sequence == 0 || slot.sequence <= g_ring.claimed || slot.frame.vblank > last_vblank) continue;
+    if (chosen == nullptr || slot.sequence > chosen->sequence) chosen = &slot;
+  }
+  if (chosen == nullptr) {
+    g_counters.empty_claims.fetch_add(1, std::memory_order_relaxed);
+    return false;
+  }
+  g_ring.claimed = chosen->sequence;
+  chosen->sequence = 0;  // free for the publisher, which brings the claimed buffers back
+  std::swap(chosen->frame, frame);
+  g_counters.claims.fetch_add(1, std::memory_order_relaxed);
+  return true;
+}
+
 bool claim_latest(FrameSnapshot &frame) {
   const std::lock_guard<std::mutex> lock(g_ring.mutex);
   Slot *newest = nullptr;
