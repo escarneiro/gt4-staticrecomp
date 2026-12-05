@@ -21,6 +21,12 @@
 #ifndef COREGS3_INTERLOCK
 #define COREGS3_INTERLOCK 0
 #endif
+// TASK-090 C0 (handoff P0, second half): COREGS3_DEPTH_ONLY=1 is the depth pre-pass variant. It runs the alpha test with
+// late depth tests and stores no colour, so the depth write lands only for fragments that pass (GS AFAIL KEEP); the
+// item's colour draw follows with depth write off. Not built with the interlock (it touches no display word).
+#ifndef COREGS3_DEPTH_ONLY
+#define COREGS3_DEPTH_ONLY 0
+#endif
 #if COREGS3_INTERLOCK
 // TASK-090 C0: with pixel interlock the read-modify-write of the display word runs in primitive order for overlapping
 // fragments, across draws too. Without it an earlier draw's store could land after a later one's (the car's 8x8-block
@@ -34,12 +40,13 @@ layout(pixel_interlock_ordered) in;
 #include "coregs3_world_push.glsl"
 #include "coregs3_post.glsl"
 
-// TASK-090 handoff: early depth prevents occluded storage-image writes, but
-// alpha-test discard can still leave depth committed. Removing this qualifier
-// alone would let imageStore run before late depth rejection. Migrate both
-// color and depth to a native-attachment path for supported materials;
-// see docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md (P0).
+// TASK-090 handoff: early depth prevents occluded storage-image writes, but an alpha-test discard would leave its depth
+// committed. The present layer draws every item that can discard and writes depth twice: the depth-only variant
+// (late tests, below) first, then this colour stage with depth write off, so the colour stage keeps early tests
+// (docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md P0).
+#if !COREGS3_DEPTH_ONLY
 layout(early_fragment_tests) in;
+#endif
 
 layout(set = 0, binding = 0, r32ui) COREGS3_DISPLAY_COHERENT uniform uimage2D display_image;
 layout(set = 0, binding = 1, rgba8) uniform readonly image2D world_atlas;
@@ -197,6 +204,9 @@ void main() {
         else pass = alpha != aref;             // NOTEQUAL
         if (!pass) discard;
     }
+#if COREGS3_DEPTH_ONLY
+    return;  // the depth pre-pass: the fragment passed, its depth is written by the late test; no colour here
+#endif
     // TASK-090 C0: the GS ALPHA blend against the display word, as the car stage does (read-modify-write of the storage
     // image; ordered by the pixel interlock where the device has it, unordered for overlapping fragments otherwise).
     uint old_word = 0u;

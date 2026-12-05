@@ -16,6 +16,7 @@
 //   - the live present ring: the newest published frame is claimed once, with the O(1) buffer swap
 //     (docs/COREGS3-HOOKS.md §10.3);
 //   - a PNG file: signature, IHDR size, IEND.
+#include "coregs3_alpha_span.hpp"
 #include "coregs3_chain.hpp"
 #include "coregs3_png.hpp"
 #include "coregs3_present.hpp"
@@ -1116,6 +1117,46 @@ void check_present_ring() {
   require(!present::active(), "the present active flag clears");
 }
 
+// TASK-090 C0: the depth pre-pass rule. The fragment alpha span is MODULATE's (texture x vertex >> 7, clamped, joined
+// with the vertex span for a texel the stage cannot fetch), and the alpha test can fail only for an alpha inside it.
+void check_alpha_span() {
+  using gt4::coregs3::AlphaSpan;
+  using gt4::coregs3::alpha_test_can_fail;
+  using gt4::coregs3::modulate_alpha_span;
+  // An opaque wall: texture alpha 0x80 everywhere, vertex alpha 0x80 -> 128 only.
+  const AlphaSpan wall = modulate_alpha_span(true, true, 0x80, 0x80, 0x80, 0x80);
+  require(wall.min == 128 && wall.max == 128, "an opaque texture under an opaque vertex reaches 128 only");
+  // A tree: texels 0..0x80 -> 0..128.
+  const AlphaSpan tree = modulate_alpha_span(true, true, 0x00, 0x80, 0x80, 0x80);
+  require(tree.min == 0 && tree.max == 128, "a cutout texture reaches alpha 0");
+  // TCC off or untextured: the vertex alpha alone.
+  const AlphaSpan vertex = modulate_alpha_span(true, false, 0x00, 0x80, 0x40, 0x60);
+  require(vertex.min == 0x40 && vertex.max == 0x60, "TCC off keeps the vertex alpha span");
+  const AlphaSpan clamped = modulate_alpha_span(true, true, 0xFF, 0xFF, 0xFF, 0xFF);
+  require(clamped.min == 255 && clamped.max == 255, "MODULATE clamps to 255");
+  // The measured course TEST 0x5820D: ATE on, GREATER, AREF 0x20.
+  const std::uint32_t greater_32 = 0x5820Du;
+  require(!alpha_test_can_fail(greater_32, wall), "the wall never fails GREATER 32: no pre-pass");
+  require(alpha_test_can_fail(greater_32, tree), "the tree fails GREATER 32 where its alpha is 0");
+  require(alpha_test_can_fail(greater_32, AlphaSpan{32, 128}), "GREATER fails at alpha == AREF");
+  require(!alpha_test_can_fail(greater_32, AlphaSpan{33, 128}), "GREATER passes from AREF + 1");
+  require(!alpha_test_can_fail(0x5800Eu, tree), "ATE off never fails");
+  require(!alpha_test_can_fail(0x203u, tree), "ALWAYS never fails");
+  require(alpha_test_can_fail(0x201u, wall), "NEVER always fails");
+  const auto with = [](std::uint32_t atst, std::uint32_t aref) { return 1u | (atst << 1) | (aref << 4); };
+  require(alpha_test_can_fail(with(2, 100), AlphaSpan{0, 100}) && !alpha_test_can_fail(with(2, 100), AlphaSpan{0, 99}),
+          "LESS fails from AREF up");
+  require(alpha_test_can_fail(with(3, 100), AlphaSpan{0, 101}) && !alpha_test_can_fail(with(3, 100), AlphaSpan{0, 100}),
+          "LEQUAL fails above AREF");
+  require(!alpha_test_can_fail(with(4, 100), AlphaSpan{100, 100}) &&
+              alpha_test_can_fail(with(4, 100), AlphaSpan{100, 101}),
+          "EQUAL fails unless the span is AREF alone");
+  require(alpha_test_can_fail(with(5, 100), AlphaSpan{99, 200}) && !alpha_test_can_fail(with(5, 100), AlphaSpan{100, 200}),
+          "GEQUAL fails below AREF");
+  require(alpha_test_can_fail(with(7, 100), AlphaSpan{50, 150}) && !alpha_test_can_fail(with(7, 100), AlphaSpan{101, 150}),
+          "NOTEQUAL fails when AREF is inside the span");
+}
+
 }  // namespace
 
 // The channels at TOPS 0x80 that the per-item lighting programs read: V3-8 normals (nine-qword/six-qword families),
@@ -1227,6 +1268,7 @@ int main() {
   try {
     check_mode_switch();
     check_present_ring();
+    check_alpha_span();
     check_capture_round_trip();
     check_chain_walk();
     check_chain_morph_upload();

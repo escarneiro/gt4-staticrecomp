@@ -22,6 +22,12 @@
 #ifndef COREGS3_INTERLOCK
 #define COREGS3_INTERLOCK 0
 #endif
+// TASK-090 C0 (handoff P0, second half): COREGS3_DEPTH_ONLY=1 is the depth pre-pass variant. It runs the alpha test and
+// DATE with late depth tests and stores nothing, so the depth write lands only for fragments that pass both; the item's
+// colour draw follows with depth write off. DATE reads the display word, so it has an interlock variant too.
+#ifndef COREGS3_DEPTH_ONLY
+#define COREGS3_DEPTH_ONLY 0
+#endif
 #if COREGS3_INTERLOCK
 // TASK-090 C0: with pixel interlock the read-modify-write of the display word runs in primitive order for overlapping
 // fragments, across draws too. Without it an earlier draw's store could land after a later one's (the car's 8x8-block
@@ -35,11 +41,13 @@ layout(pixel_interlock_ordered) in;
 #include "coregs3_world_push.glsl"
 #include "coregs3_post.glsl"
 
-// TASK-090 handoff: early depth prevents occluded storage-image writes, but
-// ATE/DATE discard can still leave depth committed. Removing this qualifier
-// alone would let imageStore run before late depth rejection. Migrate color,
-// depth and ordered blend/DATE behavior together (handoff document P0).
+// TASK-090 handoff: early depth prevents occluded storage-image writes, but an ATE/DATE discard would leave its depth
+// committed. The present layer draws every item that can discard and writes depth twice: the depth-only variant (late
+// tests) first, then this colour stage with depth write off, so the colour stage keeps early tests
+// (docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md P0).
+#if !COREGS3_DEPTH_ONLY
 layout(early_fragment_tests) in;
+#endif
 
 layout(set = 0, binding = 0, r32ui) COREGS3_DISPLAY_COHERENT uniform uimage2D display_image;
 layout(set = 0, binding = 1, rgba8) uniform readonly image2D world_atlas;
@@ -216,10 +224,13 @@ void main() {
         const bool expected = ((world.state.x >> 15) & 1u) != 0u;
         const bool msb = (old_word & 0x80000000u) != 0u;
         if (msb != expected) {
+#if !COREGS3_DEPTH_ONLY
             if (reflection) atomicAdd(counters.reflection_date_failed, 1u);
+#endif
             write = false;
         }
     }
+#if !COREGS3_DEPTH_ONLY
     if (write) {
         if (gs_state && (flags & kFlagBlend) != 0u) {
             if (!old_read) {
@@ -254,6 +265,7 @@ void main() {
         if ((flags & kFlagCountReflection) != 0u) atomicAdd(counters.reflection_fragments, 1u);
         imageStore(display_image, at, uvec4(word, 0u, 0u, 0u));
     }
+#endif  // !COREGS3_DEPTH_ONLY
 #if COREGS3_INTERLOCK
     endInvocationInterlockARB();
 #endif

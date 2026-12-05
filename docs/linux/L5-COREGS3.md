@@ -605,7 +605,50 @@ timing-shifted frames of the spoiler change are gone with the stale records. B-1
 `private/linux090-evidence/speed/claim-ab.png` (VBlanks 4642, 4858, 4560; CoreGS 2.0, before, after). The ring check
 in `native_coregs3` covers `claim_through`; CTest 295 + 1 skipped.
 
-Still open: depth committed on a discard (handoff P0, second half).
+Still open: depth committed on a discard (handoff P0, second half; closed in the section below).
+
+### C0: depth only for kept fragments, the depth pre-pass (2026-12-05)
+
+High Speed Ring's trees showed holes: where a tree's transparent texels covered another tree further back, the sky
+showed through (VBlank 5,064, the trees on the left). The car and world fragment stages run with
+`early_fragment_tests`, so the depth test and the depth write happen before the alpha test: a fragment the alpha test
+discards (GS AFAIL KEEP) still left its depth, and everything drawn behind it later was rejected. This is the second
+half of handoff P0. Dropping `early_fragment_tests` alone is not a fix: the colour store into the storage image would
+then run before the late depth test rejects an occluded fragment.
+
+Fix. A range that writes depth and can discard draws twice:
+
+1. A depth pre-pass with a new fragment variant (`COREGS3_DEPTH_ONLY=1`): late depth tests, GEQUAL, depth write on.
+   It runs only the alpha test (and on the car DATE, inside the interlock when the device has it) and stores no
+   colour, so depth lands only for fragments the GS would keep.
+2. The usual colour stage with depth write off (early tests, GEQUAL). A fragment that fails the alpha test discards
+   as before, and one behind a nearer kept fragment of the same range fails the depth test, as on the GS.
+
+Which ranges (`coregs3_alpha_span.hpp`, checked in `native_coregs3`). The rule takes the span of alpha a range can
+reach: the texture's level-0 alpha span (taken when it is packed into the atlas; 0..255 for a texture a live CoreGS 2.0
+target may replace) times the range's vertex alpha span, as MODULATE computes it, joined with the vertex span. A range
+gets the pre-pass only if its alpha test can fail somewhere in that span, or (car) DATE applies. An opaque wall under
+`GREATER 32` cannot fail and keeps the single draw. That cut the pre-pass ranges on B-1 from 546,276 to 186,647.
+
+A run of consecutive opaque cutouts (no blend, no FBMSK) shares one pre-pass: all their depth draws, then all their
+colours. Under GEQUAL with opaque writes each pixel keeps the nearest kept fragment of the run, the later one at a tie,
+as one-by-one drawing does. Blended or masked ranges keep their own pair. Limit (Hypothesis, not measured): a blended
+range that writes depth now shows only its nearest kept layer where it overlaps itself; the GS would blend the farther
+layer under it.
+
+`GT4_COREGS3_DEPTH_PREPASS=0` is the A/B; the "car textures" log line counts `depth_prepass_draws`.
+
+Result: 691 of 696 race frames closer to CoreGS 2.0 (14.76 -> 14.53); VBlank 4,912 is 0.05 worse. B-1 is unchanged
+(12.07 -> 12.06, 12.44 -> 12.43). Narrowing and batching do not change the picture (0.002 mean against pre-passing
+every alpha-tested range).
+
+Cost, single runs on the RX 6600:
+- B-1: 77.6 and 78.6 VBlanks/s against 83.7 and 82.8 without the pre-pass, about 6%. Pre-passing every alpha-tested
+  range cost 30-45%; the span rule brought it to 12%, the shared runs to 6%.
+- High Speed Ring 4600-4900: 70.2 against 73.1, about 4%.
+
+Sheet: `private/linux090-evidence/speed/prepass-trees.png` (VBlank 5,064; CoreGS 2.0, before, after). CTest 295 + 1
+skipped.
 
 ## Next
 

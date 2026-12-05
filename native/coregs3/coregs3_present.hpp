@@ -181,6 +181,8 @@ struct Counters {
   // car reflection), and the candidates that kept the memory decode (no live target, or the copy pass was full).
   std::atomic<std::uint64_t> target_copies{0};
   std::atomic<std::uint64_t> target_copy_misses{0};
+  // TASK-090 C0: car and world ranges drawn with a depth pre-pass (they can discard and write depth), over all ticks.
+  std::atomic<std::uint64_t> depth_prepass_draws{0};
   std::atomic<std::uint64_t> world_refused_draws{0};
   std::atomic<std::uint64_t> world_excluded_itop{0};
   std::atomic<std::uint64_t> world_excluded_shape{0};

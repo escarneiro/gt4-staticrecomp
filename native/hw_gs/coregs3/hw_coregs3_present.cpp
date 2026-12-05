@@ -24,6 +24,7 @@
 #include "../shaders/hw_shader_blobs.hpp"
 #include "../writeback/hw_gs_vulkan_device_table.hpp"
 
+#include "coregs3_alpha_span.hpp"
 #include "coregs3_dither.hpp"
 #include "hw_coregs3_post.hpp"
 #include "coregs3_live_world.hpp"
@@ -139,6 +140,7 @@ struct WorldRange {
   std::uint32_t first = 0;  // first WorldVertex
   std::uint32_t count = 0;  // vertices (a multiple of three)
   bool sky = false;         // the sky pass: drawn as the background, no depth test or write
+  bool may_discard = true;  // TASK-090 C0: a fragment can fail the alpha test (set by mark_discarding_ranges)
   std::uint64_t object_id = 0;        // the timeline's object key, for the interpolated matrix of a tick
   std::uint32_t object_instance = 0;
   WorldPush push;
@@ -148,6 +150,10 @@ struct WorldRange {
 struct AtlasPlacement {
   std::uint32_t x = 0;
   std::uint32_t y = 0;
+  // TASK-090 C0: the texture's level-0 alpha span (0..255 when a live CoreGS 2.0 target may replace it), for the
+  // depth pre-pass rule (coregs3_alpha_span.hpp).
+  std::uint32_t alpha_min = 0;
+  std::uint32_t alpha_max = 255;
 };
 
 // TASK-090 C0: a CT32 texture placed in the atlas that may be a picture the game rendered this frame (the car
@@ -189,6 +195,7 @@ struct CarRange {
   bool date = false;
   bool depth_write = true;
   bool reflection = false;
+  bool may_discard = true;  // TASK-090 C0: a fragment can fail the alpha test or DATE (set by mark_discarding_ranges)
   // TASK-090 car round diagnostics: the captured draw and item this range came from, so GT4_COREGS3_CAR_DEBUG=<sequence>
   // can dump one draw's state, projected geometry and coverage.
   std::uint64_t sequence = 0;
@@ -386,12 +393,47 @@ constexpr std::uint32_t kCarPassMask = 1u << gt4::coregs3::kPassCars;
 constexpr std::uint32_t kWorldPassMask =
     (1u << gt4::coregs3::kPassSky) | (1u << gt4::coregs3::kPassFarUnderlay) | (1u << gt4::coregs3::kPassCourse);
 
+// TASK-090 C0 (handoff P0, second half): whether a car or world range's fragments can be discarded after the early
+// depth test: the alpha test can fail for an alpha the range can reach (texture span x vertex span,
+// coregs3_alpha_span.hpp; AFAIL KEEP, or a defaulted AFAIL that still discards), or the car stage's DATE where it
+// applies (a textured item, or an untextured one with its stream's state). Such a range that writes depth gets a depth
+// pre-pass, so a discarded fragment never leaves its depth.
+template <typename Vertex>
+bool range_can_discard(const WorldPush &push, bool car, const Vertex *vertices, std::uint32_t count,
+                       const std::unordered_map<std::uint32_t, AtlasPlacement> &atlas_alpha) {
+  if (car && (push.flags & kCarFlagDate) != 0 && (push.flags & (kWorldFlagTextured | kCarFlagUntexturedState)) != 0)
+    return true;
+  if ((push.flags & kWorldFlagAlphaTest) == 0) return false;
+  std::uint32_t vertex_min = 255, vertex_max = 0;
+  for (std::uint32_t index = 0; index < count; ++index) {
+    vertex_min = std::min<std::uint32_t>(vertex_min, vertices[index].alpha);
+    vertex_max = std::max<std::uint32_t>(vertex_max, vertices[index].alpha);
+  }
+  if (count == 0) return false;
+  const bool textured = (push.flags & kWorldFlagTextured) != 0;
+  const bool tcc = ((push.tex0_hi >> 2) & 1u) != 0;
+  std::uint32_t texture_min = 0, texture_max = 255;  // unknown placement: the whole range
+  if (textured) {
+    const auto found = atlas_alpha.find(push.atlas_origin);
+    if (found != atlas_alpha.end()) {
+      texture_min = found->second.alpha_min;
+      texture_max = found->second.alpha_max;
+    }
+  }
+  const gt4::coregs3::AlphaSpan span =
+      gt4::coregs3::modulate_alpha_span(textured, tcc, texture_min, texture_max, vertex_min, vertex_max);
+  return gt4::coregs3::alpha_test_can_fail(push.test | 1u, span);  // the stage tests on the flag, not on TEST.ATE
+}
+
 struct PresentLayer::Impl {
   PresentConfig config;
   bool initialised = false;
   // The car and world fragment stages run their pixel-interlock variants (ordered display-word writes): the device has
   // the feature and GT4_COREGS3_INTERLOCK is not 0 (the A/B; set in init before the shaders are made).
   bool use_interlock = false;
+  // TASK-090 C0: the depth pre-pass for ranges that can discard and write depth (range_can_discard).
+  // GT4_COREGS3_DEPTH_PREPASS=0 is the A/B: those ranges then write depth in the early test, discarded or not.
+  bool depth_prepass = true;
 
   VkShaderModule vertex_module = VK_NULL_HANDLE;
   VkShaderModule fragment_module = VK_NULL_HANDLE;
@@ -592,6 +634,8 @@ struct PresentLayer::Impl {
     // (one per job image and register state) carry the same pixels, and packing each copy filled the 2048x2048 atlas
     // on High Speed Ring (184,108 items refused). The sampling fields stay per item in the push constants.
     std::map<std::tuple<const std::uint8_t *, std::uint32_t, std::uint32_t>, AtlasPlacement> atlas_placements;
+    // TASK-090 C0: every placement by its packed origin (x | y << 16, the push's atlas_origin), for the alpha spans.
+    std::unordered_map<std::uint32_t, AtlasPlacement> atlas_by_origin;
     std::uint32_t atlas_x = 0;
     std::uint32_t atlas_y = 0;
     std::uint32_t atlas_row_height = 0;
@@ -633,10 +677,19 @@ struct PresentLayer::Impl {
   VkShaderModule car_fragment_module = VK_NULL_HANDLE;
   VkPipeline car_pipeline = VK_NULL_HANDLE;        // textured car: depth test GEQUAL, depth write
   VkPipeline car_nodepth_pipeline = VK_NULL_HANDLE;  // ZBUF.ZMSK=1 items (reflection, alpha-only glass/shadow)
+  // TASK-090 C0: the car depth pre-pass (alpha test and DATE, late depth tests, no colour), before the colour draw on
+  // car_nodepth_pipeline.
+  VkShaderModule car_depth_fragment_module = VK_NULL_HANDLE;
+  VkPipeline car_depth_pipeline = VK_NULL_HANDLE;
   VkShaderModule world_vertex_module = VK_NULL_HANDLE;
   VkShaderModule world_fragment_module = VK_NULL_HANDLE;
   VkPipeline world_pipeline = VK_NULL_HANDLE;      // depth test GEQUAL, depth write
   VkPipeline world_sky_pipeline = VK_NULL_HANDLE;  // the sky background: no depth test, no depth write
+  // TASK-090 C0: the world depth pre-pass (alpha test, late depth tests, no colour) and the colour draw after it
+  // (GEQUAL, no depth write).
+  VkShaderModule world_depth_fragment_module = VK_NULL_HANDLE;
+  VkPipeline world_depth_pipeline = VK_NULL_HANDLE;
+  VkPipeline world_nodepth_pipeline = VK_NULL_HANDLE;
   // TASK-090 C0: the post chain as one compute pass over the 3D image (coregs3_post.comp), used when the base frame
   // carries no 3D of its own (the 3D replace); its layout is the set above with a 16-byte push word.
   VkShaderModule post_compute_module = VK_NULL_HANDLE;
@@ -763,6 +816,11 @@ struct PresentLayer::Impl {
     if (car_nodepth_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, car_nodepth_pipeline, nullptr);
     if (car_vertex_module != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, car_vertex_module, nullptr);
     if (car_fragment_module != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, car_fragment_module, nullptr);
+    if (car_depth_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, car_depth_pipeline, nullptr);
+    if (car_depth_fragment_module != VK_NULL_HANDLE)
+      gt4_hwd_vkDestroyShaderModule(device, car_depth_fragment_module, nullptr);
+    car_depth_pipeline = VK_NULL_HANDLE;
+    car_depth_fragment_module = VK_NULL_HANDLE;
     car_pipeline = VK_NULL_HANDLE;
     car_nodepth_pipeline = VK_NULL_HANDLE;
     car_vertex_module = VK_NULL_HANDLE;
@@ -771,6 +829,13 @@ struct PresentLayer::Impl {
     if (world_sky_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, world_sky_pipeline, nullptr);
     if (world_vertex_module != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, world_vertex_module, nullptr);
     if (world_fragment_module != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, world_fragment_module, nullptr);
+    if (world_depth_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, world_depth_pipeline, nullptr);
+    if (world_nodepth_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, world_nodepth_pipeline, nullptr);
+    if (world_depth_fragment_module != VK_NULL_HANDLE)
+      gt4_hwd_vkDestroyShaderModule(device, world_depth_fragment_module, nullptr);
+    world_depth_pipeline = VK_NULL_HANDLE;
+    world_nodepth_pipeline = VK_NULL_HANDLE;
+    world_depth_fragment_module = VK_NULL_HANDLE;
     world_pipeline = VK_NULL_HANDLE;
     world_sky_pipeline = VK_NULL_HANDLE;
     world_vertex_module = VK_NULL_HANDLE;
@@ -1185,7 +1250,12 @@ struct PresentLayer::Impl {
                                    : hwgs::shaders::coregs3_car_fragment_words,
                      use_interlock ? hwgs::shaders::coregs3_car_fragment_interlock_word_count
                                    : hwgs::shaders::coregs3_car_fragment_word_count,
-                     car_fragment_module, error))
+                     car_fragment_module, error) ||
+        !make_shader(use_interlock ? hwgs::shaders::coregs3_car_fragment_depth_interlock_words
+                                   : hwgs::shaders::coregs3_car_fragment_depth_words,
+                     use_interlock ? hwgs::shaders::coregs3_car_fragment_depth_interlock_word_count
+                                   : hwgs::shaders::coregs3_car_fragment_depth_word_count,
+                     car_depth_fragment_module, error))
       return false;
     {
       VkPipelineShaderStageCreateInfo car_stages[2]{};
@@ -1211,10 +1281,13 @@ struct PresentLayer::Impl {
       car_input.pVertexBindingDescriptions = &car_binding;
       car_input.vertexAttributeDescriptionCount = 4;
       car_input.pVertexAttributeDescriptions = car_attributes;
-      for (int pass = 0; pass < 2; ++pass) {
+      // Pass 0: the colour stage with depth write; 1: without (ZMSK=1, and the colour draw after a pre-pass); 2: the depth
+      // pre-pass stage (late tests, depth write, no colour).
+      for (int pass = 0; pass < 3; ++pass) {
+        car_stages[1].module = pass == 2 ? car_depth_fragment_module : car_fragment_module;
         VkPipelineDepthStencilStateCreateInfo car_depth{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
         car_depth.depthTestEnable = VK_TRUE;
-        car_depth.depthWriteEnable = pass == 0 ? VK_TRUE : VK_FALSE;
+        car_depth.depthWriteEnable = pass != 1 ? VK_TRUE : VK_FALSE;
         car_depth.depthCompareOp = VK_COMPARE_OP_GREATER_OR_EQUAL;
         car_depth.depthBoundsTestEnable = VK_FALSE;
         car_depth.stencilTestEnable = VK_FALSE;
@@ -1231,7 +1304,7 @@ struct PresentLayer::Impl {
         info.pDynamicState = &dynamic;
         info.layout = pipeline_layout;
         info.renderPass = render_pass;
-        VkPipeline &target = pass == 0 ? car_pipeline : car_nodepth_pipeline;
+        VkPipeline &target = pass == 0 ? car_pipeline : pass == 1 ? car_nodepth_pipeline : car_depth_pipeline;
         if (gt4_hwd_vkCreateGraphicsPipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &target) != VK_SUCCESS) {
           error = "vkCreateGraphicsPipelines failed for the CoreGS 3.0 textured car stage";
           return false;
@@ -1440,8 +1513,10 @@ struct PresentLayer::Impl {
   }
 
   // One world pipeline: the same storage-image fragment as the car pass, with the world's 24-byte vertex and 112-byte
-  // push constant. `depth_test` is false only for the sky background (no depth test, no depth write).
-  bool make_world_pipeline(VkPipeline &pipeline, bool depth_test, std::string &error) {
+  // push constant. `depth_test` is false only for the sky background (no depth test, no depth write); `depth_write` is
+  // false for the colour draw after a depth pre-pass; `fragment` is the colour stage or the depth pre-pass stage.
+  bool make_world_pipeline(VkPipeline &pipeline, bool depth_test, bool depth_write, VkShaderModule fragment,
+                           std::string &error) {
     VkPipelineShaderStageCreateInfo stages[2]{};
     stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -1449,7 +1524,7 @@ struct PresentLayer::Impl {
     stages[0].pName = "main";
     stages[1].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     stages[1].stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    stages[1].module = world_fragment_module;
+    stages[1].module = fragment;
     stages[1].pName = "main";
 
     VkVertexInputBindingDescription vertex_binding{};
@@ -1482,7 +1557,7 @@ struct PresentLayer::Impl {
     multisample.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineDepthStencilStateCreateInfo depth_state{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     depth_state.depthTestEnable = depth_test ? VK_TRUE : VK_FALSE;
-    depth_state.depthWriteEnable = depth_test ? VK_TRUE : VK_FALSE;
+    depth_state.depthWriteEnable = depth_test && depth_write ? VK_TRUE : VK_FALSE;
     depth_state.depthCompareOp = VK_COMPARE_OP_GREATER_OR_EQUAL;
     depth_state.depthBoundsTestEnable = VK_FALSE;
     depth_state.stencilTestEnable = VK_FALSE;
@@ -1609,10 +1684,15 @@ struct PresentLayer::Impl {
                                    : hwgs::shaders::coregs3_world_fragment_words,
                      use_interlock ? hwgs::shaders::coregs3_world_fragment_interlock_word_count
                                    : hwgs::shaders::coregs3_world_fragment_word_count,
-                     world_fragment_module, error)) {
+                     world_fragment_module, error) ||
+        !make_shader(hwgs::shaders::coregs3_world_fragment_depth_words,
+                     hwgs::shaders::coregs3_world_fragment_depth_word_count, world_depth_fragment_module, error)) {
       return false;
     }
-    if (!make_world_pipeline(world_pipeline, true, error) || !make_world_pipeline(world_sky_pipeline, false, error))
+    if (!make_world_pipeline(world_pipeline, true, true, world_fragment_module, error) ||
+        !make_world_pipeline(world_sky_pipeline, false, false, world_fragment_module, error) ||
+        !make_world_pipeline(world_nodepth_pipeline, true, false, world_fragment_module, error) ||
+        !make_world_pipeline(world_depth_pipeline, true, true, world_depth_fragment_module, error))
       return false;
     if (!create_world_vertex_buffer(kInitialWorldVertexBytes, error)) return false;
     if (!create_atlas(error)) return false;
@@ -1921,6 +2001,7 @@ struct PresentLayer::Impl {
   // image, which both pipelines bind. Reset once per claimed frame by the first build.
   void reset_atlas(FrameBuild &b) {
     b.atlas_placements.clear();
+    b.atlas_by_origin.clear();
     b.atlas_x = 0;
     b.atlas_y = 0;
     b.atlas_row_height = 0;
@@ -1954,11 +2035,17 @@ struct PresentLayer::Impl {
                       (static_cast<std::size_t>(placement.y + row) * kAtlasWidth + placement.x) * 4u,
                   sampler.rgba + static_cast<std::size_t>(row) * sampler.width * 4u,
                   static_cast<std::size_t>(sampler.width) * 4u);
+    placement.alpha_min = 255;
+    placement.alpha_max = 0;
+    for (std::size_t texel = 0; texel < static_cast<std::size_t>(sampler.width) * sampler.height; ++texel) {
+      const std::uint32_t alpha = sampler.rgba[texel * 4u + 3u];
+      placement.alpha_min = std::min(placement.alpha_min, alpha);
+      placement.alpha_max = std::max(placement.alpha_max, alpha);
+    }
     b.atlas_x += sampler.width;
     b.atlas_row_height = std::max(b.atlas_row_height, sampler.height);
     b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
     b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
-    b.atlas_placements.emplace(key, placement);
     // A CT32 texture may be a target the game drew this frame; the draw decides with CoreGS 2.0's live targets.
     gt4::hw::coregs3::TargetCopyRect rect;
     if (config.render_target &&
@@ -1975,7 +2062,12 @@ struct PresentLayer::Impl {
       copy.atlas_x = placement.x;
       copy.atlas_y = placement.y;
       b.target_copies.push_back(copy);
+      // The copy may replace these texels with the live target's: their alpha is not known here.
+      placement.alpha_min = 0;
+      placement.alpha_max = 255;
     }
+    b.atlas_placements.emplace(key, placement);
+    b.atlas_by_origin[placement.x | (placement.y << 16)] = placement;
     return true;
   }
 
@@ -2546,6 +2638,10 @@ struct PresentLayer::Impl {
       }
       if (have_range) car_ranges.push_back(current);
     }
+    // TASK-090 C0: which car ranges can discard (their depth pre-pass).
+    for (CarRange &range : car_ranges)
+      range.may_discard = range_can_discard(range.push, true, vertices.data() + range.first, range.count,
+                                            fb.atlas_by_origin);
     return !car_ranges.empty();
   }
 
@@ -2975,6 +3071,10 @@ struct PresentLayer::Impl {
       }
       close_range();
     }
+    // TASK-090 C0: which course ranges can discard (their depth pre-pass, recorded per tick).
+    for (WorldRange &range : b.world_ranges)
+      range.may_discard = !range.sky && range_can_discard(range.push, false, b.world_vertices.data() + range.first,
+                                                          range.count, b.atlas_by_origin);
     timing.lap(PhaseTimes::world_mesh);
     b.world_items_drawn = counts.items >= counts.texture_untextured ? counts.items - counts.texture_untextured : 0;
     b.world_items_lost = static_cast<std::uint64_t>(counts.excluded_itop) + counts.excluded_shape +
@@ -3360,6 +3460,7 @@ struct PresentLayer::Impl {
     gt4_hwd_vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline_layout, 0, 1, &descriptor_set, 0,
                                     nullptr);
     last_world_draw_calls = 0;
+    std::uint64_t prepass_draws = 0;  // TASK-090 C0: ranges drawn with a depth pre-pass this tick
     // TASK-090 live world: the sky first (background: no depth test or write), then the far underlay and the course
     // (depth = 1/cw, GEQUAL like the car pass, so the world and the cars occlude each other correctly), then the cars.
     if (live_world_enabled && fb.world_valid && !fb.world_ranges.empty()) {
@@ -3385,9 +3486,42 @@ struct PresentLayer::Impl {
       };
       for (const WorldRange &range : fb.world_ranges)
         if (range.sky) draw_world_range(range);
-      gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, world_pipeline);
-      for (const WorldRange &range : fb.world_ranges)
-        if (!range.sky) draw_world_range(range);
+      // TASK-090 C0: a range that can discard draws its depth pre-pass first, then its colour with depth write off.
+      VkPipeline world_bound = VK_NULL_HANDLE;
+      const auto bind_world = [&](VkPipeline selected) {
+        if (selected == world_bound) return;
+        gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
+        world_bound = selected;
+      };
+      // A run of consecutive opaque cutouts (no blend, no FBMSK) shares one pre-pass: all their depth draws, then all
+      // their colours. That is exact for opaque writes under GEQUAL: each pixel keeps the nearest passing fragment of
+      // the run (the later one at a tie), as the draws one by one would. Blended or masked ranges get their own pair.
+      const auto opaque_cutout = [](const WorldRange &range) {
+        return range.may_discard && (range.push.flags & kWorldFlagBlend) == 0 && range.push.fbmsk == 0;
+      };
+      const std::vector<WorldRange> &ranges_in = fb.world_ranges;
+      for (std::size_t index = 0; index < ranges_in.size();) {
+        const WorldRange &range = ranges_in[index];
+        if (range.sky) {
+          ++index;
+          continue;
+        }
+        if (!depth_prepass || !range.may_discard) {
+          bind_world(world_pipeline);
+          draw_world_range(range);
+          ++index;
+          continue;
+        }
+        std::size_t end = index + 1;
+        if (opaque_cutout(range))
+          while (end < ranges_in.size() && !ranges_in[end].sky && opaque_cutout(ranges_in[end])) ++end;
+        bind_world(world_depth_pipeline);
+        for (std::size_t run = index; run < end; ++run) draw_world_range(ranges_in[run]);
+        bind_world(world_nodepth_pipeline);
+        for (std::size_t run = index; run < end; ++run) draw_world_range(ranges_in[run]);
+        prepass_draws += end - index;
+        index = end;
+      }
     }
     const VkDeviceSize offset = 0;
     gt4_hwd_vkCmdBindVertexBuffers(command, 0, 1, &vertex_buffer, &offset);
@@ -3399,15 +3533,24 @@ struct PresentLayer::Impl {
       VkPipeline bound = VK_NULL_HANDLE;
       for (std::size_t range_index = 0; range_index < car_ranges.size(); ++range_index) {
         const CarRange &range = car_ranges[range_index];
-        const VkPipeline selected = range.depth_write ? car_pipeline : car_nodepth_pipeline;
-        if (selected != bound) {
+        // TASK-090 C0: a depth-writing range that can discard draws its depth pre-pass first, then its colour on the
+        // no-write pipeline.
+        const bool prepass = depth_prepass && range.depth_write && range.may_discard;
+        const auto bind_car = [&](VkPipeline selected) {
+          if (selected == bound) return;
           gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
           bound = selected;
-        }
+        };
         WorldPush push = range.push;
         for (int word = 0; word < 4; ++word) push.post[word] = post_words[word];
         gt4_hwd_vkCmdPushConstants(command, pipeline_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                                    0, sizeof push, &push);
+        if (prepass) {
+          bind_car(car_depth_pipeline);
+          gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
+          ++prepass_draws;
+        }
+        bind_car(range.depth_write && !prepass ? car_pipeline : car_nodepth_pipeline);
         gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
       }
     } else {
@@ -3423,6 +3566,7 @@ struct PresentLayer::Impl {
       }
     }
     gt4_hwd_vkCmdEndRenderPass(command);
+    gt4::coregs3::present::mutable_counters().depth_prepass_draws += prepass_draws;
     if (post_pass_now) {
       // TASK-090 C0: the post chain once over the whole 3D image, after every world and car fragment (their GS blends
       // read the game's own colour range), before the 2D layer is composited over it.
@@ -3739,6 +3883,14 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   }
   if (const char *dump = std::getenv("GT4_COREGS3_CAR_DEBUG_DUMP"); dump != nullptr) s.car_debug_dump = dump;
   s.present_debug = std::getenv("GT4_COREGS3_PRESENT_DEBUG") != nullptr;
+  if (const char *prepass = std::getenv("GT4_COREGS3_DEPTH_PREPASS"); prepass != nullptr) {
+    if (std::strcmp(prepass, "0") == 0) {
+      s.depth_prepass = false;
+    } else if (std::strcmp(prepass, "1") != 0) {
+      error = std::string("GT4_COREGS3_DEPTH_PREPASS=") + prepass + " is not 0 or 1";
+      return false;
+    }
+  }
   if (const char *claim = std::getenv("GT4_COREGS3_CLAIM"); claim != nullptr) {
     if (std::strcmp(claim, "newest") == 0) {
       s.claim_newest = true;
