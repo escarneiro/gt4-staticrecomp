@@ -139,6 +139,10 @@ hw_add_shader(coregs3_car_fragment "${HW_SHADER_DIR}/coregs3_car.frag" frag)
 # TASK-090 live world: the captured sky/far-underlay/course passes with their textures and pass-journal state.
 hw_add_shader(coregs3_world_vertex "${HW_SHADER_DIR}/coregs3_world.vert" vert)
 hw_add_shader(coregs3_world_fragment "${HW_SHADER_DIR}/coregs3_world.frag" frag)
+# TASK-090 C0: the car and world fragment stages with pixel interlock (ordered display-word writes), where the device
+# has it.
+hw_add_shader(coregs3_car_fragment_interlock "${HW_SHADER_DIR}/coregs3_car.frag" frag DEFINES COREGS3_INTERLOCK=1)
+hw_add_shader(coregs3_world_fragment_interlock "${HW_SHADER_DIR}/coregs3_world.frag" frag DEFINES COREGS3_INTERLOCK=1)
 # TASK-090 C0: the post chain as one pass over the 3D image when the base carries no 3D (the 3D replace).
 hw_add_shader(coregs3_post_compute "${HW_SHADER_DIR}/coregs3_post.comp" comp)
 

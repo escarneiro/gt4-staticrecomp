@@ -39,6 +39,9 @@ struct PresentConfig {
   // VkPhysicalDeviceFeatures::depthClamp was requested and enabled on the device. The pass needs it: its clip z is
   // constant 1 and the depth is 1/cw, so a vertex with 0 < cw < 1 must be depth-clamped instead of clipped away.
   bool depth_clamp_enabled = false;
+  // VK_EXT_fragment_shader_interlock (pixel, ordered) is enabled on the device: the car and world fragment stages then
+  // use their interlocked variants, so overlapping fragments update the display word in primitive order.
+  bool pixel_interlock = false;
 };
 
 // Submits the recorded command buffer on Impl::queue (Impl::submit_to, shared-queue lock included) with `fence`.

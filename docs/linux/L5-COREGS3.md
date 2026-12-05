@@ -486,6 +486,33 @@ A/B run), and the B-1 pixels that change are closer to CoreGS 2.0 (31.0 -> 27.8)
 Still open on High Speed Ring: the Polyphony boards are grey instead of blue, and the player's car has garbled patches
 (rear window and roof) in every frame.
 
+### C0: ordered display-word writes, the pixel interlock (2026-12-05)
+
+The player's car showed 8x8-pixel blocks of the wrong colour in every High Speed Ring frame: black patches on the
+paint, garbled glass. Two runs of the same build differed in about 5,800 pixels on the car, in blocks, so this was a
+race, not a wrong state. A pixel probe named the layers at one black patch: the car's shadow (seq 197, drawn opaque,
+see below), then the body paint (nearest, w 4.1), then the reflection with DATE. The car and world fragment stages
+write colour with `imageLoad`/`imageStore` on the R32UI display image, and nothing orders those writes between
+overlapping draws (the hazard in `docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md` P0). An earlier draw's store, the opaque
+shadow, could land after the body's, in the GPU's pixel tiles.
+
+Fix. Where the device has `VK_EXT_fragment_shader_interlock` (pixel, ordered), which the backend already enables for
+CoreGS 2.0, the car and world fragment stages run variants (`COREGS3_INTERLOCK=1`) whose display-word read, blend,
+FBMSK merge and store sit inside `beginInvocationInterlockARB`/`endInvocationInterlockARB` with a `coherent` image. The
+car stage's DATE failure clears a write flag inside the critical section and discards after it. Devices without the
+feature keep the unordered stages. `GT4_COREGS3_INTERLOCK=0` is the A/B, and the log names the ordering in use.
+
+Result (RX 6600, RADV, Mesa 26.2.5): two runs of High Speed Ring VBlank 4,642 are now identical (0 pixels differ, was
+about 5,800 on the car). The blocks are gone, and the frame's difference to CoreGS 2.0 fell from 20.92 to 20.54. The
+cost is a few percent: B-1 80.0 and 78.4 VBlanks/s with interlock against 82.4 and 81.3 without, High Speed Ring
+75.6 against 78.7 (single runs). Sheet: `private/linux090-evidence/speed/interlock-car.png` (CoreGS 2.0, before, after).
+CTest 294 + 1 skipped.
+
+What this does not fix (handoff P0, second half): with `early_fragment_tests` an alpha-test or DATE discard can still
+leave its depth written. Still wrong on the car: rainbow noise in the environment reflection (TBP 0x2BC0, CT32) on the
+roof and the glass, the spoiler drawn white, and the shadow drawn opaque (an untextured item keeps the offline
+"prefetch" write, opaque and without blend).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

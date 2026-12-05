@@ -2058,6 +2058,7 @@ bool Backend::init(const Options &options, std::string &error) {
     config.queue = s.queue;
     config.queue_family = s.queue_family;
     config.depth_clamp_enabled = s.depth_clamp_enabled;
+    config.pixel_interlock = s.pixel_interlock;
     s.coregs3_present = std::make_unique<gt4::hw::coregs3::PresentLayer>();
     std::string present_error;
     if (!s.coregs3_present->init(config, present_error)) {

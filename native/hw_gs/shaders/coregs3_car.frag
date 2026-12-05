@@ -19,6 +19,19 @@
 #version 450
 
 #extension GL_GOOGLE_include_directive : require
+#ifndef COREGS3_INTERLOCK
+#define COREGS3_INTERLOCK 0
+#endif
+#if COREGS3_INTERLOCK
+// TASK-090 C0: with pixel interlock the read-modify-write of the display word runs in primitive order for overlapping
+// fragments, across draws too. Without it an earlier draw's store could land after a later one's (the car's 8x8-block
+// garbage: the opaque shadow written over the body); the variant without stays for devices that lack the feature.
+#extension GL_ARB_fragment_shader_interlock : require
+layout(pixel_interlock_ordered) in;
+#define COREGS3_DISPLAY_COHERENT coherent
+#else
+#define COREGS3_DISPLAY_COHERENT
+#endif
 #include "coregs3_world_push.glsl"
 #include "coregs3_post.glsl"
 
@@ -28,7 +41,7 @@
 // depth and ordered blend/DATE behavior together (handoff document P0).
 layout(early_fragment_tests) in;
 
-layout(set = 0, binding = 0, r32ui) uniform uimage2D display_image;
+layout(set = 0, binding = 0, r32ui) COREGS3_DISPLAY_COHERENT uniform uimage2D display_image;
 layout(set = 0, binding = 1, rgba8) uniform readonly image2D world_atlas;
 // TASK-090 car round: the exact written-fragment counters. Word 0 counts the fragments the reflection ranges actually
 // wrote (after the alpha test, DATE and the depth test), the offline control's own definition; the world stage counts
@@ -187,6 +200,12 @@ void main() {
     uint old_word = 0u;
     bool old_read = false;
     const ivec2 at = ivec2(gl_FragCoord.xy);
+    // Everything that reads or writes the display word runs inside the interlock; a DATE failure clears `write` instead of
+    // discarding there (the fragment is discarded after the critical section ends).
+    bool write = true;
+#if COREGS3_INTERLOCK
+    beginInvocationInterlockARB();
+#endif
     if (textured && (flags & kFlagDate) != 0u) {
         old_word = imageLoad(display_image, at).x;
         old_read = true;
@@ -194,39 +213,45 @@ void main() {
         const bool msb = (old_word & 0x80000000u) != 0u;
         if (msb != expected) {
             if (reflection) atomicAdd(counters.reflection_date_failed, 1u);
-            discard;
+            write = false;
         }
     }
-    if (textured && (flags & kFlagBlend) != 0u) {
-        if (!old_read) {
-            old_word = imageLoad(display_image, at).x;
-            old_read = true;
+    if (write) {
+        if (textured && (flags & kFlagBlend) != 0u) {
+            if (!old_read) {
+                old_word = imageLoad(display_image, at).x;
+                old_read = true;
+            }
+            const uint equation = world.state.w >> 8u;
+            const uint as = result.w;
+            const uint ad = (old_word >> 24) & 0xFFu;
+            // The destination in the game's own range (post_undo: a no-op unless the chain runs per fragment).
+            result.x = uint(blend_channel(result.x, post_undo(old_word & 0xFFu, world.post), as, ad, equation));
+            result.y = uint(blend_channel(result.y, post_undo((old_word >> 8) & 0xFFu, world.post), as, ad, equation));
+            result.z = uint(blend_channel(result.z, post_undo((old_word >> 16) & 0xFFu, world.post), as, ad, equation));
+            result.w = as;  // the GS writes As to the alpha lane
         }
-        const uint equation = world.state.w >> 8u;
-        const uint as = result.w;
-        const uint ad = (old_word >> 24) & 0xFFu;
-        // The destination in the game's own range (post_undo: a no-op unless the chain runs per fragment).
-        result.x = uint(blend_channel(result.x, post_undo(old_word & 0xFFu, world.post), as, ad, equation));
-        result.y = uint(blend_channel(result.y, post_undo((old_word >> 8) & 0xFFu, world.post), as, ad, equation));
-        result.z = uint(blend_channel(result.z, post_undo((old_word >> 16) & 0xFFu, world.post), as, ad, equation));
-        result.w = as;  // the GS writes As to the alpha lane
-    }
-    uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
-    if (!textured) {
-        // The offline prefetch write: the lit colour with an opaque alpha, no blend, no FBMSK.
-        word = result.x | (result.y << 8) | (result.z << 16) | (255u << 24);
-    } else {
-        if (!old_read) {
-            old_word = imageLoad(display_image, at).x;
-            old_read = true;
+        uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
+        if (!textured) {
+            // The offline prefetch write: the lit colour with an opaque alpha, no blend, no FBMSK.
+            word = result.x | (result.y << 8) | (result.z << 16) | (255u << 24);
+        } else {
+            if (!old_read) {
+                old_word = imageLoad(display_image, at).x;
+                old_read = true;
+            }
+            // The captured post chain on this fragment's final colour (the alpha lane is not post-processed).
+            const uvec4 post = post_epilogue(uvec4(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu,
+                                                   (word >> 24) & 0xFFu), world.post, uvec2(at));
+            word = post.x | (post.y << 8) | (post.z << 16) | (word & 0xFF000000u);
+            const uint fbmsk = world.state.z;
+            if (fbmsk != 0u) word = (old_word & fbmsk) | (word & ~fbmsk);
         }
-        // The captured post chain on this fragment's final colour (the alpha lane is not post-processed).
-        const uvec4 post = post_epilogue(uvec4(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu,
-                                               (word >> 24) & 0xFFu), world.post, uvec2(at));
-        word = post.x | (post.y << 8) | (post.z << 16) | (word & 0xFF000000u);
-        const uint fbmsk = world.state.z;
-        if (fbmsk != 0u) word = (old_word & fbmsk) | (word & ~fbmsk);
+        if ((flags & kFlagCountReflection) != 0u) atomicAdd(counters.reflection_fragments, 1u);
+        imageStore(display_image, at, uvec4(word, 0u, 0u, 0u));
     }
-    if ((flags & kFlagCountReflection) != 0u) atomicAdd(counters.reflection_fragments, 1u);
-    imageStore(display_image, at, uvec4(word, 0u, 0u, 0u));
+#if COREGS3_INTERLOCK
+    endInvocationInterlockARB();
+#endif
+    if (!write) discard;
 }

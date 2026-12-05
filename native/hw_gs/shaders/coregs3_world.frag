@@ -18,6 +18,19 @@
 #version 450
 
 #extension GL_GOOGLE_include_directive : require
+#ifndef COREGS3_INTERLOCK
+#define COREGS3_INTERLOCK 0
+#endif
+#if COREGS3_INTERLOCK
+// TASK-090 C0: with pixel interlock the read-modify-write of the display word runs in primitive order for overlapping
+// fragments, across draws too. Without it an earlier draw's store could land after a later one's (the car's 8x8-block
+// garbage: the opaque shadow written over the body); the variant without stays for devices that lack the feature.
+#extension GL_ARB_fragment_shader_interlock : require
+layout(pixel_interlock_ordered) in;
+#define COREGS3_DISPLAY_COHERENT coherent
+#else
+#define COREGS3_DISPLAY_COHERENT
+#endif
 #include "coregs3_world_push.glsl"
 #include "coregs3_post.glsl"
 
@@ -28,7 +41,7 @@
 // see docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md (P0).
 layout(early_fragment_tests) in;
 
-layout(set = 0, binding = 0, r32ui) uniform uimage2D display_image;
+layout(set = 0, binding = 0, r32ui) COREGS3_DISPLAY_COHERENT uniform uimage2D display_image;
 layout(set = 0, binding = 1, rgba8) uniform readonly image2D world_atlas;
 // TASK-090 car round: the written-fragment counters shared with the car stage (word 0 reflection, word 1 world).
 layout(set = 0, binding = 2, std430) buffer FragmentCounters {
@@ -185,9 +198,12 @@ void main() {
         if (!pass) discard;
     }
     // TASK-090 C0: the GS ALPHA blend against the display word, as the car stage does (read-modify-write of the storage
-    // image; overlapping fragments of one draw are not ordered, the known hazard milestone C's attachments remove).
+    // image; ordered by the pixel interlock where the device has it, unordered for overlapping fragments otherwise).
     uint old_word = 0u;
     bool old_read = false;
+#if COREGS3_INTERLOCK
+    beginInvocationInterlockARB();
+#endif
     if ((flags & kFlagBlend) != 0u) {
         old_word = imageLoad(display_image, ivec2(gl_FragCoord.xy)).x;
         old_read = true;
@@ -212,4 +228,7 @@ void main() {
     }
     atomicAdd(counters.world_fragments, 1u);
     imageStore(display_image, ivec2(gl_FragCoord.xy), uvec4(word, 0u, 0u, 0u));
+#if COREGS3_INTERLOCK
+    endInvocationInterlockARB();
+#endif
 }

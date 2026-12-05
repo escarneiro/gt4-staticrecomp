@@ -375,6 +375,9 @@ constexpr std::uint32_t kWorldPassMask =
 struct PresentLayer::Impl {
   PresentConfig config;
   bool initialised = false;
+  // The car and world fragment stages run their pixel-interlock variants (ordered display-word writes): the device has
+  // the feature and GT4_COREGS3_INTERLOCK is not 0 (the A/B; set in init before the shaders are made).
+  bool use_interlock = false;
 
   VkShaderModule vertex_module = VK_NULL_HANDLE;
   VkShaderModule fragment_module = VK_NULL_HANDLE;
@@ -1001,7 +1004,10 @@ struct PresentLayer::Impl {
     // glass/shadow draws). The legacy pipeline above stays for GT4_COREGS3_CAR_TEXTURES=0 (the byte-identical A/B).
     if (!make_shader(hwgs::shaders::coregs3_car_vertex_words, hwgs::shaders::coregs3_car_vertex_word_count,
                      car_vertex_module, error) ||
-        !make_shader(hwgs::shaders::coregs3_car_fragment_words, hwgs::shaders::coregs3_car_fragment_word_count,
+        !make_shader(use_interlock ? hwgs::shaders::coregs3_car_fragment_interlock_words
+                                   : hwgs::shaders::coregs3_car_fragment_words,
+                     use_interlock ? hwgs::shaders::coregs3_car_fragment_interlock_word_count
+                                   : hwgs::shaders::coregs3_car_fragment_word_count,
                      car_fragment_module, error))
       return false;
     {
@@ -1422,7 +1428,10 @@ struct PresentLayer::Impl {
     }
     if (!make_shader(hwgs::shaders::coregs3_world_vertex_words, hwgs::shaders::coregs3_world_vertex_word_count,
                      world_vertex_module, error) ||
-        !make_shader(hwgs::shaders::coregs3_world_fragment_words, hwgs::shaders::coregs3_world_fragment_word_count,
+        !make_shader(use_interlock ? hwgs::shaders::coregs3_world_fragment_interlock_words
+                                   : hwgs::shaders::coregs3_world_fragment_words,
+                     use_interlock ? hwgs::shaders::coregs3_world_fragment_interlock_word_count
+                                   : hwgs::shaders::coregs3_world_fragment_word_count,
                      world_fragment_module, error)) {
       return false;
     }
@@ -2795,7 +2804,8 @@ struct PresentLayer::Impl {
   // atlas origin/size, reflection). Builder thread only; never on by default.
   void maybe_dump_atlas(const FrameBuild &b) {
     // GT4_COREGS3_ATLAS_DUMP=<first>-<last>:<path>: every build whose frame is in the range, as <path>.<frame>.ppm (the
-    // atlas's used rectangle) and <path>.<frame>.txt (the car items, with each one's paired stream).
+    // atlas's used rectangle), <path>.<frame>.alpha.pgm (its alpha lane) and <path>.<frame>.txt (the car items, with each
+    // one's paired stream).
     static const std::tuple<long long, long long, std::string> target = [] {
       std::tuple<long long, long long, std::string> value{-1, -1, {}};
       if (const char *text = std::getenv("GT4_COREGS3_ATLAS_DUMP")) {
@@ -2816,6 +2826,13 @@ struct PresentLayer::Impl {
       for (std::uint32_t y = 0; y < h; ++y)
         for (std::uint32_t x = 0; x < w; ++x)
           std::fwrite(b.world_atlas_pixels.data() + (static_cast<std::size_t>(y) * kAtlasWidth + x) * 4u, 1, 3, file);
+      std::fclose(file);
+    }
+    if (std::FILE *file = std::fopen((base + ".alpha.pgm").c_str(), "wb")) {  // the alpha lane (GS 0x80 = 1.0)
+      std::fprintf(file, "P5\n%u %u\n255\n", w, h);
+      for (std::uint32_t y = 0; y < h; ++y)
+        for (std::uint32_t x = 0; x < w; ++x)
+          std::fputc(b.world_atlas_pixels[(static_cast<std::size_t>(y) * kAtlasWidth + x) * 4u + 3u], file);
       std::fclose(file);
     }
     if (std::FILE *file = std::fopen((base + ".txt").c_str(), "w")) {
@@ -3445,6 +3462,13 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     return false;
   }
   s.config = config;
+  {
+    const char *interlock = std::getenv("GT4_COREGS3_INTERLOCK");
+    s.use_interlock = config.pixel_interlock && !(interlock != nullptr && std::strcmp(interlock, "0") == 0);
+    std::fprintf(stderr, "[coregs3] present display-word ordering: %s\n",
+                 s.use_interlock ? "pixel interlock" : config.pixel_interlock ? "unordered (GT4_COREGS3_INTERLOCK=0)"
+                                                                             : "unordered (no pixel interlock)");
+  }
   if (config.instance == VK_NULL_HANDLE || config.physical == VK_NULL_HANDLE || config.device == VK_NULL_HANDLE ||
       config.queue == VK_NULL_HANDLE) {
     error = "the CoreGS 3.0 present layer needs the backend's instance, physical device, device and queue";
