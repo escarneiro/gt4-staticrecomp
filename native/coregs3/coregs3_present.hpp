@@ -173,6 +173,10 @@ struct Counters {
   std::atomic<std::uint64_t> car_reflection_fragments{0};  // the reflection items' occlusion-query samples (the
                                                            // offline control writes 20,302 of 23,034 candidates)
   std::atomic<std::uint64_t> car_atlas_textures{0};
+  // TASK-090 C0: CT32 atlas textures a tick copied from the CoreGS 2.0 target the game drew them into this frame (the
+  // car reflection), and the candidates that kept the memory decode (no live target, or the copy pass was full).
+  std::atomic<std::uint64_t> target_copies{0};
+  std::atomic<std::uint64_t> target_copy_misses{0};
   std::atomic<std::uint64_t> world_refused_draws{0};
   std::atomic<std::uint64_t> world_excluded_itop{0};
   std::atomic<std::uint64_t> world_excluded_shape{0};

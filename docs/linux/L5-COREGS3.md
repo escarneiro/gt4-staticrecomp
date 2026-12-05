@@ -529,6 +529,33 @@ Result: 692 of 696 race frames closer to CoreGS 2.0 (mean 20.54 -> 19.56, none w
 closer (14,400: 13.15 -> 12.89; 14,550: 13.55 -> 13.39). Sheet: `private/linux090-evidence/speed/shadow-ab.png`
 (CoreGS 2.0, before, after).
 
+### C0: the car reflection from CoreGS 2.0's live target (2026-12-05)
+
+The car glass and roof showed rainbow noise. The reflection items sample a 256x256 CT32 texture at 0x2BC0 that the
+game renders every frame (Confirmed from the High Speed Ring tap, VBlanks 4640-4642): a PATH2 sprite clears it, then
+VU1 job 412853 draws a 128x256 view of the scene into FBP 0x1A40 (FBW 2) and warps it into FBP 350 = 0x2BC0 (FBW 4,
+FBMSK 0xFF000000) with three textured strips that sample 0x1A40. CoreGS 2.0 draws that target on the GPU, and its pixels
+reach the CPU copy of GS memory only through a readback, so the texture tables decoded stale words.
+
+- `core2::Renderer::Coregs3RenderTarget` (forwarded by `writeback::Renderer`) returns the 32-bit colour target at a
+  texture's base and width when it was drawn in the VBlank just flushed, its drawn area covers the texture rectangle and
+  no upload made GS memory newer. This is the target CORE2 would sample itself.
+- The present build records every CT32 texture it places in the atlas (`target_copy_rect`, hw_coregs3_post.hpp). Each
+  tick asks CORE2 for a live target per candidate and, after the atlas upload, a compute pass
+  (`coregs3_target_copy.comp`) point-samples it into the texture's atlas place: native texel N reads target pixel
+  floor((N + 0.5) * scale), CORE2's reduction rule, and the CT32 word is the atlas texel unchanged. One memory barrier
+  from all commands orders CORE2's earlier submissions on the same queue before the reads.
+- Ordinary uploaded CT32 textures (64x32 at 0x3720, 0x3880, 0x3920, 0x3960) find no live target and keep the memory
+  decode. The F8 line `car textures` counts `target_copies` and `target_misses`.
+
+Result: all 696 race frames closer to CoreGS 2.0 (mean 19.56 -> 17.85, none worse by more than 0.3). B-1 closer
+(14,400: 12.89 -> 12.52; 14,550: 13.39 -> 12.91), speed unchanged (81.9 VBlanks/s). Checked at 1x and 3x. Two runs of
+VBlank 4642 differ in 2 pixels (at most 4 levels). Sheet: `private/linux090-evidence/speed/envcopy-ab.png` (CoreGS 2.0,
+before, after). CTest 295 + 1 skipped (new `native_coregs3_target_copy`).
+
+Still open on the cars: the spoiler drawn white, depth committed on a discard (handoff P0, second half). On the course:
+grey Polyphony boards.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

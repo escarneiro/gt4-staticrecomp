@@ -6822,6 +6822,33 @@ bool Renderer::Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const {
     return rect != nullptr;
 }
 
+bool Renderer::Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0,
+                                   std::uint32_t y0, std::uint32_t width, std::uint32_t height,
+                                   gt4::hw::coregs3::RenderTargetImage &out) const {
+    const Impl &s = *impl_;
+    if (s.failed_ || width == 0 || height == 0) return false;
+    const BufferView view{bp, bw, static_cast<Psm>(psm)};
+    if (ClassOf(view.psm) != FormatClass::Colour32) return false;
+    const PixelRect footprint{static_cast<std::int32_t>(x0), static_cast<std::int32_t>(y0),
+                              static_cast<std::int32_t>(x0 + width - 1), static_cast<std::int32_t>(y0 + height - 1)};
+    const Target *found = nullptr;
+    for (const Target &t : s.targets_) {
+        if (!t.alive || s.IsSplitOverlayTarget(t) || t.cls != FormatClass::Colour32 ||
+            t.view.basePointer != view.basePointer || t.view.bufferWidth != view.bufferWidth) {
+            continue;
+        }
+        if (!found || t.lastDraw > found->lastDraw) found = &t;
+    }
+    // Drawn in the VBlank just flushed (the counter moved on at its end), its drawn area covers the rectangle, and no
+    // upload made GS memory newer than the image: otherwise the memory decode stays the texture.
+    if (!found || found->image == kNoImage || !found->dirty.empty() || found->lastDrawVblank + 1 < s.vblanks_) return false;
+    if (!Contains(Union(found->valid, found->drawn), footprint)) return false;
+    if (!s.gpu_.ImageHandles(found->image, out.image, out.view, out.scale)) return false;
+    out.native_width = found->width;
+    out.native_height = found->height;
+    return true;
+}
+
 const writeback::Counters &Renderer::GetCounters() const { return impl_->counters; }
 const Core2Counters &Renderer::Core2Stats() const {
     impl_->stats.ropBatches = impl_->gpu_.Stats().ropBatches;

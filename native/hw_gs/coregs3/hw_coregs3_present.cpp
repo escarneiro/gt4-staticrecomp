@@ -150,6 +150,17 @@ struct AtlasPlacement {
   std::uint32_t y = 0;
 };
 
+// TASK-090 C0: a CT32 texture placed in the atlas that may be a picture the game rendered this frame (the car
+// reflection's sphere map at 0x2BC0): the texture rectangle in GS memory and its atlas origin. The draw asks CoreGS 2.0
+// for a live target over the rectangle and, when there is one, copies it over the decoded (stale) memory words.
+struct TargetCopy {
+  std::uint32_t bp = 0, bw = 0, psm = 0;
+  std::uint32_t x0 = 0, y0 = 0, width = 0, height = 0;
+  std::uint32_t atlas_x = 0, atlas_y = 0;
+};
+// The copies one tick records at most (one descriptor set each); further candidates keep the memory decode, counted.
+constexpr std::uint32_t kMaxTargetCopies = 8;
+
 // The vertex record of the pass: model position in metres, the lit V4-8 colour, the model UV (10.4 units, or the
 // reflection texgen S,T in texel units) and the emitted per-vertex fog byte. 28 bytes: the legacy pipeline reads the
 // first 16, the textured car stage all four attributes.
@@ -586,6 +597,7 @@ struct PresentLayer::Impl {
     std::vector<std::uint8_t> world_atlas_pixels;  // kAtlasWidth x kAtlasHeight x 4, only the used rows are meaningful
     std::uint32_t world_atlas_used_w = 0;
     std::uint32_t world_atlas_used_h = 0;
+    std::vector<TargetCopy> target_copies;  // CT32 placements a live CoreGS 2.0 target may replace (see TargetCopy)
     // World passes.
     std::vector<WorldVertex> world_vertices;
     std::vector<WorldRange> world_ranges;
@@ -629,6 +641,14 @@ struct PresentLayer::Impl {
   VkShaderModule post_compute_module = VK_NULL_HANDLE;
   VkPipelineLayout post_pipeline_layout = VK_NULL_HANDLE;
   VkPipeline post_pipeline = VK_NULL_HANDLE;
+  // TASK-090 C0: the target copy (coregs3_target_copy.comp): a CoreGS 2.0 target (binding 0, R32_UINT) into the atlas
+  // (binding 1), one descriptor set per copy of a tick.
+  VkShaderModule target_copy_module = VK_NULL_HANDLE;
+  VkDescriptorSetLayout target_copy_set_layout = VK_NULL_HANDLE;
+  VkPipelineLayout target_copy_pipeline_layout = VK_NULL_HANDLE;
+  VkPipeline target_copy_pipeline = VK_NULL_HANDLE;
+  VkDescriptorPool target_copy_pool = VK_NULL_HANDLE;
+  VkDescriptorSet target_copy_sets[kMaxTargetCopies] = {};
   VkBuffer world_vertex_buffer = VK_NULL_HANDLE;
   VkDeviceMemory world_vertex_memory = VK_NULL_HANDLE;
   void *world_vertex_mapped = nullptr;
@@ -794,6 +814,19 @@ struct PresentLayer::Impl {
     post_pipeline = VK_NULL_HANDLE;
     post_pipeline_layout = VK_NULL_HANDLE;
     post_compute_module = VK_NULL_HANDLE;
+    if (target_copy_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, target_copy_pipeline, nullptr);
+    if (target_copy_pipeline_layout != VK_NULL_HANDLE)
+      gt4_hwd_vkDestroyPipelineLayout(device, target_copy_pipeline_layout, nullptr);
+    if (target_copy_pool != VK_NULL_HANDLE) gt4_hwd_vkDestroyDescriptorPool(device, target_copy_pool, nullptr);
+    if (target_copy_set_layout != VK_NULL_HANDLE)
+      gt4_hwd_vkDestroyDescriptorSetLayout(device, target_copy_set_layout, nullptr);
+    if (target_copy_module != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, target_copy_module, nullptr);
+    target_copy_pipeline = VK_NULL_HANDLE;
+    target_copy_pipeline_layout = VK_NULL_HANDLE;
+    target_copy_pool = VK_NULL_HANDLE;
+    target_copy_set_layout = VK_NULL_HANDLE;
+    target_copy_module = VK_NULL_HANDLE;
+    for (VkDescriptorSet &set : target_copy_sets) set = VK_NULL_HANDLE;
     if (render_pass != VK_NULL_HANDLE) gt4_hwd_vkDestroyRenderPass(device, render_pass, nullptr);
     if (pipeline_layout != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipelineLayout(device, pipeline_layout, nullptr);
     if (descriptor_pool != VK_NULL_HANDLE) gt4_hwd_vkDestroyDescriptorPool(device, descriptor_pool, nullptr);
@@ -846,6 +879,145 @@ struct PresentLayer::Impl {
       return false;
     }
     return true;
+  }
+
+  // TASK-090 C0: the target copy pass (coregs3_target_copy.comp) with its own two-image set layout and a small pool of
+  // sets, one per copy a tick records (updated after the previous tick's fence, like the present set).
+  bool create_target_copy_pipeline(std::string &error) {
+    if (!make_shader(hwgs::shaders::coregs3_target_copy_compute_words,
+                     hwgs::shaders::coregs3_target_copy_compute_word_count, target_copy_module, error))
+      return false;
+    VkDescriptorSetLayoutBinding bindings[2]{};
+    for (std::uint32_t index = 0; index < 2; ++index) {
+      bindings[index].binding = index;
+      bindings[index].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+      bindings[index].descriptorCount = 1;
+      bindings[index].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    }
+    VkDescriptorSetLayoutCreateInfo set_info{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO};
+    set_info.bindingCount = 2;
+    set_info.pBindings = bindings;
+    if (gt4_hwd_vkCreateDescriptorSetLayout(config.device, &set_info, nullptr, &target_copy_set_layout) != VK_SUCCESS) {
+      error = "vkCreateDescriptorSetLayout failed for the CoreGS 3.0 target copy";
+      return false;
+    }
+    VkPushConstantRange push{};
+    push.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    push.offset = 0;
+    push.size = 28;  // uvec4 source, uvec2 destination, float scale
+    VkPipelineLayoutCreateInfo layout_info{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    layout_info.setLayoutCount = 1;
+    layout_info.pSetLayouts = &target_copy_set_layout;
+    layout_info.pushConstantRangeCount = 1;
+    layout_info.pPushConstantRanges = &push;
+    if (gt4_hwd_vkCreatePipelineLayout(config.device, &layout_info, nullptr, &target_copy_pipeline_layout) !=
+        VK_SUCCESS) {
+      error = "vkCreatePipelineLayout failed for the CoreGS 3.0 target copy";
+      return false;
+    }
+    VkComputePipelineCreateInfo info{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    info.stage.module = target_copy_module;
+    info.stage.pName = "main";
+    info.layout = target_copy_pipeline_layout;
+    if (gt4_hwd_vkCreateComputePipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &target_copy_pipeline) !=
+        VK_SUCCESS) {
+      error = "vkCreateComputePipelines failed for the CoreGS 3.0 target copy";
+      return false;
+    }
+    VkDescriptorPoolSize pool_size{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2u * kMaxTargetCopies};
+    VkDescriptorPoolCreateInfo pool_info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+    pool_info.maxSets = kMaxTargetCopies;
+    pool_info.poolSizeCount = 1;
+    pool_info.pPoolSizes = &pool_size;
+    if (gt4_hwd_vkCreateDescriptorPool(config.device, &pool_info, nullptr, &target_copy_pool) != VK_SUCCESS) {
+      error = "vkCreateDescriptorPool failed for the CoreGS 3.0 target copy";
+      return false;
+    }
+    VkDescriptorSetLayout layouts[kMaxTargetCopies];
+    for (VkDescriptorSetLayout &layout : layouts) layout = target_copy_set_layout;
+    VkDescriptorSetAllocateInfo allocate{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+    allocate.descriptorPool = target_copy_pool;
+    allocate.descriptorSetCount = kMaxTargetCopies;
+    allocate.pSetLayouts = layouts;
+    if (gt4_hwd_vkAllocateDescriptorSets(config.device, &allocate, target_copy_sets) != VK_SUCCESS) {
+      error = "vkAllocateDescriptorSets failed for the CoreGS 3.0 target copy";
+      return false;
+    }
+    return true;
+  }
+
+  // TASK-090 C0: copies the live CoreGS 2.0 targets over the build's CT32 candidates in the atlas (after the atlas
+  // upload of this tick, before the render pass). The targets were drawn by earlier submissions on this queue, so one
+  // memory barrier from all commands orders their writes before the copy's reads.
+  void record_target_copies(const FrameBuild &fb) {
+    if (fb.target_copies.empty() || !atlas_general || target_copy_pipeline == VK_NULL_HANDLE) return;
+    struct Planned {
+      const TargetCopy *copy;
+      gt4::hw::coregs3::RenderTargetImage target;
+    };
+    std::vector<Planned> planned;
+    std::uint64_t misses = 0;
+    for (const TargetCopy &copy : fb.target_copies) {
+      gt4::hw::coregs3::RenderTargetImage target;
+      if (planned.size() < kMaxTargetCopies &&
+          config.render_target(copy.bp, copy.bw, copy.psm, copy.x0, copy.y0, copy.width, copy.height, target)) {
+        planned.push_back({&copy, target});
+      } else {
+        ++misses;
+      }
+    }
+    auto &counters = gt4::coregs3::present::mutable_counters();
+    counters.target_copy_misses += misses;
+    if (planned.empty()) return;
+    counters.target_copies += planned.size();
+
+    VkMemoryBarrier targets_written{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    targets_written.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+    targets_written.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    VkImageMemoryBarrier atlas_to_write{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    atlas_to_write.srcAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+    atlas_to_write.dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    atlas_to_write.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+    atlas_to_write.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    atlas_to_write.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    atlas_to_write.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    atlas_to_write.image = atlas_image;
+    atlas_to_write.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1,
+                                &targets_written, 0, nullptr, 1, &atlas_to_write);
+    gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_COMPUTE, target_copy_pipeline);
+    for (std::size_t index = 0; index < planned.size(); ++index) {
+      const TargetCopy &copy = *planned[index].copy;
+      const gt4::hw::coregs3::RenderTargetImage &target = planned[index].target;
+      VkDescriptorImageInfo images[2] = {
+          {VK_NULL_HANDLE, reinterpret_cast<VkImageView>(target.view), VK_IMAGE_LAYOUT_GENERAL},
+          {VK_NULL_HANDLE, atlas_view, VK_IMAGE_LAYOUT_GENERAL}};
+      VkWriteDescriptorSet writes[2]{};
+      for (std::uint32_t binding = 0; binding < 2; ++binding) {
+        writes[binding].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[binding].dstSet = target_copy_sets[index];
+        writes[binding].dstBinding = binding;
+        writes[binding].descriptorCount = 1;
+        writes[binding].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+        writes[binding].pImageInfo = &images[binding];
+      }
+      gt4_hwd_vkUpdateDescriptorSets(config.device, 2, writes, 0, nullptr);
+      gt4_hwd_vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_COMPUTE, target_copy_pipeline_layout, 0, 1,
+                                      &target_copy_sets[index], 0, nullptr);
+      std::uint32_t push[7] = {copy.x0, copy.y0, copy.width, copy.height, copy.atlas_x, copy.atlas_y, 0u};
+      const float scale = static_cast<float>(target.scale);
+      std::memcpy(&push[6], &scale, sizeof scale);
+      gt4_hwd_vkCmdPushConstants(command, target_copy_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof push,
+                                 push);
+      gt4_hwd_vkCmdDispatch(command, (copy.width + 7u) / 8u, (copy.height + 7u) / 8u, 1);
+    }
+    VkImageMemoryBarrier atlas_to_read = atlas_to_write;
+    atlas_to_read.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+    atlas_to_read.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0,
+                                0, nullptr, 0, nullptr, 1, &atlas_to_read);
   }
 
   bool make_shader(const std::uint32_t *words, std::size_t count, VkShaderModule &module, std::string &error) {
@@ -902,6 +1074,7 @@ struct PresentLayer::Impl {
       return false;
     }
     if (!create_post_pipeline(error)) return false;
+    if (!create_target_copy_pipeline(error)) return false;
 
     // One D32 depth attachment, no colour attachment: the fragment stage writes the display image as a storage image.
     VkAttachmentDescription depth{};
@@ -1752,6 +1925,7 @@ struct PresentLayer::Impl {
     b.atlas_row_height = 0;
     b.world_atlas_used_w = 0;
     b.world_atlas_used_h = 0;
+    b.target_copies.clear();
   }
 
   // Packs one decoded texture into the atlas (the world build's measured shelf packing) and returns its placement, or
@@ -1784,6 +1958,23 @@ struct PresentLayer::Impl {
     b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
     b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
     b.atlas_placements.emplace(key, placement);
+    // A CT32 texture may be a target the game drew this frame; the draw decides with CoreGS 2.0's live targets.
+    gt4::hw::coregs3::TargetCopyRect rect;
+    if (config.render_target &&
+        gt4::hw::coregs3::target_copy_rect(sampler.source_tex0, sampler.x0, sampler.y0, sampler.width, sampler.height,
+                                           rect)) {
+      TargetCopy copy;
+      copy.bp = rect.bp;
+      copy.bw = rect.bw;
+      copy.psm = rect.psm;
+      copy.x0 = rect.x0;
+      copy.y0 = rect.y0;
+      copy.width = rect.width;
+      copy.height = rect.height;
+      copy.atlas_x = placement.x;
+      copy.atlas_y = placement.y;
+      b.target_copies.push_back(copy);
+    }
     return true;
   }
 
@@ -3145,6 +3336,7 @@ struct PresentLayer::Impl {
                                   nullptr, 0, nullptr, 1, &to_shader);
       atlas_general = true;
     }
+    record_target_copies(fb);
     VkClearValue clear{};
     clear.depthStencil = {0.0f, 0};
     VkRenderPassBeginInfo pass{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};

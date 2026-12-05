@@ -207,6 +207,13 @@ public:
     // TASK-090 live post chain: the GS dither registers and the native display size at this point, for the faithful CT16
     // model of the live present. Only a caller on the stream-owning thread (the backend's VBlank flush) may use it.
     bool Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const;
+    // TASK-090 C0: the 32-bit colour target at (bp, bw) the game drew in the last VBlank, when GS memory holds nothing
+    // newer over the rectangle (x0, y0, width, height): the texture CORE2 itself would sample from that target (3.2).
+    // The present layer copies it into its atlas instead of decoding the stale memory words. Only a caller on the
+    // stream-owning thread, after the VBlank's compose was submitted, may use it.
+    bool Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
+                             std::uint32_t width, std::uint32_t height,
+                             gt4::hw::coregs3::RenderTargetImage &out) const;
     const writeback::Counters &GetCounters() const;
     const Core2Counters &Core2Stats() const;
     bool Failed() const;

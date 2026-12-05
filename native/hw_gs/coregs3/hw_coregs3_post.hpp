@@ -33,6 +33,43 @@ struct FrameEnvState {
   std::uint32_t native_height = 0;
 };
 
+// TASK-090 C0: a CoreGS 2.0 target the game drew this frame, as the present layer reads it (Renderer::
+// Coregs3RenderTarget): the image (R32_UINT stored words, GENERAL layout), its storage view and its internal scale. The
+// handles stay valid until the next CoreGS 2.0 VBlank (a released image is freed only after the GPU is done with it).
+struct RenderTargetImage {
+  std::uint64_t image = 0;  // VkImage
+  std::uint64_t view = 0;   // VkImageView, R32_UINT
+  std::uint32_t scale = 1;
+  std::uint32_t native_width = 0;
+  std::uint32_t native_height = 0;
+};
+
+// TASK-090 C0: the GS rectangle of an atlas texture that a CoreGS 2.0 target may replace. Only CT32 (PSM 0) is a
+// candidate: its decode keeps the raw stored word, so a target's word is the atlas texel unchanged. False otherwise.
+struct TargetCopyRect {
+  std::uint32_t bp = 0, bw = 0, psm = 0;
+  std::uint32_t x0 = 0, y0 = 0, width = 0, height = 0;
+};
+inline bool target_copy_rect(std::uint64_t tex0, std::uint32_t x0, std::uint32_t y0, std::uint32_t width,
+                             std::uint32_t height, TargetCopyRect &out) {
+  const std::uint32_t psm = static_cast<std::uint32_t>((tex0 >> 20) & 0x3Fu);
+  if (psm != 0u || width == 0u || height == 0u) return false;
+  out.bp = static_cast<std::uint32_t>(tex0 & 0x3FFFu);
+  out.bw = static_cast<std::uint32_t>((tex0 >> 14) & 0x3Fu);
+  out.psm = psm;
+  out.x0 = x0;
+  out.y0 = y0;
+  out.width = width;
+  out.height = height;
+  return true;
+}
+// The target pixel coregs3_target_copy.comp reads for native coordinate `native` (one axis): floor((native + 0.5) *
+// scale), clamped to the image (`size` output pixels), the CORE2 reduction's nearest-at-native-centre rule.
+inline std::uint32_t target_copy_source_pixel(std::uint32_t native, std::uint32_t scale, std::uint32_t size) {
+  const std::uint32_t pixel = static_cast<std::uint32_t>((static_cast<double>(native) + 0.5) * scale);
+  return size == 0u ? 0u : (pixel < size ? pixel : size - 1u);
+}
+
 struct PostParameters {
   bool enabled = true;    // GT4_COREGS3_POST (0 disables; the A/B)
   bool fix127 = true;     // GT4_COREGS3_POST_FIX127

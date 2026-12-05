@@ -1228,6 +1228,10 @@ if(GT4_HW_GS)
     target_link_libraries(coregs3_car_pair_memory_fixture PRIVATE gt4_coregs3)
     target_compile_options(coregs3_car_pair_memory_fixture PRIVATE /W4)
     add_test(NAME native_coregs3_car_pair_memory COMMAND $<TARGET_FILE:coregs3_car_pair_memory_fixture>)
+    # TASK-090 C0: the target copy's candidate rule (CT32 only) and its nearest-at-native-centre read.
+    add_executable(coregs3_target_copy_fixture coregs3/coregs3_target_copy_fixture.cpp)
+    target_compile_options(coregs3_target_copy_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_target_copy COMMAND $<TARGET_FILE:coregs3_target_copy_fixture>)
     # TASK-090 wet reflection: the reflection pass's selection rule, its per-job-record + CLD = 0/TEX2 texture binding,
     # and a render integration that pins the destination-alpha-only write (RGB unchanged), ZBUF's no-write and the
     # counted depth rejection.

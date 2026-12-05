@@ -2059,6 +2059,12 @@ bool Backend::init(const Options &options, std::string &error) {
     config.queue_family = s.queue_family;
     config.depth_clamp_enabled = s.depth_clamp_enabled;
     config.pixel_interlock = s.pixel_interlock;
+    // TASK-090 C0: textures the frame rendered (the car reflection) come from core 2's live targets.
+    config.render_target = [&s](std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0,
+                                std::uint32_t y0, std::uint32_t width, std::uint32_t height,
+                                gt4::hw::coregs3::RenderTargetImage &out) {
+      return s.renderer != nullptr && s.renderer->Coregs3RenderTarget(bp, bw, psm, x0, y0, width, height, out);
+    };
     s.coregs3_present = std::make_unique<gt4::hw::coregs3::PresentLayer>();
     std::string present_error;
     if (!s.coregs3_present->init(config, present_error)) {

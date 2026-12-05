@@ -3222,6 +3222,15 @@ void Gpu::ImageSize(ImageId id, std::uint32_t &nativeWidth, std::uint32_t &nativ
   nativeHeight = image ? image->nativeHeight : 0;
 }
 
+bool Gpu::ImageHandles(ImageId id, std::uint64_t &image, std::uint64_t &view, std::uint32_t &scale) const {
+  const Image *found = impl_->image_of(id);
+  if (!found || found->image == VK_NULL_HANDLE || found->view == VK_NULL_HANDLE) return false;
+  image = reinterpret_cast<std::uint64_t>(found->image);
+  view = reinterpret_cast<std::uint64_t>(found->view);
+  scale = found->scale;
+  return true;
+}
+
 bool Gpu::CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1,
                     std::string &error) {
   Impl &s = *impl_;

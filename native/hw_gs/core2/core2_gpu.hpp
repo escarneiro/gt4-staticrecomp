@@ -195,6 +195,9 @@ public:
     bool GrowImage(ImageId id, std::uint32_t nativeWidth, std::uint32_t nativeHeight, std::string &error);
     void DestroyImage(ImageId id);  // released once the GPU is done with it
     void ImageSize(ImageId id, std::uint32_t &nativeWidth, std::uint32_t &nativeHeight) const;
+    // TASK-090 C0: the Vulkan handles of an image (VkImage, its R32_UINT view) and its scale, for the CoreGS 3.0 present
+    // layer's read-only target copy. False for an image that does not exist.
+    bool ImageHandles(ImageId id, std::uint64_t &image, std::uint64_t &view, std::uint32_t &scale) const;
     // Copies a native rectangle of one image into another at the same position, at scale (2.4a, same format class).
     bool CopyImage(ImageId from, ImageId to, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1,
                    std::string &error);

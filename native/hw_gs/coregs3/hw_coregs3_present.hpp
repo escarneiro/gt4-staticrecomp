@@ -26,6 +26,7 @@
 #include <memory>
 #include <string>
 
+#include "hw_coregs3_post.hpp"     // RenderTargetImage
 #include "hw_gs_vulkan_loader.hpp"  // VkInstance/VkDevice/... and the gt4_hw_* names (backend-internal header)
 
 namespace gt4::hw::coregs3 {
@@ -42,6 +43,12 @@ struct PresentConfig {
   // VK_EXT_fragment_shader_interlock (pixel, ordered) is enabled on the device: the car and world fragment stages then
   // use their interlocked variants, so overlapping fragments update the display word in primitive order.
   bool pixel_interlock = false;
+  // TASK-090 C0: the CoreGS 2.0 target the game drew this frame for a texture rectangle (bp, bw, psm, x0, y0, width,
+  // height), or false. Called on the stream-owning thread while a tick is recorded, after the frame's compose was
+  // submitted on the same queue. Unset: every texture comes from the memory decode.
+  std::function<bool(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
+                     std::uint32_t width, std::uint32_t height, RenderTargetImage &out)>
+      render_target;
 };
 
 // Submits the recorded command buffer on Impl::queue (Impl::submit_to, shared-queue lock included) with `fence`.

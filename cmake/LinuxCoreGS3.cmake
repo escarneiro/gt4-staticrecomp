@@ -84,6 +84,7 @@ elseif(GT4_COREGS3_LINUX_PART STREQUAL "textures")
     gt4_coregs3_fixture(coregs3_texture_state_fixture native_coregs3_texture_state coregs3_texture_state_fixture.cpp)
     gt4_coregs3_fixture(coregs3_pass_texture_fixture native_coregs3_pass_textures coregs3_pass_texture_fixture.cpp)
     gt4_coregs3_fixture(coregs3_car_pair_memory_fixture native_coregs3_car_pair_memory coregs3_car_pair_memory_fixture.cpp)
+    gt4_coregs3_fixture(coregs3_target_copy_fixture native_coregs3_target_copy coregs3_target_copy_fixture.cpp)
     gt4_coregs3_fixture(coregs3_wet_reflection_fixture native_coregs3_wet_reflection
         coregs3_wet_reflection_fixture.cpp)
     gt4_coregs3_fixture(coregs3_hud_fixture native_coregs3_hud coregs3_hud_fixture.cpp)

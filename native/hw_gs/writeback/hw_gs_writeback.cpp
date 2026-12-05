@@ -3537,6 +3537,12 @@ const std::uint8_t* Renderer::Coregs3Slm() const {
     return core2_ ? core2_->Coregs3Slm() : nullptr;
 }
 
+bool Renderer::Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0,
+                                   std::uint32_t y0, std::uint32_t width, std::uint32_t height,
+                                   gt4::hw::coregs3::RenderTargetImage &out) const {
+    return core2_ ? core2_->Coregs3RenderTarget(bp, bw, psm, x0, y0, width, height, out) : false;
+}
+
 bool Renderer::Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const {
     return core2_ ? core2_->Coregs3FrameEnv(state) : false;
 }
