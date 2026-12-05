@@ -1107,6 +1107,7 @@ void print_report(std::FILE *out) noexcept {
                  "texture_stale %llu texture_missing %llu texture_refused %llu refused_draws %llu excluded_itop %llu "
                  "excluded_shape %llu excluded_no_state %llu excluded_mirror %llu excluded_no_position %llu "
                  "skipped_reflection %llu sky_skipped %llu far_skipped %llu fog_items %llu fog_missing %llu "
+                 "back_faces_culled %llu adc_front_kept %llu "
                  "blend_deferred %llu depth_defaulted %llu alpha_fail_defaulted %llu texture_untextured %llu "
                  "texture_no_record %llu untextured_drawn %llu texture_no_uv %llu texture_texgen %llu filter_linear %llu filter_defaulted %llu "
                  "mip_defaulted %llu post_items %llu post_faithful %llu post_env_missing %llu post_pass_ticks %llu post_fragment_ticks %llu light_draws_lit %llu "
@@ -1136,6 +1137,8 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(load(p.world_far_skipped)),
                  static_cast<unsigned long long>(load(p.world_fog_items)),
                  static_cast<unsigned long long>(load(p.world_fog_missing)),
+                 static_cast<unsigned long long>(load(p.world_back_faces_culled)),
+                 static_cast<unsigned long long>(load(p.world_adc_front_kept)),
                  static_cast<unsigned long long>(load(p.world_blend_deferred)),
                  static_cast<unsigned long long>(load(p.world_depth_defaulted)),
                  static_cast<unsigned long long>(load(p.world_alpha_fail_defaulted)),

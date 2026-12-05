@@ -68,6 +68,8 @@ struct WorldFrameCounters {
   std::uint32_t texture_texgen = 0;      // ... the body/paint texgen family (no model UV path)
   std::uint32_t fog_items = 0;           // ranges whose PRIM.FGE applies the fog
   std::uint32_t fog_missing = 0;         // vertices with no emitted fog value (the 255 identity is used)
+  std::uint32_t back_faces_culled = 0;   // triangles the VU1 culled as back faces (ADC, facing away), not drawn
+  std::uint32_t adc_front_kept = 0;      // ADC triangles facing the front (the VU1's clipping), drawn
   std::uint32_t filter_linear = 0;       // items sampled with the GS bilinear
   std::uint32_t filter_defaulted = 0;    // linear items sampled nearest because GT4_COREGS3_WORLD_FILTER=nearest
   std::uint32_t mip_defaulted = 0;       // textures decoded at level 0 with TEX1.MXL > 0 (the table's fallback)
@@ -156,6 +158,8 @@ struct Counters {
   std::atomic<std::uint64_t> world_texture_texgen{0};
   std::atomic<std::uint64_t> world_fog_items{0};
   std::atomic<std::uint64_t> world_fog_missing{0};
+  std::atomic<std::uint64_t> world_back_faces_culled{0};
+  std::atomic<std::uint64_t> world_adc_front_kept{0};
   std::atomic<std::uint64_t> world_filter_linear{0};
   std::atomic<std::uint64_t> world_filter_defaulted{0};
   std::atomic<std::uint64_t> world_mip_defaulted{0};

@@ -375,6 +375,8 @@ void note_world_frame(const WorldFrameCounters &counts) noexcept {
   add(c.world_texture_texgen, counts.texture_texgen);
   add(c.world_fog_items, counts.fog_items);
   add(c.world_fog_missing, counts.fog_missing);
+  add(c.world_back_faces_culled, counts.back_faces_culled);
+  add(c.world_adc_front_kept, counts.adc_front_kept);
   add(c.world_filter_linear, counts.filter_linear);
   add(c.world_filter_defaulted, counts.filter_defaulted);
   add(c.world_mip_defaulted, counts.mip_defaulted);

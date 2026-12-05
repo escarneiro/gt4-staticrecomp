@@ -53,6 +53,9 @@ struct TapStream {
     std::uint8_t valid = 0;
   };
   std::vector<Stq> stq;
+  // TASK-090 C0: each vertex's XYZ ADC flag (1: the VU1 emitted it without a drawing kick, so the triangle it closes is
+  // not drawn: a culled back face, or a triangle the VU1 clipped and re-emitted elsewhere), in emission order.
+  std::vector<std::uint8_t> adc;
 };
 
 // Adds the wall time of its scope to a counter (TASK-090 speed work; reporting only).
@@ -335,8 +338,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           bool any_fog = false;
           stream.fog.reserve(packet.vertices.size());
           stream.stq.reserve(packet.vertices.size());
+          stream.adc.reserve(packet.vertices.size());
           for (const GifVertex &vertex : packet.vertices) {
             if (vertex.has_fog) any_fog = true;
+            stream.adc.push_back(vertex.adc ? 1u : 0u);
             stream.fog.push_back(vertex.has_fog ? vertex.fog : 255u);
             TapStream::Stq sample;
             if (vertex.has_st && vertex.q != 0.0f) {
@@ -1177,6 +1182,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
       if (options.world_channels && matched && binding.vertex_fog.empty())
         binding.vertex_fog = streams[chosen].fog;
+      if (options.world_channels && matched) binding.vertex_adc = streams[chosen].adc;
       if (options.world_channels && !matched && draw.pass == kPassCourse) {
         // No exact-UV record for this item (a split/8-bit UV array or a record without STQ): use the draw's last paired
         // course state, or the course pass journal when the draw has none, and count the item. A mirror-view item is

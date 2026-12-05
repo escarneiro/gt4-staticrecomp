@@ -159,6 +159,10 @@ struct TextureBinding {
   // or 0/0 when it was not paired. Reports only; nothing draws from these.
   std::uint64_t stream_job = 0;
   std::uint64_t stream_vblank = 0;
+  // TASK-090 C0: the paired stream's per-vertex XYZ ADC flags (1 = no drawing kick), in emission order, which is the
+  // item's mesh order. Empty when the item was not paired. The world build drops a triangle the VU1 culled as a back
+  // face (docs/linux/L5-COREGS3.md, "back faces").
+  std::vector<std::uint8_t> vertex_adc;
 };
 
 // The frame's per-item bindings, one inner vector per captured draw (sized to item_count) keyed by the draw's sequence,

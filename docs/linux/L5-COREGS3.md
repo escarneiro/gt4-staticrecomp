@@ -650,6 +650,45 @@ Cost, single runs on the RX 6600:
 Sheet: `private/linux090-evidence/speed/prepass-trees.png` (VBlank 5,064; CoreGS 2.0, before, after). CTest 295 + 1
 skipped.
 
+### C0: blinking guard rails, the back faces the VU1 culls (2026-12-05)
+
+The owner's recording `private/hsr2-race.rec` (High Speed Ring, braking to a stop beside the guard rail before the
+first corner; the car stands still from about VBlank 4,100) shows the rail blinking: from one VBlank to the next,
+stretches of it turned dark, with a black rail-and-mesh texture in place of the rail's. CoreGS 2.0 keeps it steady.
+A probe on VBlanks 4,195-4,230 (pixel 560,280) named two items covering the rail: draw 29 item 74 (the rail, vertex
+colour about 88) and draw 36 item 11 (dark texture, vertex colour 27). Their triangles have exactly the same depth
+(0.242115) and opposite screen windings: item 36/11 is the back of the rail. The builds, textures and colours were
+identical in every frame; only the game's small camera motion changed, and with it which of the two equal-depth faces
+won each pixel. Not caused by today's changes (identical with the pre-pass off, the interlock off, the old claim
+rule, a synchronous build or no matrix interpolation).
+
+Cause (Confirmed). The VU1 culls back faces: it emits the vertex that closes a culled triangle without a drawing kick
+(XYZ ADC set). Every vertex of item 36/11's stream carries ADC; item 29/74's carries it only on the first two vertices
+of each six-vertex strip. The live world drew every triangle (cull mode none).
+
+Fix. The tapped stream keeps each vertex's ADC flag and the world item's binding takes its paired stream's flags
+(`TextureBinding::vertex_adc`). The world build drops a triangle whose closing vertex (the highest of its three
+item-local indices) has ADC set only when it faces away from the item's front:
+
+- the item's drawn triangles all share one winding: that winding is its front;
+- nothing drawn (the whole item culled): the course's front winding. The mesh builder gives every item one winding:
+  at VBlank 4,200, 445 single-sided items face "+" under a negative-determinant transform and 5 face "-"; it is
+  flipped for a mirroring transform;
+- both windings drawn: a double-sided item, nothing is dropped.
+
+A no-draw triangle facing the front is the VU1's clipping (the GPU clips by itself) and is kept. Counted:
+`back_faces_culled` and `adc_front_kept` on the "live world frames" line. `GT4_COREGS3_BACK_FACES=draw` is the A/B.
+
+Result: the rail is steady (mean grey over 30 VBlanks 88-89 every frame, CoreGS 2.0 101-103; was 23-72). Sheet:
+`private/linux090-evidence/speed/rails-ab.png` (VBlanks 4,205 and 4,224; CoreGS 2.0, before, after). The race scan
+improved too: 693 of 696 frames closer to CoreGS 2.0 (14.53 -> 14.19), none worse by more than 0.1. B-1 is unchanged
+(12.09, 12.47). B-1 speed is unchanged within run-to-run variation: 75.2-76.8 VBlanks/s against 75.9-77.4 with
+`draw`, three runs each. CTest 295 + 1 skipped.
+
+Seen while testing, not caused by this change (it appears in every A/B run above at different VBlanks): the player's
+rear window shows a yellow-and-blue pattern for a few VBlanks at a time (for example VBlanks 4,200-4,205 in some runs).
+The car reflection's live target is the likely cause (Hypothesis, not investigated yet).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

@@ -434,6 +434,8 @@ struct PresentLayer::Impl {
   // TASK-090 C0: the depth pre-pass for ranges that can discard and write depth (range_can_discard).
   // GT4_COREGS3_DEPTH_PREPASS=0 is the A/B: those ranges then write depth in the early test, discarded or not.
   bool depth_prepass = true;
+  // TASK-090 C0: drop the world triangles the VU1 culled as back faces (GT4_COREGS3_BACK_FACES=draw is the A/B).
+  bool cull_back_faces = true;
 
   VkShaderModule vertex_module = VK_NULL_HANDLE;
   VkShaderModule fragment_module = VK_NULL_HANDLE;
@@ -3013,6 +3015,37 @@ struct PresentLayer::Impl {
         return true;
       };
 
+      // TASK-090 C0 (back faces): the vertex that closes a triangle (the GS kick: the highest of its three item-local
+      // indices, for strips and lists alike), and the sign of the triangle's screen area under the range's columns (0
+      // when a corner is at or behind the eye, or the triangle is edge-on).
+      const std::vector<std::uint8_t> *current_adc = nullptr;
+      int current_back_sign = 0;
+      const auto triangle_kick = [&](std::size_t at) {
+        return static_cast<std::uint32_t>(std::max({mesh.indices[at], mesh.indices[at + 1], mesh.indices[at + 2]}));
+      };
+      const auto triangle_screen_sign = [&](std::size_t at, const WorldPush &push) {
+        float sx[3], sy[3];
+        for (int corner = 0; corner < 3; ++corner) {
+          const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[at + corner]];
+          float p[3];
+          if (source.has_lane_position) {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = static_cast<float>(source.lane_position[axis]);
+          } else if (source.has_raw_position) {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = static_cast<float>(source.raw_position[axis]);
+          } else {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = source.position[axis];
+          }
+          float clip[4];
+          for (int row = 0; row < 4; ++row)
+            clip[row] = push.columns[row] * p[0] + push.columns[4 + row] * p[1] + push.columns[8 + row] * p[2] +
+                        push.columns[12 + row];
+          if (!(clip[3] > 0.0f) || !std::isfinite(clip[3])) return 0;
+          sx[corner] = clip[0] / clip[3];
+          sy[corner] = clip[1] / clip[3];
+        }
+        const float area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sy[1] - sy[0]) * (sx[2] - sx[0]);
+        return area > 0.0f ? 1 : area < 0.0f ? -1 : 0;
+      };
       for (std::size_t triangle = 0; triangle + 2 < mesh.indices.size(); triangle += 3) {
         const gt4::coregs3::MeshVertex &first = mesh.vertices[mesh.indices[triangle]];
         if (!have_range && first.item == skipped_item) continue;
@@ -3031,9 +3064,54 @@ struct PresentLayer::Impl {
           skipped_item = 0xFFFFFFFFu;
           current_fog = binding != nullptr && !binding->vertex_fog.empty() ? &binding->vertex_fog : nullptr;
           current_first = first_vertex[first.item];
+          // TASK-090 C0: the VU1 culls back faces by emitting the closing vertex without a drawing kick (XYZ ADC). The
+          // paired stream's flags say which triangles the GS skipped; the item's drawn triangles give its front winding
+          // in this frame's projection. A skipped triangle facing the other way is a culled back face and is dropped
+          // (drawn, it ties in depth with the front face and wins or loses per pixel: the blinking guard rails). A
+          // skipped triangle facing the front is the VU1's clipping, which the GPU does itself: it is kept.
+          current_back_sign = 0;
+          if (cull_back_faces && binding != nullptr && !binding->vertex_adc.empty()) {
+            const std::vector<std::uint8_t> &adc = binding->vertex_adc;
+            int drawn_front[2] = {0, 0};  // drawn triangles with negative / positive screen area
+            for (std::size_t other = triangle; other + 2 < mesh.indices.size(); other += 3) {
+              if (mesh.vertices[mesh.indices[other]].item != first.item) break;
+              const std::uint32_t kick = triangle_kick(other) - current_first;
+              if (kick >= adc.size() || adc[kick] != 0) continue;
+              const int sign = triangle_screen_sign(other, current.push);
+              if (sign != 0) ++drawn_front[sign > 0 ? 1 : 0];
+            }
+            // One winding only among the drawn triangles: the item is single-sided and that winding is its front. Both
+            // windings drawn: a double-sided item, nothing is dropped. Nothing drawn (the whole item culled, like the
+            // back of a guard rail): the course's front winding, which the mesh builder makes one for every item
+            // (measured, High Speed Ring VBlank 4,200: 445 single-sided items front "+" under a negative-determinant
+            // transform, 5 "-", none mirrored), flipped for a mirroring transform.
+            if (drawn_front[0] > 0 && drawn_front[1] == 0) current_back_sign = 1;
+            if (drawn_front[1] > 0 && drawn_front[0] == 0) current_back_sign = -1;
+            if (drawn_front[0] == 0 && drawn_front[1] == 0) {
+              const float *m = current.push.columns;  // the linear part: columns 0..2, rows 0..2
+              const double determinant =
+                  static_cast<double>(m[0]) * (static_cast<double>(m[5]) * m[10] - static_cast<double>(m[9]) * m[6]) -
+                  static_cast<double>(m[4]) * (static_cast<double>(m[1]) * m[10] - static_cast<double>(m[9]) * m[2]) +
+                  static_cast<double>(m[8]) * (static_cast<double>(m[1]) * m[6] - static_cast<double>(m[5]) * m[2]);
+              if (determinant != 0.0) current_back_sign = determinant < 0.0 ? -1 : 1;
+            }
+            current_adc = &adc;
+          } else {
+            current_adc = nullptr;
+          }
           current_fog_on = (current.push.flags & kWorldFlagFog) != 0;
           current.first = static_cast<std::uint32_t>(b.world_vertices.size());
           if (current_fog_on && current_fog != nullptr) ++counts.fog_items;
+        }
+        if (current_adc != nullptr) {
+          const std::uint32_t kick = triangle_kick(triangle) - current_first;
+          if (kick < current_adc->size() && (*current_adc)[kick] != 0) {
+            if (current_back_sign != 0 && triangle_screen_sign(triangle, current.push) == current_back_sign) {
+              ++counts.back_faces_culled;
+              continue;
+            }
+            ++counts.adc_front_kept;
+          }
         }
         for (std::uint32_t corner = 0; corner < 3; ++corner) {
           const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[triangle + corner]];
@@ -3883,6 +3961,14 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   }
   if (const char *dump = std::getenv("GT4_COREGS3_CAR_DEBUG_DUMP"); dump != nullptr) s.car_debug_dump = dump;
   s.present_debug = std::getenv("GT4_COREGS3_PRESENT_DEBUG") != nullptr;
+  if (const char *faces = std::getenv("GT4_COREGS3_BACK_FACES"); faces != nullptr) {
+    if (std::strcmp(faces, "draw") == 0) {
+      s.cull_back_faces = false;
+    } else if (std::strcmp(faces, "cull") != 0) {
+      error = std::string("GT4_COREGS3_BACK_FACES=") + faces + " is not cull or draw";
+      return false;
+    }
+  }
   if (const char *prepass = std::getenv("GT4_COREGS3_DEPTH_PREPASS"); prepass != nullptr) {
     if (std::strcmp(prepass, "0") == 0) {
       s.depth_prepass = false;
