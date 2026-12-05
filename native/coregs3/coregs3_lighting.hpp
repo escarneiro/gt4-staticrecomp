@@ -33,6 +33,14 @@
 //                       out = FTOI0(clamp(q3 + q4*L0 + q5*L1 + q6*L2^16 + q7*L3^16, 0, q8)),
 //                     with L2^16 / L3^16 built by four squarings.
 //
+//   nine_qword_pow4   ITOP 0x00D8 (TASK-090 C0, the High Speed Ring car spoiler), loop 0x0118: the same 0x1878
+//                     prologue stub (it jumps to vi1 + 8 afterwards, like 0x0250 -> 0x0290), the same block and
+//                     normal, with L2/L3 squared twice in the first vertex and in the 0x01C0..0x0228 loop:
+//                       out = FTOI0(clamp(q3 + q4*L0 + q5*L1 + q6*L2^4 + q7*L3^4, 0, q8)).
+//                     Read from the recompiled program (key 0xD5F9EB2469A1A105 for 0x00D8, 0xA451496B6B4907AD for
+//                     0x0118). Confirmed: the 20 distinct colours of the spoiler item (High Speed Ring VBlank 4642)
+//                     equal the 20 the tap's emitted strip carries.
+//
 //   three_qword       ITOP 0x14D8, three-qword block 0x6C03C0C9 at 0xC9..0xCB: gain q0, clamp q1, bias q2. C is the
 //                     item's V4-8 colour at TOPS+0x80 after ITOF0 (0..255):
 //                       out = FTOI0(clamp(q2 + q0 * C, 0, q1)) per lane, lane 3 included.
@@ -155,6 +163,7 @@ enum class LightProgram : std::uint8_t {
   passthrough,        // ITOP 0x0080, no block: the V4-8 colour is emitted unchanged
   morph_passthrough,  // ITOP 0x00A0, the two-key morph pre-pass; the post-morph (first-key) colour is emitted unchanged
   body_prepass,       // ITOP 0x1278, the float/normal pre-pass into the body/paint output routine
+  nine_qword_pow4,    // ITOP 0x00D8, nine-qword block, L2/L3 to the fourth power
   count,
 };
 inline constexpr std::uint32_t kLightProgramCount = static_cast<std::uint32_t>(LightProgram::count);

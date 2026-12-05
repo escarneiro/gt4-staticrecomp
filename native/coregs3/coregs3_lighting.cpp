@@ -288,6 +288,7 @@ const char *light_program_name(LightProgram program) noexcept {
   case LightProgram::passthrough: return "passthrough";
   case LightProgram::morph_passthrough: return "morph_passthrough";
   case LightProgram::body_prepass: return "body_prepass";
+  case LightProgram::nine_qword_pow4: return "nine_qword_pow4";
   default: return "unknown";
   }
 }
@@ -302,6 +303,7 @@ LightProgram light_program_from_dispatch(std::uint32_t dispatch) noexcept {
   case 0x1058u: return LightProgram::body_paint;
   case 0x0B08u: return LightProgram::nine_qword_first;
   case 0x0250u: return LightProgram::nine_qword_pow8;
+  case 0x00D8u: return LightProgram::nine_qword_pow4;  // TASK-090 C0: the High Speed Ring car spoiler
   case 0x03D8u: return LightProgram::nine_qword_pow16;
   case 0x0418u: return LightProgram::nine_qword_direct;
   case 0x0C68u: return LightProgram::six_qword_no_colour;
@@ -394,6 +396,7 @@ LightStatus shade_item_vertex(const ItemLightState &state, const MeshVertex &ver
   case LightProgram::body_prepass: return shade_body(state, vertex, rgba);
   case LightProgram::nine_qword_first: return shade_nine(state, vertex, false, 1u, rgba);
   case LightProgram::nine_qword_pow8: return shade_nine(state, vertex, false, 8u, rgba);
+  case LightProgram::nine_qword_pow4: return shade_nine(state, vertex, false, 4u, rgba);
   case LightProgram::nine_qword_pow16: return shade_nine(state, vertex, false, 16u, rgba);
   case LightProgram::nine_qword_direct: return shade_nine(state, vertex, true, 16u, rgba);
   case LightProgram::six_qword_no_colour: return shade_six(state, vertex, rgba);

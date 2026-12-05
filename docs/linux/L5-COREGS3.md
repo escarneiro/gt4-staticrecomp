@@ -556,6 +556,29 @@ before, after). CTest 295 + 1 skipped (new `native_coregs3_target_copy`).
 Still open on the cars: the spoiler drawn white, depth committed on a discard (handoff P0, second half). On the course:
 grey Polyphony boards.
 
+### C0: the car spoiler, VU1 lighting program 0x00D8 (2026-12-05)
+
+The player's rear spoiler drew white where CoreGS 2.0 draws it almost black. Its base item (High Speed Ring VBlank
+4642) runs ITOP 0x1B, dispatch 0x00D8, which the lighting table did not know: the item kept the placeholder vertex
+colour 255, and MODULATE doubled its red-and-grey texture to near white. The game emits 38-40 (of 128) there.
+
+0x00D8 is a fourth member of the nine-qword family (Confirmed from the recompiled programs): like 0x0250, 0x03D8 and
+0x0B08 it is a two-instruction stub that runs the shared 0x1878 prologue (V3-8 normal x 1/127 at TOPS+0x80) and then
+jumps to vi1 + 8, here 0x0118. The 0x0118 body reads the same nine-qword block at TOPS+0xC9 and sums
+`q3 + q4*L0 + q5*L1 + q6*L2^4 + q7*L3^4`, clamped to [0, q8], with L2/L3 squared twice in the first vertex and in the
+0x01C0..0x0228 loop. It is now `LightProgram::nine_qword_pow4`. The 20 distinct colours it computes for the spoiler
+item equal the 20 the tap's emitted strip carries.
+
+Result: 692 of 696 race frames closer to CoreGS 2.0 (17.85 -> 17.59); every 0x00D8 item is lit (6,300 items, no
+fallback). Four frames (4198, 4296, 4694, 4758) changed over the whole course, two better and two worse by up to 0.5:
+the run built five more course frames (1,447 against 1,442) and nearly every course texture is the previous frame's
+record (`texture_stale`), so their course came from a neighbouring frame. Each build is repeatable on its own (two runs
+identical). B-1 does not use the program (unchanged). Sheet: `private/linux090-evidence/speed/spoiler-ab.png`
+(CoreGS 2.0, before, after). CTest 295 + 1 skipped (`native_coregs3_lighting_families` extended).
+
+Still open: depth committed on a discard (handoff P0, second half), grey Polyphony boards, and the course's choice of
+texture record being sensitive to the build's timing.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

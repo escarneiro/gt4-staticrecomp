@@ -107,6 +107,7 @@ void check_program_selection() {
   require(light_program_from_dispatch(0x1058) == LightProgram::body_paint, "0x1058 is body_paint");
   require(light_program_from_dispatch(0x0B08) == LightProgram::nine_qword_first, "0x0B08 is nine_qword_first");
   require(light_program_from_dispatch(0x0250) == LightProgram::nine_qword_pow8, "0x0250 is nine_qword_pow8");
+  require(light_program_from_dispatch(0x00D8) == LightProgram::nine_qword_pow4, "0x00D8 is nine_qword_pow4");
   require(light_program_from_dispatch(0x03D8) == LightProgram::nine_qword_pow16, "0x03D8 is nine_qword_pow16");
   require(light_program_from_dispatch(0x0418) == LightProgram::nine_qword_direct, "0x0418 is nine_qword_direct");
   require(light_program_from_dispatch(0x0C68) == LightProgram::six_qword_no_colour, "0x0C68 is six_qword_no_colour");
@@ -139,6 +140,7 @@ CapturedItem block_item(LightProgram program, std::uint32_t qwords, std::uint32_
   case LightProgram::body_paint: item.run_itop = itop_word(0x1058); break;
   case LightProgram::nine_qword_first: item.run_itop = itop_word(0x0B08); break;
   case LightProgram::nine_qword_pow8: item.run_itop = itop_word(0x0250); break;
+  case LightProgram::nine_qword_pow4: item.run_itop = itop_word(0x00D8); break;
   case LightProgram::nine_qword_pow16: item.run_itop = itop_word(0x03D8); break;
   case LightProgram::nine_qword_direct: item.run_itop = itop_word(0x0418); break;
   case LightProgram::six_qword_no_colour: item.run_itop = itop_word(0x0C68); break;
@@ -272,6 +274,9 @@ void check_nine_powers() {
           "first power sums L2 once");
   require(shade(make_state(LightProgram::nine_qword_pow8, block), vertex) == colour(24, 24, 24, 24),
           "power-8 raises L2/L3 with three squarings");
+  // Power 4: 20 + 10 * 0.9055^4 = 26.72, truncated to 26.
+  require(shade(make_state(LightProgram::nine_qword_pow4, block), vertex) == colour(26, 26, 26, 26),
+          "power-4 raises L2/L3 with two squarings");
   require(shade(make_state(LightProgram::nine_qword_pow16, block), vertex) == colour(22, 22, 22, 22),
           "power-16 raises L2/L3 with four squarings");
   // N = (127,127,126): L2 = 0.99213; power-8 gives 29 and power-16 gives 28.
@@ -436,6 +441,7 @@ void check_vertex_fallbacks() {
 }
 
 void check_status_names() {
+  require(std::string(light_program_name(LightProgram::nine_qword_pow4)) == "nine_qword_pow4", "pow4 name");
   require(std::string(light_program_name(LightProgram::nine_qword_pow8)) == "nine_qword_pow8",
           "the program has a name");
   require(std::string(light_status_name(LightStatus::uncertain_block)) == "uncertain_block",
