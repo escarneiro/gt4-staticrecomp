@@ -995,7 +995,7 @@ void print_report(std::FILE *out) noexcept {
   if (lw.sources.load(std::memory_order_relaxed) != 0 || lw.job_records.load(std::memory_order_relaxed) != 0)
     std::fprintf(out,
                  "[coregs3] live world store sources %llu dropped_sources %llu records %llu unlinked %llu refused "
-                 "%llu (empty %llu records %llu window %llu bytes %llu) pruned %llu bytes %llu lookups %llu missing %llu\n",
+                 "%llu (empty %llu records %llu window %llu bytes %llu) pruned %llu bytes %llu lookups %llu missing %llu later_frame %llu\n",
                  static_cast<unsigned long long>(lw.sources.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.sources_dropped.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.job_records.load(std::memory_order_relaxed)),
@@ -1008,7 +1008,8 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(lw.records_pruned.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.bytes_held.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.lookups.load(std::memory_order_relaxed)),
-                 static_cast<unsigned long long>(lw.lookup_missing.load(std::memory_order_relaxed)));
+                 static_cast<unsigned long long>(lw.lookup_missing.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.frame_later_records.load(std::memory_order_relaxed)));
   const TapCounters &tap = tap_counters();
   if (tap.records != 0)
     std::fprintf(out, "[coregs3] tap records %llu bytes %llu refused %llu\n",

@@ -290,6 +290,55 @@ bool copy_vram_base(std::vector<std::uint8_t> &bytes, std::uint32_t &first_block
   return true;
 }
 
+namespace {
+
+// Called with the mutex held: the frame's record per requested address (see records_for_frame).
+std::unordered_map<std::uint32_t, std::shared_ptr<const JobTexture>> select_for_frame(
+    Store &s, std::uint64_t frame_vblank, const std::vector<std::uint32_t> &addresses) {
+  std::unordered_map<std::uint32_t, std::shared_ptr<const JobTexture>> chosen;
+  chosen.reserve(addresses.size());
+  for (const std::uint32_t address : addresses) chosen.emplace(address, nullptr);
+  const std::uint64_t wanted = frame_vblank + 1u;
+  // Preference: the exact VBlank, then the newest at or before it, then the oldest after it.
+  const auto better = [wanted](std::uint64_t candidate, std::uint64_t current) {
+    const bool candidate_before = candidate <= wanted, current_before = current <= wanted;
+    if (candidate_before != current_before) return candidate_before;
+    return candidate_before ? candidate > current : candidate < current;
+  };
+  for (const auto &entry : s.records) {
+    const std::shared_ptr<JobTexture> &record = entry.second;
+    for (const std::uint32_t address : record->addresses) {
+      const auto found = chosen.find(address);
+      if (found == chosen.end()) continue;
+      const std::shared_ptr<const JobTexture> &current = found->second;
+      if (current == nullptr || better(record->vblank, current->vblank)) found->second = record;
+    }
+  }
+  for (const auto &entry : chosen)
+    if (entry.second != nullptr && entry.second->vblank > wanted)
+      s.counters.frame_later_records.fetch_add(1, std::memory_order_relaxed);
+  for (auto it = chosen.begin(); it != chosen.end();) {
+    s.counters.lookups.fetch_add(1, std::memory_order_relaxed);
+    if (it->second == nullptr) {
+      s.counters.lookup_missing.fetch_add(1, std::memory_order_relaxed);
+      it = chosen.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  return chosen;
+}
+
+}  // namespace
+
+std::unordered_map<std::uint32_t, std::shared_ptr<const JobTexture>> records_for_frame(
+    std::uint64_t frame_vblank, const std::vector<std::uint32_t> &addresses) noexcept {
+  Store &s = store();
+  const std::lock_guard<std::mutex> lock(s.mutex);
+  if (!s.active) return {};
+  return select_for_frame(s, frame_vblank, addresses);
+}
+
 bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint32_t> &addresses,
                         std::vector<std::uint8_t> &data, std::vector<TapFileRecord> &records,
                         std::vector<std::shared_ptr<const JobTexture>> *keep_alive) noexcept {
@@ -301,16 +350,19 @@ bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint3
   if (!s.active || addresses.empty()) return false;
   // One source record per requested packet address, stamped with the captured frame so the table's pairing keeps it;
   // the GIF records of the jobs those addresses resolved to.
+  // TASK-090 C0: the frame's own job per address, not the newest (a later frame's when the build runs behind).
+  const std::unordered_map<std::uint32_t, std::shared_ptr<const JobTexture>> frame_records =
+      select_for_frame(s, frame_vblank, addresses);
   std::map<std::uint64_t, std::shared_ptr<const JobTexture>> jobs;  // ordered: deterministic snapshots
   for (const std::uint32_t address : addresses) {
-    const auto found = s.address_textures.find(address);
-    if (found == s.address_textures.end()) continue;
+    const auto found = frame_records.find(address);
+    if (found == frame_records.end()) continue;
     jobs.emplace(found->second->job, found->second);
   }
   if (jobs.empty()) return false;
   for (const std::uint32_t address : addresses) {
-    const auto found = s.address_textures.find(address);
-    if (found == s.address_textures.end()) continue;
+    const auto found = frame_records.find(address);
+    if (found == frame_records.end()) continue;
     TapFileRecord record;
     record.kind = kTapKindSource;
     record.job = found->second->job;

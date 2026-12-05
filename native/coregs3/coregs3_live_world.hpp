@@ -30,6 +30,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "coregs3_tap_file.hpp"
@@ -39,10 +40,13 @@ namespace gt4::coregs3::live_world {
 
 // How many guest frames a job record stays available. The live layer draws the newest captured frame; its own job
 // records may be one or two VBlanks behind on this machine, so a small window covers the lag and still bounds memory.
-inline constexpr std::uint64_t kRetentionVblanks = 8;
+// TASK-090 C0: 16 VBlanks. A build running behind its frame by more than the retention found its frame's records pruned
+// and decoded a later frame's memory (a garbage car on High Speed Ring with the builder 15 frames behind in the drawn
+// bench); the previous 8 was too short for that case.
+inline constexpr std::uint64_t kRetentionVblanks = 16;
 // Bounds. A record over these is refused and counted, never truncated silently.
 inline constexpr std::uint32_t kMaxRecords = 4096u;
-inline constexpr std::uint64_t kMaxBytes = 256u * 1024u * 1024u;  // TASK-090 C0: full texture windows need ~110 MB on High Speed Ring (96 MB refused 205,054 jobs)
+inline constexpr std::uint64_t kMaxBytes = 384u * 1024u * 1024u;  // TASK-090 C0: full texture windows need ~110 MB on High Speed Ring (96 MB refused 205,054 jobs)
 // Pending sources whose job never executed (a dropped job): the oldest are forgotten past this bound.
 inline constexpr std::uint32_t kMaxPendingJobs = 16384u;
 // The synthesized tap snapshot for one frame: bounded like the tap file (the world build refuses over it and counts).
@@ -105,7 +109,7 @@ void note_vram_base(std::uint64_t vblank, std::uint32_t first_block, std::uint32
 // live build runs a frame or two behind the GS worker, and a newer frame-end image holds that frame's re-uploads (the
 // cars' texture regions are reloaded every frame), which decoded as garbage on High Speed Ring. `vblank` names the
 // image returned.
-inline constexpr std::size_t kBaseImages = 8;
+inline constexpr std::size_t kBaseImages = 16;
 bool copy_vram_base(std::vector<std::uint8_t> &bytes, std::uint32_t &first_block, std::uint32_t &block_count,
                     std::uint64_t &vblank, std::uint64_t wanted_vblank = ~0ull) noexcept;
 
@@ -120,6 +124,16 @@ bool copy_vram_base(std::vector<std::uint8_t> &bytes, std::uint32_t &first_block
 bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint32_t> &addresses,
                         std::vector<std::uint8_t> &data, std::vector<TapFileRecord> &records,
                         std::vector<std::shared_ptr<const JobTexture>> *keep_alive = nullptr) noexcept;
+
+// TASK-090 C0 (docs/linux/L5-COREGS3.md): for each address, the stored job record of the frame `frame_vblank`: the one
+// the GS worker executed at frame_vblank + 1 (the measured job phase), else the newest older one (the previous frame's
+// memory, normally the same pixels), and only when there is none the oldest newer one (counted in
+// Counters::frame_later_records: a later frame's memory holds that frame's re-uploads). A packet
+// address is reposted every frame, so the newest record (`find`) belongs to a later frame whenever the build runs behind
+// the GS worker (the live builder thread does), which bound the cars to a later frame's streams and memory. Addresses
+// with no record are absent from the map (counted as missing lookups).
+std::unordered_map<std::uint32_t, std::shared_ptr<const JobTexture>> records_for_frame(
+    std::uint64_t frame_vblank, const std::vector<std::uint32_t> &addresses) noexcept;
 
 // The newest record published for `guest_address`, or null when the address has none. The shared pointer keeps the
 // record alive even when it is pruned from the store while the renderer still uses it.
@@ -146,6 +160,7 @@ struct Counters {
   std::atomic<std::uint64_t> job_records{0};     // job records published
   std::atomic<std::uint64_t> jobs_unlinked{0};   // a job executed with no pending source address: dropped, counted
   std::atomic<std::uint64_t> jobs_refused{0};    // no windows / malformed windows / over the bounds
+  std::atomic<std::uint64_t> frame_later_records{0};  // TASK-090 C0: a frame lookup had to use a later frame's job
   // TASK-090 C0: the refusals by reason (they sum to jobs_refused).
   std::atomic<std::uint64_t> refused_empty{0};    // neither windows nor an emitted stream, or too many windows
   std::atomic<std::uint64_t> refused_records{0};  // the store held kMaxRecords

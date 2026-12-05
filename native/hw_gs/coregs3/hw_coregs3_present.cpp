@@ -55,6 +55,7 @@
 #include <string>
 #include <thread>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -1900,6 +1901,8 @@ struct PresentLayer::Impl {
     std::uint32_t car_items_seen = 0;
     std::uint32_t car_missing_records = 0;
     std::vector<std::uint32_t> addresses;
+    const auto car_records =
+        frame_records(b, [](std::uint32_t pass) { return pass == gt4::coregs3::kPassCars; });
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
       ++car_draws_seen;
@@ -1907,8 +1910,9 @@ struct PresentLayer::Impl {
       for (std::uint32_t index = 0; index < draw.item_count; ++index) {
         const gt4::coregs3::CapturedItem &item = draw.items[index];
         if (item.packet_bytes == 0 || b.car_live_map.count(item.address) != 0) continue;
+        const auto frame_record = car_records.find(item.address);
         const std::shared_ptr<const gt4::coregs3::live_world::JobTexture> record =
-            gt4::coregs3::live_world::find(item.address);
+            frame_record == car_records.end() ? nullptr : frame_record->second;
         if (record == nullptr) {
           ++car_missing_records;
           continue;
@@ -1931,6 +1935,10 @@ struct PresentLayer::Impl {
     options.use_tap = live_tap;
     options.live_job_textures = &b.car_live_map;
     if (live_tap && parse_cache_enabled) options.live_job_records_by_job = index_records_by_job();
+    // TASK-090 C0: the body/paint reflection pass samples the car's environment map, which the game renders on the GPU
+    // into one shared place (TBP 0x2BC0) once per car, just before drawing that car: only the car job's own snapshot
+    // holds that car's map (the frame-end image holds the last car's), and the GS worker writes the CT32 targets over a
+    // job's windows back to GS memory before taking it (hw_gs_stream_sink.cpp SnapshotJobTextures).
     options.reflections = true;
     options.world_channels = false;
     b.car_table = gt4::coregs3::FrameTextureTable{};
@@ -2295,17 +2303,19 @@ struct PresentLayer::Impl {
 
     // 1. The pixels. Each world item's packet address names the VU1 job it was posted as; the live store holds the
     // texture/palette windows that job sampled, copied before it executed. The map holds the immutable job records, so
-    // the table points at their texture records directly and they stay alive for the build (no per-b.frame copy).
+    // the table points at their texture records directly and they stay alive for the build (no per-frame copy).
     std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> live_records;
     std::map<std::uint32_t, const gt4::coregs3::VramRecord *> live_map;
     std::vector<std::uint32_t> world_addresses;  // the addresses the tap snapshot needs (deduplicated below)
+    const auto world_records = frame_records(b, is_world_draw);
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (!is_world_draw(draw.pass)) continue;
       for (std::uint32_t index = 0; index < draw.item_count; ++index) {
         const gt4::coregs3::CapturedItem &item = draw.items[index];
         if (item.packet_bytes == 0 || live_map.count(item.address) != 0) continue;
+        const auto frame_record = world_records.find(item.address);
         const std::shared_ptr<const gt4::coregs3::live_world::JobTexture> record =
-            gt4::coregs3::live_world::find(item.address);
+            frame_record == world_records.end() ? nullptr : frame_record->second;
         if (record == nullptr) {
           counts.texture_missing += 1;
           continue;
@@ -2720,6 +2730,65 @@ struct PresentLayer::Impl {
   // VBlank by the backend, whether or not a picture is drawn: the timeline must sample every 60 Hz guest state.
   // One claimed frame's CPU build into `b` (b.frame holds the frame): the car table, then the world. On the builder
   // thread (async) or on the drawing thread (GT4_COREGS3_ASYNC_BUILD=0); nothing here touches Vulkan or `front`.
+  // TASK-090 C0 diagnostic: GT4_COREGS3_ATLAS_DUMP=<vblank>:<path> writes the first build at or after that VBlank: its
+  // atlas (`<path>.ppm`, the used rectangle, RGB) and one line per car item (`<path>.txt`: draw, item, flags, TEX0,
+  // atlas origin/size, reflection). Builder thread only; never on by default.
+  void maybe_dump_atlas(const FrameBuild &b) {
+    // GT4_COREGS3_ATLAS_DUMP=<first>-<last>:<path>: every build whose frame is in the range, as <path>.<frame>.ppm (the
+    // atlas's top 512 rows, where the car table packs first) and <path>.<frame>.txt (the car items).
+    static const std::tuple<long long, long long, std::string> target = [] {
+      std::tuple<long long, long long, std::string> value{-1, -1, {}};
+      if (const char *text = std::getenv("GT4_COREGS3_ATLAS_DUMP")) {
+        const char *colon = std::strchr(text, ':');
+        char *end = nullptr;
+        const long long first = std::strtoll(text, &end, 10);
+        const long long last = (end != nullptr && *end == '-') ? std::strtoll(end + 1, nullptr, 10) : first;
+        if (colon != nullptr) value = {first, last, std::string(colon + 1)};
+      }
+      return value;
+    }();
+    const long long frame_vblank = static_cast<long long>(b.frame.vblank);
+    if (std::get<0>(target) < 0 || frame_vblank < std::get<0>(target) || frame_vblank > std::get<1>(target)) return;
+    const std::string base = std::get<2>(target) + "." + std::to_string(frame_vblank);
+    const std::uint32_t w = b.world_atlas_used_w, h = std::min<std::uint32_t>(b.world_atlas_used_h, 512u);
+    if (std::FILE *file = std::fopen((base + ".ppm").c_str(), "wb")) {
+      std::fprintf(file, "P6\n%u %u\n255\n", w, h);
+      for (std::uint32_t y = 0; y < h; ++y)
+        for (std::uint32_t x = 0; x < w; ++x)
+          std::fwrite(b.world_atlas_pixels.data() + (static_cast<std::size_t>(y) * kAtlasWidth + x) * 4u, 1, 3, file);
+      std::fclose(file);
+    }
+    if (std::FILE *file = std::fopen((base + ".txt").c_str(), "w")) {
+      std::fprintf(file, "# frame %llu\n# draw item textured reflection flags tex0 origin size rect\n",
+                   static_cast<unsigned long long>(b.frame.vblank));
+      for (const CarDrawState &draw : b.car_draws)
+        for (std::size_t index = 0; index < draw.items.size(); ++index) {
+          const CarItemState &item = draw.items[index];
+          std::fprintf(file, "%llu %zu %d %d %08X %08X%08X %08X %08X %08X\n",
+                       static_cast<unsigned long long>(draw.sequence), index, item.textured ? 1 : 0,
+                       item.reflection ? 1 : 0, item.push.flags, item.push.tex0_hi, item.push.tex0_lo,
+                       item.push.atlas_origin, item.push.atlas_size, item.push.atlas_rect);
+        }
+      std::fclose(file);
+    }
+  }
+
+  // TASK-090 C0: the live job record of each item address of the passes `wanted` accepts, for this build's frame
+  // (live_world::records_for_frame: the job the GS worker ran at frame + 1, not the newest repost of the packet).
+  template <typename Wanted>
+  std::unordered_map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> frame_records(
+      const FrameBuild &b, Wanted wanted) {
+    std::vector<std::uint32_t> addresses;
+    for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
+      if (!wanted(draw.pass)) continue;
+      for (std::uint32_t index = 0; index < draw.item_count; ++index)
+        if (draw.items[index].packet_bytes != 0) addresses.push_back(draw.items[index].address);
+    }
+    std::sort(addresses.begin(), addresses.end());
+    addresses.erase(std::unique(addresses.begin(), addresses.end()), addresses.end());
+    return gt4::coregs3::live_world::records_for_frame(b.frame.vblank, addresses);
+  }
+
   void run_build(FrameBuild &b, const gt4::coregs3::FrameSnapshot &claimed) {
     if (&claimed != &b.frame) b.frame = claimed;
     build_car_table(b);
@@ -2730,6 +2799,7 @@ struct PresentLayer::Impl {
       b.world_vertices.clear();
       b.world_ranges.clear();
     }
+    maybe_dump_atlas(b);
     ++builds_done;
     if (builds_done % 600 == 0 && !excluded_programs.empty()) {
       std::vector<std::pair<std::uint64_t, std::uint32_t>> sorted;
@@ -2882,6 +2952,16 @@ struct PresentLayer::Impl {
     // under `world_mutex` (render holds it for the whole tick loop), and the previous submission was waited for above.
     const bool upload_world = live_world_enabled && fb.world_valid && world_uploaded_vblank != fb.world_built_vblank;
     const bool upload_car_atlas = fb.car_textures_frame && fb.car_built_vblank != car_uploaded_vblank;
+    if (std::getenv("GT4_COREGS3_ATLAS_DUMP") != nullptr)
+      std::fprintf(stderr,
+                   "[coregs3] draw build %llu: world valid %d built %llu uploaded %llu | car frame %d built %llu uploaded "
+                   "%llu | upload world %d car %d | atlas %ux%u\n",
+                   static_cast<unsigned long long>(fb.frame.vblank), fb.world_valid ? 1 : 0,
+                   static_cast<unsigned long long>(fb.world_built_vblank),
+                   static_cast<unsigned long long>(world_uploaded_vblank), fb.car_textures_frame ? 1 : 0,
+                   static_cast<unsigned long long>(fb.car_built_vblank),
+                   static_cast<unsigned long long>(car_uploaded_vblank), upload_world ? 1 : 0, upload_car_atlas ? 1 : 0,
+                   fb.world_atlas_used_w, fb.world_atlas_used_h);
     if (upload_world) {
       const VkDeviceSize world_bytes = static_cast<VkDeviceSize>(fb.world_vertices.size()) * sizeof(WorldVertex);
       if (!ensure_world_vertex_buffer(world_bytes, error)) return false;
@@ -3156,6 +3236,9 @@ struct PresentLayer::Impl {
       world_pending = false;
     }
     const FrameBuild &fb = *front;
+    if (std::getenv("GT4_COREGS3_ATLAS_DUMP") != nullptr)
+      std::fprintf(stderr, "[coregs3] tick claimed %llu draws build %llu\n", static_cast<unsigned long long>(frame.vblank),
+                   static_cast<unsigned long long>(fb.frame.vblank));
     tick_timing.start();
     const std::uint64_t instant = batch.first + static_cast<std::uint64_t>(tick) * batch.step;
     gt4::coregs3::present::interpolated_transforms(instant, transforms, /*count=*/true);

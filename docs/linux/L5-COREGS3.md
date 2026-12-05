@@ -336,6 +336,30 @@ base image from a later frame (fixed; still intermittent), GPU targets missing f
 snapshot: half the speed and still wrong once in three; `GT4_HW_SYNC_MODE=writeback`: still wrong once in two).
 Cause Unknown. Next: dump the live car table's decoded textures in a failing run and compare with a good one.
 
+### C0: the player's car, what is known (2026-12-05)
+
+The intermittent car is not random: it depends on which frame the builder builds. With inline builds
+(`GT4_COREGS3_ASYNC_BUILD=0`, every frame builds itself) the player's car on High Speed Ring is wrong in every frame up
+to VBlank 4282 and right from 4283 (deterministic); the builder thread only changes which frames get built (runs that
+drew builds 4282/4283 were wrong, 4284/4288 right). In the wrong frames the player's car carries another car's look (a
+blue body with another car's markings at 4278, black at 4280, grey/white at 4282). The offline renderer gets the same
+frame (4280, car-only capture) right.
+
+Ruled out, each measured: the base image from a later frame (now frame-matched); records pruned before a late build
+(retention now 16 VBlanks, `kBaseImages` 16, store bound 384 MB, `later_frame 0` in six runs); the job snapshot versus
+the frame-end image for the car items (the same wrong frames with either); GPU-drawn CT32 targets missing from GS memory
+(writing them back before each job snapshot: still wrong, and 62 instead of 82 VBlanks/s; reverted); the atlas upload
+(per-tick log: uploaded = built for every drawn build); the decoded pixels (builds 4280 and 4286 decode 169 of 171
+shared textures identically, the environment map included).
+Leading hypothesis (not tested): `present` mode changes CoreGS 2.0's own work (the 2D split and the 3D replace), and
+with it which targets are written back into GS memory and when, so the live layer reads memory the shadow-mode capture
+never sees. Next: the same inline run with the split off (`GT4_COREGS3_2D_OVERLAY=0`) and with the replace off.
+
+Kept from this round: `live_world::records_for_frame` (a build takes the job the GS worker ran at its frame + 1, else
+the newest older one, never a later frame's unless there is none, counted as `later_frame`), the 16-VBlank retention,
+and the diagnostic `GT4_COREGS3_ATLAS_DUMP=<first>-<last>:<path>` (each build's atlas top rows and car item list, plus
+a per-tick line naming the drawn build and the atlas upload).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
