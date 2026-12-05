@@ -84,7 +84,7 @@ struct WorldFrameCounters {
   std::uint32_t far_skipped = 0;         // far-underlay items not drawn (the base keeps its background; GT4_COREGS3_WORLD_BACKGROUND=1 draws both)
   std::uint32_t blend_deferred = 0;      // items whose PRIM enables blending (drawn opaque)
   std::uint32_t depth_defaulted = 0;     // items whose TEST is not ZTE + GEQUAL (drawn with the measured rule)
-  std::uint32_t alpha_fail_defaulted = 0;  // items with AFAIL other than KEEP (discard on fail)
+  std::uint32_t alpha_fail_defaulted = 0;  // items with AFAIL other than KEEP (drawn with their AFAIL since C0)
   // TASK-090 live post chain: items drawn with the captured multiplies/CT16 epilogue, of those the ones with the
   // faithful CT16 model, and the frames that asked for faithful without a noted dither environment.
   std::uint32_t post_items = 0;

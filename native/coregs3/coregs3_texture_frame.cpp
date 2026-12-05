@@ -865,6 +865,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     counters.world_job_slm_records = options.job_textures->records->size();
   const auto items_start = std::chrono::steady_clock::now();
   std::set<std::size_t> no_uv_streams_taken;  // the streams UV-less world items already paired with (frame-wide)
+  std::set<std::size_t> uv_tie_streams_taken;  // the streams UV-tied world items already took in their job (C0)
   for (std::size_t draw_index = 0; draw_index < frame.draws.size(); ++draw_index) {
     const CapturedDraw &draw = frame.draws[draw_index];
     const std::uint32_t draw_image =
@@ -1042,6 +1043,34 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
             if (!own_job.empty() && own_job.size() < best_ties.size()) {
               best_ties = std::move(own_job);
               counters.world_texture_pair_own_job += 1;
+            }
+            // TASK-090 C0: several items of one job with the same UVs (two trees of one model) tie on every stream of
+            // that job. Each such item takes the first tied stream, in emission order, that no earlier item of the
+            // frame took (the VU1 emits a job's items in packet order), so an item gets its own stream, with its own
+            // ADC flags and fog, instead of a neighbour's chosen by residual rounding (High Speed Ring's crossed-plane
+            // trees swapped streams from frame to frame and drew their culled back faces as a second tree).
+            bool own_ties = !best_ties.empty();
+            for (const std::size_t stream : best_ties)
+              if (static_cast<std::uint32_t>(streams[stream].job & 0xFFFFFFFFull) != item_overlay->label) own_ties = false;
+            if (own_ties && best_ties.size() > 1) {
+              std::size_t pick = best_ties.size();
+              for (std::size_t tie = 0; tie < best_ties.size(); ++tie)
+                if (uv_tie_streams_taken.count(best_ties[tie]) == 0) {
+                  pick = tie;
+                  break;
+                }
+              if (pick == best_ties.size()) {
+                pick = 0;
+                counters.world_pair_tie_reused += 1;
+              }
+              const std::size_t taken = best_ties[pick];
+              best_ties.erase(best_ties.begin() + static_cast<std::ptrdiff_t>(pick));
+              best_ties.insert(best_ties.begin(), taken);  // the texture tie-break below still sees every tie
+              uv_tie_streams_taken.insert(taken);
+              best_stream = taken;
+              for (const Candidate &candidate : candidates)
+                if (candidate.stream == taken) best_error = candidate.error;
+              counters.world_pair_tie_order += 1;
             }
           }
           if (!best_ties.empty() && std::find(best_ties.begin(), best_ties.end(), best_stream) == best_ties.end()) {

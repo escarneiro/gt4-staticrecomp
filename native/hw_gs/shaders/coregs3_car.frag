@@ -68,7 +68,7 @@ layout(location = 2) noperspective in float fog;
 const uint kFlagTextured = 1u;
 const uint kFlagAlphaTest = 2u;
 const uint kFlagFog = 4u;
-const uint kFlagAlphaFailDefaulted = 16u;
+const uint kFlagAlphaFailKeep = 16u;   // the A/B (GT4_COREGS3_AFAIL=keep): every alpha-test failure discards (KEEP)
 const uint kFlagLinear = 32u;
 const uint kFlagBlend = 64u;   // PRIM.ABE with a measured ALPHA equation: read-modify-write the display word
 const uint kFlagDate = 128u;   // TEST.DATE/DATM: the destination alpha test
@@ -190,6 +190,7 @@ void main() {
         result = uvec4(fog_mix(result.x, fogc & 0xFFu, f), fog_mix(result.y, (fogc >> 8) & 0xFFu, f),
                        fog_mix(result.z, (fogc >> 16) & 0xFFu, f), result.w);
     }
+    bool keep_alpha_lane = false;  // AFAIL RGB_ONLY on a failure: the destination keeps its alpha lane
     if ((flags & kFlagAlphaTest) != 0u) {
         const uint test = world.state.x;
         const uint atst = (test >> 1) & 7u;
@@ -204,7 +205,17 @@ void main() {
         else if (atst == 5u) pass = alpha >= aref;
         else if (atst == 6u) pass = alpha > aref;
         else pass = alpha != aref;
-        if (!pass) discard;
+        if (!pass) {
+            // TASK-090 C0: TEST.AFAIL, as the world stage: KEEP nothing, FB_ONLY colour, ZB_ONLY depth only, RGB_ONLY
+            // colour without the alpha lane. Depth on a failure comes only from the pre-pass (ZB_ONLY).
+            const uint afail = (flags & kFlagAlphaFailKeep) != 0u ? 0u : (test >> 12) & 3u;
+#if COREGS3_DEPTH_ONLY
+            if (afail != 2u) discard;
+#else
+            if (afail == 0u || afail == 2u) discard;
+            keep_alpha_lane = afail == 3u;
+#endif
+        }
     }
     uint old_word = 0u;
     bool old_read = false;
@@ -259,7 +270,7 @@ void main() {
             const uvec4 post = post_epilogue(uvec4(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu,
                                                    (word >> 24) & 0xFFu), world.post, uvec2(at));
             word = post.x | (post.y << 8) | (post.z << 16) | (word & 0xFF000000u);
-            const uint fbmsk = world.state.z;
+            const uint fbmsk = world.state.z | (keep_alpha_lane ? 0xFF000000u : 0u);
             if (fbmsk != 0u) word = (old_word & fbmsk) | (word & ~fbmsk);
         }
         if ((flags & kFlagCountReflection) != 0u) atomicAdd(counters.reflection_fragments, 1u);

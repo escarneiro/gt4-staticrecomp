@@ -1525,7 +1525,8 @@ int main(int argc, char **argv) {
     std::snprintf(line, sizeof line,
                   "world tapped-state decode counters (frame world passes): decoded %llu, refused %llu, record "
                   "fallback %llu, palette via TEX2 %llu, level-0 mip fallbacks %llu, filter fallbacks %llu; texture "
-                  "pairing tie-breaks %llu, ambiguous ties %llu, own-job ties %llu, no-UV job pairs %llu (ambiguous %llu), no stream %llu",
+                  "pairing tie-breaks %llu, ambiguous ties %llu, own-job ties %llu, emission-order ties %llu (reused %llu), no-UV job pairs %llu (ambiguous %llu), "
+                  "no stream %llu",
                   static_cast<unsigned long long>(texture_counters.world_state_decoded),
                   static_cast<unsigned long long>(texture_counters.world_state_refused),
                   static_cast<unsigned long long>(texture_counters.world_record_fallback),
@@ -1535,6 +1536,8 @@ int main(int argc, char **argv) {
                   static_cast<unsigned long long>(texture_counters.world_texture_pair_tiebreak),
                   static_cast<unsigned long long>(texture_counters.world_texture_pair_ambiguous),
                   static_cast<unsigned long long>(texture_counters.world_texture_pair_own_job),
+                  static_cast<unsigned long long>(texture_counters.world_pair_tie_order),
+                  static_cast<unsigned long long>(texture_counters.world_pair_tie_reused),
                   static_cast<unsigned long long>(texture_counters.world_pair_no_uv_job),
                   static_cast<unsigned long long>(texture_counters.world_pair_no_uv_job_ambiguous),
                   static_cast<unsigned long long>(texture_counters.world_texture_pair_none));

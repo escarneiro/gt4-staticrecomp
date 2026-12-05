@@ -66,7 +66,7 @@ const uint kFlagTextured = 1u;
 const uint kFlagAlphaTest = 2u;
 const uint kFlagFog = 4u;              // PRIM.FGE: the per-vertex fog toward FOGCOL is applied
 const uint kFlagBlend = 8u;            // PRIM.ABE on: the GS ALPHA blend, equation packed in flags bits 8..23 (C0)
-const uint kFlagAlphaFailDefaulted = 16u;  // AFAIL other than KEEP: the fragment still discards on fail
+const uint kFlagAlphaFailKeep = 16u;   // the A/B (GT4_COREGS3_AFAIL=keep): every alpha-test failure discards (KEEP)
 const uint kFlagLinear = 32u;          // TEX1 linear: the GS bilinear
 
 // One channel of the GS ALPHA blend, the car stage's blend_channel (coregs3_sampler.cpp's blend_fragment):
@@ -188,6 +188,7 @@ void main() {
         result = uvec4(fog_mix(result.x, fogc & 0xFFu, f), fog_mix(result.y, (fogc >> 8) & 0xFFu, f),
                        fog_mix(result.z, (fogc >> 16) & 0xFFu, f), result.w);
     }
+    bool keep_alpha_lane = false;  // AFAIL RGB_ONLY on a failure: the destination keeps its alpha lane
     if ((flags & kFlagAlphaTest) != 0u) {
         const uint test = world.state.x;
         const uint atst = (test >> 1) & 7u;
@@ -202,10 +203,20 @@ void main() {
         else if (atst == 5u) pass = alpha >= aref;
         else if (atst == 6u) pass = alpha > aref;
         else pass = alpha != aref;             // NOTEQUAL
-        if (!pass) discard;
+        if (!pass) {
+            // TASK-090 C0: TEST.AFAIL, what a failing fragment still writes. KEEP: nothing. FB_ONLY: the colour (all
+            // four lanes), no depth. ZB_ONLY: the depth only. RGB_ONLY: the colour without the alpha lane, no depth.
+            const uint afail = (flags & kFlagAlphaFailKeep) != 0u ? 0u : (test >> 12) & 3u;
+#if COREGS3_DEPTH_ONLY
+            if (afail != 2u) discard;  // only ZB_ONLY writes depth on a failure
+#else
+            if (afail == 0u || afail == 2u) discard;  // no colour (ZB_ONLY's depth comes from the pre-pass)
+            keep_alpha_lane = afail == 3u;
+#endif
+        }
     }
 #if COREGS3_DEPTH_ONLY
-    return;  // the depth pre-pass: the fragment passed, its depth is written by the late test; no colour here
+    return;  // the depth pre-pass: the fragment's depth is written by the late test; no colour here
 #endif
     // TASK-090 C0: the GS ALPHA blend against the display word, as the car stage does (read-modify-write of the storage
     // image; ordered by the pixel interlock where the device has it, unordered for overlapping fragments otherwise).
@@ -231,7 +242,7 @@ void main() {
     // The captured post chain on this fragment (coregs3_post.glsl): the two multiplies and the CT16 model.
     result = post_epilogue(result, world.post, uvec2(gl_FragCoord.xy));
     uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
-    const uint fbmsk = world.state.z;
+    const uint fbmsk = world.state.z | (keep_alpha_lane ? 0xFF000000u : 0u);
     if (fbmsk != 0u) {
         const uint old = old_read ? old_word : imageLoad(display_image, ivec2(gl_FragCoord.xy)).x;
         word = (old & fbmsk) | (word & ~fbmsk);

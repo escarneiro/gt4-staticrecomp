@@ -689,6 +689,51 @@ Seen while testing, not caused by this change (it appears in every A/B run above
 rear window shows a yellow-and-blue pattern for a few VBlanks at a time (for example VBlanks 4,200-4,205 in some runs).
 The car reflection's live target is the likely cause (Hypothesis, not investigated yet).
 
+### C0: High Speed Ring trees and the fence mesh (2026-12-05)
+
+Same recording. Two more defects, both seen with the car standing still.
+
+**The tree switched between two looks** (crisp, and a lighter, wider tree with two trunks) every few VBlanks, at
+different VBlanks from run to run. The two trees of one model (draw 23, items 17 and 18) have the same UVs and the
+same VU1 job, so the UV pairing tied them on both of the job's streams and picked one by residual rounding: an item
+often took its neighbour's stream, with that tree's ADC flags. The back-face rule then saw both windings drawn (10
+against 7), treated the item as double-sided and drew its culled back faces, a second tree. A probe showed the two
+items alternating between "10 front, 7 back" and "14 front" from build to build.
+
+Fixes (Confirmed by the probe and the frames):
+
+- *Emission order.* Among UV-tied streams of the item's own job, items take the first stream no earlier item of the
+  frame took (the VU1 emits a job's items in packet order), as the UV-less sky items already do. Counted:
+  `world_pair_tie_order`, `world_pair_tie_reused` (the offline tool prints them).
+- *Majority winding.* The front is the drawn triangles' majority winding, and an item counts as double-sided only
+  when the minority is more than one in eight. A triangle seen almost edge-on can come out the other way round in our
+  projection.
+
+**The fence's wire mesh was missing.** Its item (draw 39 item 7) draws the grid with ALPHA blend, TEST alpha GREATER
+127 and AFAIL RGB_ONLY. Every grid texel (alpha about 0x50) fails, and on the GS a failing fragment still writes its
+blended RGB. The stages treated every AFAIL as KEEP (discard). They now apply TEST.AFAIL:
+
+| AFAIL | colour | depth |
+| --- | --- | --- |
+| KEEP | none | none |
+| FB_ONLY | all lanes | none |
+| ZB_ONLY | none | depth (the pre-pass writes it) |
+| RGB_ONLY | RGB, destination alpha kept | none |
+
+Ranges with AFAIL other than KEEP never join the pre-pass's shared opaque runs. `GT4_COREGS3_AFAIL=keep` is the A/B.
+
+Result: on `hsr2-race.rec` the tree is steady (frame-to-frame change in its area 2-6, CoreGS 2.0 4-8; was up to 26)
+and the frames are closer to CoreGS 2.0 (mean 13.12 -> 12.64 over VBlanks 4,200-4,229). Race scan: 574 of 696
+frames closer (14.19 -> 14.07). 8 are worse by more than 0.1, the worst VBlank 5,240 (+0.73), where the fence fills the
+right of the picture: the mesh now shows but darker and heavier than CoreGS 2.0's light grey. Its vertex colour is
+about 49 of 128, which darkens the grey texture (Hypothesis: the item's lighting; not investigated). B-1: 12.16 and
+12.55 (was 12.09, 12.47).
+
+Diagnostics: `GT4_COREGS3_WORLD_PROBE=<first>-<last>:<x>,<y>` prints, for each build in the range, every world
+range with a triangle over display pixel (x, y). Per range: draw, item, packet address, paired job, TEX0, TEST, flags,
+atlas origin, mean vertex colour, and the back-face votes. Per covering triangle: winding, depth and the
+perspective-correct UV.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

@@ -96,7 +96,9 @@ constexpr std::uint32_t kWorldFlagFog = 1u << 2;  // the item's PRIM.FGE: apply 
 // stage packs it (a, b, c, d two bits each, then FIX). It used to be "deferred" (drawn opaque), which turned the course's
 // blended decal layers (program 0x14F8's road marks) into solid dark shapes.
 constexpr std::uint32_t kWorldFlagBlend = 1u << 3;
-constexpr std::uint32_t kWorldFlagAlphaFailDefaulted = 1u << 4;
+// TASK-090 C0: the stages apply TEST.AFAIL (KEEP, FB_ONLY, ZB_ONLY, RGB_ONLY); this bit is the A/B that forces KEEP
+// (GT4_COREGS3_AFAIL=keep), the earlier rule that turned the fences' wire mesh (AFAIL RGB_ONLY) invisible.
+constexpr std::uint32_t kWorldFlagAlphaFailKeep = 1u << 4;
 constexpr std::uint32_t kWorldFlagLinear = 1u << 5;  // the item's TEX1 filter is linear: GS bilinear sampling
 
 struct WorldVertex {
@@ -141,6 +143,16 @@ struct WorldRange {
   std::uint32_t count = 0;  // vertices (a multiple of three)
   bool sky = false;         // the sky pass: drawn as the background, no depth test or write
   bool may_discard = true;  // TASK-090 C0: a fragment can fail the alpha test (set by mark_discarding_ranges)
+  // TASK-090 C0 diagnostics (GT4_COREGS3_WORLD_PROBE): the captured draw and item, the item's packet address and the
+  // paired stream's job. Reports only.
+  std::uint64_t sequence = 0;
+  std::uint32_t item = 0;
+  std::uint32_t address = 0;
+  std::uint64_t stream_job = 0;
+  // The back-face rule's inputs (drawn triangles with negative / positive screen area) and its result (0: none).
+  std::int32_t drawn_negative = 0;
+  std::int32_t drawn_positive = 0;
+  std::int32_t back_sign = 0;
   std::uint64_t object_id = 0;        // the timeline's object key, for the interpolated matrix of a tick
   std::uint32_t object_instance = 0;
   WorldPush push;
@@ -436,6 +448,9 @@ struct PresentLayer::Impl {
   bool depth_prepass = true;
   // TASK-090 C0: drop the world triangles the VU1 culled as back faces (GT4_COREGS3_BACK_FACES=draw is the A/B).
   bool cull_back_faces = true;
+  // TASK-090 C0: every alpha-test failure discards (KEEP) instead of the item's TEST.AFAIL (GT4_COREGS3_AFAIL=keep,
+  // the A/B).
+  bool alpha_fail_keep = false;
 
   VkShaderModule vertex_module = VK_NULL_HANDLE;
   VkShaderModule fragment_module = VK_NULL_HANDLE;
@@ -2350,7 +2365,10 @@ struct PresentLayer::Impl {
         item.push.fbmsk = sample.fbmsk;
         item.push.fog_colour = sample.fog_colour & 0xFFFFFFu;
         std::uint32_t flags = 0;
-        if ((sample.test & 1u) != 0) flags |= kWorldFlagAlphaTest;
+        if ((sample.test & 1u) != 0) {
+          flags |= kWorldFlagAlphaTest;
+          if (alpha_fail_keep && ((sample.test >> 12) & 3u) != 0) flags |= kWorldFlagAlphaFailKeep;
+        }
         if ((sample.prim & (1u << 5)) != 0) flags |= kWorldFlagFog;
         const bool abe = (sample.prim & (1u << 6)) != 0;
         const gt4::coregs3::BlendEquation equation = gt4::coregs3::decode_blend_equation(sample.alpha);
@@ -2909,6 +2927,9 @@ struct PresentLayer::Impl {
         next.sky = draw.pass == gt4::coregs3::kPassSky;
         next.object_id = key.id;
         next.object_instance = key.instance;
+        next.sequence = draw.sequence;
+        next.item = item_index;
+        if (item_index < draw.item_count) next.address = draw.items[item_index].address;
         WorldPush &push = next.push;
         for (int column = 0; column < 4; ++column)
           for (int row = 0; row < 4; ++row) push.columns[column * 4 + row] = matrix.row[row][column];
@@ -2916,6 +2937,7 @@ struct PresentLayer::Impl {
             bindings != nullptr && item_index < bindings->size() ? &(*bindings)[item_index] : nullptr;
         const gt4::coregs3::SampleState state =
             binding != nullptr ? binding->state : gt4::coregs3::measured_sample_state();
+        if (binding != nullptr) next.stream_job = binding->stream_job;
         push.test = static_cast<std::uint32_t>(state.test & 0xFFFFFFFFu);
         push.alpha = static_cast<std::uint32_t>(state.alpha & 0xFFFFFFFFu);
         push.fbmsk = state.fbmsk;
@@ -2926,8 +2948,8 @@ struct PresentLayer::Impl {
         if (alpha_test) {
           flags |= kWorldFlagAlphaTest;
           if (afail != 0) {
-            flags |= kWorldFlagAlphaFailDefaulted;
-            ++counts.alpha_fail_defaulted;
+            if (alpha_fail_keep) flags |= kWorldFlagAlphaFailKeep;
+            ++counts.alpha_fail_defaulted;  // the counter keeps its name: items with AFAIL other than KEEP
           }
         }
         // Fog: the emitted per-vertex fog toward FOGCOL when the item's PRIM.FGE is on. The sky pass's measured state
@@ -3080,13 +3102,19 @@ struct PresentLayer::Impl {
               const int sign = triangle_screen_sign(other, current.push);
               if (sign != 0) ++drawn_front[sign > 0 ? 1 : 0];
             }
-            // One winding only among the drawn triangles: the item is single-sided and that winding is its front. Both
-            // windings drawn: a double-sided item, nothing is dropped. Nothing drawn (the whole item culled, like the
-            // back of a guard rail): the course's front winding, which the mesh builder makes one for every item
-            // (measured, High Speed Ring VBlank 4,200: 445 single-sided items front "+" under a negative-determinant
-            // transform, 5 "-", none mirrored), flipped for a mirroring transform.
-            if (drawn_front[0] > 0 && drawn_front[1] == 0) current_back_sign = 1;
-            if (drawn_front[1] > 0 && drawn_front[0] == 0) current_back_sign = -1;
+            // The drawn triangles' majority winding is the item's front. The minority may be a few triangles seen almost
+            // edge-on, which our projection orients differently from the VU1's (a crossed-plane tree: one such
+            // triangle made the whole item count as double-sided on alternate frames, and its culled back faces
+            // reappeared as a second tree). A minority above one in eight is a double-sided item: nothing is dropped.
+            // Nothing drawn (the whole item culled, like the back of a guard rail): the course's front winding, which
+            // the mesh builder makes one for every item (measured, High Speed Ring VBlank 4,200: 445 single-sided
+            // items front "+" under a negative-determinant transform, 5 "-", none mirrored), flipped for a mirroring
+            // transform.
+            const int majority = std::max(drawn_front[0], drawn_front[1]);
+            const int minority = std::min(drawn_front[0], drawn_front[1]);
+            if (majority > 0 && minority * 8 <= majority) current_back_sign = drawn_front[0] >= drawn_front[1] ? 1 : -1;
+            current.drawn_negative = drawn_front[0];
+            current.drawn_positive = drawn_front[1];
             if (drawn_front[0] == 0 && drawn_front[1] == 0) {
               const float *m = current.push.columns;  // the linear part: columns 0..2, rows 0..2
               const double determinant =
@@ -3096,6 +3124,7 @@ struct PresentLayer::Impl {
               if (determinant != 0.0) current_back_sign = determinant < 0.0 ? -1 : 1;
             }
             current_adc = &adc;
+            current.back_sign = current_back_sign;
           } else {
             current_adc = nullptr;
           }
@@ -3149,6 +3178,7 @@ struct PresentLayer::Impl {
       }
       close_range();
     }
+    probe_world(b);
     // TASK-090 C0: which course ranges can discard (their depth pre-pass, recorded per tick).
     for (WorldRange &range : b.world_ranges)
       range.may_discard = !range.sky && range_can_discard(range.push, false, b.world_vertices.data() + range.first,
@@ -3237,6 +3267,82 @@ struct PresentLayer::Impl {
         }
       }
       std::fclose(file);
+    }
+  }
+
+  // TASK-090 C0 diagnostics: GT4_COREGS3_WORLD_PROBE=<first>-<last>:<x>,<y> prints, for every build whose frame is in
+  // the range, each world range with a triangle over display pixel (x, y) (640x448, the captured projection, not the
+  // tick's interpolated one): its draw and item, packet address, paired job, TEX0, TEST, flags, atlas origin, mean
+  // vertex colour, and per covering triangle its screen winding and depth (1/w). Reports only.
+  void probe_world(const FrameBuild &b) const {
+    static const std::array<long long, 4> probe = [] {
+      std::array<long long, 4> value{-1, -1, 0, 0};
+      if (const char *text = std::getenv("GT4_COREGS3_WORLD_PROBE")) {
+        long long first = 0, last = 0, x = 0, y = 0;
+        if (std::sscanf(text, "%lld-%lld:%lld,%lld", &first, &last, &x, &y) == 4) value = {first, last, x, y};
+        else std::fprintf(stderr, "[coregs3] GT4_COREGS3_WORLD_PROBE=%s is not <first>-<last>:<x>,<y>; ignored\n", text);
+      }
+      return value;
+    }();
+    const long long frame = static_cast<long long>(b.frame.vblank);
+    if (probe[0] < 0 || frame < probe[0] || frame > probe[1]) return;
+    const float px = static_cast<float>(probe[2]) + 0.5f, py = static_cast<float>(probe[3]) + 0.5f;
+    for (std::size_t index = 0; index < b.world_ranges.size(); ++index) {
+      const WorldRange &range = b.world_ranges[index];
+      bool printed = false;
+      for (std::uint32_t corner = 0; corner + 2 < range.count; corner += 3) {
+        float sx[3], sy[3], inverse_w[3];
+        bool behind = false;
+        for (int k = 0; k < 3; ++k) {
+          const WorldVertex &v = b.world_vertices[range.first + corner + k];
+          float clip[4];
+          for (int row = 0; row < 4; ++row)
+            clip[row] = range.push.columns[row] * v.x + range.push.columns[4 + row] * v.y +
+                        range.push.columns[8 + row] * v.z + range.push.columns[12 + row];
+          if (!(clip[3] > 0.0f)) behind = true;
+          inverse_w[k] = 1.0f / clip[3];
+          sx[k] = (clip[0] / clip[3] * 0.5f + 0.5f) * 640.0f;
+          sy[k] = (-clip[1] / clip[3] * 0.5f + 0.5f) * 448.0f;
+        }
+        if (behind) continue;
+        const float e0 = (sx[2] - sx[1]) * (py - sy[1]) - (sy[2] - sy[1]) * (px - sx[1]);
+        const float e1 = (sx[0] - sx[2]) * (py - sy[2]) - (sy[0] - sy[2]) * (px - sx[2]);
+        const float e2 = (sx[1] - sx[0]) * (py - sy[0]) - (sy[1] - sy[0]) * (px - sx[0]);
+        if (!((e0 >= 0 && e1 >= 0 && e2 >= 0) || (e0 <= 0 && e1 <= 0 && e2 <= 0))) continue;
+        const float area = e0 + e1 + e2;
+        if (area == 0.0f) continue;
+        if (!printed) {
+          double sum[4] = {0, 0, 0, 0};
+          for (std::uint32_t v = 0; v < range.count; ++v) {
+            const WorldVertex &vertex = b.world_vertices[range.first + v];
+            sum[0] += vertex.red;
+            sum[1] += vertex.green;
+            sum[2] += vertex.blue;
+            sum[3] += vertex.alpha;
+          }
+          std::fprintf(stderr,
+                       "[coregs3] world probe %lld range %zu seq %llu item %u address %08X job %llu tex0 %08X%08X "
+                       "test %08X flags %08X origin %08X sky %d colour %.0f %.0f %.0f %.0f drawn -%d +%d back %d\n",
+                       frame, index, static_cast<unsigned long long>(range.sequence), range.item, range.address,
+                       static_cast<unsigned long long>(range.stream_job), range.push.tex0_hi, range.push.tex0_lo,
+                       range.push.test, range.push.flags, range.push.atlas_origin, range.sky ? 1 : 0,
+                       sum[0] / range.count, sum[1] / range.count, sum[2] / range.count, sum[3] / range.count,
+                       range.drawn_negative, range.drawn_positive, range.back_sign);
+          printed = true;
+        }
+        const float depth = (e0 * inverse_w[0] + e1 * inverse_w[1] + e2 * inverse_w[2]) / area;
+        float uv[2];
+        for (int axis = 0; axis < 2; ++axis) {
+          float sum = 0.0f;
+          for (int k = 0; k < 3; ++k) {
+            const WorldVertex &v = b.world_vertices[range.first + corner + k];
+            sum += (k == 0 ? e0 : k == 1 ? e1 : e2) * inverse_w[k] * (axis == 0 ? v.u : v.v);
+          }
+          uv[axis] = sum / area / depth;  // perspective-correct
+        }
+        std::fprintf(stderr, "[coregs3] world probe %lld   triangle %u winding %c depth %.6f uv %.4f %.4f\n", frame,
+                     corner / 3, area > 0.0f ? '+' : '-', depth, uv[0], uv[1]);
+      }
     }
   }
 
@@ -3575,7 +3681,9 @@ struct PresentLayer::Impl {
       // their colours. That is exact for opaque writes under GEQUAL: each pixel keeps the nearest passing fragment of
       // the run (the later one at a tie), as the draws one by one would. Blended or masked ranges get their own pair.
       const auto opaque_cutout = [](const WorldRange &range) {
-        return range.may_discard && (range.push.flags & kWorldFlagBlend) == 0 && range.push.fbmsk == 0;
+        // AFAIL KEEP too (or forced): a failing fragment that still writes colour is not an opaque cutout.
+        const bool keep = ((range.push.test >> 12) & 3u) == 0 || (range.push.flags & kWorldFlagAlphaFailKeep) != 0;
+        return range.may_discard && keep && (range.push.flags & kWorldFlagBlend) == 0 && range.push.fbmsk == 0;
       };
       const std::vector<WorldRange> &ranges_in = fb.world_ranges;
       for (std::size_t index = 0; index < ranges_in.size();) {
@@ -3961,6 +4069,14 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   }
   if (const char *dump = std::getenv("GT4_COREGS3_CAR_DEBUG_DUMP"); dump != nullptr) s.car_debug_dump = dump;
   s.present_debug = std::getenv("GT4_COREGS3_PRESENT_DEBUG") != nullptr;
+  if (const char *afail = std::getenv("GT4_COREGS3_AFAIL"); afail != nullptr) {
+    if (std::strcmp(afail, "keep") == 0) {
+      s.alpha_fail_keep = true;
+    } else if (std::strcmp(afail, "test") != 0) {
+      error = std::string("GT4_COREGS3_AFAIL=") + afail + " is not test or keep";
+      return false;
+    }
+  }
   if (const char *faces = std::getenv("GT4_COREGS3_BACK_FACES"); faces != nullptr) {
     if (std::strcmp(faces, "draw") == 0) {
       s.cull_back_faces = false;
