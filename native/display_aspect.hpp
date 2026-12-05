@@ -1,6 +1,6 @@
 #pragma once
 
-// TASK-080 P1: native display aspect ratios (decision 0071, docs/ULTRAWIDE-NATIVE-STUDY.md).
+// TASK-080 P1: native display aspect ratios (decision 0071, docs/features/ULTRAWIDE-NATIVE-STUDY.md).
 //
 // GT4_DISPLAY_ASPECT picks the ratio R of the picture on screen:
 //   unset, "auto"   with GT4_OUTPUT_SIZE (TASK-080 addendum, the launcher always sends it): R = W / H of the output
@@ -56,7 +56,7 @@ inline constexpr double kMaxRatio = 8.0;
 inline constexpr double kMinFovExtra = 0.5;
 inline constexpr double kMaxFovExtra = 3.0;
 
-// Guest addresses (Confirmed, docs/ULTRAWIDE-NATIVE-STUDY.md section 3.1 and the slice208 translation unit_00A2.cpp).
+// Guest addresses (Confirmed, docs/features/ULTRAWIDE-NATIVE-STUDY.md section 3.1 and the slice208 translation unit_00A2.cpp).
 // TASK-100 S3: the numbers live in native/game_target.hpp; a target without the hook gets kNeverMatch, which no guest
 // PC or return address can equal.
 inline constexpr std::uint32_t kInitMonitor = ::gt4::target::active().hooks.init_monitor;
@@ -67,7 +67,7 @@ inline constexpr std::uint32_t kMatrixBytes = 64u;               // 16 x f32 on 
 // section 2.2; unit_00A7 entry 413 in the slice208 translation, no direct call site).
 inline constexpr std::uint32_t kRaceDisplayRender =
     ::gt4::target::match_or_never(::gt4::target::active().hooks.race_display_render);
-// Display request state written by func_001074D0 (docs/INGAME-SETTINGS-STUDY.md section 1.4).
+// Display request state written by func_001074D0 (docs/features/INGAME-SETTINGS-STUDY.md section 1.4).
 inline constexpr std::uint32_t kDisplayRequestState = ::gt4::target::active().hooks.display_request_state;
 inline constexpr std::uint32_t kRequestPendingOffset = ::gt4::target::active().hooks.display_request_pending_offset;
 inline constexpr std::uint32_t kRequestModeOffset = ::gt4::target::active().hooks.display_request_mode_offset;
@@ -284,7 +284,7 @@ bool write_hud_parameters(std::uint8_t *ram, std::uint32_t ram_size, const HudPa
 // --- TASK-095: 2D overlays over the race view --------------------------------------------------------------------
 //
 // While the presentation fills the screen (the race view at R != 16:9), everything the game draws into its frame is
-// stretched with it, and so were the 2D screens drawn over the race (docs/ULTRAWIDE-OVERLAYS.md). Each sets its 2D canvas
+// stretched with it, and so were the 2D screens drawn over the race (docs/features/ULTRAWIDE-OVERLAYS.md). Each sets its 2D canvas
 // through the ortho function (v2.00 0x004A5A90, Spec II 0x005A2600: f12 left, f13 right, f14 bottom, f15 top, f16 near,
 // f17 far; it builds the matrix on its own stack and multiplies it in) by a direct `jal` with immediate arguments:
 //   menu context render (the pre-race screens: the event's entry list and icon row, the Time Trial lobby with its session

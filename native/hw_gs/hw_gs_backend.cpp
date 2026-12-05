@@ -457,7 +457,7 @@ struct Backend::Impl {
   // M4: GS front end, shadow local memory and the GPU write-back drawer (writeback/).
   std::unique_ptr<hwgs::writeback::Renderer> renderer;
 
-  // TASK-090 M4: the debug-only CoreGS 3.0 live `present` layer (docs/COREGS3-HOOKS.md §10.3). Null unless
+  // TASK-090 M4: the debug-only CoreGS 3.0 live `present` layer (docs/coregs3/COREGS3-HOOKS.md §10.3). Null unless
   // GT4_COREGS3=present and the device can run the pass; it touches only the composed display image it is handed.
   std::unique_ptr<gt4::hw::coregs3::PresentLayer> coregs3_present;
   std::uint64_t coregs3_overlay_flush = UINT64_MAX;  // stats.flushes of the frame that already carries the layer

@@ -15,7 +15,7 @@ struct GuestSample {
   std::uint64_t vu1_interpreted = 0;
 };
 
-// TASK-084 step 0 (slice260, docs/FRAME-COST-STUDY.md section 6): cheap per-interval counters that the wall-time
+// TASK-084 step 0 (slice260, docs/runtime/FRAME-COST-STUDY.md section 6): cheap per-interval counters that the wall-time
 // scopes cannot show. Every writer is the EE thread (the probe's owner), so plain fields are enough; the probe resets
 // them with its interval. Counters are always compiled in and cost one increment each.
 struct FrameCounters {

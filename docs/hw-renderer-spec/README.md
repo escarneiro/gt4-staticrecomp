@@ -93,5 +93,5 @@ implements it.
 
 ## Sources
 
-- Decision 0069; TASKS.md TASK-026 and TASK-027.
+- Decision 0069; docs/upstream/TASKS.md TASK-026 and TASK-027.
 - All nine research reports (listed per chapter).

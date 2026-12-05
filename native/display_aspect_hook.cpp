@@ -1,5 +1,5 @@
 // TASK-095: the calls that scripts/camera360_units.py adds before the 2D overlay ortho calls and after the strobe renderer's
-// draw (native/display_aspect.hpp, docs/ULTRAWIDE-OVERLAYS.md).
+// draw (native/display_aspect.hpp, docs/features/ULTRAWIDE-OVERLAYS.md).
 //
 // The ortho hook runs between the delay slot of the call and the call itself, where the four edges of the canvas are already
 // in the argument registers (f12 left, f13 right, f14 bottom, f15 top) and nothing has used them yet. Part of the game

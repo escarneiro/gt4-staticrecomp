@@ -1,6 +1,6 @@
 """Bounded offline RoFS catalogue and explicitly selected GT4 file extraction.
 
-Format facts: docs/NENKAI-REFERENCES.md. This enumerates validated leaf records;
+Format facts: docs/runtime/NENKAI-REFERENCES.md. This enumerates validated leaf records;
 it does not implement or qualify B-tree key routing. No game/runtime dependency.
 """
 

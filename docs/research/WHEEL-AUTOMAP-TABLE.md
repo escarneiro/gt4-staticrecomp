@@ -4,7 +4,7 @@ Status: research input for the launcher Wheel page (TASK-018, PR #205). 2026-11-
 
 ## Provenance and limits
 
-- Method: web research (read-only) plus the PR #205 worktree files `docs/WHEEL-NATIVE-DFP.md`, `docs/WHEEL-DFP-PLAN.md`,
+- Method: web research (read-only) plus the PR #205 worktree files `docs/features/WHEEL-NATIVE-DFP.md`, `docs/features/WHEEL-DFP-PLAN.md`,
   `docs/research/DFP-PCSX2-FACTS.md`, `native/wheel.hpp`, `native/wheel.cpp`.
 - No PCSX2 or other emulator source was read. No Linux kernel driver *source* was read. Linux driver READMEs and
   compatibility tables were used only as a list of USB IDs and model names (facts, not code).

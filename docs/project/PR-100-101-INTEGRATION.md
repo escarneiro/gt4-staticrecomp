@@ -22,7 +22,7 @@ our repository and explicitly link its original contribution. Record the exact h
 
 ## Step 1: trigger normalization and curves
 
-The automatic merge conflicts only in TASKS.md. Keep the current TASK-119 release record and the
+The automatic merge conflicts only in docs/upstream/TASKS.md. Keep the current TASK-119 release record and the
 contribution scope, but rename its incoming TASK-104 entry to TASK-120: TASK-104 already means save
 import on the 1.3.0 line. Planned controller tuning TASK-110 remains broader future work.
 
@@ -68,7 +68,7 @@ junctions or symlinks. PCSX2 sources and `native/hw_gs/` remain outside this wor
 ## Completion record
 
 For each contribution, record the incoming and integration heads, resolved conflict files, substantive
-review fixes, exact build/pin locations, test totals and remaining hardware limits in TASKS.md, STATUS
+review fixes, exact build/pin locations, test totals and remaining hardware limits in docs/upstream/TASKS.md, STATUS
 and the daily journal before merge. ai-memory tools were unavailable at preparation; repository records
 are the handoff until that service is available again.
 

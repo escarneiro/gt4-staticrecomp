@@ -1,6 +1,6 @@
 // TASK-090 CoreGS 3.0: the measured body/paint reflection (the environment-map texgen pass of the offline renderer).
 //
-// The formula is the one pinned by the round-18 texgen study (build/analysis-texgen, docs/COREGS3-HOOKS.md): the real
+// The formula is the one pinned by the round-18 texgen study (build/analysis-texgen, docs/coregs3/COREGS3-HOOKS.md): the real
 // AOT body fragment (microcode entry 0x10A0) was executed on captured body vertices and its two outputs at TOPS+0x40
 // (the normalised S,T texgen coordinate) were reproduced in float32:
 //

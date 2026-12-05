@@ -17,7 +17,7 @@
 #   GT4_LINUX_FRAME_RATE  CoreGS 2.0 races: 60 (default, frames left out only when behind), 30 or off; the frame skip
 #                       needs a build with the slice376 guard capsule (docs/linux/L2-FRAME-SKIP.md)
 #   GT4_WHEEL_FILE      a wheel.toml with enabled = true: the racing wheel drives the virtual Driving Force Pro
-#                       (docs/WHEEL-NATIVE-DFP.md; the build needs -DGT4_LINUX_USB_RUNTIME)
+#                       (docs/features/WHEEL-NATIVE-DFP.md; the build needs -DGT4_LINUX_USB_RUNTIME)
 # Any other GT4_* variable already set (GT4_FULLSCREEN=1, GT4_OUTPUT_SIZE=2560x1080, GT4_PRESENT_MODE=mailbox,
 # GT4_TRIGGER_FULL_RANGE=0, GT4_CAMERA_360=0, ...) is passed on unchanged.
 set -euo pipefail

@@ -3,7 +3,7 @@
 # VW Lupo 1.4, 5 AI cars) started in A-Spec instead of B-Spec. The only difference from night-run.sh is the press list:
 # the 6300:right step selects the B-Spec (Director's Mode) icon on the pre-race screen, so dropping it leaves the cursor
 # on Start and 6450:cross begins the normal A-Spec race, whose panel carries the tachometer and the full normal HUD.
-# TASK-090 HUD A-Spec round (docs/COREGS3-GSSTREAM-CAPTURE.md, S3 status).
+# TASK-090 HUD A-Spec round (docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md, S3 status).
 # usage: aspec-run.sh <name> <exe> [ENV=VAL ...]   (env SCALE=3 EVERY=600 FROM=6500 FRAMES=11500)
 # Writes $GT4_BENCH_OUT/aspec-<name>/{log.txt,frames/,card.ps2}. EVERY=100000 FROM=999999 runs without frame dumps.
 # Timeline (VBlanks): as night-run.sh but the race is A-Spec: ~6500 first race camera, ~7000-7300 green flag, the race

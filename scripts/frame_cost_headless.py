@@ -1,4 +1,4 @@
-"""Headless frame-cost runs for TASK-084 (docs/FRAME-COST-STUDY.md sections 1 and 8).
+"""Headless frame-cost runs for TASK-084 (docs/runtime/FRAME-COST-STUDY.md sections 1 and 8).
 
 Runs one pinned game build with no window, on a seed-card copy, and records everything a comparison needs:
 

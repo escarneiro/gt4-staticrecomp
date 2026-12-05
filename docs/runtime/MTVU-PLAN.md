@@ -102,7 +102,7 @@ yet and must be added to `PINS`.
    capacity 0 (`head % capacity_`, division by zero), and `gif::transfer` from the
    worker would render on the worker while the EE renders PATH3: a data race and a
    broken GIF order. The native build never starts the render thread
-   (`docs/GS-ASYNC-DESIGN.md`, `native/window.cpp:185-235` presents on the EE thread).
+   (`docs/gs/GS-ASYNC-DESIGN.md`, `native/window.cpp:185-235` presents on the EE thread).
 2. The donor threaded GS path is inexact by design: a 16-entry download cache returns
    earlier pixels for a repeated key (`gs.cpp:682-705`), and repeated download ranges
    become asynchronous stale downloads (`gs.cpp:192-217`). The donor host disables

@@ -235,7 +235,7 @@ python build/analysis/probe_color_pos.py night-m1.gt4scene night-m1.gt4tap
 ## Follow-up (2026-11-10, branch `task/090-pass-textures`): the texture capture implemented
 
 Design 1 of the fix list is implemented and measured; the full record is
-[docs/COREGS3-HOOKS.md](COREGS3-HOOKS.md) §24 and the journal entry of 2026-11-10.
+[docs/coregs3/COREGS3-HOOKS.md](COREGS3-HOOKS.md) §24 and the journal entry of 2026-11-10.
 
 - **Design (b), replaying the tap, is refuted.** `.gt4tap` is PATH1 only: 80,135 records, 16,604 tags, **0 IMAGE tags
   and 0 TRX writes**. The texture pixel uploads are not in it.

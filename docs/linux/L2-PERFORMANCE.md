@@ -117,7 +117,7 @@ version as clang (llvm-profdata, llvm-ar, llvm-ranlib).
 
 - The rest of the release runtime profile: the frame-cost capsule (frame skip, TASK-082/084), the IPU fast decoder
   (`slice365-ipu-fast-runtime`), the SPU2, memory-card and license-guard capsules. The USB capsule and the racing wheel
-  are in (`GT4_LINUX_USB_RUNTIME`, docs/WHEEL-NATIVE-DFP.md "Linux").
+  are in (`GT4_LINUX_USB_RUNTIME`, docs/features/WHEEL-NATIVE-DFP.md "Linux").
 - PGO and ThinLTO are wired in (see "PGO and ThinLTO" above). The plain release build stays plain `-O3`, with the fast
   headers.
 - CoreGS 2.0 (upscaling and anti-aliasing; the CoreGS 1.1 backend renders at 1x with nearest scaling). The flicker

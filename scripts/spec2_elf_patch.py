@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Build the Spec II derived game ELF: every injector store applied ahead of translation (TASK-100 S2).
 
-Why: the plugin injector writes 35 words into guest RAM at boot (docs/SPEC2-PATCHES.md). Statically recompiled code
+Why: the plugin injector writes 35 words into guest RAM at boot (docs/features/SPEC2-PATCHES.md). Statically recompiled code
 never executes those stores, so the words must be in the image the translator reads.
 
 What it does:

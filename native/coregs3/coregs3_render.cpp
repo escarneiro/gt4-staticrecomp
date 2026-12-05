@@ -1069,7 +1069,7 @@ WorldMatrixSource WorldMatrixTracker::for_draw(const CapturedDraw &draw, VertexC
 DrawMatrix draw_matrix(const CapturedDraw &draw) {
   DrawMatrix matrix;
   // The capture stores the Cmd's float `value` as raw bits; the guest upload scales the linear columns by it, and the
-  // metre transform also converts the position encoding's units (coregs3_vertex.hpp, docs/COREGS3-HOOKS.md §10.2).
+  // metre transform also converts the position encoding's units (coregs3_vertex.hpp, docs/coregs3/COREGS3-HOOKS.md §10.2).
   Float32 cmd_value = 0.0f;
   std::memcpy(&cmd_value, &draw.cmd_value, sizeof cmd_value);
   matrix.upload = vertex_columns_from_vu0_upload(draw.vf, cmd_value);

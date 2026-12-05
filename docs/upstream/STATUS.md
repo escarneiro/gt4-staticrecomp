@@ -347,7 +347,7 @@ open because the live DATE reads the CoreGS 2.0 composed image's alpha under the
 car-only background alpha. `GT4_COREGS3_CAR_TEXTURES=0` keeps the unchanged legacy path. Gates on the clean rebuild: CTest coregs3 **21/21**, Python **18/18**, the 3x identity gate
 **COREGS3-NIGHT-CHECK-OK** (`off` and `shadow` against the reference: 8,997 VBlanks, 1,686 racing, 0 clock/digest/state
 differences; 13/13 frames identical for both; capture 4,496,552 B). Evidence `build/evidence-car-debug/`; journal 2026-11-11;
-[COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §38.
+[COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §38.
 
 ## 2026-11-11: the car-round capture pose reproduced and the content gap localized (TASK-090, branch
 `task/090-live-world`, merged `4e23cc4b`)
@@ -404,7 +404,7 @@ Python **18/18**, the 3x gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 r
 
 ## 2026-11-11: the car pass textures and reflection, first implementation (TASK-090, branch `task/090-live-world`)
 
-Following `docs/COREGS3-CAR-PASS-STUDY.md` the live present now builds a per-frame **car texture table** and binds it: the
+Following `docs/coregs3/COREGS3-CAR-PASS-STUDY.md` the live present now builds a per-frame **car texture table** and binds it: the
 per-job texture store and VRAM base are decoupled from `GT4_COREGS3_LIVE_WORLD` (the store is on in `present`, the world
 draw keeps its own switch), `build_car_table` collects the car items' live job records, synthesizes the tap snapshot and
 calls `build_frame_texture_table` with `world_channels = false` and `reflections = true`; `build_frame_textured` emits
@@ -447,7 +447,7 @@ coexist, and the present init log reports the switches together. The faithful Co
 byte-identical to the `43039a19` tool (9/9 frames). Checks on the clean rebuild: CTest coregs3 21/21, Python 18/18 on
 the coregs3 module and 820/820 on the full suite (63 skipped), the 3x off/shadow gate COREGS3-NIGHT-CHECK-OK (8,997
 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames). Details:
-[COREGS3-2D-SPLIT](docs/COREGS3-2D-SPLIT.md) §8.7 and [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §34.6.
+[COREGS3-2D-SPLIT](../coregs3/COREGS3-2D-SPLIT.md) §8.7 and [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §34.6.
 
 ## 2026-11-11: the 3D replace, the split no longer duplicates the game's 3D (TASK-090, branch `task/090-2d-split`)
 
@@ -466,12 +466,12 @@ Python 18/18 on the coregs3 module and 820/820 on the full suite (63 skipped), a
 COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames). Limits: with
 the sky/far underlay on the 2048x2048 texture atlas is full (`atlas_refused` 2,679), so the sky and some far geometry
 use vertex colours and the picture is darker than the reference, and items the live world does not draw (the big
-course banner) are absent — world-materials follow-ups. Details: [COREGS3-2D-SPLIT](docs/COREGS3-2D-SPLIT.md) §8.6.
+course banner) are absent — world-materials follow-ups. Details: [COREGS3-2D-SPLIT](../coregs3/COREGS3-2D-SPLIT.md) §8.6.
 
 ## 2026-11-11: the car pass study — the live present binds only the pre-texture base path (TASK-090, branch `task/090-car-study`)
 
 Read-only study (no native source changed; tools under `build/`, document
-[COREGS3-CAR-PASS-STUDY](docs/COREGS3-CAR-PASS-STUDY.md)). The live `present` car is a grey silhouette because
+[COREGS3-CAR-PASS-STUDY](../coregs3/COREGS3-CAR-PASS-STUDY.md)). The live `present` car is a grey silhouette because
 `Impl::build_frame` (`native/hw_gs/coregs3/hw_coregs3_present.cpp:1016`) emits position + lit vertex colour only: no UV,
 no `FrameTextureTable` for the car items, no TEST/ALPHA/FRAME/ZBUF/PRIM state (alpha forced 255, one depth-write
 pipeline), and the body/paint items are drawn opaque instead of as the measured CT32 256x256 page **0x2BC0** reflection
@@ -550,7 +550,7 @@ epilogue checks against the offline arithmetic), Python 18/18, the 3x off/shadow
 (8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames, capture 4,496,552 B), on a clean rebuild
 (executable SHA-256 e0898dc0edb12601e92c179da84f8abdd8003aed684b10248576b08767155132). Evidence
 `build/evidence-live-world/`;
-design and tables in [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §36.
+design and tables in [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §36.
 
 ## 2026-11-11: the road mip chain recaptured; CoreGS 3.0's mip path is on by default (TASK-090, branch `task/090-mip-recapture`)
 
@@ -567,7 +567,7 @@ default; `--no-mip` restores the pre-round model byte for byte (world `34BDEE07.
 `B0E7082B...`). Gates: CTest coregs3 21/21, Python 18/18, clean-rebuild 3x off/shadow COREGS3-NIGHT-CHECK-OK (8,997
 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames; final clean executable SHA-256
 `4c81a2c6...`). Evidence `build/evidence-mip-recapture/`;
-details in the journal and [COREGS3-WORLD-MATERIALS-V2](docs/COREGS3-WORLD-MATERIALS-V2.md).
+details in the journal and [COREGS3-WORLD-MATERIALS-V2](../coregs3/COREGS3-WORLD-MATERIALS-V2.md).
 
 ## 2026-11-11: the native HUD anchored per display aspect (TASK-090/TASK-214, branch `task/090-hud-aspect`)
 
@@ -597,7 +597,7 @@ The live CoreGS 2.0 2D overlay is still the game's own HUD at its forced 16:9 an
 the native anchors feed the phase-7 native HUD. Open: the 21:9 ground truth (the capture is 16:9; the 3440x1440 boxes
 follow the rule and the measured elements), the Vert+ HUD for narrower aspects (not captured, refused by name), and
 the live renderer's output-resolution parameterisation. Evidence `build/evidence-hud-aspect/`; method
-[COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §35; plan §5.5.
+[COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §35; plan §5.5.
 
 ## 2026-11-11: the 2D overlay split, implemented (TASK-090, branch `task/090-2d-split`)
 
@@ -621,8 +621,8 @@ same frame. Checks on the merged tree (executable SHA-256 `8b7d80a3...`): CTest 
 own cross-run nondeterminism (same claimed frames), and the 3x off/shadow identity gate COREGS3-NIGHT-CHECK-OK (8,997
 VBlanks, 1,686 racing, 0 differences, 13/13 frames). Open: the split base is one stream frame newer than the faithful
 compose (the GS scanout register flips after the VBlank; a ping-pong of the pair would align it), HUD anchoring per
-aspect (TASK-214) and the VRR HUD. Design, mechanism and measurements: [COREGS3-2D-SPLIT](docs/COREGS3-2D-SPLIT.md) §8
-and [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §34.
+aspect (TASK-214) and the VRR HUD. Design, mechanism and measurements: [COREGS3-2D-SPLIT](../coregs3/COREGS3-2D-SPLIT.md) §8
+and [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §34.
 
 ## 2026-11-11: the dither integration into the live world (TASK-090, branch `task/090-live-world`)
 
@@ -664,7 +664,7 @@ reference (18.83/17.35 vs 19.58/16.86); bilinear vs nearest changes 990,784 px (
 4,496,552 B), on a clean rebuild of the present object and the executable (executable SHA-256
 b3ee396aece4e31f17af945f1f2301d31c5295c9344cee4cc009c94db018340f). Evidence `build/evidence-live-world/`; design
 and measurements in
-[COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §33.
+[COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §33.
 
 ## 2026-11-11: the CT16 dither pinned and removable in the CoreGS 3.0 path (TASK-090, branch `task/090-dither`)
 
@@ -690,7 +690,7 @@ parser refusals), Python **18/18** (new `DitherAbTest`), the faithful car / worl
 **byte-identical** to the `a59ce9c9` tool (`1325882D...` / `D84BAC90...` / `0B6FF0F0...` / `8169B899...`), the 3x
 off/shadow identity gate **COREGS3-NIGHT-CHECK-OK** on the final binary (`404aab46...`: 8,997 VBlanks, 1,686 racing, 0
 clock/digest/state differences, 13/13 frames), and invalid values refused in both paths. Evidence
-`build/evidence-dither/`; method [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §32 and [COREGS3-PLAN](docs/COREGS3-PLAN.md)
+`build/evidence-dither/`; method [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §32 and [COREGS3-PLAN](../coregs3/COREGS3-PLAN.md)
 §5.5.
 
 ## 2026-11-11: the 2D overlay split, design (TASK-090, phase 4 follow-up)
@@ -701,7 +701,7 @@ its exact position (`kPassPanel` at guest PC `0x0033DA84`), but a 3D-only image 
 compose a checkpoint at the first 2D draw and redirect the rest of the frame to a transparent overlay target; the
 present then draws the world/cars over the 3D checkpoint and composites the overlay at the guest rate. The stream
 census must settle the ordering of the post chain and the HUD draws before the cut. No code change was made; design,
-constraints and gates: [COREGS3-2D-SPLIT](docs/COREGS3-2D-SPLIT.md).
+constraints and gates: [COREGS3-2D-SPLIT](../coregs3/COREGS3-2D-SPLIT.md).
 
 ## 2026-11-11: the live world, the captured course drawn in `GT4_COREGS3=present` (TASK-090, branch `task/090-live-world`)
 
@@ -728,8 +728,8 @@ the composed image's viewport and has no 640x448 or integer-scale assumption, so
 change; the 3x is the evidence harness (reference frames and the identity gate), not the live model. Deliberately
 deferred: fog, blending, bilinear filtering, the reflection pass, the post chain, effects, the tapped texture state and
 the 2D overlay split (the world covers the base's HUD where it draws). Checks: CTest coregs3 20/20, Python 17/17, the 3x off/shadow identity gate COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames). Evidence
-`build/evidence-live-world/`; design and measurements in [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §31 and
-[COREGS3-PLAN](docs/COREGS3-PLAN.md) §5.5. The round is merged with `task/090-coregs3` at `8547046b` (host
+`build/evidence-live-world/`; design and measurements in [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §31 and
+[COREGS3-PLAN](../coregs3/COREGS3-PLAN.md) §5.5. The round is merged with `task/090-coregs3` at `8547046b` (host
 clock, crash fix, HUD A-Spec, texture/mip): the world is built on a claimed frame's first presentation tick and
 drawn in `draw_presentation_tick`, so the host-clock `render_tick` per-tick presentation and the world coexist.
 The integration left one extra `}` in `render()`; it was removed in `1b9c4953` and everything below was re-run from a
@@ -764,7 +764,7 @@ labels sit in the pre-present overlay, and the minimap page keeps a palette-bank
 CTest coregs3 **19/19** (new HUD/decode cases), Python **17/17**, the night speed element and both `--no-hud` renders
 **byte-identical** to the `4345bcbd` tool (`425D66A6...` / `9D273FBB...` / `F506F179...`), 3x off/shadow
 **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames). Evidence
-`build/evidence-hud-aspec/`; method in [COREGS3-GSSTREAM-CAPTURE](COREGS3-GSSTREAM-CAPTURE.md).
+`build/evidence-hud-aspec/`; method in [COREGS3-GSSTREAM-CAPTURE](../coregs3/COREGS3-GSSTREAM-CAPTURE.md).
 
 ## 2026-11-11: the dry-pass crash was a host heap overflow in the CoreGS 3.0 timeline pairing (TASK-090 crash race, branch `task/090-crash-race`)
 
@@ -785,7 +785,7 @@ the delivered 120/144 Hz window path calls the same function per drawn tick and 
 8,999 published frames each) and once more on the final rebuild after comment-only edits (`64EA9B2B...`,
 `acceptance-9000-run4`), the dry-pass guest clock/digest/128 KiB state are identical to a reference run over 7,497 VBlanks
 (`DRY-PASS-IDENTITY-OK`), the 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK**, CTest coregs3 **19/19**, Python **15/15**.
-Evidence `build/evidence-crash-race/`; method [COREGS3-HOOKS](docs/COREGS3-HOOKS.md) §30. Remaining risk: the fix covers
+Evidence `build/evidence-crash-race/`; method [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §30. Remaining risk: the fix covers
 this overflow, not every heap bug; the ASan game run did not reach the race-start window (the fixture is the ASan
 control).
 
@@ -812,7 +812,7 @@ job, so `--mip` lowers the road's high-pass correlation 0.100 -> 0.078 and moves
 differences, 13/13 frames), CTest coregs3 **18/18**, Python **17/17**. The per-page spread gate (+/-0.1) is still not
 met (0.646..1.126, median 0.912; the low pages 0x3721/0x37B5/0x3E47 are a named per-material level residual), and the
 study's headline gates (PSNR >= 24, SSIM >= 0.75, pct_bad <= 10%) remain unmet at 20.95 dB / 0.590 / 27.0%. Evidence
-`build/evidence-texture-mip/`; study updated in [COREGS3-WORLD-MATERIALS-V2](COREGS3-WORLD-MATERIALS-V2.md).
+`build/evidence-texture-mip/`; study updated in [COREGS3-WORLD-MATERIALS-V2](../coregs3/COREGS3-WORLD-MATERIALS-V2.md).
 
 ## 2026-11-11: HUD font atlas; the speed digits render "68" and G-HUD-VALUES closes (TASK-090, branch `task/090-hud-font`)
 
@@ -948,7 +948,7 @@ Python **15/15**, `--no-post-chain` **byte-identical** to the pre-branch world-o
 render **byte-identical** (`B0E7082B...`), 3x off/shadow identity gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks,
 1,686 racing, 0 differences, 13/13 frames). Evidence: `build/evidence-post-chain/` (census text/JSON, chain report,
 per-stage images and metrics against both references, A/B and car hashes, gate log); method
-[COREGS3-HOOKS](COREGS3-HOOKS.md) §29; study status [COREGS3-WORLD-MATERIALS-V2](COREGS3-WORLD-MATERIALS-V2.md).
+[COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §29; study status [COREGS3-WORLD-MATERIALS-V2](../coregs3/COREGS3-WORLD-MATERIALS-V2.md).
 
 ## 2026-11-10: world materials v2, the darkness is a per-material ~1.6x gain, not fog (TASK-090, branch `task/090-world-materials-v2`)
 
@@ -973,7 +973,7 @@ by the reflection pass's destination alpha, not a black source. The captured pos
 full-screen chain - 11 batches/frame, including the frame sample's (128,77,0,128) modulation -, the palette/CLUT
 contents, or the 20 road items binding MXL 1/MMIN 4 sampled at level 0). Baseline reproduced with the current tools:
 PSNR 22.3521, SSIM 0.650793, pct_bad 64.7747%, mean |diff| 14.8375, luma 26.6882 -> 18.9466. Study:
-[COREGS3-WORLD-MATERIALS-V2](COREGS3-WORLD-MATERIALS-V2.md); evidence `build/evidence-v2/` (gitignored). No source
+[COREGS3-WORLD-MATERIALS-V2](../coregs3/COREGS3-WORLD-MATERIALS-V2.md); evidence `build/evidence-v2/` (gitignored). No source
 change, no pins, no gate relaxed.
 
 ## 2026-11-10: GS-stream S2, the PATH2 chain decoded; the wet-road composite explains 0 of the additive term (TASK-090, branch `task/090-gs-post-layer`)
@@ -1010,7 +1010,7 @@ draw).
 Checks: CTest coregs3 **16/16** (new `native_coregs3_gsdecode` and `native_coregs3_wet_composite`), Python
 `test_coregs3_units.py` **14/14**, the car-only render **byte-identical** to the `aa5816ac` executable (PNG
 `B0E7082B...`, report `4F9F986A...`), and the 3x off/shadow gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686
-racing, 0 clock/digest/state differences, 13/13 frames). Method and limits: [COREGS3-HOOKS](COREGS3-HOOKS.md) §27;
+racing, 0 clock/digest/state differences, 13/13 frames). Method and limits: [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §27;
 evidence `build/evidence-gs-post-layer/`.
 
 ## 2026-11-10: the 0x00A0 morph factor is captured and exact (TASK-090, branch `task/090-morph-v6`)
@@ -1049,7 +1049,7 @@ CTest coregs3 **14/14** (v6 round trip, malformed flags/upload cap/reader refusa
 refusals), Python `test_coregs3_units.py` **14 ran, OK (6 skipped)**, car-only render **byte-identical** to the
 aa5816ac executable (SHA-256 `b0e7082b...`, the v5 M1 capture vs the same capture converted to v6 with zero morph
 fields), the 3x off/shadow identity gate **COREGS3-NIGHT-CHECK-OK** (8,997 VBlanks, 1,686 racing, 0 clock/digest/state differences, 13/13 frames, capture 4,496,552 B). Format and semantics:
-[COREGS3-HOOKS](COREGS3-HOOKS.md) §27; evidence `build/evidence-morph-v6/`.
+[COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §27; evidence `build/evidence-morph-v6/`.
 
 ## 2026-11-10: wet reflection, the captured pass is the destination-alpha mask (TASK-090, branch `task/090-wet-reflection`)
 
@@ -1077,12 +1077,12 @@ not in the captured pass; the study's metric gates stay **unreached and unrelaxe
 missing-TEX2 refusal, and a render integration pinning the alpha-only write, unchanged RGB, ZBUF no-write and the
 counted depth rejection), Python `test_coregs3_units.py` **8/8**, the car-only render byte-identical to the `e529c319`
 executable (`392dd4ed...`, identical reports), and the 3x off/shadow identity gate COREGS3-NIGHT-CHECK-OK. Design and
-the measured targets: [COREGS3-HOOKS](COREGS3-HOOKS.md) §25; evidence `build/evidence-wet-reflection/` (pass census,
+the measured targets: [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §25; evidence `build/evidence-wet-reflection/` (pass census,
 FRAME target map, sidecar coverage, before/after images, reflection mask, per-page fits, A/B, gate log).
 
 ## 2026-11-10: GS-stream capture S1, the `.gt4gs` PATH2/PATH3 sidecar (TASK-090, branch `task/090-gs-capture`)
 
-The first milestone of `docs/COREGS3-GSSTREAM-CAPTURE.md` is implemented and measured. A new **`.gt4gs` version 1**
+The first milestone of `docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md` is implemented and measured. A new **`.gt4gs` version 1**
 sidecar records every **PATH2/PATH3** GIF transfer at the EE acceptance point (`gif_transfer` for PATH3,
 `shadow_direct` for PATH2, under MTVU) into a preallocated 64 MiB ring that is written once at shutdown: no file I/O,
 allocation or lock on the guest path, no rendering. Records carry VBlank, pass, acceptance sequence, `last_posted_job`
@@ -1101,7 +1101,7 @@ off/shadow identity gate is **COREGS3-NIGHT-CHECK-OK** (capture enabled in shado
 question 1 (**C**): the packet pass at acceptance is `unknown` on **4,771 of 4,771** records, because the frame's GS
 stream is kicked at the start of the VBlank interval and the K7 markers run afterwards; the packet `last_job` ranges
 are contiguous across frames, so a frame's stream is what the previous frame's passes built. S2/S3 must use that phase
-relation or a stream-level pass marker. Design, format, evidence and limits: [COREGS3-HOOKS](COREGS3-HOOKS.md) §25;
+relation or a stream-level pass marker. Design, format, evidence and limits: [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §25;
 files under `build/evidence-gs-capture/`.
 
 ## 2026-11-10: pass textures, the world binds the pixels its own draws sampled (TASK-090, branch `task/090-pass-textures`)
@@ -1125,7 +1125,7 @@ gates (per-page ratio 1.0 +/- 0.15 and correlation > 0.5, world PSNR >= 24 dB, S
 reached and not relaxed**; the remaining gap is those two layers, not the texture binding. Checks: CTest coregs3 12/12
 (new `native_coregs3_pass_textures`), Python 8/8, the car render byte-identical to the `a7a9434d` executable on the v1
 sidecar (`392dd4ed...`) and to our own v2-sidecar car render, and the 3x off/shadow identity gate
-COREGS3-NIGHT-CHECK-OK. Design and format: [COREGS3-HOOKS](COREGS3-HOOKS.md) §24; evidence
+COREGS3-NIGHT-CHECK-OK. Design and format: [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §24; evidence
 `build/evidence-pass-textures/`.
 
 ## 2026-11-10: world families, the 0xB08/0xA0/0x1278 course items (TASK-090, branch `task/090-world-families`)
@@ -1185,7 +1185,7 @@ global 17% gain is excluded there; the uncaptured PATH3 post chain is not needed
 material noise, Unknown). Fixes, ordered: (1) capture texture pixels and palettes at the world pass (per-pass SLM
 record; root cause), (2) position-verified per-item state pairing, (3) draw the captured wet-road reflection pass,
 (4) capture the PATH3 stream and measure the post chain before adding any global transform. Full numbers, gates and
-evidence: [COREGS3-WORLD-MATERIALS](docs/COREGS3-WORLD-MATERIALS.md); `build/evidence/world-materials/`. No `native/`
+evidence: [COREGS3-WORLD-MATERIALS](../coregs3/COREGS3-WORLD-MATERIALS.md); `build/evidence/world-materials/`. No `native/`
 source change; a small `GT4_HW_GS` tools build only; baseline reproduced exactly (PSNR 20.36, SSIM 0.6137, pct_bad
 77.19%, luma 26.69 -> 31.19).
 
@@ -1194,7 +1194,7 @@ source change; a small `GT4_HW_GS` tools build only; baseline reproduced exactly
 Study, no code change. Design for the missing half of the CoreGS 3.0 capture: everything the EE sends to the GS
 directly (PATH3 immediate mode, PATH2 VIF1 direct) is outside every capture today, which is what blocks the post
 chain (brightness, colour filter, glare/bloom, crossfade, motion blur) and the HUD. The design is in
-[`docs/COREGS3-GSSTREAM-CAPTURE.md`](COREGS3-GSSTREAM-CAPTURE.md).
+[`docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md`](../coregs3/COREGS3-GSSTREAM-CAPTURE.md).
 
 - **Capture point (C for the call sites).** Every PATH2/PATH3 byte passes through exactly one EE-thread function in
   production: `gt4::mtvu::gif_transfer` (`native/mtvu_runtime.cpp:728`, paths 3 and 2) or `gt4::mtvu::shadow_direct`
@@ -1211,7 +1211,7 @@ chain (brightness, colour filter, glare/bloom, crossfade, motion blur) and the H
   own producer and bounds, and follows the proven `.gt4vram`/`.gt4tap` sidecar pattern.
 - **Capacity (measured).** PATH3 1.24-2.91 MB/frame and PATH2 15-46 KB/frame in the F8 `[frame] gif bytes/frame`
   lines of `private/manual-play/session-20261022-163408-808184/probe.log`; the plan's figure is 2.9 MB per 480p race
-  frame (`docs/COREGS3-PLAN.md:254`). A 64 MiB bound covers about 20 frames at the worst measured rate; an 8-frame
+  frame (`docs/coregs3/COREGS3-PLAN.md:254`). A 64 MiB bound covers about 20 frames at the worst measured rate; an 8-frame
   window is 10-24 MB.
 - **First milestone.** The offline world of the night race is 17% brighter than the reference (luma 31.204 vs 26.688,
   PSNR 20.360 dB, SSIM 0.6138; `build/evidence-m1/world/world-metrics.json`), which is exactly the missing post chain.
@@ -1393,7 +1393,7 @@ tap where the pass's own first draw does not rewrite the register (FOGCOL 15/15,
 176, ALPHA 244, FRAME 277 low-32 over the 277-draw shadow-offset correlation). CTest 8/8, Python 8/8, 3x off/shadow gate
 COREGS3-NIGHT-CHECK-OK (8,997 VBlanks, 1,686 racing, 0 differences, 13/13 frames). The new EE library pin is
 `7f3c833f…` (built from the pinned slice299 units with the K7 insertions; a copy is in the main worktree's
-`build/090-capture-v5/ee-v5b`). Details: `docs/COREGS3-HOOKS.md` §17; evidence under `build/evidence/night-v5c-*`.
+`build/090-capture-v5/ee-v5b`). Details: `docs/coregs3/COREGS3-HOOKS.md` §17; evidence under `build/evidence/night-v5c-*`.
 
 ## 2026-11-10: body/paint texgen and reflection study: the formula is pinned
 
@@ -1453,7 +1453,7 @@ with 0 refusals and 148 exact reference matches; draw 2 `5d6616a3…` and draw 3
 their keys/RGBA are equal across VBlanks 7398/7399; T8 4 of 5 exact; the 256x256 CT32 env map decodes (no reference: it
 is a target). New fixture `native_coregs3_texture_decode` (synthetic 4 MiB SLM, T4/T8/CT32, CSA 0/6, key stability,
 refusals, sidecar round trip), CTest coregs3 7/7, Python 7/7, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK. No renderer
-samples a texture yet; the UV convention, lighting and `.gt4scene` v4 are untouched. Details: `docs/COREGS3-HOOKS.md`
+samples a texture yet; the UV convention, lighting and `.gt4scene` v4 are untouched. Details: `docs/coregs3/COREGS3-HOOKS.md`
 §15.
 
 ## 2026-11-10: track/course study: the ALL_DRAWS capture and the sky+road milestone
@@ -1521,7 +1521,7 @@ fallback pixels into shaded glass/lamp; draw 98 has all 1,831 covered pixels whi
 programs. Images: `build/evidence/coregs3-r18/` (`offline-frame0.png`, `draw98-ab.png`, `lighting-ab-frame0.png`). Checks:
 CTest 6/6 (new `native_coregs3_lighting_families`), Python 7/7, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK (8,997
 VBlanks, 1,686 racing, 0 differences, 13/13 frames) and the present guest identity run (0 differences; 13 passes,
-1,377 draws, 338,934 vertices). Details: `docs/COREGS3-HOOKS.md` §14.
+1,377 draws, 338,934 vertices). Details: `docs/coregs3/COREGS3-HOOKS.md` §14.
 
 ## 2026-11-10: prediction study: rigid predictor and pose camera (TASK-090)
 
@@ -1560,7 +1560,7 @@ copied for the first two items of a light draw (every item of the flag 1/4 re-pr
 VIF order, with 179,944 carried items over the run and 3,305 uncertain. Checks: v3 field identity on 232 draws, CTest
 4/4, Python 7/7, 3x off/shadow gate COREGS3-NIGHT-CHECK-OK. Open: the five uncertain carried items per frame; the
 renderers still consume the per-draw block (the per-item blocks are the next consumer). Details:
-`docs/COREGS3-HOOKS.md` §13.
+`docs/coregs3/COREGS3-HOOKS.md` §13.
 
 ## 2026-11-10: measured UV convention merged; the vertex scale finding
 
@@ -1709,7 +1709,7 @@ over all 291 printed pairs: the 41 on-screen draws match with **rms 0.2197 px** 
 other 56, 26 show the expected 16-bit y wrap (**+4085..+4122 px**, one 4096 px period) and 30 have small per-draw
 offsets (0.5-11.7 px; partially off-screen or fit bias); draws 95, 111 and 115 stay degenerate. The old row reading
 fails the same 41 draws (13 behind the eye, 1.9204 px rms on the other 28). Consequence: the convention is confirmed
-for on-screen vertices and the renderer must clip in clip space. Details: [COREGS3-HOOKS](COREGS3-HOOKS.md) §10.2. Nothing tracked changed by the builds; no pin,
+for on-screen vertices and the renderer must clip in clip space. Details: [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §10.2. Nothing tracked changed by the builds; no pin,
 release or launcher change.
 
 ## TASK-090 round 7: build restored, the vertex transform measured (2026-11-09, branch `task/090-coregs3`)
@@ -1735,12 +1735,12 @@ game build (`gt4vulkan`) was **not** configured and **no gate ran** in this roun
 - **Prepared design, not implemented:** `GT4_COREGS3=present`, the publish ring for the frame snapshot, a same-device
   renderer inserted after `ComposeFrameGpu` in `Backend::end_frame`/`Backend::scanout` (R32_UINT colour, D32 depth,
   `gl_Position = vec4(cx, -cy, 1.0, cw)`, no culling, vertex colour). Exact call sites, counters and the resume recipe
-  (paths, pinned private slices, CMake lines, gates) are in [COREGS3-HOOKS](COREGS3-HOOKS.md) §10.
+  (paths, pinned private slices, CMake lines, gates) are in [COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md) §10.
 
 ## Celosia's finished native renderer compared with CoreGS 3.0 (2026-11-09, TASK-090)
 
 The SotC port `HenryKun55/celosia` (GPL-3.0) now reports 50 of 50 tracked features native, with no GS, VU1 or VIF on the
-drawing path. A prose-only comparison is in `docs/COREGS3-CELOSIA.md`: it confirms the plan's EE-level interception, the
+drawing path. A prose-only comparison is in `docs/coregs3/COREGS3-CELOSIA.md`: it confirms the plan's EE-level interception, the
 shadow mode, VU1-as-oracle and content-hash caches, and records the GS rules and effect-chain traps celosia had to
 reproduce (alpha-test depth, untextured colour, blend rounding, `COLCLAMP`, fog, texture LOD, UV row, bloom history).
 Those go into the Phase 1/2/4 acceptance lists; no source was read and nothing ships.
@@ -1780,7 +1780,7 @@ draws whose shapes span several jobs, the Z/STQ/RGBA parts of G-TAP, the M2 surf
 tap's ADC flags are a per-vertex draw flag, not a break marker. **Variable FPS** is designed and its data structures are in
 place (`native/coregs3/coregs3_timeline.*`:
 guest timestamps, stable object identity, frame ring, pairing, lerp; plan §5.5). Design, hook table, capture format, measurements and open questions:
-[COREGS3-HOOKS](COREGS3-HOOKS.md). Nothing ships: CoreGS 3.0 is
+[COREGS3-HOOKS](../coregs3/COREGS3-HOOKS.md). Nothing ships: CoreGS 3.0 is
 off by default, has no launcher entry and no pin or release change. Everything below is the previous state of `main`
 (1.3.0-rc15).
 
@@ -1820,7 +1820,7 @@ Spec II release needs its own build).
 
 ## TASK-095: 2D overlays over the race view at ultrawide ratios, both games (2026-11-04)
 
-Branch `task/095-ultrawide-menu-canvas` (re-does PR #177, Luan Antony co-author); `docs/ULTRAWIDE-OVERLAYS.md`. Pre-race screens,
+Branch `task/095-ultrawide-menu-canvas` (re-does PR #177, Luan Antony co-author); `docs/features/ULTRAWIDE-OVERLAYS.md`. Pre-race screens,
 pause, pit menu and results keep their 16:9 shape, centred, at 21:9 and 32:9; 16:9 identical. Owner test pending.
 
 ## 1.3.0-rc14 test build on the owner's desktop and laptop (2026-11-04, morning)
@@ -1879,7 +1879,7 @@ Branch `task/161-trigger-sensitivity`; `docs/research/TRIGGER-SENSITIVITY.md`. O
 
 ## TASK-160: field of view zoom on R3 + D-pad, both games, on by default, checked headless (2026-11-04)
 
-Branch `task/160-fov-adjustment`; `docs/FOV-ADJUST.md`. Owner test pending.
+Branch `task/160-fov-adjustment`; `docs/features/FOV-ADJUST.md`. Owner test pending.
 
 ## TASK-159: 360-degree chase camera on the right stick, both games checked headless, on by default (2026-11-04)
 
@@ -1891,7 +1891,7 @@ while it is on. Headless v2.00 Arcade race (plain test build): switch off identi
 race clock, state); switch on: race clock identical at every VBlank, simulation identical once the stick is released (only the
 camera's own words differ while it is held), the view turns and comes back; with the stick at rest, identical. Spec II, the
 owner's Tokyo R246 Time Trial with the stick moved: the same results (the simulation words that differ after release are the
-camera's and the ones drawing writes). Owner test in game pending. `docs/CAMERA-360.md`.
+camera's and the ones drawing writes). Owner test in game pending. `docs/features/CAMERA-360.md`.
 
 ## 1.3.0-rc12 built with PGO and published as a pre-release (2026-11-04, night)
 
@@ -1922,7 +1922,7 @@ Play offers CoreGS 2.0, rc10), #115 (no sound device, rc10), #123 (toggles with 
 rc7), #89 (integrated GPU start, rc5; the reporter races on rc6 in #112). Left open: #99 (flashing window then a hang exit,
 the TASK-145 fix) until rc12 is public; the others have no confirmed fix or are feature requests. 25 issues stay open.
 Later the same day (owner): TASK-148 done too, #99 closed (rc12 goes out today), and #161, #88 and #128 answered; 24 issues
-stay open (`docs/ISSUE-TRIAGE.md`).
+stay open (`docs/project/ISSUE-TRIAGE.md`).
 
 Test installer (2026-11-04 UTC): the same plain builds pinned as slice 401 (`docs/inputs/slice401-pcsx2.json`, gt4.exe
 `eac9918f`; `slice401-spec2.json`, gt4-spec2.exe `2b1f3202`), distribution `private/slice401-dist-130-rc12-test`, launcher
@@ -2101,7 +2101,7 @@ Branch `task/139-coregs2-picture-bugs`, from `task/134-game-code-optimization-st
 - **Tools:** `scripts/coregs2_bench/record.cmd <name>` records on the rc9 package; `replay-run.sh` replays on CoreGS 2.0 and the new `replay-gsdx.sh` on the reference renderer, final frames only.
 - **Checked:** a short recording through `record.cmd` ended with a complete file. The owner's Ford GT lap replayed headless on the rc9 package on both renderers at 3x reaches the same race, with the same lap of 1'23.394. The reference's dump numbering is one frame ahead of ours (0.016 s on the race clock).
 - **Not verified:** that Tokyo R246 is listed in Arcade on the bench's card; replay in sync on the reference renderer with AI cars (IN-506 saw a different rival list between the two), so a Time Trial is the safe recording.
-- **Bugs registered (TASK-139 in `TASKS.md`):** the time trial ghost drawn solid (Confirmed: the reference and a real PS2 draw it in alternating rows); the Tokyo R246 asphalt texture (owner and a player); a glitch when a race returns to the menus at the 480p to 480i switch (owner, random, not on GSdx).
+- **Bugs registered (TASK-139 in `docs/upstream/TASKS.md`):** the time trial ghost drawn solid (Confirmed: the reference and a real PS2 draw it in alternating rows); the Tokyo R246 asphalt texture (owner and a player); a glitch when a race returns to the menus at the 480p to 480i switch (owner, random, not on GSdx).
 - **The owner's recordings:** Tokyo R246 and El Capitan (Time Trial, Spec II), replayed headless at 3x on both renderers. The reference stays in sync with the recordings.
 - **Fixed, all four found on those replays (IMPLEMENTATION-NOTES IN-528 to IN-531):**
   - IN-528, black blocks and broken textures on Tokyo R246: a CPU sprite left its blocks' identities stale, so the upload memo skipped restoring them. Upload check to VBlank 8000: 4,276 mismatches -> 0.
@@ -2118,7 +2118,7 @@ Branch `task/139-coregs2-picture-bugs`, from `task/134-game-code-optimization-st
 
 ## TASK-134: 1.3.0-rc9, the CPU optimisation, installed for the owner's test (2026-11-02)
 
-Branch `task/134-game-code-optimization-study`, on top of rc8. **Not published and not uploaded, on the owner's word:** the owner has CoreGS 2.0 picture bugs to fix first. Details: `docs/GAME-CODE-OPTIMIZATION-STUDY.md` section 8, `docs/release-notes/1.3.0-rc9.md`, `docs/BUILD.md`.
+Branch `task/134-game-code-optimization-study`, on top of rc8. **Not published and not uploaded, on the owner's word:** the owner has CoreGS 2.0 picture bugs to fix first. Details: `docs/runtime/GAME-CODE-OPTIMIZATION-STUDY.md` section 8, `docs/release-notes/1.3.0-rc9.md`, `docs/upstream/BUILD.md`.
 
 - **Result, process CPU per VBlank in a player's session, recorded lap on George V Paris, Spec II, 1x, headless, interleaved:** i5-7200U 33.87 -> 27.64 ms (-18%); Ryzen 7 5700X 12.59 -> 10.14 ms (-19%). Wall 15.77 -> 14.48 and 5.88 -> 5.43.
 - **What did it:** PGO and ThinLTO of the whole game with the EE library rebuilt; Spec II's VU0 programs compiled; the VU0 macro operations over four lanes; no measuring without a report.
@@ -2136,7 +2136,7 @@ Branch `task/134-game-code-optimization-study`, on top of rc8. **Not published a
 - **At 2x and 60 FPS the limit in this report is the game's own frame (Confirmed), and the cause is a Hypothesis:** critical path 20.28 ms, with the VU1 program at 12.42 ms per frame against 7.07-8.03 ms at 1x on the same kind of work, GS waits for the GPU 0.91 ms. The processor seems slower when the graphics part is busy, since the two share power and memory on this chip. Not measured apart.
 - **Known issue, left as it is (owner):** at 2x on the HD 620, the showroom runs at about 30 FPS with the card at 100%, because menus stay at 60 and the 30 FPS choice applies to races only.
 - **The notes:** the "about half the processor of GSdx" claim is removed, since nothing measured it for the whole process. Discord Rich Presence, on by default since rc7, is now named in the rc7 notes. The owner tested it with the real Discord client: it works (2026-11-02).
-- **Later (owner), no work now:** an experimental unlocked frame rate up to 60 that skips frames when it falls (`docs/TASK-082-UNLOCKED-FPS-STATE.md`).
+- **Later (owner), no work now:** an experimental unlocked frame rate up to 60 that skips frames when it falls (`docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`).
 - **Published on the owner's word:**
   - `v1.3.0-rc7` at `c21e934c`, launcher rebuilt from that commit with the game of `private/slice337-dist-130-rc7` (pins 335 and 336), output `private/release-130-rc7-out`: installer `94cffac0...`, zip `b1f8ca47...`.
   - `v1.3.0-rc8` at `31753907`, candidate 382 with the final notes, output `private/release-130-rc8w-out`: installer `189ab428...`, zip `73deb5e9...`. It replaces the old draft of candidate 354. The owner's desktop and notebook have this launcher's previous build, which differs only in the notes.
@@ -2197,11 +2197,11 @@ Branch `task/135-coregs2-performance-hud`, on top of `task/082-coregs2-frame-ski
 
 ## TASK-082: the 30 FPS mode, candidate 376; unlocked FPS paused (2026-11-02)
 
-**The owner's decision:** any framerate needs interpolation to be smooth, so for now the option is a fixed **30 FPS mode**. The study of unlocked FPS paused and is saved in `docs/TASK-082-UNLOCKED-FPS-STATE.md`. The owner goes on with CPU optimisation with another agent. This replaces the Skip frames when slow of candidate 375, which was never released.
+**The owner's decision:** any framerate needs interpolation to be smooth, so for now the option is a fixed **30 FPS mode**. The study of unlocked FPS paused and is saved in `docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`. The owner goes on with CPU optimisation with another agent. This replaces the Skip frames when slow of candidate 375, which was never released.
 
 Candidate 376 (pins `docs/inputs/slice376-pcsx2.json`, `slice376-spec2.json`, capsule `slice376-frame-render-license-guard-runtime`), installed on the owner's desktop through the installer's update mode (output `private/release-130-rc8q-out`, installer `fc920e62...`, portable zip `76593a0b...`). **Not uploaded.** Branch `task/082-coregs2-frame-skip`, on top of `task/027-coregs2`, not merged.
 
-- **The option:** Settings > Graphics > Frame rate (experimental), 60 or 30 FPS, under CoreGS 2.0 only, 60 by default. In races only; menus stay at 60, because both ways of doing it in menus failed (`docs/TASK-082-UNLOCKED-FPS-STATE.md`).
+- **The option:** Settings > Graphics > Frame rate (experimental), 60 or 30 FPS, under CoreGS 2.0 only, 60 by default. In races only; menus stay at 60, because both ways of doing it in menus failed (`docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`).
 - **Numbers (the ledger has the table):** 12x: 100% speed at 30 frames per second, intervals 33.0 to 33.7 ms, against 77% speed at 46 without it.
 - **Checks:** ctest 167 passed, one skipped; `test_frame_sheet.py` passed; launcher `cargo test` passed; locale keys equal. Frames with it off: 77 of 77 equal to 375.
 - **Not verified:** the owner's session with the mode, the laptop, a one-queue device, split screen, a real 60 Hz monitor.
@@ -2471,7 +2471,7 @@ line across the road near the horizon is gone, race480p memory at 6x identical. 
 frametime spikes at race start, CORE2 at 1x (HUD only), the remaining speed gap. Owner test 12 (candidate 285): passed
 for picture faults ("zero bugs visuais"); open: race-start stutter and mid-race drops (the GS thread costs 20 ms per
 VBlank at 3x, the GPU waits), no anti-aliasing, 480i deinterlace. Next steps in
-[CORE2-ROADMAP](hw-renderer-spec/CORE2-ROADMAP.md). Roadmap phase A done in candidate 286 (IN-405): 480i deinterlace
+[CORE2-ROADMAP](../hw-renderer-spec/CORE2-ROADMAP.md). Roadmap phase A done in candidate 286 (IN-405): 480i deinterlace
 and FXAA in core 2, with an adaptive rule that keeps GT4's fast-scrolling ticker clean as in gt4-gs. Owner test 13:
 deinterlace clean like GSdx, but the race picture softer than GSdx's in the same 1080p window. Cause: the present
 halved the 3x frame to 960 x 672 and stretched it back (IN-390 rule); fixed in candidate 287 (IN-406, both cores), one
@@ -2553,7 +2553,7 @@ Switches `GT4_HW_TONE_HLE=0` / `--no-tone-hle` and `GT4_HW_VERIFY_SHUFFLE=1` / `
 2026-10-29: the branch is synced with 1.3.0-rc7 (`task/133-rc7-ra-controls` c21e934; program files identical);
 the only per-frame change since rc6, the RetroAchievements hook on the EE thread, is in study section 3.8.
 
-Research and plan only (no code, build, benchmark or game run): [GAME-CODE-OPTIMIZATION-STUDY](GAME-CODE-OPTIMIZATION-STUDY.md),
+Research and plan only (no code, build, benchmark or game run): [GAME-CODE-OPTIMIZATION-STUDY](../runtime/GAME-CODE-OPTIMIZATION-STUDY.md),
 branch task/134-game-code-optimization-study. From the owner's laptop logs (rc6, Spec II, 1x, D3D11) the four busy
 threads use about 35 ms of CPU per 16.7 ms frame (EE 11.7, VU1 worker 9.3, gt4-gs CPU thread 3.4, gt4-gs GS thread
 ~11); half or more of the EE critical path (12.2 ms) is emulation plumbing; syscalls and guest idle are negligible and
@@ -2615,7 +2615,7 @@ real-account unlock or installer execution is claimed. CoreGS/modern worktrees r
 
 Owner requested shelving the existing private 1.2.5 wheel build, returning main's program
 sources to published v1.2.4, and later preparing a new 1.2.5 with controller improvements only.
-All tracked files outside docs/, TASKS.md and README.md are restored directly from tag v1.2.4
+All tracked files outside docs/, docs/upstream/TASKS.md and README.md are restored directly from tag v1.2.4
 (ad46df65c03894ed204beafbd02819a11e4037bc). Git blob identity is the validation for this mechanical
 restoration; no code is authored, rebuilt or newly hardware-tested. Existing RetroAchievements
 fixes stay exactly as released in 1.2.4. Documentation and historical manifests remain available.
@@ -2674,7 +2674,7 @@ Target is 1.2.5, then a forward-port to 1.3.0-rc7 with
 frame skipping and RA disabled for Spec II. No release publication or 1.3.0 worktree change here.
 Current Latest remains 1.2.4; rc6 remains public. Hardware gameplay and actual force-feedback
 quality remain unvalidated. Guest wheel USB protocol, direct gears, clutch and active damper/
-force inversion are not implemented; see docs/WHEEL.md for the supported input/feedback scope.
+force inversion are not implemented; see docs/features/WHEEL.md for the supported input/feedback scope.
 
 ## TASK-120 external controller contribution integration (2026-10-25)
 
@@ -2687,7 +2687,7 @@ passed (3/3), including the actual production SDL adapter with virtual PS5/Xbox 
 `docs/inputs/slice1200-pcsx2.json` retains slice1190 inputs and RA hashes. Full CTest 43/43, Python
 641 tests/42 skipped, Rust 381 passed/4 ignored, UI focus 114/114 and navigation 154/154 passed.
 Merged through PR #106 at `8b73fa0`; actual controller hardware remains unvalidated. No release.
-Preserve all 1.2.4 RetroAchievements fixes. See [integration mapping](PR-100-101-INTEGRATION.md).
+Preserve all 1.2.4 RetroAchievements fixes. See [integration mapping](../project/PR-100-101-INTEGRATION.md).
 
 ## TASK-119 release 1.2.4: RetroAchievements (2026-10-25)
 
@@ -2832,7 +2832,7 @@ Python `test_gs_*` 168 OK, focus-check 151/151 (en-US) and 158/158 (pt-BR), nav-
 Implemented, not merged; owner test pending. The launcher follows the Windows language (Auto); Settings > General > Language
 changes it at once. The texts are data: `launcher/crates/gt4l-tauri/ui/locales/<tag>.json` and `index.json` (the UI and the
 launcher's own messages under `rust.*`, generated into a table by `gt4l-core/build.rs`), the release notes under
-`docs/release-notes/launcher/<tag>/`. Adding a language is documented in `docs/TRANSLATING.md`. The CSP allows the page to
+`docs/release-notes/launcher/<tag>/`. Adding a language is documented in `docs/runtime/TRANSLATING.md`. The CSP allows the page to
 read its own locale files (`connect-src 'self'`). Checks: focus-check 151 of 151 (en-US) and 158 of 158 (pt-BR), nav-test
 150 of 150, `cargo test --workspace` 450 passed. Gaps: the PCSX2 GS rows that are not in the UI keys show English, and the
 XInput and key names in the controller chips stay English.
@@ -2847,7 +2847,7 @@ rename swap that never touches `user\` or `data\` and rolls back on failure; `sc
 on its own (no ELF argument): paths from `<install>\game\gt4vulkan*.exe`, built-in defaults (GSdx, 480p, 16:9 hold,
 automatic ultrawide, fullscreen, vsync), the launcher's `game.ini` and `gt4-gs.ini` from the user config folder, and a
 native message that says to open the launcher once when a piece is missing. With an ELF argument (the launcher, the
-harnesses) nothing changed: headless identity against slice268 is exact (see docs/BUILD.md "Slice 278"). Not tested by the
+harnesses) nothing changed: headless identity against slice268 is exact (see docs/upstream/BUILD.md "Slice 278"). Not tested by the
 owner yet: the portable zip on a real PC (none was built), a direct double click of the game.
 
 ## TASK-101 multi-game launcher on branch (2026-10-23)
@@ -2859,7 +2859,7 @@ Public Beta and other SCUS-97436 programs refused), the Spec II setup (Rust port
 `scripts/spec2_elf_patch.py`), per-game launch, the 1.2.x to `games\gt4` migration and the UI (selector, Install, Settings >
 Games). `cargo test --workspace`: 405 passed, 4 ignored; the dev mock checks pass headless (121 DOM checks, 150 model
 checks). Open: the look on a real window, the authors' logo and names, the installer build. Plan progress:
-[MULTI-GAME-LAUNCHER-PLAN](MULTI-GAME-LAUNCHER-PLAN.md).
+[MULTI-GAME-LAUNCHER-PLAN](../project/MULTI-GAME-LAUNCHER-PLAN.md).
 
 ## Release 1.3.0 candidate built (2026-10-23, NOT published)
 
@@ -2911,7 +2911,7 @@ encrypted `CORE.GT4` (Salsa20/20, key `PolyphonyDigital`, CRC-32C trailer) into
 `0x0068A480` (0x2CCC bytes) over zero-filled data; everything else is byte-identical. All other behaviour changes are
 written at boot by the injector: 35 word stores (18 text, 17 data), unconditional, recovered by executing the init on
 an EE-RAM image. Next: S3 (target-aware host hooks, v2.00 byte-identical), S5/S6, S2/S4. Report:
-[SPEC2-PATCHES](SPEC2-PATCHES.md). Nothing merged.
+[SPEC2-PATCHES](../features/SPEC2-PATCHES.md). Nothing merged.
 
 S3 is done: `native/game_target.hpp` holds every guest address of the host hooks per target; v2.00 keeps the release
 values, and a target without an address disables the hook (one log line) with the capsule text unchanged. CTest 42/42
@@ -2944,7 +2944,7 @@ protocol generation: the Spec II disc reboots the IOP with `DNAS310.IMG` instead
 selected its asynchronous FILEIO server (the one that answers `devctl`, method 23, with the SIF packet `0x80000011`)
 only for a path containing `IOPRP`. On the synchronous fallback the game's fileio thread waited forever on its
 completion semaphore. The reboot image itself needs no loading: DNAS310.IMG is the same romdir as IOPRP300.IMG with
-the same 16 Sony system modules in the same order, all served as HLE (`docs/IOP-MAP.md`, `inputs/spec2-dnas310.json`).
+the same 16 Sony system modules in the same order, all served as HLE (`docs/runtime/IOP-MAP.md`, `inputs/spec2-dnas310.json`).
 Fix: capsule `private/slice276-spec2-iop-runtime` (`--spec2-iop`, `scripts/spec2_iop_overlay.inc` +
 `native/spec2_iop.hpp`); v2.00 keeps its capsule and is unchanged. Headless evidence: 4,200 menu frames with 1.8 M
 primitives, the language menu, the main menu, Arcade Mode, track and car selection, and a 21,000-frame race at Costa
@@ -3019,7 +3019,7 @@ Game slice268 (the 1.2.2 game plus the CoreGS 1.1 crash fix and the MTVU test-sw
 (CoreGS 1.1 removed from the launcher, CoreGS 2.0 shown as coming soon), textures straight in `data\Textures` with
 gt4-gs 1.2.1 (published earlier the same day), desktop shortcut from the installer. Installer
 `GT4Recomp-Setup-1.2.3.exe` (sha256 `475defe07926f6e41e8f8c91fd4bb3565a17d6aac92f5c8fc857d0a143530a0b`). Owner tested.
-Notes: [1.2.3](release-notes/1.2.3.md). Next: 1.2.4 (TASK-097, 098, 099), 1.3.0 wheels, 1.4.0 Spec II.
+Notes: [1.2.3](../release-notes/1.2.3.md). Next: 1.2.4 (TASK-097, 098, 099), 1.3.0 wheels, 1.4.0 Spec II.
 
 ## TASK-096 on branch (2026-10-22, for launcher 1.2.3, waiting for the owner test)
 
@@ -3047,7 +3047,7 @@ owner decision. Details: BUILD.md "Slice 264".
 
 Launcher 1.2.1 at version 1.2.2 with the TASK-084 game build slice262 (owner tested and approved). Installer
 `GT4Recomp-Setup-1.2.2.exe` (28,862,899 bytes, sha256 `6ecab016197fa2869261f9d3fd4ca099cb974b576ff05e1dc7b284847628a35f`),
-gt4-gs unchanged (1.2.0). Release notes: [1.2.2](release-notes/1.2.2.md). Follow-up: TASK-092 (MTVU test switches).
+gt4-gs unchanged (1.2.0). Release notes: [1.2.2](../release-notes/1.2.2.md). Follow-up: TASK-092 (MTVU test switches).
 
 ## Frame cost, runtime side (2026-10-22, TASK-084, DONE, branch `task/084-frame-cost-122`, owner approved)
 
@@ -3076,7 +3076,7 @@ renamed or copied, checked and then removed) and removes the old per-user progra
 elevated setup through the UAC prompt. Game build and gt4-gs unchanged (slice240, gt4-gs 1.2.0). Owner test installer
 `private/slice250-installer/GT4Recomp-Setup-1.2.1-test.exe` (28,838,764 bytes, sha256
 `333d72bcbc05066f020244b32c1c0a1e890da635451f757586498c1bf7316fb6`), not run on this PC; nothing published. Details:
-[BUILD slice 250](BUILD.md), [TASK-091](../TASKS.md), [release notes 1.2.1](release-notes/1.2.1.md), journal 2026-10-22.
+[BUILD slice 250](BUILD.md), [TASK-091](TASKS.md), [release notes 1.2.1](../release-notes/1.2.1.md), journal 2026-10-22.
 
 ## Release 1.2.0 prepared (2026-10-21, TASK-088, branch `task/088-custom-textures-120`, waiting for owner test)
 
@@ -3088,7 +3088,7 @@ Local artifacts, nothing published: gt4-gs package `private/slice240-gt4gs-120/g
 (branch `gt4gs/textures-1.2.0`, commit `c9dc54e93`); owner installer `private/slice240-installer/GT4Recomp-Setup-1.2.0-test.exe`
 (28,765,729 bytes, sha256 `0edcfefe3a143c180bdc1255357780d414aac9cd1e60bf65fc6b583648187ec7`); helper
 `private/slice240-gt4gs-120/install-gt4gs-1.2.0-test.ps1` for the local gt4-gs. Details: [BUILD slice 240](BUILD.md),
-[TASK-088](../TASKS.md), journal 2026-10-21. Owner test pending: white start, crop, the texture folder with a real pack.
+[TASK-088](TASKS.md), journal 2026-10-21. Owner test pending: white start, crop, the texture folder with a real pack.
 ## CoreGS independent launcher candidate (2026-10-21, TASK-089)
 
 Branch `task/089-coregs-independent-launcher`, baseline main `6422988`. Selecting CoreGS 1.1 now
@@ -3097,7 +3097,7 @@ renderer release queries. Launcher updates and explicit manual renderer updates 
 Play also avoids inspecting an unused external renderer executable. Synthetic setup/launch and injected
 release-request controls pass: the full Rust launcher workspace passes on Windows, including 53 Tauri tests
 (one real-disc flow ignored). Maintainer launcher acceptance remains pending. Branch audit and limits:
-[renderer independence](reverse-engineering/renderer-independence-2026-10-21.md).
+[renderer independence](../reverse-engineering/renderer-independence-2026-10-21.md).
 No renderer implementation, game executable, input pins or saves changed. CoreGS 2.0 is not enabled by this change.
 Contribution: [PR #72](https://github.com/moesuito/gt4-staticrecomp/pull/72), from the
 `JulioHeroZ/gt4-staticrecomp` fork; implementation commit `aa51f2a`. Awaiting maintainer acceptance.
@@ -3117,7 +3117,7 @@ self-update; the release notes tell those users to run the setup.
 
 TASK-080 is done: the owner tested slice218 on ultrawide and approved ("funcionou perfeitamente"). Release prep on the
 branch: version 1.1.0 (Cargo workspace, `tauri.conf.json`, NSIS default; release notes
-[1.1.0](release-notes/1.1.0.md)); the launcher's Settings has no Display tab any more (Graphics holds the Display,
+[1.1.0](../release-notes/1.1.0.md)); the launcher's Settings has no Display tab any more (Graphics holds the Display,
 Graphics and Advanced sections; `#/settings/display` falls back to Graphics); the launcher's gt4-gs minimum is 1.1.0 and
 an older install is replaced at launch (`gs_release::needs_install`); `version.json` is brought in line with the
 installed versions at start. Game executable unchanged (slice218, pin `docs/inputs/slice218-pcsx2.json`). Installer
@@ -3132,7 +3132,7 @@ native display aspect ratios: `GT4_DISPLAY_ASPECT`, auto by default; race camera
 menus 16:9; protocol 1.3 for gt4-gs 1.1.0; launcher Aspect ratio row, settings schema 4 migrating the 1.0.0 file).
 16:9 frames byte-identical to slice214. Owner test installer `private/release-110-test-out/GT4Recomp-Setup-ultrawide-test.exe`
 (app version 1.0.0, no GitHub release). Waiting for the owner tests and approval; planned as GT4Recomp 1.1.0. Details:
-[BUILD](BUILD.md) slice 215 (and 212b), decision [0071](decisions/0071-native-aspect-ratios-runtime-hooks.md).
+[BUILD](BUILD.md) slice 215 (and 212b), decision [0071](../decisions/0071-native-aspect-ratios-runtime-hooks.md).
 
 P2 (slice217, `--mode pcsx2` on the branch): the race HUD stays the game's 16:9 layout, undistorted and centred, at any
 ratio (HUD canvas hook at `RaceDisplay::render`; race font x scale and mirror divisor through the ELF patch table and the
@@ -3150,15 +3150,15 @@ portable folder. Details: [BUILD](BUILD.md) slice 218, decision 0071 addendum.
 
 ## Current state (2026-10-21)
 
-**TASK-027 CoreGS 2.0 (2026-10-23, Claude):** owner test 6 (slice250, 4x + FXAA, 3440 x 1440) failed: every second race frame was shown from the 1x copy (GT4 reuses the buffer it is about to show as a read-only depth buffer, which dropped its scaled image; IN-377) and the ultrawide fill request never reached the in-process presenter (IN-378). Both fixed in local slice270 on top of a merge of `main` 1.2.3: display shadows with a per-pixel memory check (1x-sourced presented frames on the 480p race capture 61 -> 1 of 121 at 2x/4x/6x, memory identical to 1x), and the race fills the screen at the game's ratio like the default renderer. Owner test 7 (candidate 270) confirmed the ultrawide fill but the race still looked 1x: GT4's per-frame RGB tone curve (T8 reinterpretation, 09.4 variant A) and its full-screen copies through a 1024 x 512 REGION_CLAMP texture both went through the 1x words. Fixed in local slice271 (IN-379 tone carry of the scaled image, per-pixel checked; IN-380 textures from targets need only the sampled footprint); the presented-frame check now also flags 1x pictures with a scaled HUD (low-detail frames 121 -> 1 of 121). Owner test 8 (candidate 271, 6x + AA) passed: races at real resolution; the beta minimum (upscaling and AA) is met in races. New owner requirement: GSdx-level performance at the same scale. Local slice272: 480i menus at scale (IN-381, GPU deinterlace in native rows), the tone sequence is no longer repeated at scale (IN-382: 1.3-2 ms less GPU per race frame, same picture), clean per-category measurement (6x race 17.1 ms GPU busy, GS thread about 11 ms) and a ranked parity plan. Waiting for owner test 9 (`build\hwr-play-scale.ps1 -Scale 1|2|4|6 [-AA]`, candidate `O:\gt4recomp-scratch\coregs2-candidate-272`), see [PROGRESS](hw-renderer-spec/PROGRESS.md).
+**TASK-027 CoreGS 2.0 (2026-10-23, Claude):** owner test 6 (slice250, 4x + FXAA, 3440 x 1440) failed: every second race frame was shown from the 1x copy (GT4 reuses the buffer it is about to show as a read-only depth buffer, which dropped its scaled image; IN-377) and the ultrawide fill request never reached the in-process presenter (IN-378). Both fixed in local slice270 on top of a merge of `main` 1.2.3: display shadows with a per-pixel memory check (1x-sourced presented frames on the 480p race capture 61 -> 1 of 121 at 2x/4x/6x, memory identical to 1x), and the race fills the screen at the game's ratio like the default renderer. Owner test 7 (candidate 270) confirmed the ultrawide fill but the race still looked 1x: GT4's per-frame RGB tone curve (T8 reinterpretation, 09.4 variant A) and its full-screen copies through a 1024 x 512 REGION_CLAMP texture both went through the 1x words. Fixed in local slice271 (IN-379 tone carry of the scaled image, per-pixel checked; IN-380 textures from targets need only the sampled footprint); the presented-frame check now also flags 1x pictures with a scaled HUD (low-detail frames 121 -> 1 of 121). Owner test 8 (candidate 271, 6x + AA) passed: races at real resolution; the beta minimum (upscaling and AA) is met in races. New owner requirement: GSdx-level performance at the same scale. Local slice272: 480i menus at scale (IN-381, GPU deinterlace in native rows), the tone sequence is no longer repeated at scale (IN-382: 1.3-2 ms less GPU per race frame, same picture), clean per-category measurement (6x race 17.1 ms GPU busy, GS thread about 11 ms) and a ranked parity plan. Waiting for owner test 9 (`build\hwr-play-scale.ps1 -Scale 1|2|4|6 [-AA]`, candidate `O:\gt4recomp-scratch\coregs2-candidate-272`), see [PROGRESS](../hw-renderer-spec/PROGRESS.md).
 
-**TASK-027 CoreGS 2.0 (2026-10-22, Claude):** owner test 5 on local slice247 approved (flat 60 FPS in the Nordschleife Time Trial, a night race and Opera Paris; 0 dropped frames; colours, textures and flares as GSdx at 1x). The branch now merges `main` 1.2.2 (TASK-084 VBlank journal, chain jobs, GIF fast path): the held VSYNC reaches the hw sink in stream order (fixture `hw_stream_sink_deferred_vsync`); hw memory hashes, menu dumps and race frames identical to slice247 on local slice248. The merge also fixes a donor-mode crash present in release 1.2.2 (an uninitialised `post_vsync` callback in `mtvu::Donor`: `GT4_RENDERER` unset crashed at the first VBlank; default renderer 42/42 = slice214 again). Upscaling (2x-8x, `GT4_HW_SCALE`) and FXAA (`GT4_HW_POSTFX=fxaa`) are in local slice250 (IN-371..IN-376): races render at scale through a second, presentation-only copy of every target, so memory and readbacks stay identical to 1x at every scale; menus (480i) still show at 1x. Waiting for owner test 6 (`build\hwr-play-scale.ps1 -Scale N [-AA]`), see [PROGRESS](hw-renderer-spec/PROGRESS.md).
+**TASK-027 CoreGS 2.0 (2026-10-22, Claude):** owner test 5 on local slice247 approved (flat 60 FPS in the Nordschleife Time Trial, a night race and Opera Paris; 0 dropped frames; colours, textures and flares as GSdx at 1x). The branch now merges `main` 1.2.2 (TASK-084 VBlank journal, chain jobs, GIF fast path): the held VSYNC reaches the hw sink in stream order (fixture `hw_stream_sink_deferred_vsync`); hw memory hashes, menu dumps and race frames identical to slice247 on local slice248. The merge also fixes a donor-mode crash present in release 1.2.2 (an uninitialised `post_vsync` callback in `mtvu::Donor`: `GT4_RENDERER` unset crashed at the first VBlank; default renderer 42/42 = slice214 again). Upscaling (2x-8x, `GT4_HW_SCALE`) and FXAA (`GT4_HW_POSTFX=fxaa`) are in local slice250 (IN-371..IN-376): races render at scale through a second, presentation-only copy of every target, so memory and readbacks stay identical to 1x at every scale; menus (480i) still show at 1x. Waiting for owner test 6 (`build\hwr-play-scale.ps1 -Scale N [-AA]`), see [PROGRESS](../hw-renderer-spec/PROGRESS.md).
 
 **TASK-027 CoreGS 2.0 resumed (owner decision, 2026-10-21):** development branch `task/027-coregs2` (worktree
 `C:\Antigravity\gt4-wt-027-coregs2`) = `main` 1.0.0 + the paused TASK-027 work, without paraLLEl-GS. With
 `GT4_HW_GS=ON`, `GT4_RENDERER=hw` sends main's GS stream hooks to the in-process HWR backend (black output; nothing
 drawn yet); the default renderer stays byte-identical (check build slice216, [BUILD](BUILD.md) slice 216). The
-implementation goes to an external clean-room agent (GPT 6.1 Sol); brief `AGENT-BRIEF-COREGS2.md` on that branch. The shader IN-07 AEM mismatch is now fixed: fresh slice217 build and all three GPU exactness fixtures pass. Native v2 capture replay now passes 69/69 CPU-library tests and produces 1,101/1,101 byte-identical PPMs from legacy, converted v2 and fresh donor v2 menus (slice219). Default headless output remains 42/42 identical to slice214. The CPU replay now has a calibrated direct VRAM output (local221,75/75 tests). Correct frame pairing explains the historical IN-315 offset; the A+D vertex kick gap (IN-326) was the cause of the garage frame900 defect (IN-316), fixed in local222 (76/76 tests): the same menu capture now has11/11 aligned samples inside the2D thresholds (garage0.2051%,45.992dB), while990/1,096 VRAM and995/1,101 scanout images stay unchanged outside frames811..916. The M4 GPU write-back path is now ported from `task/027-m4-gpuref`, built and wired into the backend (IN-329, local223): eleven fixtures pass, the default renderer stays 42/42 and `GT4_RENDERER=hw` runs 600 headless frames with 0 faults, but nothing is dumped yet. The M5 pixel pipeline is now wired into the same draw stage (blend unit over 81 modes, COLCLAMP, PABE, alpha test, DATE, FBA, FBMASK, dither) with five new GPU-versus-CPU fixtures at zero mismatches, and the headless HWR run stays clean at about 62 ms per frame. Actual composed scanout phase still needs M6 qualification. The M6 presentation interfaces are decided (IN-331) with the owner's variable-frame-rate requirements: a present scheduler decoupled from the VBlank (hold/re-present, newest-wins backlog, late-input hook), auxiliary frames that restore guest memory and refuse readbacks, and per-pass CPU timers. Parity is unchanged (default 42/42). HWR frame dumps now work (`GT4_HW_DUMP_DIR`, IN-332): 4,200 headless frames with 0 faults produce the same 42-dump schedule as the donor renderer. The first measurement is 42/42 frames outside the 2D gate: the boot text loses one line and the garage list keeps content from the previous screen, so some primitives never write. The new HWR replay tool (IN-333) replays the same capture through both paths: every EVEN frame is pixel-identical, every ODD frame loses content (the first boot text line, 4,394 pixels; garage 10.6%). So the defect is field-parity dependent draw loss in the GPU path, not textures or the front end. The memory-level comparison (IN-334) shows the odd-field loss is a VRAM WRITE problem: the two shadow memories differ only in the framebuffer pages that hold the boot text (6,591 bytes), while even frames match byte for byte. That loss is now fixed (IN-335, local slice228): the GPU write-back wrote stale depth words back over a frame buffer that shares pages with the unused depth buffer. The menu capture now replays with 678/1,101 frames byte-identical to the CPU reference (the rest inside the gate, IN-336), and the headless game run has 42/42 dumps inside the chapter 14.4 2D gate against the donor renderer (before: 0/42). The presentation now follows the VBlank field (13.3 offset, 13.4 deinterlace; IN-337/IN-338, local slice229): static menu screens no longer bob between VBlanks. Next: owner test 1 (windowed look at 1x), then M7.
+implementation goes to an external clean-room agent (GPT 6.1 Sol); brief `docs/upstream/AGENT-BRIEF-COREGS2.md` on that branch. The shader IN-07 AEM mismatch is now fixed: fresh slice217 build and all three GPU exactness fixtures pass. Native v2 capture replay now passes 69/69 CPU-library tests and produces 1,101/1,101 byte-identical PPMs from legacy, converted v2 and fresh donor v2 menus (slice219). Default headless output remains 42/42 identical to slice214. The CPU replay now has a calibrated direct VRAM output (local221,75/75 tests). Correct frame pairing explains the historical IN-315 offset; the A+D vertex kick gap (IN-326) was the cause of the garage frame900 defect (IN-316), fixed in local222 (76/76 tests): the same menu capture now has11/11 aligned samples inside the2D thresholds (garage0.2051%,45.992dB), while990/1,096 VRAM and995/1,101 scanout images stay unchanged outside frames811..916. The M4 GPU write-back path is now ported from `task/027-m4-gpuref`, built and wired into the backend (IN-329, local223): eleven fixtures pass, the default renderer stays 42/42 and `GT4_RENDERER=hw` runs 600 headless frames with 0 faults, but nothing is dumped yet. The M5 pixel pipeline is now wired into the same draw stage (blend unit over 81 modes, COLCLAMP, PABE, alpha test, DATE, FBA, FBMASK, dither) with five new GPU-versus-CPU fixtures at zero mismatches, and the headless HWR run stays clean at about 62 ms per frame. Actual composed scanout phase still needs M6 qualification. The M6 presentation interfaces are decided (IN-331) with the owner's variable-frame-rate requirements: a present scheduler decoupled from the VBlank (hold/re-present, newest-wins backlog, late-input hook), auxiliary frames that restore guest memory and refuse readbacks, and per-pass CPU timers. Parity is unchanged (default 42/42). HWR frame dumps now work (`GT4_HW_DUMP_DIR`, IN-332): 4,200 headless frames with 0 faults produce the same 42-dump schedule as the donor renderer. The first measurement is 42/42 frames outside the 2D gate: the boot text loses one line and the garage list keeps content from the previous screen, so some primitives never write. The new HWR replay tool (IN-333) replays the same capture through both paths: every EVEN frame is pixel-identical, every ODD frame loses content (the first boot text line, 4,394 pixels; garage 10.6%). So the defect is field-parity dependent draw loss in the GPU path, not textures or the front end. The memory-level comparison (IN-334) shows the odd-field loss is a VRAM WRITE problem: the two shadow memories differ only in the framebuffer pages that hold the boot text (6,591 bytes), while even frames match byte for byte. That loss is now fixed (IN-335, local slice228): the GPU write-back wrote stale depth words back over a frame buffer that shares pages with the unused depth buffer. The menu capture now replays with 678/1,101 frames byte-identical to the CPU reference (the rest inside the gate, IN-336), and the headless game run has 42/42 dumps inside the chapter 14.4 2D gate against the donor renderer (before: 0/42). The presentation now follows the VBlank field (13.3 offset, 13.4 deinterlace; IN-337/IN-338, local slice229): static menu screens no longer bob between VBlanks. Next: owner test 1 (windowed look at 1x), then M7.
 
 **TASK-081 release 1.0.0 hardening (branch `task/081-release-1-0-0`, waiting for the owner's installer test):**
 - Game: slice213 = the slice211 recipe with `-DGT4_RELEASE_DISTRIBUTION=ON` (no build-time shader folder in the
@@ -3172,17 +3172,17 @@ implementation goes to an external clean-room agent (GPT 6.1 Sol); brief `AGENT-
   `controls.toml`).
 - Installer: WebView2 detection plus Microsoft's Evergreen bootstrapper, name `GT4Recomp-Setup-1.0.0.exe`, the
   uninstaller removes `SDL3.dll`. Built in `private/release-100-out` with `SHA256SUMS`; draft GitHub release v1.0.0
-  (not published). Release notes: [1.0.0](release-notes/1.0.0.md); steps: [RELEASES](RELEASES.md).
+  (not published). Release notes: [1.0.0](../release-notes/1.0.0.md); steps: [RELEASES](../project/RELEASES.md).
 - Saves in Documents (owner request): saves and replays live in `Documents\Gran Turismo 4` (`Saves`, `Replays`; the
   Documents known folder, data-folder fallback); everything else, including the live `runtime\card.ps2`, stays in
   `%LOCALAPPDATA%\GT4Recomp`. An older AppData library is copied, checked (size, sha256) and parked as
   `library.migrated-<t>` at the first start; the guard protects the player's folder; the uninstaller never touches it.
-  See [FLOW-AUDIT section 8](launcher/FLOW-AUDIT.md) and [MIGRATIONS](launcher/MIGRATIONS.md).
+  See [FLOW-AUDIT section 8](../launcher/FLOW-AUDIT.md) and [MIGRATIONS](../launcher/MIGRATIONS.md).
 - Settings feedback (owner, 2026-10-21): 480p and 16:9 are fixed (the Input resolution, Widescreen 16:9 and GS
   Aspect ratio rows are gone; the launcher always sends `GT4_FORCE_480P=1` and `GT4_FORCE_WIDESCREEN=1` and writes
   `AspectRatio = 16:9`); PCSX2's own OSD rows are hidden and always written off (GS table column `forced`); Advanced
   is a section at the bottom of Graphics, not a tab. Old values are ignored by a load-time rule (settings stay
-  schema 3). See [GS-SETTINGS](GS-SETTINGS.md) and [MIGRATIONS](launcher/MIGRATIONS.md).
+  schema 3). See [GS-SETTINGS](../gs/GS-SETTINGS.md) and [MIGRATIONS](../launcher/MIGRATIONS.md).
 - Next: the owner installs from the draft and tests end to end (ideally also an NVIDIA or Intel PC and a fresh Windows
   user), approves, then the merge and the publish.
 
@@ -3191,7 +3191,7 @@ implementation goes to an external clean-room agent (GPT 6.1 Sol); brief `AGENT-
 **TASK-044 (packaging, docs only, branch `task/044-packaging`):** release 1.0.0 ships gt4-gs 1.0.1 (`gt4gs-v1.0.1`, the
 renderer already pinned for `--mode pcsx2`). The fork's release notes were edited (upstream base PCSX2 v2.8.2, commit
 `fd9d310cc`; patch list; GPL-3.0 and source; SHA256SUMS). README (renderers, known issues, license and legal),
-[THIRD_PARTY](../native/THIRD_PARTY.md) and [RELEASE-1.0.0-PLAN](RELEASE-1.0.0-PLAN.md) are updated. No build, no game run.
+[THIRD_PARTY](../../native/THIRD_PARTY.md) and [RELEASE-1.0.0-PLAN](../project/RELEASE-1.0.0-PLAN.md) are updated. No build, no game run.
 Release order: the launcher and installer (TASK-019, TASK-043), the owner's end-to-end test, then the v1.0.0 tag.
 
 **slice206 (TASK-017 done, branch `task/017-license-crash`, main `ed123ed` merged in):** `--mode pcsx2` = slice206, the
@@ -3200,7 +3200,7 @@ slice203 game recipe (gt4-gs 1.0.1) plus the license demo guard v2 (capsule `pri
 of the 85 US demos land in the wrong phase) get record count 0xFFFFFFFF at both demo loaders (0x001100D0 and 0x00110230),
 so the licenses are playable and those demos do not play, as in PCSX2 default. Memory-card loads check the CRC
 themselves; replays and ghosts from a real PS2 card fail to load cleanly. Consumer map and remaining risk:
-[LICENSE-DEMO-CIPHER](LICENSE-DEMO-CIPHER.md). Halt dump and FSV trace are built in, off unless GT4_HALT_DUMP /
+[LICENSE-DEMO-CIPHER](../runtime/LICENSE-DEMO-CIPHER.md). Halt dump and FSV trace are built in, off unless GT4_HALT_DUMP /
 GT4_FSV_TRACE. New `--play-card PATH` (a separate private test card, never `private/manual-play/card.ps2`). CTest
 33/33 (native_memcard_store and native_license_guard now registered), Python suite with GT4_NATIVE_BUILD = slice206 all
 passing. `pcsx2-slice203` and `license-guard` (slice205, guard v1) kept. Follow-up TASK-063: bit-exact div.s/mul.s.
@@ -3231,10 +3231,10 @@ protocol 1.2 OSD_STATS (+0.35 us/frame on the EE thread, +0.02 ms/frame GS threa
 8K (default 1080p); gt4-gs 1.0.0 ignores INI keys outside the allow-list with a warning and is the **first stable
 gt4-gs release** (zip sha256 `2e878019...`). CTest 30/30, Python 455 OK, donor 42/42, pcsx2 1x 41/41 = slice199,
 no-JIT check passes. `--mode pcsx2` = slice201, `--mode pcsx2-slice199` kept. Owner windowed test pending.
-[GS-LIVE](GS-LIVE.md) section 11.
-**slice200 (TASK-058 crash-safe memory card, TASK-059 installed folder; branch `task/058-059-release-hardening` from main `3b5334d`):** `--mode pcsx2` = slice200 (`docs/inputs/slice200-pcsx2.json`, game build `private/slice200-build`, 95,680,000 bytes). The runtime writes the card atomically through the TASK-025 writer (memcard capsule, dirty retry, flush on exit and after the GS-loss grace VSYNCs). The executable finds `shaders\` and `gs\gt4-gs.exe` next to itself, has `--portable-check`, and `scripts/make_distribution.py` assembles the folder (`private/slice200-dist`, 16 files, no GS package, no game data; `docs/DISTRIBUTION.md`). Checks: CTest 29/29; Python kill test, portable-check and distribution tests; donor 42/42 identical to slice157; pcsx2 41/41 identical to slice199, both run from the distribution folder. The headless schedule never saves, so the card check is the fixture and kill test; the in-game save is the owner's test. `--mode main` is not rebuilt. No PR opened.
+[GS-LIVE](../gs/GS-LIVE.md) section 11.
+**slice200 (TASK-058 crash-safe memory card, TASK-059 installed folder; branch `task/058-059-release-hardening` from main `3b5334d`):** `--mode pcsx2` = slice200 (`docs/inputs/slice200-pcsx2.json`, game build `private/slice200-build`, 95,680,000 bytes). The runtime writes the card atomically through the TASK-025 writer (memcard capsule, dirty retry, flush on exit and after the GS-loss grace VSYNCs). The executable finds `shaders\` and `gs\gt4-gs.exe` next to itself, has `--portable-check`, and `scripts/make_distribution.py` assembles the folder (`private/slice200-dist`, 16 files, no GS package, no game data; `docs/project/DISTRIBUTION.md`). Checks: CTest 29/29; Python kill test, portable-check and distribution tests; donor 42/42 identical to slice157; pcsx2 41/41 identical to slice199, both run from the distribution folder. The headless schedule never saves, so the card check is the fixture and kill test; the in-game save is the owner's test. `--mode main` is not rebuilt. No PR opened.
 
-**slice199 (TASK-041 on the JIT-free gt4-gs 0.4.0, branch `task/041-gs-perf`, fork `gt4gs/nojit`, `gt4gs-v0.4.0`):** the slice198 game build (same file and hash) with the JIT-free gt4-gs 0.4.0 package of slice197. `--mode pcsx2` = slice199; `--mode pcsx2-slice198` and `--mode pcsx2-slice197` stay for A/B. Owner test of slice198 (gt4-gs 0.3.2) on 2026-10-16, night race with 5 AI: 59.97 FPS, 53 late frames (69 before), EE waits for the VU1 worker 2.99 ms (3.48 before), readback 0.69 ms, EE critical path 11.81 of 16.68 ms (71%), headroom 4.87 ms, no frametime spikes once the shader cache was warm. CTest 29/29, Python 438 OK, 20 skipped; donor 42/42 identical to slice157; pcsx2 1x 41/41 identical to slice198; no-JIT static check passes on the package. [GS-LIVE](GS-LIVE.md) sections 9 and 10. Owner night-race check on 0.4.0 pending.
+**slice199 (TASK-041 on the JIT-free gt4-gs 0.4.0, branch `task/041-gs-perf`, fork `gt4gs/nojit`, `gt4gs-v0.4.0`):** the slice198 game build (same file and hash) with the JIT-free gt4-gs 0.4.0 package of slice197. `--mode pcsx2` = slice199; `--mode pcsx2-slice198` and `--mode pcsx2-slice197` stay for A/B. Owner test of slice198 (gt4-gs 0.3.2) on 2026-10-16, night race with 5 AI: 59.97 FPS, 53 late frames (69 before), EE waits for the VU1 worker 2.99 ms (3.48 before), readback 0.69 ms, EE critical path 11.81 of 16.68 ms (71%), headroom 4.87 ms, no frametime spikes once the shader cache was warm. CTest 29/29, Python 438 OK, 20 skipped; donor 42/42 identical to slice157; pcsx2 1x 41/41 identical to slice198; no-JIT static check passes on the package. [GS-LIVE](../gs/GS-LIVE.md) sections 9 and 10. Owner night-race check on 0.4.0 pending.
 
 **slice198 (TASK-041, branch `task/041-gs-perf`, fork unchanged, `gt4gs-v0.3.2`):** performance of the PCSX2 GS path.
 A headless race schedule (El Capitan, 5 AI) reproduces the night-race privileged-write pattern: the 3.48 ms/frame
@@ -3244,14 +3244,14 @@ gs_privileged wait is 0 but moves to the readback's download sync (no net gain e
 readbacks are pipeline compiles (cold cache max 58 ms, warm 2.7 ms; TASK-046). Wake batching (`GT4_GS_WAKE_BYTES`)
 cuts GS wake-ups from 322 to about 12 per frame and `gs_ipc_write` by about 30% per MB. F8 `[gs-ipc]` gains
 per-register lines and an EE critical path summary. CTest 29/29, Python 416 OK, donor 42/42, pcsx2 41/41.
-Owner test 2026-10-16 (see slice199 above). `--mode pcsx2` was slice198 until slice199. [GS-LIVE](GS-LIVE.md) section 9.
+Owner test 2026-10-16 (see slice199 above). `--mode pcsx2` was slice198 until slice199. [GS-LIVE](../gs/GS-LIVE.md) section 9.
 
 **slice197 (TASK-042, branch `task/042-gs-nojit`, fork `gt4gs/nojit`, `gt4gs-v0.4.0`):** JIT-free `gt4-gs.exe`. Build
 option `GT4GS_ONLY`: no EE/IOP/VU/VIF recompilers, no x86 emitter, no GS software JIT (C rasterizer), no executable
 memory; Windows Arbitrary Code Guard on at start (works with the AMD Vulkan driver). Static check passes (0.3.2: 22
 markers); replayed menu frames byte-identical to 0.3.2 at 1x and 3x; GS thread time unchanged within noise. CTest
 29/29, Python 414 OK, donor 42/42, live pcsx2 41/41 = slice196. `--mode pcsx2` was slice197 until slice199 (same game runtime). Owner
-windowed check pending. [GS-LIVE](GS-LIVE.md) section 10.
+windowed check pending. [GS-LIVE](../gs/GS-LIVE.md) section 10.
 
 
 **slice196 (TASK-047, branch `task/047-gs-deinterlace`, fork `gt4gs/deinterlace`, `gt4gs-v0.3.2`):** 480i menus in the
@@ -3259,7 +3259,7 @@ PCSX2 GS mode. Cause: the stream had no SYNCV (PCSX2 never deinterlaced; fields 
 once SYNCV is sent, gt4-gs 0.3.1 used the previous VSYNC's field (wrong order, combing). Fix: SetGsCrt posts SYNCV;
 protocol 1.1 VSYNC field = display field; gt4-gs 0.3.2 uses it. Garage menu: comb 0.50 -> 0.57 with flicker 3.23 ->
 0; progressive unchanged. CTest 29/29, Python 410 OK, donor 42/42. `--mode pcsx2` = slice196. Owner menu check
-pending. [GS-LIVE](GS-LIVE.md) section 8.
+pending. [GS-LIVE](../gs/GS-LIVE.md) section 8.
 
 **slice195 (TASK-038 click fix):** owner night race with slice194: accurate 59.97 FPS, 69 late frames (was 213),
 unsynchronized 60.00 FPS but headlight flares missing; accurate stays the default. A click on the picture deactivated
@@ -3271,19 +3271,19 @@ land in the game frame; the shader cache was in `Documents\PCSX2`, not in our fo
 `--gs-readback accurate|unsynchronized`, F8 readback histograms, our own cache/data folders, deferred swap chain
 acquire, window hardening (detached input queues, minimize, close while the GS window hangs) and crash handling
 (card flush grace, restart offer). CTest 29/29, Python 350 OK, donor 42/42, pcsx2 41/41. Owner windowed test pending.
-[GS-LIVE](GS-LIVE.md) section 6.
+[GS-LIVE](../gs/GS-LIVE.md) section 6.
 
 **TASK-036 (slice193, branch `task/036-gs-live`, fork `gt4gs/live`, 2026-10-16):** the live PCSX2 GS process
 `gt4-gs.exe` runs the game's GS stream (`--mode pcsx2`, `--gs-scale N`). Headless: CTest 29/29, Python 335 OK,
 donor frames 42/42, live frames 41/41 identical to the offline `--replay-gscap` frames and frames 300/700 identical
 to the TASK-034 PoC; a killed GS process halts the game cleanly. Owner windowed test at 1x and 3x pending.
-[GS-LIVE](GS-LIVE.md).
+[GS-LIVE](../gs/GS-LIVE.md).
 
 ## Earlier state (2026-10-15)
 
-**Current renderer plan (2026-10-15, [decision 0070](decisions/0070-pcsx2-gs-separate-process.md)):** TASK-032 (decision docs) is done in its PR; TASK-034 (PCSX2 GS proof of concept) is in progress, with an owner go/no-go gate before TASK-035/036. paraLLEl-GS (TASK-012) is dropped; CoreGS 1.1 stays the built-in fallback. Plan: [GSDX-PLAN](GSDX-PLAN.md).
+**Current renderer plan (2026-10-15, [decision 0070](../decisions/0070-pcsx2-gs-separate-process.md)):** TASK-032 (decision docs) is done in its PR; TASK-034 (PCSX2 GS proof of concept) is in progress, with an owner go/no-go gate before TASK-035/036. paraLLEl-GS (TASK-012) is dropped; CoreGS 1.1 stays the built-in fallback. Plan: [GSDX-PLAN](../gs/GSDX-PLAN.md).
 
-**TASK-035 (slice191, branch `task/035-gs-stream`, 2026-10-15):** the MIT GS stream protocol ([spec](GS-STREAM-PROTOCOL.md)), shared-memory transport and the `GT4_RENDERER=pcsx2` seam are built and checked headless (CTest 29/29, Python 321 OK; donor frames 42/42 identical; the stream is byte-identical in donor mode, pcsx2 mode and in the recorder process; the converted stream equals the TASK-034 PoC dump and replays to identical GSRunner frames). The consumer is a test recorder, so `--mode pcsx2-stream` shows no image until TASK-036. Owner review pending.
+**TASK-035 (slice191, branch `task/035-gs-stream`, 2026-10-15):** the MIT GS stream protocol ([spec](../gs/GS-STREAM-PROTOCOL.md)), shared-memory transport and the `GT4_RENDERER=pcsx2` seam are built and checked headless (CTest 29/29, Python 321 OK; donor frames 42/42 identical; the stream is byte-identical in donor mode, pcsx2 mode and in the recorder process; the converted stream equals the TASK-034 PoC dump and replays to identical GSRunner frames). The consumer is a test recorder, so `--mode pcsx2-stream` shows no image until TASK-036. Owner review pending.
 
 **Latest (merged to main):** TASK-008 slice 157 (all 2,048 VU1 entries, owner: night
 58.9, rally 59.9, showroom 60.0 VBlanks/s, 0 interpreted VU1 calls), TASK-010 build
@@ -3299,11 +3299,11 @@ elision: showroom 59.14 VBlanks/s (was 44.79), 5-AI race 60.00 at 480p. Next:
 full static VU1 entry coverage: slice 155 `--mode vu1-full` (426 entries) is
 built and checked headless, waiting for the owner test.
 
-2026-10-15 — Slice 154, O1 follow-up (candidate, not owner-measured): `--mode vu1-flags` = slice 153 pacing with a VU1 table that computes MAC and clip only where a reader or the exit observes them (exit state exact); VU1 status is not kept, since the image never reads it and the EE cannot read VU1 flags. Local evidence: corpus differential 0 failures over 100 programs, fixture differential 0 failures, 42 identical headless frames versus slice 153, verify smoke with 0 mismatches. Read [journal 2026-10-15](journal/2026-10-15.md) and [BUILD](BUILD.md).
+2026-10-15 — Slice 154, O1 follow-up (candidate, not owner-measured): `--mode vu1-flags` = slice 153 pacing with a VU1 table that computes MAC and clip only where a reader or the exit observes them (exit state exact); VU1 status is not kept, since the image never reads it and the EE cannot read VU1 flags. Local evidence: corpus differential 0 failures over 100 programs, fixture differential 0 failures, 42 identical headless frames versus slice 153, verify smoke with 0 mismatches. Read [journal 2026-10-15](../journal/2026-10-15.md) and [BUILD](BUILD.md).
 
 Integration branch `main`. Machine: Ryzen 7
-5700X, RX 9060 XT. Plan: [OPTIMIZATION-PLAN](OPTIMIZATION-PLAN.md). Journal:
-[2026-10-15](journal/2026-10-15.md).
+5700X, RX 9060 XT. Plan: [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md). Journal:
+[2026-10-15](../journal/2026-10-15.md).
 
 **Playable candidate:** slice 153 `--mode pacing` (executable `c8d31fdf`):
 VU1 AOT (102 entries) + asynchronous GS submission + single-clock pacing with
@@ -3338,12 +3338,12 @@ then full static VU1 entry coverage, MTVU (VU1 thread, default on), window title
 semantics check, GS readback counting/staging, Vulkan (GS) internal scale 2-3x
 experiment, then O3 (VU0 AOT, EE entry coverage, IOP review, build tuning).
 
-**Research done (docs):** [VU1 microcode source](VU1-MICROCODE-SOURCE.md),
-[VU0 map](VU0-MICROCODE-MAP.md), [IOP map](IOP-MAP.md),
-[decomp identity](DECOMP-IDENTITY.md), [decomp integration](DECOMP-INTEGRATION.md),
-[GS async design](GS-ASYNC-DESIGN.md), [PCSX2 lessons](PCSX2-LESSONS.md),
-[hardware renderer plan](HW-RENDERER-PLAN.md), [Spec II study](SPEC2-STUDY.md),
-[menus and wheel](MENUS-AND-WHEEL.md), [online notes](ONLINE-NOTES.md).
+**Research done (docs):** [VU1 microcode source](../runtime/VU1-MICROCODE-SOURCE.md),
+[VU0 map](../runtime/VU0-MICROCODE-MAP.md), [IOP map](../runtime/IOP-MAP.md),
+[decomp identity](../runtime/DECOMP-IDENTITY.md), [decomp integration](../runtime/DECOMP-INTEGRATION.md),
+[GS async design](../gs/GS-ASYNC-DESIGN.md), [PCSX2 lessons](../gs/PCSX2-LESSONS.md),
+[hardware renderer plan](../gs/HW-RENDERER-PLAN.md), [Spec II study](../features/SPEC2-STUDY.md),
+[menus and wheel](../features/MENUS-AND-WHEEL.md), [online notes](../features/ONLINE-NOTES.md).
 
 ## History (newest first)
 
@@ -3353,7 +3353,7 @@ display at 480p by default (hidden opt-out `GT4_FORCE_480P=0`). Build `private/s
 CTest 27/27, Python 281 OK (12 skipped), headless 4,200 frames 42/42 identical to slice157 in four runs (on x3, off x1) plus one
 default-environment run. `--mode mtvu` keeps slice 172. Details: BUILD.md "Slice178", MTVU-PLAN section 12.
 
-2026-10-15 — Slice 153, O4 frame pacing (candidate, not owner-measured): `--mode pacing` (VU1 AOT plus asynchronous GS, as slice 152) with one 60 Hz wall-clock guest VBlank grid, non-blocking audio (16 x 256-frame buffers, 60 ms target, +-0.5 % resample control), and `GT4_PACING=audio` for the old blocking clock. FIFO stays default; `GT4_PRESENT_MODE` for experiments. Local checks: pacing and paced-device fixtures, CTest 18/18, Python 217 OK, 42 identical headless frames versus slice 152. Owner measurement pending. Read [journal 2026-10-15](journal/2026-10-15.md) and [BUILD](BUILD.md).
+2026-10-15 — Slice 153, O4 frame pacing (candidate, not owner-measured): `--mode pacing` (VU1 AOT plus asynchronous GS, as slice 152) with one 60 Hz wall-clock guest VBlank grid, non-blocking audio (16 x 256-frame buffers, 60 ms target, +-0.5 % resample control), and `GT4_PACING=audio` for the old blocking clock. FIFO stays default; `GT4_PRESENT_MODE` for experiments. Local checks: pacing and paced-device fixtures, CTest 18/18, Python 217 OK, 42 identical headless frames versus slice 152. Owner measurement pending. Read [journal 2026-10-15](../journal/2026-10-15.md) and [BUILD](BUILD.md).
 
 2026-10-14 — Slice 152, O2 asynchronous GS submission (candidate, not owner-measured):
 `--mode gs-async` = VU1 AOT plus a three-slot submission ring on one timeline semaphore,
@@ -3363,10 +3363,10 @@ eviction guarded by completion, and `GT4_GS_SYNC=1` for synchronous A/B. Confirm
 OK. Synchronization validation is clean with overlay layers disabled; with the installed
 overlay layers it reports present-after-write (pre-existing class). Step 0: swapchain now
 requests COLOR_ATTACHMENT (overlay layers previously hit render-pass VUIDs). Owner gameplay,
-overlay check and frame timing pending. Read [GS async design](GS-ASYNC-DESIGN.md#implementation-status-slice-152).
+overlay check and frame timing pending. Read [GS async design](../gs/GS-ASYNC-DESIGN.md#implementation-status-slice-152).
 
-2026-10-14 — Slice 151, owner replanning: [Optimization Plan](OPTIMIZATION-PLAN.md)
-and [decision 0065](decisions/0065-aot-all-guest-code-no-jit.md) set the order of work:
+2026-10-14 — Slice 151, owner replanning: [Optimization Plan](../runtime/OPTIMIZATION-PLAN.md)
+and [decision 0065](../decisions/0065-aot-all-guest-code-no-jit.md) set the order of work:
 VU1 AOT first (donor recording + `vurecomp` flow never activated for GT4; all VU1
 calls hit the interpreter), then asynchronous GS submission, then VU0-micro/IOP AOT
 and EE build tuning. Read-only source review; no build, run or code change.
@@ -3414,14 +3414,14 @@ card hashes unchanged. Owner confirmed closure;145 frame-only now open through
 protected launcher. Its manual interval/overhead result remain pending.
 Owner screenshot is a single logical-CPU/overlay snapshot: no fixed CPU at100%
 does not rule out serial work with waits/migration; neither migration nor thermal
-limiting is measured. See [detailed evidence](inputs/slice146-owner-detailed-results.json).
+limiting is measured. See [detailed evidence](../inputs/slice146-owner-detailed-results.json).
 **Confirmed (slice147):**145 frame-only report covers1175 samples/56.199s,
 20.91VBlanks/s, median46.311ms,p9983.614ms, threadCPU37.274ms/77.9%.
 Complete five-line report, normal closure, unchanged card and independent review
 pass. It is slower than detailed in this one sample; different durations/scenes/
 machine state prevent causal overhead attribution. Protected145 detailed repeat
 now open, owner controls F7/F8. No optimization or thermal-cause conclusion.
-See [control evidence](inputs/slice147-owner-control-results.json).
+See [control evidence](../inputs/slice147-owner-control-results.json).
 **Confirmed (slice148):** detailed repeat1191 samples/53.161s, median43.779ms,
 p9956.683ms, threadCPU35.094ms/78.6%, VU28.155ms. Normal close/card unchanged;
 exclusive partition and independent log checks pass. Initial sequence medians
@@ -3429,7 +3429,7 @@ exclusive partition and independent log checks pass. Initial sequence medians
 remains Unknown under varying scenes/durations/machine state; no more repeats of
 this initial sequence requested now. Next is a fresh VU0-micro/VU1-interpreter
 scope split, keeping149+ candidate separate from frozen143/145. No optimization.
-See [sequence evidence](inputs/slice148-owner-aba-results.json).
+See [sequence evidence](../inputs/slice148-owner-aba-results.json).
 **Confirmed (slice149):** fresh pinned source capsule replaces aggregate run_fast
 timing with disjoint VU0-micro/VU1-interpreter categories. Old aggregate stays zero;
 derived rollup is separate from the16-category partition. Core controls prove70us
@@ -3437,25 +3437,25 @@ aggregate equals20+50us split after active cut/nested waits. Native7/7, separate
 full9/9 with Python175 zero skips. Initial category rejection was caught/corrected
 by fixtures/review. Frozen143/145 unchanged; no algorithm/clock optimization.
 Next owner F7/F8 interval identifies the slower interpreter unit. VU0 macro in EE
-and generated VU1 AOT are outside this scope. [Candidate](inputs/slice149-vu-unit-attribution.json).
+and generated VU1 AOT are outside this scope. [Candidate](../inputs/slice149-vu-unit-attribution.json).
 Independent final artifact gate passed; protected149 player initialized native
 Vulkan/audio with verified backup, then owner completed and closed the150 session.
 **Confirmed (slice150):** completed149 interval1139 samples/49.161s,
 median42.711ms. VU1 interpreted26.987ms is62.53% of interval wall; VU0 micro
 prints0.000ms (rounded, not proof of no calls). VU0 macro remains in EE; generated
 VU1 AOT excluded. GS completion wait9.367ms is next largest category. All16 terms
-sum within rounding; normal close/card unchanged. [Evidence](inputs/slice150-owner-vu-split-results.json).
+sum within rounding; normal close/card unchanged. [Evidence](../inputs/slice150-owner-vu-split-results.json).
 Owner additionally reports menu pacing sometimes43FPS then60FPS in the same
 opening. Screenshot/description recorded only; cause and transition timing Unknown.
 Next: bounded VU1 content-key/call inventory before selecting one offline-AOT
 program. No menu audit/fix or runtime optimization in150; no new game launch.
-See [pair protocol](PERFORMANCE-ATTRIBUTION.md#matched-overhead-pair-slice145)
-and [VU AOT feasibility](VU-AOT-FEASIBILITY.md).
-See [attribution](PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143)
-and [candidate pins](inputs/slice143-performance-candidate.json).
+See [pair protocol](../runtime/PERFORMANCE-ATTRIBUTION.md#matched-overhead-pair-slice145)
+and [VU AOT feasibility](../runtime/VU-AOT-FEASIBILITY.md).
+See [attribution](../runtime/PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143)
+and [candidate pins](../inputs/slice143-performance-candidate.json).
 Protected candidate launch confirmed native Vulkan/16:9/48kHz initialization and
 per-session card backup; owner controls the open game. Manual report and immutable
-observed prefix preserved privately; see [report evidence](inputs/slice144-owner-performance-report.json).
+observed prefix preserved privately; see [report evidence](../inputs/slice144-owner-performance-report.json).
 Slice142 reconciled OpenCode's old executable/receipts and reproduced accounting
 defects; its reported494-interval selection remains unreproduced.
 
@@ -3471,10 +3471,10 @@ Independent Luna source review confirms Windows host/COFF pins, Win32 WSI and
 mandatory presentation-extension dependencies. Donor has offline VU compilation
 and scale-aware1..3 GS code, not qualified in our current1x adapter. Costs and
 ARM64/mobile60FPS remain Unknown. No profiling/build/game action in this slice.
-See [Hybrid Port Plan](HYBRID-PORT-PLAN.md), [decision0064](decisions/0064-hybrid-no-jit-windows-first.md)
-and [next H0/H1 package](tasks/HYBRID-H0-H1.md).
+See [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md), [decision0064](../decisions/0064-hybrid-no-jit-windows-first.md)
+and [next H0/H1 package](../tasks/HYBRID-H0-H1.md).
 Read-only source hashes/review limits are published in
-[slice141 evidence](inputs/slice141-hybrid-port-plan.json).
+[slice141 evidence](../inputs/slice141-hybrid-port-plan.json).
 
 The game-scene replacement research below is preserved and deferred on this
 track. Its next richer shape capture is not the default next task here. Existing
@@ -3490,8 +3490,8 @@ OpenCode experiments stay separate; review their measured evidence before reuse.
 - **High confidence:** partial loaded menu-asset layout correspondence.
   **Unknown:** resource identity/lifetime, descriptor relocation/payloads, car-part
   roles, camera/transforms and geometry. No runtime/build/session/performance change.
-  Next: bounded prefix/descriptor observation; see [crosswalk](LIVE-SHAPE-CROSSWALK.md)
-  and [evidence](inputs/slice140-shape-crosswalk.json).
+  Next: bounded prefix/descriptor observation; see [crosswalk](../coregs3/LIVE-SHAPE-CROSSWALK.md)
+  and [evidence](../inputs/slice140-shape-crosswalk.json).
 
 - **Confirmed (slice 139):** owner capture exports valid schema1,180767 bytes,
   256 completed records, all before/after validity masks0x3f. Started/completed257,
@@ -3502,21 +3502,21 @@ OpenCode experiments stay separate; review their measured evidence before reuse.
   to that car, geometry and submission ownership. No timestamps/frame IDs exist;
   capture speed/duration is not measured. Original preserved and frozen private
   copy hash-matched. Game remains owner-controlled. See
-  [capture verification](inputs/slice139-live-capture.json).
+  [capture verification](../inputs/slice139-live-capture.json).
 
 - **Confirmed (slice 138):** owner reported capture began before the car appeared
   and explicitly requested close/reopen. Delivered normal close; exit0/session
   completion confirmed, previous capture preserved. Qualified136 reopened with
   the same save, fresh backup/session and capture off. This authorization covers
   this restart only; owner still controls scene navigation and F8. Target scene
-  remains unqualified. See [retry evidence](inputs/slice138-owner-capture-retry.json).
+  remains unqualified. See [retry evidence](../inputs/slice138-owner-capture-retry.json).
 
 - **Confirmed (slice 137):** owner requested opening the corrected build. Old134
   session closed normally with exit0; qualified136 runtime launched with existing
   save and a fresh8650752-byte backup. Native window/audio initialization logged.
   Owner controls keyboard and F8; no agent scene navigation or performance probe.
   Menu/steering/capture identity confirmation remains pending. See
-  [corrected launch evidence](inputs/slice137-corrected-owner-launch.json).
+  [corrected launch evidence](../inputs/slice137-corrected-owner-launch.json).
 
 - **Confirmed (slice 136):** owner separately authorized the input fix blocking
   car selection. Arrows previously emitted both a digital D-pad bit and a full
@@ -3530,7 +3530,7 @@ OpenCode experiments stay separate; review their measured evidence before reuse.
   menu double movement. **Unknown:** owner keyboard/menu confirmation and digital
   D-pad steering in races. The strict capture launcher now selects the frozen136
   candidate; physical input/game navigation remains owner-controlled.
-  See [keyboard evidence](inputs/slice136-keyboard-input.json).
+  See [keyboard evidence](../inputs/slice136-keyboard-input.json).
 
 The owner authorized P0/P1 while OpenCode continues its separate performance
 branch. Work uses an isolated checkout; no OpenCode edits, session or saves changed.
@@ -3543,7 +3543,7 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
   using frozen slice 130 native fixtures. This does not repeat their native build.
 - **Unknown:** retail runtime linkage, live shape identity/reachability and capture
   overhead. The ordinary playable target and launcher remain unchanged.
-  See [full library evidence](inputs/slice131-observation-library.json).
+  See [full library evidence](../inputs/slice131-observation-library.json).
 - **Confirmed (slice 132):** fresh `observation` native profile links the pinned
   full probe library and reviewed runtime overlays directly into its game target.
   Ordinary production selection is unchanged; the runtime archive stays original.
@@ -3553,7 +3553,7 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
   outputs still match their unoverlaid control. Invalid profile/missing overlay,
   extra header and post-configure source edit are rejected before compilation.
 - **Unknown:** this candidate's boot/gameplay, live shape association and overhead.
-  No game session launched. See [runtime evidence](inputs/slice132-observation-runtime.json).
+  No game session launched. See [runtime evidence](../inputs/slice132-observation-runtime.json).
 - **Confirmed (slice 133):** fixed metadata-only JSON preserves every raw argument
   lane, FPR/SP bits, original owner identities, counters and before/after validity.
   It requires a stopped observer and exclusively creates a new file. Actual native
@@ -3563,7 +3563,7 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
 - **Unknown:** injected write/flush/cleanup/close failures and crash atomicity;
   partial cleanup may fail. The host path is caller-trusted; no public path UI.
   Next: owner capture latch at the EE vblank boundary and fresh private launcher
-  output, then owner-led scene evidence. See [export evidence](inputs/slice133-capture-export.json).
+  output, then owner-led scene evidence. See [export evidence](../inputs/slice133-capture-export.json).
 - **Confirmed (slice 134):** observation-only F8 latches a start/stop request;
   the EE-owned vblank host boundary services it. One capture per launch, default
   off; manual, capacity/ambiguity stop and shutdown preserve/export fixed records.
@@ -3575,7 +3575,7 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
 - **Unknown:** physical F8, actual scene reachability/identity and runtime cost.
   Synchronous bounded export may pause a frame; no gameplay/performance probe was
   used for build qualification. Owner-led capture is next. See
-  [manual capture evidence](inputs/slice134-manual-capture.json).
+  [manual capture evidence](../inputs/slice134-manual-capture.json).
 - **Confirmed (slice 135):** qualified134 candidate launched after checking no
   existing game process. Native window/Vulkan, Windows audio and guest IOP boot
   services are present in the startup log. Existing owner save selected; session
@@ -3583,7 +3583,7 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
 - **Unknown:** menu/race scene, physical F8 and real shape identity. No agent GUI
   navigation/input or performance measurement. The owner controls the open game.
   Startup proof is frozen separately from changing live session logs:
-  [launch evidence](inputs/slice135-owner-capture-launch.json).
+  [launch evidence](../inputs/slice135-owner-capture-launch.json).
 
 - **Confirmed:** fresh CORE-to-ELF reconstruction matches the pinned native ELF;
   independent verified ISO extraction produces the same CORE/ELF.
@@ -3651,7 +3651,7 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
   shape +4 is opaque, transfer storage extent and material semantics Unknown.
 - **Confirmed (slice 122):** 11 new public controls; CTest 3/3, Python 109/109,
   zero skips. No VIF/vertex/pixel decoding or runtime change. Independent record
-  review is recorded in [Model Records](MODEL-RECORDS.md).
+  review is recorded in [Model Records](../coregs3/MODEL-RECORDS.md).
 - **Confirmed, conditional (slice 123):** under explicit initial CL/WL=(1,1),
   all 466 selected packet spans frame to their exact QWC end. No STCYCL appears,
   so live incoming cycle remains Unknown. No VIF/VU execution, GIF meaning,
@@ -3690,7 +3690,7 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
 - **High confidence proposal:** default-off fixed metadata observer, bounded RAM
   reads and no duplicate game evaluation. New generation/profile and lifecycle
   adapter still required. No live hook, build or gameplay qualification this slice;
-  CTest 3/3/Python 131/131 inherited from125. See [Observation](SCENE-OBSERVATION.md).
+  CTest 3/3/Python 131/131 inherited from125. See [Observation](../coregs3/SCENE-OBSERVATION.md).
 
 - **Confirmed (slice128):** default-off fixed observation core and safe direct
   RAM/scratchpad sampler pass actual native synthetic controls. Persistent
@@ -3718,35 +3718,35 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
   Extra headers and post-configure source edits reject before altered compilation.
 - **Unknown:** retail call reachability, full probed-library/game linkage, geometry
   and live scheduling/overhead. Owner session unchanged; no performance probe or
-  drawing replacement. See [Observation](SCENE-OBSERVATION.md).
+  drawing replacement. See [Observation](../coregs3/SCENE-OBSERVATION.md).
 
-See [EE Producer](EE-PRODUCER.md), [Render Contracts](RENDER-CONTRACTS.md) and
-[Callback Coverage](EE-CALLBACK-COVERAGE.md), with [slice 116](inputs/slice116-ee-producer-contracts.json)
-and [slice 117 evidence](inputs/slice117-ee-entry-coverage.json), for build/test
-results and remaining gates. [EE Candidates](EE-CANDIDATES.md) and
-[Car Asset Research](CAR-ASSET-RESEARCH.md) cover slice 118. P0/P1 remain **in
-progress**: [Nenkai References](NENKAI-REFERENCES.md) and
-[slice 119 metadata](inputs/slice119-nenkai-assets.json) record subsequent catalogue
-progress. [Volume Reader](VOLUME-READER.md) and [slice 120 metadata](inputs/slice120-car-identity.json)
+See [EE Producer](../runtime/EE-PRODUCER.md), [Render Contracts](../gs/RENDER-CONTRACTS.md) and
+[Callback Coverage](../runtime/EE-CALLBACK-COVERAGE.md), with [slice 116](../inputs/slice116-ee-producer-contracts.json)
+and [slice 117 evidence](../inputs/slice117-ee-entry-coverage.json), for build/test
+results and remaining gates. [EE Candidates](../runtime/EE-CANDIDATES.md) and
+[Car Asset Research](../coregs3/CAR-ASSET-RESEARCH.md) cover slice 118. P0/P1 remain **in
+progress**: [Nenkai References](../runtime/NENKAI-REFERENCES.md) and
+[slice 119 metadata](../inputs/slice119-nenkai-assets.json) record subsequent catalogue
+progress. [Volume Reader](../runtime/VOLUME-READER.md) and [slice 120 metadata](../inputs/slice120-car-identity.json)
 record the selected extraction and offline identity; candidate gameplay, remaining entry coverage and one real car's
 data/conventions are pending. Production library, default launcher and runtime
 have not been replaced. Candidate checks do not qualify game boot or racing.
-See [Model Asset Probe](MODEL-ASSET-PROBE.md) and
-[slice 121 metadata](inputs/slice121-model-file-map.json) for the now-confirmed
+See [Model Asset Probe](../coregs3/MODEL-ASSET-PROBE.md) and
+[slice 121 metadata](../inputs/slice121-model-file-map.json) for the now-confirmed
 offline file mapping and exact header-only parsing boundary. P1 remains open.
-[Model Records](MODEL-RECORDS.md) and
-[slice 122 metadata](inputs/slice122-shape-records.json) extend this to fixed
+[Model Records](../coregs3/MODEL-RECORDS.md) and
+[slice 122 metadata](../inputs/slice122-shape-records.json) extend this to fixed
 record and declared packet-span inventory; renderable geometry remains pending.
-[VIF Framing](VIF-FRAMING.md) and [slice 123 metadata](inputs/slice123-vif-framing.json)
+[VIF Framing](../coregs3/VIF-FRAMING.md) and [slice 123 metadata](../inputs/slice123-vif-framing.json)
 record conditional framing, corrected source assumptions and remaining live-state gates.
-[Static VIF State Contract](VIF-STATE-CONTRACT.md) and
-[slice 124 metadata](inputs/slice124-vif-state-contract.json) record submission
+[Static VIF State Contract](../coregs3/VIF-STATE-CONTRACT.md) and
+[slice 124 metadata](../inputs/slice124-vif-state-contract.json) record submission
 effects, buffered cycle words and the boundary before raw lane/geometry decoding.
-[Raw Channel Lanes](RAW-CHANNEL-LANES.md) and
-[slice 125 metadata](inputs/slice125-raw-channel-lanes.json) extend this to
+[Raw Channel Lanes](../coregs3/RAW-CHANNEL-LANES.md) and
+[slice 125 metadata](../inputs/slice125-raw-channel-lanes.json) extend this to
 controlled raw integer inputs, with channel/topology/geometry gates still open.
-[Channel Selection Audit](CHANNEL-SELECTION-AUDIT.md) and
-[slice 126 metadata](inputs/slice126-channel-selection.json) record reference
+[Channel Selection Audit](../coregs3/CHANNEL-SELECTION-AUDIT.md) and
+[slice 126 metadata](../inputs/slice126-channel-selection.json) record reference
 coverage gaps before any semantic converter or native car renderer is adopted.
 The owner's active OpenCode baseline session was preserved during build qualification.
 On the owner's subsequent explicit request, it closed normally and the slice 118
@@ -3801,10 +3801,10 @@ on the archive branch; the active test suite covers the surviving codebase.
 ## Native Port Direction
 
 Historical scene-renderer direction below is deferred on the slice 141 hybrid
-branch. Use [Hybrid Port Plan](HYBRID-PORT-PLAN.md) for the active next task.
+branch. Use [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md) for the active next task.
 
 The owner requested a comprehensive native-renderer/native-port and multi-model plan:
-[Native Port Plan](NATIVE-PORT-PLAN.md), [Agent Workflow](AGENT-WORKFLOW.md).
+[Native Port Plan](../ports/NATIVE-PORT-PLAN.md), [Agent Workflow](../project/AGENT-WORKFLOW.md).
 Initial target selected by owner: Windows, entry-level dedicated GPU, internal
 1920x1080 at 60 FPS. Exact hardware/preset and achieved throughput remain Unknown.
 Owner clarified that deferred rendering and a graphical remaster are outside the
@@ -3819,7 +3819,7 @@ separation; retire all graphics paths, then remaining execution/device dependenc
 through separate qualified service/core migrations. AOT alone does not mean zero
 emulation. No Windows JIT is active today; the proposed port does not introduce one.
 
-The new plan supersedes the phase order of [ROADMAP.md](ROADMAP.md), whose timing
+The new plan supersedes the phase order of [ROADMAP.md](../project/ROADMAP.md), whose timing
 analysis remains useful. Eliminating IOP/VU models is not a prerequisite for
 FPS independence; 144 distinct scenes require qualified visual state/hooks.
 Plans include economical worker routing, independent review, serial integration
@@ -3831,8 +3831,8 @@ profiling, build, game run or new qualification result. Existing OpenCode change
 and the owner's session/card are preserved. Input, audio, save and stability work
 continues to require its own authorized package and acceptance controls.
 
-Technical reference: [Architecture](ARCHITECTURE.md), [Build](BUILD.md),
-[Slice 114 Report](reverse-engineering/slice114-native-base-cleanup.md).
+Technical reference: [Architecture](../ARCHITECTURE.md), [Build](BUILD.md),
+[Slice 114 Report](../reverse-engineering/slice114-native-base-cleanup.md).
 Prior functional evidence: reports 110–113, corresponding manifests, and
 `inputs/slice113-owner-results.json`. Slice 114 does not reclassify these results
 as complete fidelity proofs or official benchmarks.
@@ -3844,7 +3844,7 @@ runtime, requirements, priorities, or validation results.
 ## OpenCode Performance Handoff
 
 The owner requested an investigation prompt, not debugging by Codex.
-[Task prompt](OPENCODE-PERFORMANCE-HANDOFF.md) provides verified paths, build and
+[Task prompt](../project/OPENCODE-PERFORMANCE-HANDOFF.md) provides verified paths, build and
 launcher constraints, hypotheses to test, fresh producer/manifest requirements,
 manual feedback iterations and save protection. Initial source baseline is
 cbccf80; executing agent must recheck HEAD. No profiling, build or game run occurred

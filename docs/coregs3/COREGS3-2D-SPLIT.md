@@ -3,7 +3,7 @@
 Status: **implemented and integrated (2026-11-11)**, with one measured open item (the one-frame phase between the
 split base and the faithful compose, §8.4). The round is merged with the dither option and the picture round
 (`task/090-coregs3` at `9e1257a7`); the merged-tree checks are in §8.5, and [COREGS3-HOOKS](COREGS3-HOOKS.md) §34
-carries the round summary. The live world (`docs/COREGS3-HOOKS.md` §31) draws the captured course over the CoreGS 2.0
+carries the round summary. The live world (`docs/coregs3/COREGS3-HOOKS.md` §31) draws the captured course over the CoreGS 2.0
 composed image; the base's 2D/HUD layer is composed into that same image, so the world covered the HUD where its
 geometry projects. This document fixes the seam, the measured constraints and the work items for drawing the world
 (and cars) first and the 2D overlay after it, at the guest rate, without touching the faithful modes.
@@ -33,7 +33,7 @@ geometry projects. This document fixes the seam, the measured constraints and th
   the image the present draws into.
 - A screen-space scissor around the measured HUD rectangles is rejected: it hard-codes the HUD layout, breaks on
   aspect (TASK-214), other modes and effects, and is exactly the "wrong surface silently" class the plan forbids.
-- Replaying the 2D natively from the live stream (the S3 HUD path, `docs/COREGS3-GSSTREAM-CAPTURE.md` S3/S4) is the
+- Replaying the 2D natively from the live stream (the S3 HUD path, `docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md` S3/S4) is the
   long-term direction (it also makes the HUD aspect-aware without CoreGS 2.0), but it needs a live in-memory
   PATH2/PATH3 stream and a live 2D rasteriser; it is not the first split.
 
@@ -154,7 +154,7 @@ the frame's own, newer one; the world the present draws is the claimed capture f
 frame. Aligning the base with the faithful compose's one-frame latency needs the pair ping-ponged across two VBlanks
 (compose frame V's overlay, deliver frame V-1's pair). Measured, not yet implemented; no gate depends on it. The HUD stays
 at the guest rate and every tick reuses the composed overlay; HUD anchoring per aspect (TASK-214) and the VRR HUD
-(`docs/COREGS3-PLAN.md` §5.5) remain.
+(`docs/coregs3/COREGS3-PLAN.md` §5.5) remain.
 
 
 ### 8.5 The merged tree (C)

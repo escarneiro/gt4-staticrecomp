@@ -1,5 +1,5 @@
 #!/bin/bash
-# TASK-090 CoreGS 3.0, phase 1: the automatic identity gate over one recorded drive (docs/COREGS3-PLAN.md §8.3).
+# TASK-090 CoreGS 3.0, phase 1: the automatic identity gate over one recorded drive (docs/coregs3/COREGS3-PLAN.md §8.3).
 #
 #   coregs3-check.sh <recording> <reference exe> <candidate exe> [ENV=VAL ...]
 #

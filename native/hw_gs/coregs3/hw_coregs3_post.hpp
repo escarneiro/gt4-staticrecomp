@@ -16,7 +16,7 @@
 // the FIX 127 multiply, bit 5 the FIX 255 multiply. GT4_COREGS3_POST=0 (A/B) clears the enable; the two multiplies have
 // their own measurement switches. The dither model never guesses a register: without a noted frame environment the
 // faithful mode is refused and counted by the caller.
-// Written from docs/COREGS3-HOOKS.md §28-29 and the dither round, clean room (decision 0070).
+// Written from docs/coregs3/COREGS3-HOOKS.md §28-29 and the dither round, clean room (decision 0070).
 #pragma once
 
 #include <cstdint>

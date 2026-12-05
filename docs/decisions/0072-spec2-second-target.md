@@ -1,7 +1,7 @@
 # 0072 — Spec II is a second target on the Public Beta ISO, not a merge into v2.00
 
 Date: 2026-10-22. Status: Accepted (owner, 2026-10-22). **Recorded, not scheduled.**
-Identity study: [SPEC2-STUDY](../SPEC2-STUDY.md).
+Identity study: [SPEC2-STUDY](../features/SPEC2-STUDY.md).
 
 **Context.** The community asks for support of Gran Turismo 4 Spec II v1.10. Its image is a
 SCUS-97436 build (GT4 Online Public Beta lineage: `SCUS_974.36`, `VER 1.00`, no `CORE.GT4`),
@@ -72,6 +72,6 @@ only in v2.00 (1,422 MB).
 **Consequences.**
 - The launcher keeps refusing SCUS-97436 with "This disc is not supported yet" until a target
   exists. The message stays accurate; no user-facing promise is added.
-- `TASKS.md` records the decision under Ideas (not scheduled); `AGENTS.md` no longer calls Spec
+- `docs/upstream/TASKS.md` records the decision under Ideas (not scheduled); `AGENTS.md` no longer calls Spec
   II a mere recorded idea.
 - The asset-merge variant is closed by measurement, not by preference.

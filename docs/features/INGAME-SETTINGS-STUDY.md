@@ -23,9 +23,9 @@ Sources used:
   `option.mproject`) and `option_strings.txt` (string scan of the retail `option.adc`).
 - Generated EE code of slice208: `private/slice208-ee-entries-producer/generated/unit_*.cpp`.
 - Donor runtime `private/references/ps2-web-recomp/runtime/src/dispatch.cpp`, `disc.cpp`, `iop/cdvd.cpp`.
-- Repo: `native/race_display.*`, `native/window.cpp`, `native/gpu_init.inc`, `docs/BUILD.md` (slice158, slice164),
-  `docs/STATUS.md`, `docs/GS-SETTINGS.md`, `docs/GS-STREAM-PROTOCOL.md`, `docs/GS-LIVE.md`, `docs/MENUS-AND-WHEEL.md`,
-  `docs/DECOMP-INTEGRATION.md`, `docs/VOLUME-READER.md`, `docs/journal/2026-10-13.md`.
+- Repo: `native/race_display.*`, `native/window.cpp`, `native/gpu_init.inc`, `docs/upstream/BUILD.md` (slice158, slice164),
+  `docs/upstream/STATUS.md`, `docs/gs/GS-SETTINGS.md`, `docs/gs/GS-STREAM-PROTOCOL.md`, `docs/gs/GS-LIVE.md`, `docs/features/MENUS-AND-WHEEL.md`,
+  `docs/runtime/DECOMP-INTEGRATION.md`, `docs/runtime/VOLUME-READER.md`, `docs/journal/2026-10-13.md`.
 - Launcher branch `origin/task/019-launcher`: `launcher/crates/gt4l-core/src/settings.rs`, `launch.rs`, `config.rs`,
   `paths.rs`, `docs/launcher/LAUNCHER-PLAN.md`.
 - ai-memory: `concepts/current-state`, decisions on launcher and renderer (read as history only).
@@ -145,7 +145,7 @@ Data [C, BUILD.md slice164 and decomp]:
 How the disc is read [C]: the donor runtime reads sectors through `disc::read`, which calls a `Reader` callback;
 `disc::open(name, size, Reader, Probe)` already accepts a custom reader (`disc.cpp:86`). The game reads `GT4.VOL`
 itself (its TOC lives in the volume, DEFLATE + XOR 0x55 segments; files are kind 1 raw or kind 2 PS2ZIP)
-[C, `docs/VOLUME-READER.md`]. So substitution must work at sector level inside `GT4.VOL`:
+[C, `docs/runtime/VOLUME-READER.md`]. So substitution must work at sector level inside `GT4.VOL`:
 
 - A "virtual GT4.VOL" overlay: a Reader wrapper that serves (1) a rewritten TOC (the changed entries point at new
   extents and carry new sizes) and (2) the new file payloads (PS2ZIP-compressed by us) from sectors appended past the

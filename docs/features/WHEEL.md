@@ -108,4 +108,4 @@ Native DFP recognition, 900-degree steering and game-generated force feedback br
 are planned for **1.3.1**, after research in TASK-123. 1.3.0 remains focused on Spec II/performance.
 The owner holds the 1.2.5 draft from publication. The earlier forward-port wording above is not
 a requirement to expose adapted wheel input in rc7; reusable components need the native plan's review.
-See [research brief](tasks/TASK-123-DFP-WHEEL-RESEARCH.md).
+See [research brief](../tasks/TASK-123-DFP-WHEEL-RESEARCH.md).

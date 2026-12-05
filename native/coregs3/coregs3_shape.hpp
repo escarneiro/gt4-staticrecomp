@@ -2,7 +2,7 @@
 //
 // The model files are GT4's own PGLUshape data: a descriptor array plus VIF UNPACK packets of the model's channels. The
 // channel roles (which UNPACK is positions, which is UV, which is colour, which is the strip reset list) are **not**
-// documented by the format; docs/CHANNEL-SELECTION-AUDIT.md shows why the reference predicates cannot be adopted as a
+// documented by the format; docs/coregs3/CHANNEL-SELECTION-AUDIT.md shows why the reference predicates cannot be adopted as a
 // contract. This module therefore does two separate things:
 //
 //   * `scan_channels` reports every decoded UNPACK with its destination qword, format and vector count, in order. It is
@@ -140,7 +140,7 @@ ChannelScan scan_channels(const std::uint8_t *packets, std::size_t packet_bytes,
 // formula's consumers divide by 127 (the model stores a unit normal scaled to the byte range) and use position as
 // position_scale converts it, or raw_position for the raw integer.
 //
-// The strip table was measured on the night-race capture (docs/COREGS3-HOOKS.md §6): its first byte is the strip
+// The strip table was measured on the night-race capture (docs/coregs3/COREGS3-HOOKS.md §6): its first byte is the strip
 // count; each following byte is three times the triangle count of one strip, so a strip has `byte / 3 + 2` vertices
 // and the strips partition the item's vertex array. A table whose first byte is 0 means "no breaks": one strip over
 // the whole item, which is the all-zero variant some shapes carry. The VU1 program writes the table at VU 0xC040
@@ -246,7 +246,7 @@ struct MeshOptions {
   // that only wants the original channels can turn it off and gets the same mesh as before this channel existed. The
   // 0x80 normal channels (normals80 / normals80_float) are always decoded: the per-item lighting programs read them.
   bool decode_normals = true;
-  // `strip` is the proven reading (docs/COREGS3-HOOKS.md §6): the model's strip table says how many vertices each strip
+  // `strip` is the proven reading (docs/coregs3/COREGS3-HOOKS.md §6): the model's strip table says how many vertices each strip
   // has. `list` and `quad` are diagnostics kept for malformed or unfamiliar packets.
   Topology topology = Topology::strip;
   // Reject triangles with an edge longer than this (metres). With the strip table decoded the breaks are exact, so the

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// CoreGS 3.0 live `present` fragment stage (TASK-090 M4, docs/COREGS3-HOOKS.md §10.3). Copyright (c) 2026 GT4Recomp contributors.
+// CoreGS 3.0 live `present` fragment stage (TASK-090 M4, docs/coregs3/COREGS3-HOOKS.md §10.3). Copyright (c) 2026 GT4Recomp contributors.
 // Written from the display image's own format (core2_gpu.cpp: R32_UINT with the RGBA8 word core2_compose.comp writes),
 // clean room (decision 0070).
 //

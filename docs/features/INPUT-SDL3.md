@@ -54,7 +54,7 @@ DualShock 4, DualSense and Switch Pro pads, and the launcher's controller count.
 
 ## Keyboard (TASK-076)
 
-The table is hard-coded for now (not remappable from the launcher). The same table is in `docs/CONTROLS.md`
+The table is hard-coded for now (not remappable from the launcher). The same table is in `docs/features/CONTROLS.md`
 (section `keyboard-default`). Several keys per DS2 button.
 
 | Key | DS2 input | Action | Evidence (see below) |

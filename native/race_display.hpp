@@ -2,7 +2,7 @@
 
 // Slice164: GT4_FORCE_480P=1 holds the game's own race display option at 480p progressive.
 //
-// Guest chain (Confirmed from the pinned SCUS_973.28 ELF, see docs/BUILD.md slice164):
+// Guest chain (Confirmed from the pinned SCUS_973.28 ELF, see docs/upstream/BUILD.md slice164):
 //   word at 0x622F4C          owner pointer (set by func_0043A490; read by func_001103E0)
 //   owner + 0x38CB0           race option object (passed to func_00436740 and func_00436640)
 //   object + 0x16B0           race display index: 0 = normal (480i), 1 = 480p, 2 = 1080i

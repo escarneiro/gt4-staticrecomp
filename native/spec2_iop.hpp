@@ -14,7 +14,7 @@
 // uses the asynchronous server 0x80000001 protocol, where a devctl (method 23) completes with the SIF interrupt packet
 // 0x80000011. The donor enabled the asynchronous server only for a path containing "IOPRP", so the Spec II reboot fell
 // back to the synchronous server: its devctl returned -1 and sent no interrupt packet, and the fileio client thread of
-// the game then waited forever on the completion semaphore (docs/SPEC2-PLAN.md, S7b).
+// the game then waited forever on the completion semaphore (docs/features/SPEC2-PLAN.md, S7b).
 //
 // The host decides by image name, exactly like the donor did, and logs the LOADFILE version it read from the image.
 // v2.00 never asks for DNAS310.IMG, so its behaviour is unchanged even if this capsule were used there.

@@ -7,7 +7,7 @@ exact static patch set of Spec II is the byte diff between this rebuilt image an
 ``SCUS_974.36`` (S1).  The rebuilt image is also the input for booting the unmodified beta
 (S7a).
 
-Confirmed container, recovered from the owner's loader (see docs/SPEC2-PATCHES.md):
+Confirmed container, recovered from the owner's loader (see docs/features/SPEC2-PATCHES.md):
 
     CORE.GT4 = [u64 LE nonce][Salsa20/20 stream ciphertext][u32 LE CRC-32C of everything before]
     plaintext = Salsa20/20(key = "PolyphonyDigital", nonce = that u64, counter = 0) XOR ciphertext

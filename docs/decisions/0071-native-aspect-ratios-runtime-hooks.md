@@ -3,7 +3,7 @@
 Date: 2026-10-21. Status: Accepted (owner, 2026-10-21: "proceed with the plan"; scope change in AGENTS.md, PR #52).
 Supersedes, in [0055](0055-native-widescreen-video.md), only the sentence "No translated game patch, guessed
 memory write or forced camera projection." The rest of 0055 stays as written. Design:
-[ULTRAWIDE-NATIVE-STUDY](../ULTRAWIDE-NATIVE-STUDY.md) (TASK-080).
+[ULTRAWIDE-NATIVE-STUDY](../features/ULTRAWIDE-NATIVE-STUDY.md) (TASK-080).
 
 **Context.** 0055 relied on the game's own Screen setting (4:3 or 16:9) and refused any host change to the game's
 camera. The owner now wants other display ratios (16:10, phones near 19.5:9, 21:9, 32:9) in this repository, without
@@ -74,7 +74,7 @@ are byte-identical to the pinned Spec II translation (`docs/inputs/spec2-ee-gene
 `unit_003A`, one line each. The host already fills the block for both targets at every guest VBlank, with the original
 constants at 16:9.
 
-**2D overlays over the race view (TASK-095, 2026-11-04; `docs/ULTRAWIDE-OVERLAYS.md`).** The pre-race screens (the menu
+**2D overlays over the race view (TASK-095, 2026-11-04; `docs/features/ULTRAWIDE-OVERLAYS.md`).** The pre-race screens (the menu
 context) and the pause menu, pit menu and results (strobe movies, one renderer) are drawn over the race; each sets its
 0..640 x 480..0 canvas through a direct call of the ortho function, and the strobe text is sized by the text style parser.
 Re-does PR #177 (Luan Antony), whose canvas maths had no call site. The race monitor is left as the game draws it.

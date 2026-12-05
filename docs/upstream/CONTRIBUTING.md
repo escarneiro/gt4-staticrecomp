@@ -14,7 +14,7 @@ These protect the project legally and technically. A pull request that breaks on
 1. **No game data, ever.** Never commit disc images, BIOS files, `CORE.GT4`, the ELF or anything extracted from it,
    translated game code (`unit_*.cpp`, `ps2game.lib`), memory cards, saves, replays, GS captures, frame dumps of the
    game, keys or binaries. They stay in ignored folders (`private/`, `generated/`, `build/`).
-2. **MIT only in this repository.** Your contribution is licensed under the [MIT licence](LICENSE) of the project.
+2. **MIT only in this repository.** Your contribution is licensed under the [MIT licence](../../LICENSE) of the project.
    Do not add GPL or other copyleft code, and never link GPL code into the game executable or the launcher. The PCSX2
    GS ("GSdx", GPL-3.0-or-later) lives only in the separate `gt4-gs.exe`, built from
    [`moesuito/gt4recomp-gs`](https://github.com/moesuito/gt4recomp-gs); changes to it go to that repository.
@@ -33,12 +33,12 @@ These protect the project legally and technically. A pull request that breaks on
 
 ## Before you start
 
-- Look at [TASKS.md](TASKS.md) and the [open issues](https://github.com/moesuito/gt4-staticrecomp/issues). Every piece
+- Look at [docs/upstream/TASKS.md](TASKS.md) and the [open issues](https://github.com/moesuito/gt4-staticrecomp/issues). Every piece
   of work is a numbered task (`TASK-NNN`).
 - For anything bigger than a small fix, open an issue first (or comment on the existing one) and describe what you
   plan. The maintainer confirms the task number and whether it fits the roadmap, so your time is not wasted.
-- Read [AGENTS.md](AGENTS.md): it is the working guide for everyone, human or AI, and lists the build commands, the
-  architecture and the testing rules. [docs/BUILD.md](docs/BUILD.md) has the build recipes.
+- Read [AGENTS.md](../../AGENTS.md): it is the working guide for everyone, human or AI, and lists the build commands, the
+  architecture and the testing rules. [docs/upstream/BUILD.md](BUILD.md) has the build recipes.
 - AI-assisted contributions are welcome. Say so in the pull request, and make sure the agent followed AGENTS.md. You
   are responsible for every line you submit.
 
@@ -65,11 +65,11 @@ These protect the project legally and technically. A pull request that breaks on
   or **Unknown**, and give addresses, hashes and the method.
 - Repository text is in **English (en-US)**: code comments, docs, commit messages and pull requests.
 - Update the documentation in the same pull request:
-  - [TASKS.md](TASKS.md): the task's row and section (state, result, date);
-  - [docs/STATUS.md](docs/STATUS.md) when the state of the project changes;
+  - [docs/upstream/TASKS.md](TASKS.md): the task's row and section (state, result, date);
+  - [docs/upstream/STATUS.md](STATUS.md) when the state of the project changes;
   - the daily journal `docs/journal/YYYY-MM-DD.md`;
-  - [README.md](README.md) only when a badge, a headline result or a known issue changes.
-- `TASKS.md` and `README.md` use CRLF line endings; keep them that way.
+  - [README.md](../../README.md) only when a badge, a headline result or a known issue changes.
+- `docs/upstream/TASKS.md` and `README.md` use CRLF line endings; keep them that way.
 
 ## Branches, commits and pull requests
 
@@ -84,7 +84,7 @@ These protect the project legally and technically. A pull request that breaks on
 
 ## Pull request template
 
-GitHub fills this in when you open a pull request ([.github/pull_request_template.md](.github/pull_request_template.md)).
+GitHub fills this in when you open a pull request ([.github/pull_request_template.md](../../.github/pull_request_template.md)).
 If it does not, copy it into the description and fill in every section.
 
 ```markdown
@@ -111,7 +111,7 @@ If it does not, copy it into the description and fill in every section.
 - [ ] No game data, binaries, saves, captures or keys are included
 - [ ] My code is MIT-compatible; no GPL code and nothing copied from unlicensed sources
 - [ ] No JIT or runtime code generation
-- [ ] TASKS.md, STATUS and the journal are updated where needed
+- [ ] docs/upstream/TASKS.md, STATUS and the journal are updated where needed
 - [ ] Claims about the game are labelled (Confirmed / High confidence / Hypothesis)
 
 ## Clean-room status (CoreGS 2.0)

@@ -1,6 +1,6 @@
 // TASK-090 CoreGS 3.0: the offline reference renderer for a captured car pass.
 //
-// This is the first picture of the native pipeline (docs/COREGS3-PLAN.md §4 step 1c): it draws the captured cars with the
+// This is the first picture of the native pipeline (docs/coregs3/COREGS3-PLAN.md §4 step 1c): it draws the captured cars with the
 // matrix the game composed, at the capture's own resolution, and nothing else. It is deliberately a CPU reference with a
 // documented list of what it does not do yet, so the live Vulkan renderer (step 1e) has a ground truth to match:
 //
@@ -271,7 +271,7 @@ class WorldMatrixTracker {
 WorldMatrixSource world_matrix_columns(const CapturedDraw &draw, bool has_last, const VertexColumns &last,
                                        VertexColumns &columns) noexcept;
 
-// The transform of one draw, in the measured convention (docs/COREGS3-HOOKS.md §10.2):
+// The transform of one draw, in the measured convention (docs/coregs3/COREGS3-HOOKS.md §10.2):
 //   * `row` is the row-major form of the uploaded 0xC1 matrix: rows 0-2 hold the linear columns scaled by the shape's
 //     `value` (or unscaled when it is zero), row 3 the translation. The flat-shading normal rotation and the timeline
 //     use it (a uniform linear scale does not change a normalised normal);

@@ -21,7 +21,7 @@ Scripts are classic (not modules) so the pages also open from `file://`.
 | `js/wheel-svg.js` | GT4Recomp's own racing wheel and pedals drawing (no vendor artwork): the wheel turns at its real angle, the pedals show the raw travel and the game's value, one focusable chip per control (`GT4.wheelSvg`) |
 | `js/controls-model.js` | Pure Controls rules: live state from the pad-live shape and keys, the fixed keyboard layout, trigger output, key names, conflicts, chip labels (`GT4.controlsModel`). The Gamepad-object helpers (`padLive`, `padSummary`) are for the dev mock only |
 | `js/i18n.js` | Translations (TASK-102): `GT4.t(key, params)`, the language rule (`GT4.i18n.resolve`), `setSetting`, `onChange`. The files are `locales/` |
-| `locales/index.json`, `locales/<tag>.json` | The languages (the Settings list) and their texts; en-US is the fallback. See `docs/TRANSLATING.md` |
+| `locales/index.json`, `locales/<tag>.json` | The languages (the Settings list) and their texts; en-US is the fallback. See `docs/runtime/TRANSLATING.md` |
 | `js/config.js` | Feature flags (`mods` off for release 1.0.0) |
 | `js/app.js` | Router (`#/setup`, `#/home`, `#/settings/<tab>`) and boot |
 | `js/pages/*.js` | Setup, Home, Settings shell and rows, Saves and Replays, Controls, Wheel (`wheel.js`, TASK-181) |

@@ -1,7 +1,7 @@
 # Handover: CoreGS 2.0 CPU work to the game-code optimization agent (TASK-134)
 
 Written 2026-10-30 by the CoreGS 2.0 agent (TASK-027), at the owner's request, for the agent that continues the CPU work
-in `docs/GAME-CODE-OPTIMIZATION-STUDY.md`. Read this first, then that study. Details of every step:
+in `docs/runtime/GAME-CODE-OPTIMIZATION-STUDY.md`. Read this first, then that study. Details of every step:
 `CORE2-PERF-LEDGER.md` (numbers, kept and dropped), `IMPLEMENTATION-NOTES.md` (how each IN-nnn works),
 `CORE2-CPU-SURVEY.md` (the CPU fronts of the GS side), `docs/journal/2026-10-30.md`.
 

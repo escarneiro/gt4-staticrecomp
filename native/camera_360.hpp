@@ -1,5 +1,5 @@
 #pragma once
-// TASK-159: the 360-degree chase camera on the right analog stick (docs/CAMERA-360.md).
+// TASK-159: the 360-degree chase camera on the right analog stick (docs/features/CAMERA-360.md).
 //
 // Idea and call site from the 360 Degree Chase Camera patch by Vyerq/unko_ (v2.00) and Nenkai's port from Duchi/Vyerq
 // (Spec II). This is our own implementation: no patch words are used.

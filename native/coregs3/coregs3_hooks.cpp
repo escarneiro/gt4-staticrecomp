@@ -1,6 +1,6 @@
 // TASK-090 CoreGS 3.0, phase 1: the observe-only EE hooks. See coregs3_hooks.hpp for the contract.
 //
-// Why these sites (docs/COREGS3-PLAN.md §3.1, §5.2, Confirmed against the decomp and the translated units):
+// Why these sites (docs/coregs3/COREGS3-PLAN.md §3.1, §5.2, Confirmed against the decomp and the translated units):
 //   * K1 0x00455A5C is the `jal 0x0049D308` of ModelSet2___render. a0 is the shape's Cmd; func_0049D308 passes the PGL
 //     context object 0x70002000 as the second argument, so the whole draw description is guest state at this instant:
 //     the Cmd and its item table (DMA REFs to the model's own VIF packets), the PGL shadow in scratchpad, the material
@@ -372,7 +372,7 @@ void finish_frame() noexcept {
   g.frame.vblank = g.frame_vblank;
   g.frame.overflow_flags = 0;
   g.frame.camera = g.camera;
-  // `present` (docs/COREGS3-HOOKS.md §10.3): publish the complete frame for the live renderer. It needs no capture file
+  // `present` (docs/coregs3/COREGS3-HOOKS.md §10.3): publish the complete frame for the live renderer. It needs no capture file
   // and never touches the guest; the O(1) swap keeps the buffers for the next VBlank. Only `shadow` writes the file.
   if (g.mode == Mode::present) {
     g.frame.index = static_cast<std::uint32_t>(g.counters.frames);
@@ -593,7 +593,7 @@ void pass_begin(ps2::Cpu &cpu, std::uint32_t pass) noexcept {
   if (g.mode == Mode::off) return;
   if (pass >= kPassCount) pass = kPassUnknown;
   // TASK-090 pass textures: hand the marker to the GS stream in stream order, so the SLM snapshot at a pass begin is the
-  // content the pass's own draws sample, not a later frame-end state (docs/COREGS3-WORLD-MATERIALS.md). One atomic load
+  // content the pass's own draws sample, not a later frame-end state (docs/coregs3/COREGS3-WORLD-MATERIALS.md). One atomic load
   // when no VRAM capture is configured; the snapshot itself runs on the GS side.
   vram::note_pass_begin(pass, g.vblank);
   // The scene environment is read through the RacePS2Base object in r17. Only the markers of func_0033EAB8 (sky and
@@ -1043,7 +1043,7 @@ void print_report(std::FILE *out) noexcept {
         std::fprintf(out, "[coregs3] gsstream pass %s records %llu bytes %llu\n", pass_name(pass),
                      static_cast<unsigned long long>(gs.pass_gif_records[pass]),
                      static_cast<unsigned long long>(gs.pass_gif_bytes[pass]));
-  // The live layer's own counters (docs/COREGS3-HOOKS.md §10.3): frames published to the ring and, in `present`, what
+  // The live layer's own counters (docs/coregs3/COREGS3-HOOKS.md §10.3): frames published to the ring and, in `present`, what
   // the renderer drew over the composed image. Read from the report thread; every field is atomic.
   const present::Counters &p = present::counters();
   const auto load = [](const std::atomic<std::uint64_t> &value) { return value.load(std::memory_order_relaxed); };

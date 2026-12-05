@@ -51,7 +51,7 @@ const char *hud_element_name(HudElement element) noexcept;
 // ---- TASK-214/TASK-080: aspect-aware HUD anchoring ----
 //
 // The capture is the game's own wide (16:9) HUD stored in the 640x448 scanout. The TASK-080 HUD-canvas parameterisation
-// (docs/ULTRAWIDE-NATIVE-STUDY.md sections 3.3 and 5.3) is l/r = 320 -/+ 240*R for display aspect R, i.e. a canvas 480
+// (docs/features/ULTRAWIDE-NATIVE-STUDY.md sections 3.3 and 5.3) is l/r = 320 -/+ 240*R for display aspect R, i.e. a canvas 480
 // units high and 480*R wide mapped into the captured frame. The measured element layout is:
 //   * edge elements: the position/lap block and the minimap at the left, the Best/Last Lap times at the right, all
 //     within the game's own wideOffset distance (96 px of the captured canvas, `RaceDisplayUtil::wideOffset`);

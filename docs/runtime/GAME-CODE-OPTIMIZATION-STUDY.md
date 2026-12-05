@@ -62,14 +62,14 @@ RX 9060 XT). Owner baseline on the laptop, same scene and settings: **PCSX2 ~50%
 | Desktop F8, slice262 (release 1.2.2 recipe), v2.00, GSdx | showroom, Time Trial Nordschleife (day), night race | `private/manual-play/session-20261022-163408-808184/probe.log` lines 13736, 18619, 27952 |
 | Desktop F8, rc6 portable, 6x at 3440x1440 | v2.00 night race and Spec II George V, Accurate and Performance mode | `C:/Users/Alano/Desktop/GT4Recomp-1.3.0-rc6-portable/data/sessions/session-17929565*/game.log` |
 | Desktop F8, slice19x-21x (2026-10-16) | older pcsx2-mode races (5,000 MTVU jobs per frame, before TASK-084) | `private/manual-play/session-20261016-*` |
-| Headless study (TASK-084) | menus, showroom, day and night race per stage, MTVU on/off | `docs/FRAME-COST-STUDY.md` |
+| Headless study (TASK-084) | menus, showroom, day and night race per stage, MTVU on/off | `docs/runtime/FRAME-COST-STUDY.md` |
 | Code | runtime capsule `private/slice262-frame-cost-runtime` (the one rc6 links), donor headers and translator `private/references/ps2-web-recomp` (`1b48087`), generated EE source `private/slice217-ee-aspect-producer/generated` (the rc6 v2.00 library, pin `docs/inputs/slice303-pcsx2.json` at tag `v1.3.0-rc6`), `native/` at `v1.3.0-rc6` | read only |
 
 The extraction scripts (a small F8 parser and two table printers) stayed in the agent's scratchpad; every number below
 was read from the logs listed in the row, not estimated. Laptop and desktop scenes are **not matched**: the laptop
 runs Spec II on Time Trial Nordschleife, the desktop F8 runs v2.00. Ratios between them are indicative only.
 
-What the F8 categories mean (Confirmed in code, `docs/FRAME-COST-STUDY.md` section 1.2 and
+What the F8 categories mean (Confirmed in code, `docs/runtime/FRAME-COST-STUDY.md` section 1.2 and
 `private/slice262-frame-cost-runtime/system.cpp:375-397`):
 
 - `ee_dispatch`: the translated game code **plus** everything it calls without its own scope (syscalls, thread
@@ -163,7 +163,7 @@ gt4-gs GS thread on the desktop: 2.9-5.2 ms per 3D frame (slice262 log, `GSStrea
 
 Per scene (Confirmed):
 
-- **Menus (2D):** EE critical path 1.4 ms headless on the desktop (`docs/FRAME-COST-STUDY.md` table 2.1) and 1.7-2.6 ms
+- **Menus (2D):** EE critical path 1.4 ms headless on the desktop (`docs/runtime/FRAME-COST-STUDY.md` table 2.1) and 1.7-2.6 ms
   on the laptop (periodic reports at lines 283-340 of every session); nothing to gain for full speed.
 - **3D menus and loading:** laptop periodic intervals with 1,200-2,500 stream records show `ee_dispatch` 6-8 ms,
   `vif_gif` 1.0-2.4 ms and 30-120 late frames per 5 s (e.g. `session-1792983301` lines 360-438). These are the dips
@@ -322,7 +322,7 @@ Read in `private/slice217-ee-aspect-producer/generated` (the rc6 v2.00 library) 
 Hottest guest functions: **Unknown** — no sampling profile exists. How to get them later (M3): a Windows Performance
 Recorder CPU profile of a headless day and night race (`wpr -start CPU`, elevated, desktop only), resolved with the
 library's PDB to source lines, each `L_XXXXXXXX:` label mapped to its gt4-decomp function name through
-`docs/EE-NAMES.md`; with item 1 the profile resolves only to units unless line information is used.
+`docs/runtime/EE-NAMES.md`; with item 1 the profile resolves only to units unless line information is used.
 
 ### 3.4 Remaining interpreters
 
@@ -340,12 +340,12 @@ library's PDB to source lines, each `L_XXXXXXXX:` label mapped to its gt4-decomp
   already prints the active voices (free measurement, not done).
 - **What to do:** measure first (M4: per-module IOP instruction counts, TASK-016 "deferred"; SPU2 voices and time).
   Interpreter hygiene in an overlay (inline the RAM fast path and the switch check, no `std::function` copies) is
-  1-2 days; full IRX AOT is weeks for an estimated 0.2-0.3 ms on the desktop (`docs/FRAME-COST-STUDY.md` item 10).
+  1-2 days; full IRX AOT is weeks for an estimated 0.2-0.3 ms on the desktop (`docs/runtime/FRAME-COST-STUDY.md` item 10).
   If the SPU2 mix dominates, the right tool is a vectorised mixer with identical integer results, not IOP AOT.
 - **VU0 micro: already AOT** (TASK-013; all 14 `VCALLMS` entries compiled, `interpreted_calls=0` in every F8).
   `vu0_aot` costs 0.04-0.40 ms. Nothing left to compile; only a per-call overhead trim.
 - **VU1: already AOT** on its own thread; the worker is not on the EE critical path but is the second-largest CPU
-  consumer on the laptop (9.3 ms). Program quality is the open lever (`docs/FRAME-COST-STUDY.md` item 8).
+  consumer on the laptop (9.3 ms). Program quality is the open lever (`docs/runtime/FRAME-COST-STUDY.md` item 8).
 
 ### 3.5 Build flags and baseline ISA
 
@@ -353,7 +353,7 @@ library's PDB to source lines, each `L_XXXXXXXX:` label mapped to its gt4-decomp
   `scripts/ee_producer.py:261-262` (Confirmed in the slice217 `build.ninja`). Runtime and `native/`: clang-cl 22.1.3,
   same flags plus `/W4`, linked with `lld-link`, no LTO (Confirmed in the slice268 `build.ninja`).
 - **The game executable is built for baseline x86-64 (SSE2 only), while the launcher already refuses any CPU without
-  SSE4.1** (`launcher/crates/gt4l-core/src/system_check.rs:6-8`, `docs/BUILD.md:1757-1759`, Confirmed). Compiling
+  SSE4.1** (`launcher/crates/gt4l-core/src/system_check.rs:6-8`, `docs/upstream/BUILD.md:1757-1759`, Confirmed). Compiling
   the runtime, the VU1/VU0 AOT code and the EE library with `-msse4.1` (exactly the launcher's minimum: SSSE3 +
   SSE4.1, not `x86-64-v2`, which would also require SSE4.2 and POPCNT that a 45 nm Core 2 lacks) costs no
   compatibility. SSE4.1 adds 32-bit signed min/max, blends and zero/sign-extending loads that the VU float clamping,
@@ -365,7 +365,7 @@ library's PDB to source lines, each `L_XXXXXXXX:` label mapped to its gt4-decomp
   a compare and three logic operations; SSE4.1 has one instruction (`pminsd`) (Confirmed ISA fact; the worker-time
   gain is a Hypothesis, plausibly 5-15% of `vu1_program`, which is 8.8 ms per frame on the laptop).
 - `GT4_X86_64_V3` (AVX2, FMA, with `-ffp-contract=off`) exists for the runtime only (TASK-010) and was never
-  measured on an idle machine (`docs/BUILD.md:700-760`). The i5-7200U has AVX2; a second executable chosen by CPUID
+  measured on an idle machine (`docs/upstream/BUILD.md:700-760`). The i5-7200U has AVX2; a second executable chosen by CPUID
   in the launcher would keep the SSE4.1 floor; owner decision of 2026-10-28: no second executable unless M9 shows a
   large gain (section 7).
 - ThinLTO and PGO were never tried (TASK-010). They need one compiler version for the library and the executable.
@@ -394,7 +394,7 @@ GSdx path twice; the CoreGS 2.0 internals are TASK-027's business and were not r
 1. **Zero-copy intake:** the renderer reads worker GIF output in place from the MTVU output ring (borrow, then
    release), and EE PATH2/PATH3 data from a small staging ring, in journal order. No intermediate stream copy.
 2. **Its GIF front end runs on its own thread, never on the EE** (the CoreGS 1.1 lesson: its front end on the EE cost
-   3.5 ms per race frame, `docs/FRAME-COST-STUDY.md` table 2.1).
+   3.5 ms per race frame, `docs/runtime/FRAME-COST-STUDY.md` table 2.1).
 3. **Rings sized for a 3 MB L3** where possible, with back-pressure instead of a 32 MiB buffer.
 4. **The same identity hooks:** a stream hash equal to `GT4_GS_STREAM_HASH` of the GSdx path, so that the game side is
    proven unchanged when the renderer changes.
@@ -418,7 +418,7 @@ on `gs_stream_ipc.cpp` or gt4-gs beyond bug fixes is planned here.
   worker (`perf_probe.hpp:147-163`); per frame that is roughly 2 x (VIF packets + GS stream records, each wrapped in
   a `gs_ipc_write` scope at `gs_stream_client.cpp:846` + run-loop iterations x 3 + IOP syncs) on the EE, so 8,000-20,000
   clock reads, and 2 x (VU1 program calls, ~1,700) on the worker. Hypothesis: 0.1-0.5 ms per frame on the laptop across
-  both threads. The slice145 matched-overhead pair was inconclusive (`docs/PERFORMANCE-ATTRIBUTION.md` slice148).
+  both threads. The slice145 matched-overhead pair was inconclusive (`docs/runtime/PERFORMANCE-ATTRIBUTION.md` slice148).
   Options: per-chain instead of per-packet VIF scopes, and a cheaper clock (one `rdtsc` per scope) while keeping F8.
 - `std::map<std::string, std::uint64_t> syncs` is updated by name on every MTVU sync and deferral
   (`mtvu_runtime.cpp:141,445,604-616,699`), a string build and tree lookup per call (small, Confirmed in code).
@@ -459,7 +459,7 @@ unchanged. Effort is agent days, not counting builds.
 | **P4** | Build-level speed for the translated code (`ee_dispatch` 4.9 ms in races, 6-8 ms in 3D menus), no change to the generated C++: (a) one compiler version for library and executable, then ThinLTO, then PGO from the headless schedules; (b) EE library rebuilt with `-msse4.1`; (c) `dispatch()` division -> shift | 5-15% of EE CPU (Hypothesis) | 3-5 | low | guest-state hash every VBlank on all schedules, stream hash, frame dumps; new library pin |
 | **P5** | VIF/MTVU data path: EE builds VIF batches directly in the input ring (one copy fewer); fewer worker->EE records per job where the stream hash allows | EE 0.2-0.5; worker 0.2-0.4 | 2-3 | medium (record boundaries; check how `GT4_GS_STREAM_HASH` frames records before merging any) | stream hash, MTVU verify, frame dumps |
 | **P6** | CoreGS 2.0 intake (with TASK-027 integration, game side only; shipped together with CoreGS 2.0): the requirements of section 3.6 | EE 1.4 + gt4-gs CPU thread 3.4 (8.9 on D3D12) no longer exist; GS thread cost becomes CoreGS 2.0's | part of TASK-027 integration | owned by TASK-027 | same stream hash as the GSdx path on the headless schedules |
-| **P7** | VU1 worker program quality (worker 9.3 ms, the second-largest thread): after P1a, fewer `vfix` where the operand is provably already fixed, register shadows kept across blocks, PATH1 output batching (`docs/FRAME-COST-STUDY.md` item 8) | worker 1-3 | 5-10 | medium | VU1 corpus differential (existing), `--vu1-verify N`, frame dumps |
+| **P7** | VU1 worker program quality (worker 9.3 ms, the second-largest thread): after P1a, fewer `vfix` where the operand is provably already fixed, register shadows kept across blocks, PATH1 output batching (`docs/runtime/FRAME-COST-STUDY.md` item 8) | worker 1-3 | 5-10 | medium | VU1 corpus differential (existing), `--vu1-verify N`, frame dumps |
 | **P8** | Translator, **the most complex step, last** (owner, 2026-10-28): (a) `Cpu & __restrict c` once every slow path and callback takes `c` explicitly instead of `g_cpu`; (b) one host function per guest function (gt4-decomp boundaries, as TASK-014 used for entries) with direct calls, keeping the 16 KiB window switch only for indirect entries; (c) FPU fast paths only where M3 shows `fp::` hot and an exhaustive or proven equivalence exists | 20-40% of translated code: 1-2 ms in races, 1.5-3 ms in 3D menus | (a) 3-5; (b) 10-15 | medium-high | new producer contract; guest-state hash every VBlank on all schedules (old and new library must agree bit for bit), stream hash, frame dumps, replay and save identity, owner play-through |
 | **P9** | IOP IRX ahead-of-time compilation | 0.2-0.5, only if P3 shows the interpreter dominates | weeks | medium | as P3 |
 
@@ -480,7 +480,7 @@ profile. P9 only if P3's numbers ask for it.
 ## 5. Measurement protocol (to run later; nothing here was run)
 
 No step of this protocol may run while another build, benchmark or CoreGS 2.0 measurement uses the desktop (owner
-rule; `docs/FRAME-COST-STUDY.md` section 1.1 has the checker that waits for `ninja`, `clang-cl`, `lld-link`, `cargo`,
+rule; `docs/runtime/FRAME-COST-STUDY.md` section 1.1 has the checker that waits for `ninja`, `clang-cl`, `lld-link`, `cargo`,
 `rustc`, `msbuild`, `makensis`).
 
 **Desktop, per candidate (agent, headless, about 1 hour per variant):**
@@ -493,7 +493,7 @@ rule; `docs/FRAME-COST-STUDY.md` section 1.1 has the checker that waits for `nin
    goes straight to the race and is predictable, while GT Mode needs a car bought on the card and many menu steps. The
    existing Arcade night schedule fits: Arcade > Single Race > City Courses > **Clubman Stage Route 5 (night)**, Ford
    Ka, 5 AI, accelerator held by the script, so every run drives the same race (`scripts/frame_cost_headless.py` scene
-   `night`, 16,000 VBlanks, presses in `docs/FRAME-COST-STUDY.md` section 1.1, pinned seed card
+   `night`, 16,000 VBlanks, presses in `docs/runtime/FRAME-COST-STUDY.md` section 1.1, pinned seed card
    `private/slice110-menu-pilot/name-control4`). Night adds the flare readbacks.
    - The owner asked for B-Spec because the game's AI then drives and its changing cameras show the heavy lighting
      moments. B-Spec exists only in GT Mode (High confidence; the first headless run checks the Arcade menus). In Arcade
@@ -512,7 +512,7 @@ rule; `docs/FRAME-COST-STUDY.md` section 1.1 has the checker that waits for `nin
 4. Report per stage, ms per VBlank, from the 500-VBlank reports of the scene window (the study's index ranges): critical
    path, EE CPU, every exclusive category, `gs_ipc_write`, `gs_drain`, MTVU waits, worker busy, gt4-gs CPU and GS
    threads, stream bytes and records, syscalls, thread switches, VIF packets and jobs; median of the two runs; flag any
-   difference under the A/A spread (about 2-3%, `docs/FRAME-COST-STUDY.md` section 2.1).
+   difference under the A/A spread (about 2-3%, `docs/runtime/FRAME-COST-STUDY.md` section 2.1).
 5. Identity gates (every candidate): session stream hash equal to the baseline on every schedule; frame dumps equal
    (`dumps.sha256`); `GT4_MTVU_VERIFY=1` 0 mismatches on the day race; CTest and the Python suite on the candidate
    build. For runtime or translator changes also the guest-state gate of step P0 (EE RAM, IOP RAM, SPU2 RAM and

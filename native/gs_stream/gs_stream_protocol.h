@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// GS stream protocol, version 1.2 (normative text: docs/GS-STREAM-PROTOCOL.md).
+// GS stream protocol, version 1.2 (normative text: docs/gs/GS-STREAM-PROTOCOL.md).
 //
 // A generic stream of PlayStation 2 GS hardware traffic between a producer process (the game, which runs the EE
 // and VU code) and a consumer process (a GS renderer). The stream carries only GS hardware data: GIF packets per
@@ -36,7 +36,7 @@ inline constexpr std::uint16_t kVersionMinor = 3;     // a consumer accepts a pr
 inline constexpr std::uint32_t kRecordAlign = 16;  // every record starts on a 16-byte boundary of the ring/file
 inline constexpr std::uint32_t kControlBlockBytes = 4096;
 
-// Default region sizes of a session mapping (docs/GS-STREAM-PROTOCOL.md, section 3). The control block records the
+// Default region sizes of a session mapping (docs/gs/GS-STREAM-PROTOCOL.md, section 3). The control block records the
 // sizes actually used, so a consumer must read them from there.
 inline constexpr std::uint64_t kDefaultCommandCapacity = 32ull << 20;            // game -> GS command ring
 inline constexpr std::uint64_t kDefaultResponseCapacity = (4ull << 20) + 65536;  // readback reply area
@@ -124,7 +124,7 @@ static_assert(sizeof(PrivPayload) == 16);
 // --- VSYNC -----------------------------------------------------------------------------------------------------
 // Start of a vertical blank. Everything posted before it belongs to the frame that ends here. `field` is the display
 // field of that frame: the CSR FIELD bit (bit 13, 1 = odd) the consumer uses when it presents the frame that ends
-// here, i.e. the field the game prepared that frame's display for (version 1.1; docs/GS-STREAM-PROTOCOL.md 6.1).
+// here, i.e. the field the game prepared that frame's display for (version 1.1; docs/gs/GS-STREAM-PROTOCOL.md 6.1).
 // A consumer uses it as is, without shifting it by one VSYNC.
 inline constexpr std::uint32_t kVsyncFlagFieldValid = 1u;  // `field` carries the display field
 

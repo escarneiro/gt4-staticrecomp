@@ -374,9 +374,9 @@ runtime pin; it is not proposed for v1.
 
 ### 1.5 Why the hook cannot change guest behavior
 
-The rules the existing observe-only hooks follow (`docs/COREGS3-HOOKS.md` §3, `coregs3_hooks.hpp:1-8`) apply
+The rules the existing observe-only hooks follow (`docs/coregs3/COREGS3-HOOKS.md` §3, `coregs3_hooks.hpp:1-8`) apply
 unchanged: read guest memory, never write it, never call guest code, never touch the cycle budget. Three extra rules
-come from the measured lesson of round 2 (`docs/COREGS3-HOOKS.md` §7): **no file I/O on the guest thread**, **no
+come from the measured lesson of round 2 (`docs/coregs3/COREGS3-HOOKS.md` §7): **no file I/O on the guest thread**, **no
 allocation in the hot path**, and **no lock shared with the guest**. The design meets all three: a preallocated
 byte ring filled at acceptance and written to disk at shutdown, like the `.gt4scene` capture
 (`coregs3_hooks.cpp:457 shutdown`) and the `.gt4vram` sidecar (`core2_renderer.cpp:153 Write`).
@@ -413,7 +413,7 @@ The recorder keeps a per-frame byte counter and a per-pass byte/record counter f
 
 The v5 journal already defines the rule: seven PGL register mirrors copied at each pass begin
 (`coregs3_scene.hpp:335-341`, `capture_gs_shadow` at `coregs3_hooks.cpp:160`), confirmed against the tap on 277 draws
-(`docs/COREGS3-HOOKS.md` §17.4):
+(`docs/coregs3/COREGS3-HOOKS.md` §17.4):
 
 | Register | PGL offset (from `0x70002000`) | Exact against the tap where the draw does not rewrite it |
 |---|---|---|
@@ -450,7 +450,7 @@ therefore belongs to the milestone that proves the EE shadow is not enough — n
   `.gt4gs` has the authoritative upload bytes, `.gt4vram` has whatever is resident without an upload in the window.
 - **The HUD's assets are small and known:** `display.gpb` is 267,168 B with 72 Tex1 entries (62 T4 + 10 T8, CT16 and
   CT32 palettes, MODULATE, linear, no mips, region clamp) and `race.fnt` is 184,960 B with 8 T4 atlases
-  (`build/analysis-hud/display-gpb-us-tex1.txt`, `build/analysis-hud/`; TASKS.md TASK-090 HUD bullet). If GT4
+  (`build/analysis-hud/display-gpb-us-tex1.txt`, `build/analysis-hud/`; docs/upstream/TASKS.md TASK-090 HUD bullet). If GT4
   re-uploads them per frame that is a visible share of PATH3 and must be measured (§6, question 3).
 
 ### 2.4 Correlation with the VU1 tap and the `.gt4scene` passes
@@ -459,7 +459,7 @@ The three files join on two keys, both already carried by the existing formats:
 
 1. **Frame:** `record.vblank` (this capture) = `tap` record `vblank` = `frame.vblank` (`.gt4scene`). Measured rule
    for the tap, already used by the texture pairing: the PATH1 GIFs of a frame arrive with the frame's own VBlank
-   number (`docs/COREGS3-HOOKS.md` §16.2, and the "about three VBlanks later" delivery note). The `.gt4vram` sidecar
+   number (`docs/coregs3/COREGS3-HOOKS.md` §16.2, and the "about three VBlanks later" delivery note). The `.gt4vram` sidecar
    keeps its own rule (worker counter `V` covers frame `V - 1`, `coregs3_vram.hpp:30`), which the tool applies.
 2. **Order:** `.gt4gs` records carry `last_job`; tap records carry `job` (`coregs3_tap.hpp:30-32`). A `.gt4gs` record
    with `last_job = J` renders **after** job `J`'s output and before job `J+1`'s. That is the journal's own rule
@@ -491,7 +491,7 @@ other.
 
 Decision: **sidecar**. It follows the pattern already proven twice (`.gt4vram`, `.gt4tap`): magic, version, records
 that a reader can skip when it does not know them, and bytes written at shutdown
-(`docs/COREGS3-HOOKS.md` §15, §7).
+(`docs/coregs3/COREGS3-HOOKS.md` §15, §7).
 
 ### 3.2 Binary layout (little endian)
 
@@ -551,10 +551,10 @@ Measured numbers, from code and existing evidence:
 | Item | Value | Label / source |
 |---|---|---|
 | PATH3 bytes/frame (race, GT4Recomp 1.2.0 session) | 1,244,544 (127 records), 1,502,872 (288), 2,132,846 (415), up to 2,910,579 | C: `[frame] gif bytes/frame` in `private/manual-play/session-20261022-163408-808184/probe.log`, `native/perf_probe.cpp:289` |
-| PATH3 bytes/frame (plan figure) | about 2.9 MB per 480p race frame | C as stated in `docs/COREGS3-PLAN.md:254` |
+| PATH3 bytes/frame (plan figure) | about 2.9 MB per 480p race frame | C as stated in `docs/coregs3/COREGS3-PLAN.md:254` |
 | PATH2 bytes/frame | 15,268-46,000 (5-353 records) | C: same F8 lines |
-| PATH1 bytes/frame (already in the tap) | 1.4-3.3 MB in the same intervals; 24,811,512 B for 9 VBlanks = 2.76 MB/frame in the gate window | C: F8 lines; tap evidence in `docs/COREGS3-HOOKS.md` §17.5 |
-| Tone strips (day race, hypothetical) | ~1,540 sprite batches per VBlank; at ~24 qwords each ≈ 0.6 MB/frame | Hyp, arithmetic from `docs/COREGS3-PLAN.md` §6 ("~1,540 sprite batches") |
+| PATH1 bytes/frame (already in the tap) | 1.4-3.3 MB in the same intervals; 24,811,512 B for 9 VBlanks = 2.76 MB/frame in the gate window | C: F8 lines; tap evidence in `docs/coregs3/COREGS3-HOOKS.md` §17.5 |
+| Tone strips (day race, hypothetical) | ~1,540 sprite batches per VBlank; at ~24 qwords each ≈ 0.6 MB/frame | Hyp, arithmetic from `docs/coregs3/COREGS3-PLAN.md` §6 ("~1,540 sprite batches") |
 | HUD assets, one upload | `display.gpb` 267,168 B + `race.fnt` 184,960 B ≈ 0.44 MB | C: `build/analysis-hud/` (T4/T8 + CT16/CT32 palette transfers, two per texture) |
 
 Conclusion: a window of 8 frames at 1.2-3.0 MB/frame for PATH2+PATH3 is **10-24 MB**, and 64 MiB is a comfortable
@@ -603,7 +603,7 @@ Three capabilities the 2D/post replay needs beyond the current renderer:
 
 1. **The frame as a texture.** The measured main-frame target is FBP210/FBW10 CT32, the wet reflection FBP210/FBW2,
    the car env map FBP350/FBW4 256 px and the display buffers FBP0/140 CT16 (night race; `build/analysis-effects/`,
-   TASKS.md TASK-090 effects bullet). A post packet whose `TEX0.TBP0` names the main frame must sample **the offline
+   docs/upstream/TASKS.md TASK-090 effects bullet). A post packet whose `TEX0.TBP0` names the main frame must sample **the offline
    world image**; the rule is a small table of measured (FBP, PSM) → image, everything else is a counted refusal. This
    is how the GS itself works (the frame is just VRAM); the offline renderer needs only the mapping, not a full VRAM.
 2. **The previous frame.** Crossfade/motion blur (`render_post_effect`, `func_0033F890`, blends the other display
@@ -637,7 +637,7 @@ colour filter) produces. The milestone is passed when, on the same frame and mas
 
 Both thresholds are strict improvements on a measured baseline, so the gate cannot pass by accident. The study does
 **not** promise a tone LUT at night: the effects study measured "no tone" in the night race (`docs/journal/
-2026-11-10.md`, effects study; `docs/COREGS3-PLAN.md` §6), so the first milestone must apply whatever the captured
+2026-11-10.md`, effects study; `docs/coregs3/COREGS3-PLAN.md` §6), so the first milestone must apply whatever the captured
 post pass actually contains (brightness and filter are the candidates, C for their existence, U for their night-race
 share). If the captured post pass turns out to be empty at VBlank 7398, the milestone moves to the day race, where
 the tone strips are confirmed (C, plan §6) — this is the first thing S0 measures.
@@ -685,7 +685,7 @@ both depend on S1.
 
 > **TASK-090 S1: the `.gt4gs` v1 bounded GS-stream capture (no rendering).**
 >
-> Context: `docs/COREGS3-GSSTREAM-CAPTURE.md` §1-§3 of this study; `docs/COREGS3-HOOKS.md` §7 (no writes on the
+> Context: `docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md` §1-§3 of this study; `docs/coregs3/COREGS3-HOOKS.md` §7 (no writes on the
 > guest timeline) and §17 (the v5 pass journal and GS state rule); `native/coregs3/coregs3_tap.*` as the pattern for
 > an observe-only, bounded recorder.
 >
@@ -718,7 +718,7 @@ both depend on S1.
 > `build/evidence-gsstream/`: the capture, the tool stats, the run logs and the gate log.
 >
 > Do not: change guest behavior; write the file during the frame; capture PATH1 (the tap owns it); open PCSX2
-> sources; merge or push. Update `docs/COREGS3-HOOKS.md` (new section), `docs/STATUS.md`, the journal and TASKS.md.
+> sources; merge or push. Update `docs/coregs3/COREGS3-HOOKS.md` (new section), `docs/upstream/STATUS.md`, the journal and docs/upstream/TASKS.md.
 
 Effort: 4-6 agent-days. Risk: medium (the pass attribution may need the S0 measurement first; the brief assumes S0
 ran).
@@ -733,7 +733,7 @@ ran).
 | 2 | How much of PATH3 is texture upload vs 2D vs post? | capacity and what the replay must implement first | S0 counters per pass and per packet kind (TEX0/BITBLTBUF presence) | **U** |
 | 3 | Are the HUD textures uploaded every frame or once? | `display.gpb` is 267 KB; a per-frame upload is ~20% of the measured PATH3 | S0: count `TRXDIR = 0` packets with `TEX0.TBP0` inside the HUD range per frame | **U** |
 | 4 | Does the post chain sample the frame as a texture or via a local copy/download? | decides the framebuffer-as-texture rule (§4.3) | inspect the captured `TEX0.TBP0`/`BITBLTBUF` of the `post` pass | **Hyp** (texture read is the likely form) |
-| 5 | Does `source_ra`/`pc` name the pgl builder or the DMA kick (the VIF1 IRQ handler)? | decides whether the field is useful evidence or just a grouping key | S0 histogram of the source sites in a race frame | **Hyp** (the kick handler for PATH3, from `docs/MTVU-PLAN.md` §2) |
+| 5 | Does `source_ra`/`pc` name the pgl builder or the DMA kick (the VIF1 IRQ handler)? | decides whether the field is useful evidence or just a grouping key | S0 histogram of the source sites in a race frame | **Hyp** (the kick handler for PATH3, from `docs/runtime/MTVU-PLAN.md` §2) |
 | 6 | What are the exact PATH2/PATH3 bytes and records in the **night race** window 7398-7405? | the capacity bound and the capture size | one run with `GT4_PERF=1` and the F8 report | **U** (the 1.24-2.9 MB/frame numbers are other scenes/axes) |
 | 7 | Is the night race's post pass non-empty at VBlank 7398? | the first milestone's scene | S0 capture, `post` pass record count | **U** (the tone strips are absent at night, C; brightness/filter are the candidates) |
 | 8 | Which operations does the captured post pass contain (brightness, filter, crossfade, blur)? | the M-POST-1 gate is operation-specific | decode the captured `post` packets | **U** |
@@ -789,9 +789,9 @@ and the exact register set a pass record must carry.
 | Night-race world PSNR / SSIM / pct_bad | 20.360 dB / 0.6138 / 77.22% | `build/evidence-m1/world/world-metrics.json` (frame 0, VBlank 7398, 3x) |
 | World luma vs reference luma | 31.204 vs 26.688 (ratio 1.169) | same |
 | PATH3 / PATH2 / PATH1 bytes per frame | 1.24-2.91 MB / 15-46 KB / 1.4-3.3 MB | F8 lines, `private/manual-play/session-20261022-163408-808184/probe.log` |
-| Tap size in the gate window | 24,811,512 B for 9 VBlanks | `docs/COREGS3-HOOKS.md` §17.5 |
-| Scene capture size (car block) | 4,477,368 B | `docs/COREGS3-HOOKS.md` §17.6 |
-| GS journal exactness vs the tap | FOGCOL 220/253, FRAME 277/277, XYOFFSET 162/277, ZBUF 26/277, SCISSOR 251/253, ALPHA 244/277, TEST 176/277 | `docs/COREGS3-HOOKS.md` §17.4 |
+| Tap size in the gate window | 24,811,512 B for 9 VBlanks | `docs/coregs3/COREGS3-HOOKS.md` §17.5 |
+| Scene capture size (car block) | 4,477,368 B | `docs/coregs3/COREGS3-HOOKS.md` §17.6 |
+| GS journal exactness vs the tap | FOGCOL 220/253, FRAME 277/277, XYOFFSET 162/277, ZBUF 26/277, SCISSOR 251/253, ALPHA 244/277, TEST 176/277 | `docs/coregs3/COREGS3-HOOKS.md` §17.4 |
 | HUD frame / ortho | 640x448 frame, 640x480 (4:3) or 853.33x480 (16:9) ortho | journal 2026-11-10, HUD study |
-| HUD textures | `display.gpb` 267,168 B, 72 Tex1 (62 T4 + 10 T8); `race.fnt` 184,960 B | `build/analysis-hud/`; TASKS.md TASK-090 HUD bullet |
-| Measured GS targets (night race) | main FBP210/FBW10 CT32; wet reflection FBP210/FBW2; env map FBP350/FBW4 256 px; sphere mapper FBP394/FBW2 128 px; display FBP0/140 CT16 | `build/analysis-effects/`; TASKS.md TASK-090 effects bullet |
+| HUD textures | `display.gpb` 267,168 B, 72 Tex1 (62 T4 + 10 T8); `race.fnt` 184,960 B | `build/analysis-hud/`; docs/upstream/TASKS.md TASK-090 HUD bullet |
+| Measured GS targets (night race) | main FBP210/FBW10 CT32; wet reflection FBP210/FBW2; env map FBP350/FBW4 256 px; sphere mapper FBP394/FBW2 128 px; display FBP0/140 CT16 | `build/analysis-effects/`; docs/upstream/TASKS.md TASK-090 effects bullet |

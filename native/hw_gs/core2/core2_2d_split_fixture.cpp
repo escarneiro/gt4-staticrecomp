@@ -1,5 +1,5 @@
 // MIT License. Copyright (c) 2026 João Alano and GT4Recomp contributors.
-// Written from docs/COREGS3-2D-SPLIT.md (TASK-090 phase 4), clean room (decision 0070).
+// Written from docs/coregs3/COREGS3-2D-SPLIT.md (TASK-090 phase 4), clean room (decision 0070).
 //
 // CTest native_coregs3_2d_split: the stream-side rule of the 2D overlay split. The measured night/A-Spec frame order
 // (3D into the scene buffer, the post chain, a full-screen present blit into the display buffer, then the HUD sprites)

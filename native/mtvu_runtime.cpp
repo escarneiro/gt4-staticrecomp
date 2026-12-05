@@ -1,4 +1,4 @@
-// TASK-011 step 2: VU1 worker thread runtime (see mtvu_runtime.hpp and docs/MTVU-PLAN.md section 11).
+// TASK-011 step 2: VU1 worker thread runtime (see mtvu_runtime.hpp and docs/runtime/MTVU-PLAN.md section 11).
 #include "thread_placement.hpp"
 #include "mtvu_runtime.hpp"
 
@@ -40,7 +40,7 @@ extern std::uint8_t g_ram[]; // ps2/memory.hpp (guest RAM, 32 MB)
 namespace gt4::mtvu {
 namespace {
 
-// Ring sizes from docs/MTVU-PLAN.md section 5.1.
+// Ring sizes from docs/runtime/MTVU-PLAN.md section 5.1.
 constexpr std::size_t kInputBytes = 32u << 20;
 constexpr std::size_t kOutputBytes = 8u << 20;
 constexpr std::uint64_t kFnvOffset = 0xCBF29CE484222325ull;
@@ -963,7 +963,7 @@ void worker_gif(int path, const std::uint8_t *data, std::uint32_t qwc) {
   if (!t_on_worker) throw std::logic_error("mtvu worker_gif called off the worker thread");
   if (qwc == 0) return;
   if (path == 1) {
-    // Invariant (docs/MTVU-PLAN.md section 5.3): PATH1 never carries SIGNAL/FINISH/LABEL. Count and report.
+    // Invariant (docs/runtime/MTVU-PLAN.md section 5.3): PATH1 never carries SIGNAL/FINISH/LABEL. Count and report.
     PathCounts counts;
     r.worker_scanners[1].scan(data, qwc, counts);
     if (counts.signal + counts.finish + counts.label != 0) {

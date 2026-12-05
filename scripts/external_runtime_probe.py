@@ -209,7 +209,7 @@ PACING_OVERRIDES = {'GT4_PACING': ('paced', 'audio'),
 # TASK-060: GT4_CURSOR_AUTOHIDE (unset or 1 = hide the cursor over the picture after 3 s, 0 = never). Forwarded and
 # recorded; the settings table row cursor_autohide (launcher-only) names it.
 CURSOR_AUTOHIDE_VALUES = ('0', '1')
-# GT4_CONTROLS_FILE (docs/CONTROLS.md): input bindings in a TOML file. Unset means the built-in map.
+# GT4_CONTROLS_FILE (docs/features/CONTROLS.md): input bindings in a TOML file. Unset means the built-in map.
 CONTROLS_SCHEMA = 1
 CONTROLS_INPUTS = ('dpad_up', 'dpad_right', 'dpad_down', 'dpad_left', 'cross', 'circle', 'square',
                    'triangle', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'select', 'start',
@@ -395,7 +395,7 @@ def pacing_overrides(environment):
 # table that every pcsx2 manifest from slice210 on records (without it, --mode pcsx2 was refused).
 PERFORMANCE_KEYBOARD_FIXES = (
     'digital_only_slice136',
-    'TASK-076 keyboard table (controls.cpp default_controls, docs/CONTROLS.md keyboard-default); digital only',
+    'TASK-076 keyboard table (controls.cpp default_controls, docs/features/CONTROLS.md keyboard-default); digital only',
 )
 
 
@@ -425,7 +425,7 @@ def package_tree_digest(directory):
 
 
 def gs_settings_from_environment(environment, rows):
-    """The checked GS settings of a pcsx2 run, from the table (docs/GS-SETTINGS.md).
+    """The checked GS settings of a pcsx2 run, from the table (docs/gs/GS-SETTINGS.md).
 
     GT4_GS_SETTINGS (JSON from play_performance.py --gs-setting ID=VALUE) holds the user settings. The shortcuts
     GT4_GS_SCALE (upscale, 1 to 12, default 3), GT4_GS_ASPECT (aspect) and GT4_GS_READBACK (hw_download_mode, default
@@ -462,7 +462,7 @@ def gs_settings_from_environment(environment, rows):
 
 
 def gs_config_text(environment, headless_dump_directory=None, shader_cache=None, data_root=None):
-    """The gt4-gs.ini of a pcsx2 run, generated from docs/launcher/gs-settings.toml (TASK-039, docs/GS-SETTINGS.md).
+    """The gt4-gs.ini of a pcsx2 run, generated from docs/launcher/gs-settings.toml (TASK-039, docs/gs/GS-SETTINGS.md).
 
     With no settings the text is the TASK-036 default plus HWDownloadMode (accurate): Vulkan, 3x, blending High,
     deinterlace Automatic, 16:9, vsync, mailbox allowed, readback accurate. shader_cache passes the [Folders] Cache
@@ -1038,7 +1038,7 @@ def main():
     parser.add_argument('--capture-audio', action='store_true', help='Record guest PCM in private audio.wav')
     parser.add_argument('--interactive', action='store_true', help='Manual window play without scripted input or captures')
     parser.add_argument('--controls', type=Path, default=None,
-                        help='Controls TOML file (docs/CONTROLS.md); default: built-in bindings')
+                        help='Controls TOML file (docs/features/CONTROLS.md); default: built-in bindings')
     parser.add_argument('--force-480p', action='store_true',
                         help='Experimental: hold the race display index at 480p (GT4_FORCE_480P=1)')
     parser.add_argument('--assets-root', type=Path,

@@ -1,5 +1,5 @@
 > **Study by Luan Antony**, from pull request #166 (issue #161), imported on 2026-11-04 at the owner's word.
-> Task numbers inside are the author's own numbering (TASK-145); in our TASKS.md this study belongs to TASK-165.
+> Task numbers inside are the author's own numbering (TASK-145); in our docs/upstream/TASKS.md this study belongs to TASK-165.
 > It is a study, not a decision: anything it proposes is checked again before it is built.
 
 # In-Game Xbox & Custom Controller Button Prompts Architecture (TASK-145 / Issue #161)

@@ -13,7 +13,7 @@ must never be GPL.
 ## Why it can be better than the PCSX2 GS
 
 1. **One process.** No GPL, so iOS becomes possible and Android simpler. No GS stream between processes (about
-   0.8 ms per race frame of writes today) and no cross-process readback round trip (docs/FRAME-COST-STUDY.md).
+   0.8 ms per race frame of writes today) and no cross-process readback round trip (docs/runtime/FRAME-COST-STUDY.md).
    No separate renderer download.
 2. **Game knowledge instead of heuristics.** The PCSX2 GS is generic and guesses what a draw is (texture, render
    target, effect). We have the decomp and runtime hooks, so we know when the car environment map, the mirror, the
@@ -95,7 +95,7 @@ Candidates, in order:
   The +latency should be offset with a Reflex-style present and late input (TASK-084 also helps).
 
 ### Effects gated by game state
-- The game state is known (race, pause, photo, replay, menus: docs/CONTEXT-INPUT-STUDY.md and the hooks), so new
+- The game state is known (race, pause, photo, replay, menus: docs/runtime/CONTEXT-INPUT-STUDY.md and the hooks), so new
   effects run only where they make sense, and always **before** the UI layer. No ReShade-style UI bloom, no effects
   in menus.
 - Candidates: ambient occlusion (SSAO or GTAO from depth), colour grading, bloom tuned per scene, contact shadows,

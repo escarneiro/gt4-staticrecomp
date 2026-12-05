@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Game-side GS stream backend (TASK-035; docs/GS-STREAM-PROTOCOL.md section 7, docs/GSDX-PLAN.md section C.3).
+// Game-side GS stream backend (TASK-035; docs/gs/GS-STREAM-PROTOCOL.md section 7, docs/gs/GSDX-PLAN.md section C.3).
 //
 // Renderer selection, GT4_RENDERER:
 //   unset or "donor"  the donor GS front end and the native Vulkan renderer (unchanged; every hook returns at once)
@@ -105,7 +105,7 @@ bool readback_local_active();
 void post_read_fifo_nowait(std::uint32_t qwords);
 // Start of the vertical blank, after the donor toggled the field: odd_field is the CSR FIELD bit the EE now reads.
 // The donor toggles the field together with INTC VBLANK_S, before the game's VBLANK_S handler runs, so this is also
-// the display field of the frame that ends here (protocol 1.1 VSYNC.field; docs/GS-STREAM-PROTOCOL.md 6.1).
+// the display field of the frame that ends here (protocol 1.1 VSYNC.field; docs/gs/GS-STREAM-PROTOCOL.md 6.1).
 void on_vsync(bool odd_field);
 // TASK-084 step 3 (slice263): VBlank as an MTVU journal entry. With deferral on, on_vsync() holds the field instead
 // of posting; post_pending_vsync() (called from the journal drain, EE thread) posts it after the frame's GIF output,

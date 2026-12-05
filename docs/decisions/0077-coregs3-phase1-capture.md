@@ -4,7 +4,7 @@ Date: 2026-11-05. Branch `task/090-coregs3`. Status: implemented and measured; t
 
 ## Context
 
-`docs/COREGS3-PLAN.md` §4/§5.2 specifies phase 1: observe-only hooks at K1 (`0x00455A5C`), K2 (`func_0049CEA0`), K3/K4
+`docs/coregs3/COREGS3-PLAN.md` §4/§5.2 specifies phase 1: observe-only hooks at K1 (`0x00455A5C`), K2 (`func_0049CEA0`), K3/K4
 (`L_0033EBB4`/`L_0033EBF4`) and K5 (`L_0033EE28`/`L_0033EE54`), a bounded frame snapshot, a VU1 tap and a live overlay
 into CoreGS 2.0. The first implementation round covered the hooks, the capture and the offline picture.
 

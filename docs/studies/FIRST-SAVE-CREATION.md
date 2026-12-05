@@ -1,5 +1,5 @@
 > **Study by Luan Antony**, from pull request #167 (issue #160), imported on 2026-11-04 at the owner's word.
-> Task numbers inside are the author's own numbering (TASK-146); in our TASKS.md this study belongs to TASK-164.
+> Task numbers inside are the author's own numbering (TASK-146); in our docs/upstream/TASKS.md this study belongs to TASK-164.
 > It is a study, not a decision: anything it proposes is checked again before it is built.
 
 # TASK-146: Memory Card Save Creation and First-Boot Halt Diagnosis (Issue #160)

@@ -97,7 +97,7 @@ class ProtocolStatementTests(unittest.TestCase):
         self.assertEqual([body[i:i + 10] for i in sorted(order)], ['0x12000010', '0x12000060', '0x12000020'])
 
     def test_protocol_document_matches(self):
-        text = (ROOT / 'docs/GS-STREAM-PROTOCOL.md').read_text(encoding='utf-8')
+        text = (ROOT / 'docs/gs/GS-STREAM-PROTOCOL.md').read_text(encoding='utf-8')
         # Version 1.2 (TASK-060/062) keeps the 1.1 display field and the SYNCV values.
         self.assertTrue(text.startswith('# GS stream protocol, version 1.3'))
         self.assertIn('display field', text)

@@ -1,5 +1,5 @@
 // MIT License. Copyright (c) 2026 João Alano and GT4Recomp contributors.
-// Written from docs/COREGS3-HOOKS.md §10.3 and native/coregs3 (TASK-090 M4), clean room (decision 0070).
+// Written from docs/coregs3/COREGS3-HOOKS.md §10.3 and native/coregs3 (TASK-090 M4), clean room (decision 0070).
 //
 // The CoreGS 3.0 live `present` layer: a debug-only graphics pass that draws the newest complete captured car pass over
 // the composed display image of CoreGS 2.0. It lives inside the HWR backend because that is the only place the device,
@@ -18,7 +18,7 @@
 // Colour has no attachment: the composed display image is created by core 2 without VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
 // on a discrete GPU, so the fragment stage writes the R32_UINT word with an imageStore (the same packed RGBA8 word
 // core2_compose.comp writes). A private D32 depth image and a GEQUAL test (depth = 1/cw, the GS's equal-depth rule) give the visibility order.
-// See docs/COREGS3-HOOKS.md §10.3 for the prepared design and the deviations recorded by this implementation.
+// See docs/coregs3/COREGS3-HOOKS.md §10.3 for the prepared design and the deviations recorded by this implementation.
 #pragma once
 
 #include <cstdint>

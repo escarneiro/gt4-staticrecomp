@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // CoreGS 3.0 live world vertex stage (TASK-090). Copyright (c) 2026 GT4Recomp contributors. Written from the measured
-// VU1 transform (native/coregs3/coregs3_vertex.hpp, docs/COREGS3-HOOKS.md §10.2 and §21.3), clean room (decision 0070).
+// VU1 transform (native/coregs3/coregs3_vertex.hpp, docs/coregs3/COREGS3-HOOKS.md §10.2 and §21.3), clean room (decision 0070).
 //
 // The world passes are drawn with the draw's captured 0xC1 upload columns and the captured model units: the course's
 // position family is the STMOD 2 int32 delta chain (or a raw V3-16 halfword), which the VU1 multiplies as it stands,

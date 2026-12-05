@@ -1,6 +1,6 @@
 // TASK-090 CoreGS 3.0, phase 1: the scene snapshot and the `.gt4scene` capture format.
 //
-// The EE-side hooks (native/coregs3/coregs3_hooks.cpp, docs/COREGS3-PLAN.md §5.2 K1..K5) copy one race frame's car
+// The EE-side hooks (native/coregs3/coregs3_hooks.cpp, docs/coregs3/COREGS3-PLAN.md §5.2 K1..K5) copy one race frame's car
 // draws out of guest memory into this bounded, immutable shape. It is pure data: the hooks never write guest memory and
 // never call guest code, so the simulation digest, the race clock and the read-backs stay identical with the switch off,
 // in shadow mode and in overlay mode.
@@ -68,7 +68,7 @@
 namespace gt4::coregs3 {
 
 // `GT4_COREGS3=off|shadow|overlay|present`. `off` and `shadow` are the observe-only modes; `overlay` refuses to start
-// until the in-process seam lands (the plan's level 1); `present` is the debug-only live layer of docs/COREGS3-HOOKS.md
+// until the in-process seam lands (the plan's level 1); `present` is the debug-only live layer of docs/coregs3/COREGS3-HOOKS.md
 // §10.3 that draws the captured car pass over the composed image after the compose, never an acceptance mode.
 enum class Mode : std::uint32_t { off = 0, shadow = 1, overlay = 2, present = 3 };
 
@@ -98,7 +98,7 @@ enum MorphFactorFlags : std::uint32_t {
 };
 
 // The pass a captured draw belongs to (format version 5). The order is the race order of func_0033EAB8 plus the direct
-// shape-call passes (docs/COREGS3-HOOKS.md §17): the car env map/sphere map first, then the sky, the far underlay, the
+// shape-call passes (docs/coregs3/COREGS3-HOOKS.md §17): the car env map/sphere map first, then the sky, the far underlay, the
 // 2D backdrop, the main course and its billboards, the wet-road reflection, the cars, render_after, the back mirror, the
 // flares, crowd/pitmen, particles, the post chain, the HUD panel and the optional concourse. `unknown` is a counted
 // fallback: a draw is never guessed into a pass.
@@ -172,7 +172,7 @@ inline constexpr std::uint32_t kPglWords = 91u;
 inline constexpr std::uint32_t kNoRecord = 0xFFFFFFFFu;
 
 // Guest scratchpad word offsets used by the hooks. Names follow the decompiled structures in
-// `src/network/unit_00494578/` (Obj, Item, Cmd) and are documented in docs/COREGS3-HOOKS.md.
+// `src/network/unit_00494578/` (Obj, Item, Cmd) and are documented in docs/coregs3/COREGS3-HOOKS.md.
 inline constexpr std::uint32_t kPglContext = 0x70002000u;
 inline constexpr std::uint32_t kObjFlag = 0x03u;
 inline constexpr std::uint32_t kObjCount = 0x14u;
@@ -238,7 +238,7 @@ struct CapturedItem {
   // the block of the last upload with the same TOPS/MSCAL parity, which the capture tracks across the command stream and
   // records here with `light_source` = carried. A draw whose Cmd kind byte (`flag & 0x1F`) is 0 uploads nothing at all
   // (func_0049D080 zeroes the tag at Obj+0x30 and no case helper sets it again). `light_block_qwords` is 0 when nothing
-  // is known (the VU1 data memory before the first observed upload is not read: see docs/COREGS3-HOOKS.md §13).
+  // is known (the VU1 data memory before the first observed upload is not read: see docs/coregs3/COREGS3-HOOKS.md §13).
   std::uint32_t light_block[kMaxLightBlockQwords][4] = {};
   std::uint32_t light_block_qwords = 0;
   std::uint32_t light_block_command = 0;  // the tag's raw UNPACK word, e.g. 0x6C06C0C9; 0 when carried/unknown
@@ -346,7 +346,7 @@ struct CapturedMaterial {
   std::uint8_t bytes[kMaterialRecordBytes] = {};
 };
 
-// K3/K4 (docs/COREGS3-PLAN.md §5.2): the camera call of func_0033EAB8. Phase 1 records the camera object address the
+// K3/K4 (docs/coregs3/COREGS3-PLAN.md §5.2): the camera call of func_0033EAB8. Phase 1 records the camera object address the
 // game passes and the raw PGL blocks at the two return labels, so a later phase can derive the projection without
 // guessing here. The block at PGL context +0xFA0 is the second 4-qword upload of func_0049E548; its role is still
 // Unknown (plan §3.1), which is exactly why it is captured raw instead of interpreted.
@@ -389,7 +389,7 @@ inline constexpr std::uint32_t kGsShadowZBuf = 0x188u;
 inline constexpr std::uint32_t kGsShadowScissor = 0x190u;
 inline constexpr std::uint32_t kGsShadowAlpha = 0x198u;
 inline constexpr std::uint32_t kGsShadowTest = 0x1A0u;
-// The neighbouring mirrors the 2D work needs and the v5 journal does not carry (docs/COREGS3-HOOKS.md §17.4): the
+// The neighbouring mirrors the 2D work needs and the v5 journal does not carry (docs/coregs3/COREGS3-HOOKS.md §17.4): the
 // `.gt4gs` pass record stores them as raw words (TASK-090 S1).
 inline constexpr std::uint32_t kGsShadowClamp = 0x1A8u;
 inline constexpr std::uint32_t kGsShadowTex1 = 0x1B8u;

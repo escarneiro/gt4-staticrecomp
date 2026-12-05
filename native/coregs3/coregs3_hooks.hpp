@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0, phase 1: the observe-only EE hooks (docs/COREGS3-PLAN.md §5.2 K1, K3, K4, K5).
+// TASK-090 CoreGS 3.0, phase 1: the observe-only EE hooks (docs/coregs3/COREGS3-PLAN.md §5.2 K1, K3, K4, K5).
 //
 // The hooks are host calls inserted into the translated units by scripts/coregs3_units.py, plus one VBlank call from the
 // host loop. They read guest memory and the VU0 macro registers; they never write guest memory, never call guest code and
@@ -21,7 +21,7 @@ namespace gt4::coregs3 {
 // Reads GT4_COREGS3 (off|shadow|overlay|present), GT4_COREGS3_CAPTURE (a .gt4scene path; `shadow` only) and
 // GT4_COREGS3_CAPTURE_VBLANKS (a-b, inclusive). Called once by the host before the guest starts. An unknown mode refuses
 // the start, like GT4_FORCE_480P does; `overlay` refuses until the in-process seam exists. `present` is the debug-only
-// live layer of docs/COREGS3-HOOKS.md §10.3: it publishes the complete frame ring and the HWR backend draws it over the
+// live layer of docs/coregs3/COREGS3-HOOKS.md §10.3: it publishes the complete frame ring and the HWR backend draws it over the
 // composed image.
 void configure_from_environment();
 void shutdown();

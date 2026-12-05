@@ -4,7 +4,7 @@ Date: 2026-11-09. Research note for TASK-090, written for the implementation age
 
 ## 0. Scope, licence and clean room
 
-- **Source of the facts:** the public documentation of `HenryKun55/celosia` (README, `docs/STATUS.md`,
+- **Source of the facts:** the public documentation of `HenryKun55/celosia` (README, `docs/upstream/STATUS.md`,
   `docs/native_port_plan.md`, `docs/native_port_log.md`, `docs/native_renderer_map.md`, `docs/known_issues.md`),
   fetched on 2026-11-09. The repository was last pushed 2026-11-09 and had 55 stars, 5 forks and 6 open issues.
 - **No source was opened for this note.** The earlier prose study (`private/research/celosia-study.md`, 2026-10-17,
@@ -13,7 +13,7 @@ Date: 2026-11-09. Research note for TASK-090, written for the implementation age
   techniques and measured facts so an **untainted** writer can implement our own MIT version. The clean-room rule of
   decision 0070 applies: CoreGS 3.0 agents never read celosia source, only this note.
 - The 2026-10-17 study described a 15-day-old project with 35 of 49 features native. **The project has moved since.**
-  The current docs claim 50 of 50 tracked features native (C, their `docs/STATUS.md`), with no GS, VU1 or VIF emulation
+  The current docs claim 50 of 50 tracked features native (C, their `docs/upstream/STATUS.md`), with no GS, VU1 or VIF emulation
   on the drawing path. That makes it the closest public reference for the end state CoreGS 3.0 is aiming at.
 
 ## 1. What celosia's renderer is, in their own terms
@@ -144,7 +144,7 @@ and expensive to discover late.
 ## 8. Sources (accessed 2026-11-09)
 
 - Repository and metadata: https://github.com/HenryKun55/celosia (GPL-3.0; 55 stars; last push 2026-11-09).
-- `README.md`, `docs/STATUS.md`, `docs/native_port_plan.md`, `docs/native_port_log.md`,
+- `README.md`, `docs/upstream/STATUS.md`, `docs/native_port_plan.md`, `docs/native_port_log.md`,
   `docs/native_renderer_map.md`, `docs/known_issues.md` (prose only).
 - Earlier study: `private/research/celosia-study.md` (2026-10-17; source read then; ideas only).
-- Our plan: `docs/COREGS3-PLAN.md`; hooks and capture: `docs/COREGS3-HOOKS.md`.
+- Our plan: `docs/coregs3/COREGS3-PLAN.md`; hooks and capture: `docs/coregs3/COREGS3-HOOKS.md`.

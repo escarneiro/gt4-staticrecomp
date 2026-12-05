@@ -1,6 +1,6 @@
 # TASK-115: Discord Rich Presence for the rc7 launcher
 
-Status: approved for scoped implementation after Codex review of DPAPI at dfb2c6a; not an approval for release. One repository writer at a time. Worktree: C:/Antigravity/gt4-wt-133-rc7-ra-controls, branch task/133-rc7-ra-controls. Read AGENTS.md, TASKS.md TASK-115, current TASK-133 docs, token-protection report and this plan. The owner requested this after token protection as part of rc7. Implement the bounded scope below and stop for review.
+Status: approved for scoped implementation after Codex review of DPAPI at dfb2c6a; not an approval for release. One repository writer at a time. Worktree: C:/Antigravity/gt4-wt-133-rc7-ra-controls, branch task/133-rc7-ra-controls. Read AGENTS.md, docs/upstream/TASKS.md TASK-115, current TASK-133 docs, token-protection report and this plan. The owner requested this after token protection as part of rc7. Implement the bounded scope below and stop for review.
 
 ## Goal and verified facts
 

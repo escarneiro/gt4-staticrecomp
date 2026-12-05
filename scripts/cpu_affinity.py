@@ -1,4 +1,4 @@
-"""CPU affinity for weak-CPU simulation (TASK-011 step 6, docs/MTVU-PLAN.md section 12).
+"""CPU affinity for weak-CPU simulation (TASK-011 step 6, docs/runtime/MTVU-PLAN.md section 12).
 
 `--cpu-cores N` limits the game process to N logical CPUs. The CPUs are chosen to use distinct physical cores
 first (one logical CPU per core, the lowest index), and SMT siblings only when N is larger than the core count.

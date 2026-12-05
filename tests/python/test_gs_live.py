@@ -1,4 +1,4 @@
-"""TASK-036: live gt4-gs.exe launcher wiring and pins (docs/GS-LIVE.md).
+"""TASK-036: live gt4-gs.exe launcher wiring and pins (docs/gs/GS-LIVE.md).
 
 Pure checks run everywhere. Package and binary pin checks use the assets checkout (GT4_ASSETS_ROOT, default this
 checkout) and GT4_NATIVE_BUILD (the slice193 build directory); they are skipped when those files are absent.

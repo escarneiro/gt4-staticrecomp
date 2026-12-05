@@ -10,11 +10,11 @@
 //   - the channel rule: destination/format classification, the V3-8 normal channel at TOPS 0x40 (signed bytes and the raw
 //     V3-16 position) and the strip topology of a mesh;
 //   - the measured draw transform (the 0xC1 columns c0..c3 = vf24..vf27 with the linear part scaled by the shape's
-//     `value` and by the position encoding's units; docs/COREGS3-HOOKS.md §10.2);
+//     `value` and by the position encoding's units; docs/coregs3/COREGS3-HOOKS.md §10.2);
 //   - the measured VU1 lighting in the offline renderer (coregs3_lighting.hpp): a body/paint draw is lit and a draw
 //     without the block, the normals or the colour channel keeps the base colour and is counted as a fallback;
 //   - the live present ring: the newest published frame is claimed once, with the O(1) buffer swap
-//     (docs/COREGS3-HOOKS.md §10.3);
+//     (docs/coregs3/COREGS3-HOOKS.md §10.3);
 //   - a PNG file: signature, IHDR size, IEND.
 #include "coregs3_alpha_span.hpp"
 #include "coregs3_chain.hpp"
@@ -537,7 +537,7 @@ void check_matrix() {
   draw.cmd_value = float_bits(0.5f);
   const DrawMatrix matrix = draw_matrix(draw);
   require(matrix.valid, "the matrix is valid");
-  // The measured upload (docs/COREGS3-HOOKS.md §10.2): the 0xC1 block is four columns c0..c3 = vf24..vf27, and the
+  // The measured upload (docs/coregs3/COREGS3-HOOKS.md §10.2): the 0xC1 block is four columns c0..c3 = vf24..vf27, and the
   // guest scales the three linear columns (c0..c2, every lane) by the Cmd float `value`; the translation c3 is not
   // scaled. The make_draw columns are c0 = (2,0,0,3), c1 = (0,4,0,0), c2 = (0,0,5,-1), c3 = (0,0,0,1).
   require(matrix.upload.column[0][0] == 1.0f && matrix.upload.column[0][3] == 1.5f, "c0 is vf24 * value");
@@ -1064,7 +1064,7 @@ void check_mode_switch() {
   require(std::strcmp(mode_name(Mode::present), "present") == 0, "the live debug mode has a name");
 }
 
-// The live `present` ring (docs/COREGS3-HOOKS.md §10.3): one complete frame is published per VBlank and the renderer
+// The live `present` ring (docs/coregs3/COREGS3-HOOKS.md §10.3): one complete frame is published per VBlank and the renderer
 // claims the newest one once; the swap moves the buffers, never copies them.
 void check_present_ring() {
   present::set_active(true);

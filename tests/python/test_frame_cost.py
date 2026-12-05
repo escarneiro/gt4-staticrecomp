@@ -1,4 +1,4 @@
-"""TASK-084: headless frame-cost harness, capsule pins and launcher pins (docs/FRAME-COST-STUDY.md).
+"""TASK-084: headless frame-cost harness, capsule pins and launcher pins (docs/runtime/FRAME-COST-STUDY.md).
 
 Pure checks; they never start the game and never read private game data. The capsule/launcher pin tests build their own
 synthetic capsules in a temporary folder, so they run everywhere.

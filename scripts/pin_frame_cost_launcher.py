@@ -45,7 +45,7 @@ def pin(number, capsule, guard, build, assets_root=None, purpose=None, status=No
         'license_guard_receipt_sha256': guard_pin['receipt_sha256'],
         'license_guard_source_sha256': guard_pin['source_sha256'],
         'purpose': purpose or 'TASK-084 frame-cost candidate (runtime side).',
-        'status': status or 'candidate; checks in docs/BUILD.md and docs/FRAME-COST-STUDY.md',
+        'status': status or 'candidate; checks in docs/upstream/BUILD.md and docs/runtime/FRAME-COST-STUDY.md',
         'classification': classification or (
             'TASK-084 candidate on the release 1.2.0 recipe: the slice240 build with the TASK-084 runtime capsule '
             '(instrumentation, VIF1 chain jobs, GIF fast path, VBlank journal) and the TASK-084 license guard '

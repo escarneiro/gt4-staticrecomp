@@ -21,7 +21,7 @@
 - [ ] No game data, binaries, saves, captures or keys are included
 - [ ] My code is MIT-compatible; no GPL code and nothing copied from unlicensed sources
 - [ ] No JIT or runtime code generation
-- [ ] TASKS.md, STATUS and the journal are updated where needed
+- [ ] docs/upstream/TASKS.md, STATUS and the journal are updated where needed
 - [ ] Claims about the game are labelled (Confirmed / High confidence / Hypothesis)
 
 ## Clean-room status (CoreGS 2.0)

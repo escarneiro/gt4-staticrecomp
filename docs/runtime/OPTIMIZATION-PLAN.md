@@ -5,7 +5,7 @@ Windows, compile ahead of time every guest processor that can be compiled, keep
 no JIT, and stay portable to Android/iOS later. A dedicated renderer is out of
 scope; a PCSX2-class GS renderer (upscaling, dithering control, texture
 replacement) is a later goal. This document supersedes the ordering of
-[HYBRID-PORT-PLAN](HYBRID-PORT-PLAN.md) H1/H2 where they conflict; its safety
+[HYBRID-PORT-PLAN](../ports/HYBRID-PORT-PLAN.md) H1/H2 where they conflict; its safety
 gates and no-JIT definition still apply. Planning only: no build, run or code
 change in this slice.
 
@@ -156,11 +156,11 @@ falls behind. Design: one authoritative clock (audio device sample counter),
 smaller submit granularity, a 50-80 ms audio ring, non-blocking presentation,
 and a VBlank-interval histogram control (mean 60 ± 0.1 Hz, p95 < 18 ms).
 
-**Status (slice 153, candidate):** implemented as `--mode pacing` (`GT4_PACING=audio` for the old clock). One wall-clock VBlank grid at the donor 60 Hz rate; non-blocking audio with a 60 ms ring target and +-0.5 % resample control; FIFO default with `GT4_PRESENT_MODE` experiments; interval histogram and queue counters in F8. Local evidence: pure and device fixtures, CTest 18/18, Python 217 OK, 42 identical headless frames. Owner frame measurement is open, and the start-up queue transient (about 8 s) is not corrected; see [journal 2026-10-15](journal/2026-10-15.md).
+**Status (slice 153, candidate):** implemented as `--mode pacing` (`GT4_PACING=audio` for the old clock). One wall-clock VBlank grid at the donor 60 Hz rate; non-blocking audio with a 60 ms ring target and +-0.5 % resample control; FIFO default with `GT4_PRESENT_MODE` experiments; interval histogram and queue counters in F8. Local evidence: pure and device fixtures, CTest 18/18, Python 217 OK, 42 identical headless frames. Owner frame measurement is open, and the start-up queue transient (about 8 s) is not corrected; see [journal 2026-10-15](../journal/2026-10-15.md).
 
 **Status (slice 154, candidate):** `--mode vu1-flags` on the slice153 pacing build with a per-program VU1 table. MAC is computed only where a later reader or the program exit observes it (FlagPipe windows 4 and 3, exit state exact); VU1 status is not kept when the image has no status instruction, which the corpus image lacks. The fixed-budget micro-benchmark halves generated-code time per call on the timed states (0.47, random seeds, not gameplay). Owner frame measurement is open. Next VU1 lever: a VU1 worker thread (O4) if the showroom stays VU1-bound.
 
-**Status (slice 155, candidate):** full static VU1 entry coverage (TASK-008): `--mode vu1-full` uses a table of 426 entries generated from the decrypted, pinned image instead of recordings. The 2,048-entry set was measured (51.5 MB source, 21.8 times the slice154 table) and not used under the size rule; the targeted set has 4.3 times the source. Corpus differential over the 426 programs: 0 failures; headless frames identical to slice154; interpreted calls 0 on the headless schedule, which does not reach the new entries. Owner measurement is open; the MSCAL and VIF entry addresses are not verified. See [journal 2026-10-15](journal/2026-10-15.md).
+**Status (slice 155, candidate):** full static VU1 entry coverage (TASK-008): `--mode vu1-full` uses a table of 426 entries generated from the decrypted, pinned image instead of recordings. The 2,048-entry set was measured (51.5 MB source, 21.8 times the slice154 table) and not used under the size rule; the targeted set has 4.3 times the source. Corpus differential over the 426 programs: 0 failures; headless frames identical to slice154; interpreted calls 0 on the headless schedule, which does not reach the new entries. Owner measurement is open; the MSCAL and VIF entry addresses are not verified. See [journal 2026-10-15](../journal/2026-10-15.md).
 
 ### Backlog from slice 151 studies
 
@@ -168,13 +168,13 @@ and a VBlank-interval histogram control (mean 60 ± 0.1 Hz, p95 < 18 ms).
 |---|---|---|
 | Build speed: parallel jobs inside one build, compiler cache, lld-link | now, any time | owner request |
 | Translate the 5,676 decomp functions that have no EE entry (crash risk in unplayed modes) | O3, stability | [DECOMP-INTEGRATION](DECOMP-INTEGRATION.md) |
-| VU1 static entry coverage: MSCAL targets from EE code, or compile every plausible entry of the 2,046-instruction image (10 E-bit blocks, 9 seen) | O1 follow-up: **slice 155 candidate** (426 static entries, targeted policy; MSCAL and VIF targets still unverified; see [journal 2026-10-15](journal/2026-10-15.md)) | [VU1-MICROCODE-SOURCE](VU1-MICROCODE-SOURCE.md) |
-| Static flag elimination per program (microVU-style last-4-writers) | O1 follow-up: **implemented, slice 154 candidate** (MAC computed at 642 of 6,024 writes, no status, exit state exact; see [journal 2026-10-15](journal/2026-10-15.md)) | [PCSX2-LESSONS](PCSX2-LESSONS.md) |
-| Wait-loop and INTC_STAT spin skipping (no game-time change) | O3 | [PCSX2-LESSONS](PCSX2-LESSONS.md) |
+| VU1 static entry coverage: MSCAL targets from EE code, or compile every plausible entry of the 2,046-instruction image (10 E-bit blocks, 9 seen) | O1 follow-up: **slice 155 candidate** (426 static entries, targeted policy; MSCAL and VIF targets still unverified; see [journal 2026-10-15](../journal/2026-10-15.md)) | [VU1-MICROCODE-SOURCE](VU1-MICROCODE-SOURCE.md) |
+| Static flag elimination per program (microVU-style last-4-writers) | O1 follow-up: **implemented, slice 154 candidate** (MAC computed at 642 of 6,024 writes, no status, exit state exact; see [journal 2026-10-15](../journal/2026-10-15.md)) | [PCSX2-LESSONS](../gs/PCSX2-LESSONS.md) |
+| Wait-loop and INTC_STAT spin skipping (no game-time change) | O3 | [PCSX2-LESSONS](../gs/PCSX2-LESSONS.md) |
 | Check whether disc read timing is modeled slower than needed (loading time) | O3 | owner observation (GT2 port) |
 | Decomp names in generated code (comments, identical object code) | any time | [DECOMP-INTEGRATION](DECOMP-INTEGRATION.md) |
 | Boot directly in 480p (game boots 480i): locate the video-mode setting via decomp names and set it at startup, as a launcher option. Menus stay interlaced (owner check: Spec II in PCSX2 is also interlaced in menus, 480p only in races); menu flicker is handled by a deinterlacing filter in the renderer (O5), not by forcing 480p menus | any time, small | owner request |
-| Future custom PC build reusing Spec II data (car sounds etc.) on the retail executable: per-file format/reference compatibility (Adhoc 7 vs 5, SpecDB GT4_PREMIUM_US2560 vs GT4_US2560), volume rebuild tooling, permission and credit from the Spec II authors | after phase 1 | owner idea, [SPEC2-STUDY](SPEC2-STUDY.md) |
+| Future custom PC build reusing Spec II data (car sounds etc.) on the retail executable: per-file format/reference compatibility (Adhoc 7 vs 5, SpecDB GT4_PREMIUM_US2560 vs GT4_US2560), volume rebuild tooling, permission and credit from the Spec II authors | after phase 1 | owner idea, [SPEC2-STUDY](../features/SPEC2-STUDY.md) |
 | Mobile renderer case study: ARMSX2 (PCSX2 fork for Android and iOS, with a Metal renderer on iOS). Owner fork checkout at `C:/Antigravity/armsx2`, upstream `ARMSX2/ARMSX2` fetched at `cd6e8fcbb0` (2026-10-14); study its GS/Vulkan/Metal mobile changes before the O6 renderer port | O5/O6 | owner request |
 | Two selectable renderers (owner decision 2026-10-15): **Vulkan (GS)** = the current accurate compute GS emulation, kept and improved (internal scale 1-3x from the donor, then other options) for strong PCs; **Vulkan (Custom)** = the PCSX2-based hardware renderer, first imported from PCSX2 then specialized for GT4, for mobile and weaker PCs. Launcher selects. Owner notes the RX 9060 XT runs this game at about 30 W of 180 W and 1.7 of 3.2 GHz, so 3x on the GS renderer is worth testing early | O5 | owner request |
 | Donor LWR fidelity: lone LWR with offset != 0 does not sign-extend to 64 bits (masked in LWL+LWR pairs); fix through an overlay and scan generated units for lone LWR | O3 | slice 153 check |

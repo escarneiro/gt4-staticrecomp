@@ -1,5 +1,5 @@
 #!/bin/bash
-# TASK-095: the 2D overlay canvas hooks against a build without them, on one recorded drive (docs/ULTRAWIDE-OVERLAYS.md).
+# TASK-095: the 2D overlay canvas hooks against a build without them, on one recorded drive (docs/features/ULTRAWIDE-OVERLAYS.md).
 # usage: overlay-aspect-check.sh <recording> <reference exe> <candidate exe> <dump VBlank> [ENV=VAL ...]
 #   env NAME=<run prefix, default t095> SCALE=1 EVERY=25 FROM=<first dumped frame> DYNAMICS=<0x10000 v2.00, 0x24000 Spec II>
 #       RATIOS="21:9 32:9"

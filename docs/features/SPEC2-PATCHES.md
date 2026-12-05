@@ -1,7 +1,7 @@
 # Gran Turismo 4 Spec II v1.10 — patch set and plugin injector map (TASK-100 S1)
 
 2026-10-22. Read-only analysis of the owner's two discs (nothing extracted is committed).
-Task plan: [SPEC2-PLAN](SPEC2-PLAN.md). Decision: [0072](decisions/0072-spec2-second-target.md).
+Task plan: [SPEC2-PLAN](SPEC2-PLAN.md). Decision: [0072](../decisions/0072-spec2-second-target.md).
 
 This page answers one question: **what does Spec II change in the game?** Two sources, and both are mapped here:
 
@@ -10,8 +10,8 @@ This page answers one question: **what does Spec II change in the game?** Two so
 2. **Injector**: words the plugin writes into guest RAM at boot. Recovered by executing the plugin's init routine on
    an EE-RAM image and recording every store (no game code runs, no JIT).
 
-Machine-readable table: [`inputs/spec2-patches.json`](inputs/spec2-patches.json). Beta image pin:
-[`inputs/spec2-beta.json`](inputs/spec2-beta.json).
+Machine-readable table: [`inputs/spec2-patches.json`](../inputs/spec2-patches.json). Beta image pin:
+[`inputs/spec2-beta.json`](../inputs/spec2-beta.json).
 
 ## Identity [Confirmed]
 

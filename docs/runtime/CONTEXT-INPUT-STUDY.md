@@ -7,8 +7,8 @@ Labels: **Confirmed** (read in code, ELF or repo docs), **High confidence** (dec
 ## 0. Sources and caveats
 
 - Decomp: `private/slice151-research/gt4-decomp`, checked out at `e0b70c4d6`. The native-renderer study cites `80b81d10`; treat its addresses as the same ELF but re-check any cited file names.
-- Repo docs read: `AGENTS.md`, `TASKS.md` (TASK-018, 075, 076, 077, 029), ai-memory page `decisions/input-layer-sdl3.md` (pinned, accepted 2026-10-21), `docs/native-renderer/STUDY.md` (branch `native-renderer/main`), `docs/LICENSE-DEMO-CIPHER.md`, `docs/data/ee-names.csv`, `docs/SCENE-OBSERVATION.md`, `native/race_display.hpp/.cpp`, `native/license_guard.cpp`, `native/host_io.cpp`.
-- **Repo state:** the controls file schema (`docs/CONTROLS.md`, `native/controls.cpp`) is **not on `main`**. It is on `task/029-input-mapping`, merged into `task/019-launcher` (TASKS.md line 67). Any TASK-077 work starts after that merges.
+- Repo docs read: `AGENTS.md`, `docs/upstream/TASKS.md` (TASK-018, 075, 076, 077, 029), ai-memory page `decisions/input-layer-sdl3.md` (pinned, accepted 2026-10-21), `docs/native-renderer/STUDY.md` (branch `native-renderer/main`), `docs/runtime/LICENSE-DEMO-CIPHER.md`, `docs/data/ee-names.csv`, `docs/coregs3/SCENE-OBSERVATION.md`, `native/race_display.hpp/.cpp`, `native/license_guard.cpp`, `native/host_io.cpp`.
+- **Repo state:** the controls file schema (`docs/features/CONTROLS.md`, `native/controls.cpp`) is **not on `main`**. It is on `task/029-input-mapping`, merged into `task/019-launcher` (docs/upstream/TASKS.md line 67). Any TASK-077 work starts after that merges.
 - `task/075-sdl3-input` exists locally but its history is stacked on launcher commits (253 files differ from `main`). Do not treat it as a finished TASK-075 layer without checking.
 - The ELF pin is `private/reconstructed/SCUS_973.28.elf`. Every address below is in that ELF's space.
 
@@ -70,7 +70,7 @@ A guest-side hook (as in the TASK-017 guard, `native/license_guard.cpp`, which s
 
 ### 3.2 `controls.toml` schema 2 (proposal)
 
-Schema 1 (TASK-029, `docs/CONTROLS.md`) has one `[bindings]` table and `schema = 1` exactly. Schema 2 adds per-context tables; schema 1 files stay valid and mean "one context, all contexts use it".
+Schema 1 (TASK-029, `docs/features/CONTROLS.md`) has one `[bindings]` table and `schema = 1` exactly. Schema 2 adds per-context tables; schema 1 files stay valid and mean "one context, all contexts use it".
 
 ```toml
 schema = 2
@@ -92,7 +92,7 @@ Rules:
 1. Context tables are optional. Missing inputs fall back to `[bindings]`, so **defaults equal today's behaviour** (no context table exists by default).
 2. An empty list unbinds an input in that context only.
 3. `Unknown` and `Loading` use `[bindings]`.
-4. The parser must accept `[bindings.<context>]`. The current subset forbids dotted keys and extra tables, so the TOML rule set in `docs/CONTROLS.md` changes in schema 2. This is the main parser change.
+4. The parser must accept `[bindings.<context>]`. The current subset forbids dotted keys and extra tables, so the TOML rule set in `docs/features/CONTROLS.md` changes in schema 2. This is the main parser change.
 5. The TASK-076 fixed keyboard (Esc = Triangle, Backspace = Triangle) is the default in `[bindings]`; TASK-077 only overrides Esc in `race`.
 
 ### 3.3 Held keys across a context switch (no stuck buttons)

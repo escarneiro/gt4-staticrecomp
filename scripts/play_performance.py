@@ -34,13 +34,13 @@ interval counters, late_frames with a 1 ms tolerance) and the slice158 CRT table
 its build no longer compiles from this tree (native/display_table.* was removed in slice164).
 
 Current main (--mode main, slice178): everything merged to main (all VU1 and VU0 entries compiled, quick
-fixes) plus the MTVU VU1 worker runtime of slice172 (docs/MTVU-PLAN.md section 12). GT4_MTVU=1 is the default
+fixes) plus the MTVU VU1 worker runtime of slice172 (docs/runtime/MTVU-PLAN.md section 12). GT4_MTVU=1 is the default
 worker; GT4_MTVU=0 is the single-thread A/B path. The race display is held at 480p progressive by default
 (release 1.0.0 owner decision); the hidden opt-out is GT4_FORCE_480P=0. Accepts --force-480p, --cpu-cores N,
 --vu0-verify N and the VU1 options. This is the build to play.
 
 MTVU measurement (--mode mtvu-measure, slice169, TASK-011 step 0): main plus counters for the VU1 worker
-plan (docs/MTVU-PLAN.md). Each F8 report adds [mtvu-measure] lines: GIF packets per path with their
+plan (docs/runtime/MTVU-PLAN.md). Each F8 report adds [mtvu-measure] lines: GIF packets per path with their
 SIGNAL/FINISH/LABEL/TRXDIR writes, VIF1 register access, EE access to VU1 memory, VU1 time split into
 program and PATH1 GS front end, and a worker overlap model. GT4_MTVU_MEASURE=0 disables the counters.
 Same options as main.
@@ -50,13 +50,13 @@ default off) holds the game's race display option at 480p progressive: at each g
 index is 0 (normal) it is written 1 (480p). Indices 1 and 2 are never changed.
 GS stream candidate (--mode pcsx2-stream, slice191, TASK-035): main plus the GS stream seam. The launcher runs
 GT4_RENDERER=pcsx2 with the pinned test consumer tools/gs_stream_record as the GS process: the game sends GIF,
-privileged writes, VSYNC and readbacks over shared memory (docs/GS-STREAM-PROTOCOL.md) and creates no Vulkan
+privileged writes, VSYNC and readbacks over shared memory (docs/gs/GS-STREAM-PROTOCOL.md) and creates no Vulkan
 device, so the window stays black. For TASK-036 development only, not for owner play; F8 adds a [gs-ipc] section.
 Live PCSX2 GS (--mode pcsx2, slice193, TASK-036): the GS stream build with the pinned gt4-gs.exe package (GPL fork
 moesuito/gt4recomp-gs, private/slice193-gt4gs-pkg). The PCSX2 GS renders into the game window (Vulkan); pacing,
 input, audio, F7/F8 and the memory card stay in the game. --gs-scale N (1..12, default 3) sets the internal
 resolution; GT4_PRESENT_MODE sets the GS vsync. --gs-setting ID=VALUE (repeatable) sets any other GS option from
-docs/launcher/gs-settings.toml and is checked against that table (docs/GS-SETTINGS.md). F8 adds a [gs-ipc] section
+docs/launcher/gs-settings.toml and is checked against that table (docs/gs/GS-SETTINGS.md). F8 adds a [gs-ipc] section
 with the GS process STATS.
 VU0 candidate (--mode vu0-aot, slice 160): vu1-all plus the VU0 AOT overlay, which runs the 14 VCALLMS
 entries of the pinned VU0 image compiled. --vu0-verify N compares every Nth generated VU0 call with the
@@ -152,7 +152,7 @@ def main():
                         help='hold the race display option at 480p (quickfix3, main, mtvu, pcsx2; main and pcsx2 have it by default)')
     parser.add_argument('--cpu-cores', type=int, default=None, metavar='N',
                         help='weak-CPU simulation: limit the game to N logical CPUs (1..logical count), '
-                             'one per physical core first; recorded in result.json (docs/MTVU-PLAN.md section 12)')
+                             'one per physical core first; recorded in result.json (docs/runtime/MTVU-PLAN.md section 12)')
     parser.add_argument('--gs-scale', type=int, default=None, metavar='N',
                         help='pcsx2 only: GS internal resolution multiplier 1..12 (default 3; GT4_GS_SCALE)')
     parser.add_argument('--gs-resolution', choices=GS_RESOLUTIONS, default=None,
@@ -160,7 +160,7 @@ def main():
                              '4K = 6x, 8K = 12x; the same as --gs-scale N)')
     parser.add_argument('--gs-setting', action='append', default=[], metavar='ID=VALUE',
                         help='pcsx2 only: set a GS option from docs/launcher/gs-settings.toml (repeatable; '
-                             'checked against the table; docs/GS-SETTINGS.md)')
+                             'checked against the table; docs/gs/GS-SETTINGS.md)')
     parser.add_argument('--gs-readback', choices=('accurate', 'no-readbacks'), default=None,
                         help='pcsx2 only: GS readback mode, the Performance Mode row (TASK-091). accurate (default); '
                              'no-readbacks: faster, some effects that read the image back are skipped (GT4_GS_READBACK)')
@@ -170,7 +170,7 @@ def main():
     parser.add_argument('--vu0-verify', type=int, default=0, metavar='N',
                         help='sample every Nth generated VU0 call and compare with the exact interpreter (vu0-aot only)')
     parser.add_argument('--controls', type=Path, default=None,
-                        help='controls TOML file (docs/CONTROLS.md); default: built-in bindings')
+                        help='controls TOML file (docs/features/CONTROLS.md); default: built-in bindings')
     args = parser.parse_args()
     try:
         if (args.vu1_verify or args.vu1_interpret_only) and args.mode not in ('vu1-aot', 'gs-async', 'pacing', 'vu1-flags', 'vu1-full', 'quickfix', 'vu1-all', 'quickfix2', 'quickfix3', 'vu0-aot', 'main', 'mtvu-measure', 'mtvu'):

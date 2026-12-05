@@ -107,7 +107,7 @@ committed table was not overwritten.
 
 ## Corrections to older notes
 
-- `docs/DECOMP-INTEGRATION.md` (2026-10-15) says only one address appears as a 32-bit word in the ELF, and
+- `docs/runtime/DECOMP-INTEGRATION.md` (2026-10-15) says only one address appears as a 32-bit word in the ELF, and
   it reports 5,676 decomp functions without an entry. Both disagree with this run. The `dataword` scan finds
   10,672 vtable-style words; the check at `0x00688450` (`CameraBase__vtable`) reads
   `0x0044F198` = `CameraBase__virtual_00`. The decomp unentried count is 83 of 7,740 unique addresses now.

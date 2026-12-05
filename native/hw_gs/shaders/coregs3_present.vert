@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
-// CoreGS 3.0 live `present` vertex stage (TASK-090 M4, docs/COREGS3-HOOKS.md §10.3). Copyright (c) 2026 GT4Recomp contributors.
-// Written from the measured VU1 transform (native/coregs3/coregs3_vertex.hpp, docs/COREGS3-HOOKS.md §10.2), clean room
+// CoreGS 3.0 live `present` vertex stage (TASK-090 M4, docs/coregs3/COREGS3-HOOKS.md §10.3). Copyright (c) 2026 GT4Recomp contributors.
+// Written from the measured VU1 transform (native/coregs3/coregs3_vertex.hpp, docs/coregs3/COREGS3-HOOKS.md §10.2), clean room
 // (decision 0070).
 //
 // The push constant carries the draw's metre transform, already scaled on the CPU (native/coregs3/coregs3_vertex.hpp):

@@ -58,7 +58,7 @@ be held (not even the accelerator).
 
 ## Build
 
-As TASK-159 (`docs/CAMERA-360.md`, "Build recipe"): `scripts/camera360_units.py <v200|spec2>` writes the camera and the
+As TASK-159 (`docs/features/CAMERA-360.md`, "Build recipe"): `scripts/camera360_units.py <v200|spec2>` writes the camera and the
 projection calls together (v2.00 `unit_009E`, Spec II `unit_004F` for this one), and the EE library is built from its output.
 The host side (`native/fov_adjust_hook.cpp`) is always in the executable; an EE library from the plain units leaves it unused.
 

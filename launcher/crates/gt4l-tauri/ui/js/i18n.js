@@ -3,7 +3,7 @@
  *   ui/locales/index.json      the list of languages: [{tag, name}], the first entry names the language
  *   ui/locales/<tag>.json      one flat object per language: {"home.play": "Play", "home.version": "{version}"}
  * en-US is the source of truth and the fallback for any missing key. A new language is a new <tag>.json plus an entry
- * in index.json (docs/TRANSLATING.md); nothing here names a language.
+ * in index.json (docs/runtime/TRANSLATING.md); nothing here names a language.
  *
  * GT4.t(key, params)           the text of `key` in the current language, with {name} placeholders filled from params
  * GT4.i18n.setSetting(value)   the Settings value ("auto" or a tag): picks the language and tells the listeners

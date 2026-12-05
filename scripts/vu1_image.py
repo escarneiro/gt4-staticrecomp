@@ -1,6 +1,6 @@
 """Static VU1 microcode image of GT4 USA v2.00, and explicit entry lists for gt4_vu_recomp.
 
-Slice 155. The 16 KiB VU1 code memory is one static image (docs/VU1-MICROCODE-SOURCE.md).
+Slice 155. The 16 KiB VU1 code memory is one static image (docs/runtime/VU1-MICROCODE-SOURCE.md).
 Its first 0x3FF0 bytes are stored XOR-encrypted in the pinned reconstructed ELF at file
 offset 0x525DD0. The keystream is state = 0x32277070; for each byte the state is advanced
 (state = 0x5D588B65 * state + 1 mod 2^32) and plain = enc ^ (state & 0xFF). The last 16
@@ -18,7 +18,7 @@ Commands:
   compare  check that the targeted table rows (key, digest, flag elision, sites) equal the full table
            rows, and print the full table's flag-elision counts (slice 157)
 
-Entry policies (see docs/BUILD.md, slices 155 and 157). `entries` also writes LIST.json with the policy label:
+Entry policies (see docs/upstream/BUILD.md, slices 155 and 157). `entries` also writes LIST.json with the policy label:
 
   all       every 8-byte aligned address of the image (2048 entries)
   targeted  address 0, the 8-byte address after each E-bit delay slot, every branch and jump-link
@@ -358,7 +358,7 @@ def cmd_entries(arguments):
                'image_sha256': hashlib.sha256(image).hexdigest(),
                'table_manifest': arguments.table_manifest or None,
                'rules': 'every 8-byte aligned address (2048)' if arguments.policy == 'all' else
-               'slice155 targeted rules (docs/BUILD.md slice155) plus the entries of --table-manifest'}
+               'slice155 targeted rules (docs/upstream/BUILD.md slice155) plus the entries of --table-manifest'}
     Path(str(arguments.out) + '.json').write_text(json.dumps(sidecar, indent=2) + '\n', encoding='utf-8')
     print(f'vu1-entries: {len(entries)} {arguments.policy} entries, sha256={list_sha}')
     return 0

@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0: the live presentation timeline (docs/COREGS3-PLAN.md §5.5).
+// TASK-090 CoreGS 3.0: the live presentation timeline (docs/coregs3/COREGS3-PLAN.md §5.5).
 //
 // The guest is a fixed 60 Hz machine and stays bit-exact. Presentation is decoupled: the renderer runs on its own
 // constant clock (20/30/45/60/120/144 Hz) and, for every presentation instant, takes the two latest captured guest

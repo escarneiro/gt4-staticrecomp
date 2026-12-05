@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0, phase 1 step 1d: the VU1 tap (docs/COREGS3-PLAN.md §8.2 item 2).
+// TASK-090 CoreGS 3.0, phase 1 step 1d: the VU1 tap (docs/coregs3/COREGS3-PLAN.md §8.2 item 2).
 //
 // The tap records what the VU1 microcode actually produced for the frames a capture covers: for every PATH1 (XGKICK)
 // emission, the job id, the guest VBlank and the raw GIF bytes. It is observe-only: the bytes are copied after the

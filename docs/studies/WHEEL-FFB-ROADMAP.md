@@ -1,5 +1,5 @@
 > **Study by Luan Antony**, from pull request #151 (issue #88), imported on 2026-11-04 at the owner's word.
-> Task numbers inside are the author's own numbering (TASK-018 / TASK-123); in our TASKS.md this study belongs to TASK-018 and TASK-123.
+> Task numbers inside are the author's own numbering (TASK-018 / TASK-123); in our docs/upstream/TASKS.md this study belongs to TASK-018 and TASK-123.
 > It is a study, not a decision: anything it proposes is checked again before it is built.
 
 # Racing Wheel, Multi-Device & Force Feedback Architecture Roadmap (Issue #88 / TASK-018 / TASK-123)

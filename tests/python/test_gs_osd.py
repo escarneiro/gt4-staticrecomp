@@ -1,6 +1,6 @@
 """TASK-060/061/062 (slice201): cursor auto-hide, the "Compiling shaders" notice and the performance overlay, protocol 1.2
 and the stable gt4-gs 1.0.0 pin. Launcher pins, the GT4_CURSOR_AUTOHIDE switch, and the statements of the native code
-that docs/GS-STREAM-PROTOCOL.md (version 1.2) and docs/GS-LIVE.md section 11 rely on.
+that docs/gs/GS-STREAM-PROTOCOL.md (version 1.2) and docs/gs/GS-LIVE.md section 11 rely on.
 """
 import hashlib
 import json
@@ -152,7 +152,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertIn('constexpr std::uint64_t kOsdStatsIntervalUs = 500000;', source('native/gs_stream/gs_stream_client.hpp'))
 
     def test_protocol_document_names_version_1_2(self):
-        text = source('docs/GS-STREAM-PROTOCOL.md')
+        text = source('docs/gs/GS-STREAM-PROTOCOL.md')
         self.assertTrue(text.startswith('# GS stream protocol, version 1.3 (normative)'))
         for phrase in ('6 cursor (version 1.2', '| OSD_STATS | 11 |', '8 (version 1.2) the consumer draws a performance overlay'):
             self.assertIn(phrase, text)

@@ -48,7 +48,7 @@ struct Stats {
   std::uint64_t faults = 0;             // out-of-range reads and writes
 
   // M6 interface: presentation decisions, auxiliary passes and the per-pass CPU budget of the last
-  // frame (docs/COREGS2-ROADMAP.md requirements 1, 2 and 4). GPU timestamps are a later step; there is
+  // frame (docs/gs/COREGS2-ROADMAP.md requirements 1, 2 and 4). GPU timestamps are a later step; there is
   // no field here that could be mistaken for one.
   std::uint64_t held_presents = 0;      // re-presented images (no new frame this VBlank)
   std::uint64_t dropped_frames = 0;     // frame ends replaced before they reached the display
@@ -67,7 +67,7 @@ struct Stats {
   std::uint32_t present_downscale_levels = 0;  // IN-375: 2x2 box steps before the final blit (upscaled frames)
   std::uint32_t present_source_width = 0, present_source_height = 0;  // the presented frame (scaled size)
 
-  // TASK-174: how frames reach the display and what that costs the GS thread (session totals; docs/PRESENTATION-ONE-QUEUE.md).
+  // TASK-174: how frames reach the display and what that costs the GS thread (session totals; docs/gs/PRESENTATION-ONE-QUEUE.md).
   const char *present_path = "";          // "rendering_queue", "own_queue" (IN-516) or "shared_queue" (TASK-174)
   std::uint64_t present_requests = 0;     // presentations asked of the path; each ends as one of the four below
   std::uint64_t presents_shown = 0;       // vkQueuePresentKHR returned VK_SUCCESS or VK_SUBOPTIMAL_KHR

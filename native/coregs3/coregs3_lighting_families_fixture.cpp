@@ -14,7 +14,7 @@
 //   - the per-item selection and the fallback statuses (invalid/unmeasured selector, missing/uncertain/variant/non-finite
 //     block, missing channels, invalid math), never a guessed colour.
 //
-// The probe cases that back the expected values are recorded in docs/COREGS3-HOOKS.md section 14.
+// The probe cases that back the expected values are recorded in docs/coregs3/COREGS3-HOOKS.md section 14.
 #include "coregs3_lighting.hpp"
 
 #include "coregs3_scene.hpp"

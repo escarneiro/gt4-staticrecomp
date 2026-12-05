@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TASK-090 CoreGS 3.0: milestone sheets (docs/COREGS3-PLAN.md section 8.2 item 4).
+"""TASK-090 CoreGS 3.0: milestone sheets (docs/coregs3/COREGS3-PLAN.md section 8.2 item 4).
 
 Composes a horizontal strip of images with a caption under each one and a title line, so a milestone picture carries the
 scene, the VBlank and the build identity next to it. Test tool only: no game data, no Vulkan, nothing linked into the game.

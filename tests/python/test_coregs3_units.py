@@ -173,7 +173,7 @@ class InsertionTest(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# TASK-090 S1: the `.gt4gs` version 1 stream, written here from docs/COREGS3-GSSTREAM-CAPTURE.md §3.2 (an independent
+# TASK-090 S1: the `.gt4gs` version 1 stream, written here from docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md §3.2 (an independent
 # implementation of the format), parsed by the built `gt4_coregs3_gs` tool. Needs GT4_NATIVE_BUILD with that tool;
 # skipped otherwise.
 

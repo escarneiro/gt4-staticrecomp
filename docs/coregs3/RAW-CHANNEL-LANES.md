@@ -2,7 +2,7 @@
 
 Slice 125 adds original offline `scripts/gt4_raw_lanes.py`. It reads integer
 values from already bounded ordinary UNPACK input, before assigning game channel
-roles. [Slice 125 metadata](inputs/slice125-raw-channel-lanes.json) records
+roles. [Slice 125 metadata](../inputs/slice125-raw-channel-lanes.json) records
 selected input hashes, assumptions, controls and independent comparisons.
 
 ## API and supported subset

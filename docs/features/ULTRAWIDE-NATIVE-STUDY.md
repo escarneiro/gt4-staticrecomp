@@ -3,7 +3,7 @@
 Date: 2026-10-21. Author: research agent (not PCSX2-tainted: no PCSX2 sources, no `gt4recomp-gs` fork, no
 `private/tooling/pcsx2-*`, no `private/slice189-pcsx2-ref` were opened; only our own docs that cite them).
 Scope: owner request of 2026-10-21 (16:10, 19.5:9 phones, 21:9, 32:9 and others, without replacing the GS renderer).
-Builds on `docs/ULTRAWIDE-STUDY.md` (2026-10-15) and does not repeat it. This is the study for TASK-080. The scope
+Builds on `docs/features/ULTRAWIDE-STUDY.md` (2026-10-15) and does not repeat it. This is the study for TASK-080. The scope
 change it asks for was made in AGENTS.md (PR #52, 2026-10-21); the decision superseding the 0055 lines is still to be
 written (phase P0). The SilentWarrior112 patch file has no licence: section 1 describes it in our own words only.
 
@@ -283,7 +283,7 @@ wide flag is set, 4/3 otherwise.
 
 - **gt4-gs (PCSX2 GS, separate process)** [Confirmed from our docs]: `AspectRatio` offered values are 16:9, 4:3 and
   "Auto 4:3/3:2" (`docs/launcher/gs-settings.toml:165-181`). PCSX2 also has "Stretch" and "10:7", not offered
-  (`docs/GS-SETTINGS.md:359`). gt4-gs 1.0.0 **embeds** the allow-list (`docs/GS-SETTINGS.md:171-176`), so "Stretch"
+  (`docs/gs/GS-SETTINGS.md:359`). gt4-gs 1.0.0 **embeds** the allow-list (`docs/gs/GS-SETTINGS.md:171-176`), so "Stretch"
   needs a table row change plus a new gt4-gs release (fork work, PCSX2-tainted agents only). There is no custom-ratio
   value: Stretch fills the child window, which covers the game window's client area (protocol section 6.6), so the
   picture ratio is the window's ratio.
@@ -297,7 +297,7 @@ wide flag is set, 4/3 otherwise.
   same per-scene switch driven host-side.
 - **Scene signal** (host side, MIT): the game already announces display requests in the struct at 0x006184D0
   (`func_001074D0`: race `func_00436640` asks for rows 6/7, menus `func_00436740` row 0) [Confirmed in
-  `docs/INGAME-SETTINGS-STUDY.md`]. Hypothesis: "race view active" = the race request row; photo pause and movies
+  `docs/features/INGAME-SETTINGS-STUDY.md`]. Hypothesis: "race view active" = the race request row; photo pause and movies
   request row 2. Needs a headless/owner trace to confirm the timing (loading screens sit between).
 - **Upscale preset:** `upscale_preset_for_monitor()` picks by vertical lines only. A stretched 640-px picture on a
   3440-px monitor needs about 5.4x horizontally; suggest picking by max(height/448, width/640·Rg/R) and the GPU
@@ -334,7 +334,7 @@ removes four of the pnach's code patches (#11-#13 and, if loading screens are pi
 
 ## 5. Building on the 2026-10-15 study (question E)
 
-New facts versus `docs/ULTRAWIDE-STUDY.md`:
+New facts versus `docs/features/ULTRAWIDE-STUDY.md`:
 
 - A GT4 NTSC-U widescreen/ultrawide pnach exists (SilentWarrior112, CRC 77E61C8A) and targets our binary (section 1.1).
 - The race camera aspect source is found: the monitor record → `OptionMonitorMatrix` → `RaceBase::initMonitor` →
@@ -358,7 +358,7 @@ New facts versus `docs/ULTRAWIDE-STUDY.md`:
   departs from "memory write"; this design adds a forced camera projection (hook) and, for P2, a translated game patch
   (ELF patch table). A new numbered decision should supersede those lines and state the guard rails (no save-data
   writes, default byte-identical, every patched word listed with old/new values and checked by CTest).
-- `docs/GS-SETTINGS.md` "Widescreen patches (finding)" stays true for pnach files; the new decision should say that
+- `docs/gs/GS-SETTINGS.md` "Widescreen patches (finding)" stays true for pnach files; the new decision should say that
   the equivalent behaviour is implemented natively, not by pnach.
 
 ---

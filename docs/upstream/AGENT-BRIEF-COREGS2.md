@@ -139,7 +139,7 @@ by `native/hw_gs/CMakeLists.txt` (cpuref brings memory, clut, frontend, pixel, d
   `tools/hw_replay/hw_replay.py` (backend-neutral replay driver; Python recording backend only).
 - Python tests: `tests/python/test_hw_capture.py`, `tests/python/test_hw_replay_compare.py`.
 
-### 3.4 GS front end and integration points (chapter 12, `docs/GS-STREAM-PROTOCOL.md`)
+### 3.4 GS front end and integration points (chapter 12, `docs/gs/GS-STREAM-PROTOCOL.md`)
 
 `main` has one GS seam, made for gt4-gs.exe (TASK-035): the derived donor `gs.cpp` (pinned port
 `private/slice200-port`, made by `scripts/prepare_external_vulkan.py --gs-stream-hooks`) and the runtime capsule
@@ -160,7 +160,7 @@ the default renderer is byte-identical. Consequences you must handle:
   them from the sink/backend (e.g. at VSYNC), not through the donor.
 - The game executable already links the Vulkan loader; `gt4_hw_backend` loads entry points at run time through
   `hw_gs_vulkan_loader`.
-- `docs/GS-STREAM-PROTOCOL.md` defines the stream semantics (record order, VSYNC field rule 6.1, readbacks,
+- `docs/gs/GS-STREAM-PROTOCOL.md` defines the stream semantics (record order, VSYNC field rule 6.1, readbacks,
   `.gscap` v2 file). Use it as the contract of the hooks.
 - The donor GS front end (`private/references/ps2-web-recomp/runtime/src/gs/`) is the 1x oracle (MIT).
 
@@ -215,7 +215,7 @@ cmake --build <build dir> --parallel 4
   end; see `scripts/hw_capture.py`). Earlier results next to it (`cpuref-menu`, `compare-menu.json`).
 - `C:\Antigravity\gt4-staticrecomp\private\slice173-synthetic\synthetic_menu.gscap` (synthetic, old format).
 - **New captures** come from `main`'s client: `GT4_GS_CAPTURE=<file>` (optionally `GT4_GS_CAPTURE_FRAMES=a:b`) with
-  the donor renderer writes a **`.gscap` version 2** file (`docs/GS-STREAM-PROTOCOL.md`, header magic `GSSTREAM`).
+  the donor renderer writes a **`.gscap` version 2** file (`docs/gs/GS-STREAM-PROTOCOL.md`, header magic `GSSTREAM`).
   The CPU reference does not read v2 yet (section 5, step 1).
 
 ## 4. State per milestone (2026-10-21)
@@ -237,7 +237,7 @@ cmake --build <build dir> --parallel 4
 **In game today:** `GT4_RENDERER=hw` starts the HWR backend, which receives every GIF chunk, privileged write and
 VSYNC and presents **black** (window) or counts frames (headless). Nothing is drawn yet.
 
-**Checks at handover (slice216, `docs/BUILD.md` slice 216):** default renderer 42/42 headless dumps identical to
+**Checks at handover (slice216, `docs/upstream/BUILD.md` slice 216):** default renderer 42/42 headless dumps identical to
 slice214; `GT4_RENDERER=hw` runs 4,200 headless frames (2.5 GB of GIF data and 20,987 privileged writes reach the
 backend, 0 faults, no dumps). CTest 179: 176 pass, `hw_replace_q07_pcsx2_dumps` skips (Q-07), and two fail:
 - `hw_gpu_pixel_directed`: 8 of 1,048,576 TEXA cases. The CPU pixel reference took the IN-07 AEM rule (A bit
@@ -281,9 +281,9 @@ backend, 0 faults, no dumps). CTest 179: 176 pass, `hw_replace_q07_pcsx2_dumps` 
   Hypothesis needs its verification test before it is relied on. Never weaken a check to make it pass.
 - **Default path stays identical:** before each push that touches shared code, rerun CTest, Python and the
   headless default-renderer run (42/42 dumps equal to slice214).
-- **Documentation is part of the task:** `TASKS.md` (TASK-027 row and section; **CRLF blob**: stage with
-  `git -c core.autocrlf=false add TASKS.md` and check there is no `\r\r`), `docs/STATUS.md`, the daily journal
-  `docs/journal/YYYY-MM-DD.md`, `docs/BUILD.md` for each slice, `IMPLEMENTATION-NOTES.md`. `README.md` (also CRLF)
+- **Documentation is part of the task:** `docs/upstream/TASKS.md` (TASK-027 row and section; **CRLF blob**: stage with
+  `git -c core.autocrlf=false add docs/upstream/TASKS.md` and check there is no `\r\r`), `docs/upstream/STATUS.md`, the daily journal
+  `docs/journal/YYYY-MM-DD.md`, `docs/upstream/BUILD.md` for each slice, `IMPLEMENTATION-NOTES.md`. `README.md` (also CRLF)
   is the short public summary: touch it only for a headline result or known issue.
 - **Progress, two places:**
   - `docs/hw-renderer-spec/PROGRESS.md` on the branch (milestone table, last slice, open questions, next step);
@@ -293,7 +293,7 @@ backend, 0 faults, no dumps). CTest 179: 176 pass, `hw_replace_q07_pcsx2_dumps` 
 - **Owner:** report in Brazilian Portuguese, plain language, short. Ask only for decisions (spec questions,
   Q-xx answers) and gameplay tests (windowed runs). No code review requests.
 
-## 7. Performance context (`docs/FRAME-COST-STUDY.md`)
+## 7. Performance context (`docs/runtime/FRAME-COST-STUDY.md`)
 
 - The EE thread is not slow because of game code: in a headless day race at 1x, game code is about 2.9 ms of an
   8.2 ms frame; the rest is plumbing (VIF1 posting 1.2, MTVU journal/GS front end 0.5, **GS stream writes 0.8**,
@@ -321,4 +321,4 @@ backend, 0 faults, no dumps). CTest 179: 176 pass, `hw_replace_q07_pcsx2_dumps` 
 - `task/027-coregs2` = `origin/main` (db99f9e, release 1.0.0, slice214) + `origin/task/027-hw-renderer` (80c87a2)
   + the docs checkpoint `origin/task/027-cpuref` (03bdd0d). paraLLEl-GS code, its pins (slice163-175) and launcher
   modes were not taken (decision 0070). `task/027-m4-gpuref` (e31fcc4) is **not merged** (section 5, step 3).
-- Check build: `private/slice216-coregs2-build` (see `docs/BUILD.md`, "Slice216").
+- Check build: `private/slice216-coregs2-build` (see `docs/upstream/BUILD.md`, "Slice216").

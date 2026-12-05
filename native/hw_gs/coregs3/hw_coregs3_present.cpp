@@ -1,5 +1,5 @@
 // MIT License. Copyright (c) 2026 João Alano and GT4Recomp contributors.
-// Written from docs/COREGS3-HOOKS.md §10.3 and native/coregs3 (TASK-090 M4), clean room (decision 0070).
+// Written from docs/coregs3/COREGS3-HOOKS.md §10.3 and native/coregs3 (TASK-090 M4), clean room (decision 0070).
 //
 // The live `present` pass of CoreGS 3.0. Every captured draw of the newest published frame becomes one triangle-list draw
 // call per measured position encoding, with the draw's own metre-transform columns in a push constant (the measured VU1
@@ -1263,7 +1263,7 @@ struct PresentLayer::Impl {
     // and clamps its 1/cw depth into the [0, 1] range. The device feature is checked before this layer is created.
     raster.depthClampEnable = VK_TRUE;
     raster.polygonMode = VK_POLYGON_MODE_FILL;
-    raster.cullMode = VK_CULL_MODE_NONE;  // the VU1's own cull is not reproduced here (docs/COREGS3-PLAN.md step 1e)
+    raster.cullMode = VK_CULL_MODE_NONE;  // the VU1's own cull is not reproduced here (docs/coregs3/COREGS3-PLAN.md step 1e)
     raster.frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE;
     raster.lineWidth = 1.0f;
     VkPipelineMultisampleStateCreateInfo multisample{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
@@ -4166,7 +4166,7 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   s.live_world_enabled = gt4::coregs3::live_world::active();
   const char *background = std::getenv("GT4_COREGS3_WORLD_BACKGROUND");
   if (background != nullptr && std::strcmp(background, "1") == 0) s.live_world_background = true;
-  // TASK-090 3D replace (docs/COREGS3-2D-SPLIT.md §8.6): with the 2D split on and the live world drawing the course,
+  // TASK-090 3D replace (docs/coregs3/COREGS3-2D-SPLIT.md §8.6): with the 2D split on and the live world drawing the course,
   // the checkpoint behind the present is composed without CoreGS 2.0's own 3D (the game's 3D still runs and is the
   // present target's content, but the split does not show it), so the native sky and far underlay become the
   // background and the picture has no duplicated 3D. GT4_COREGS3_REPLACE_3D=0 keeps the base's 3D for the A/B; an

@@ -4,7 +4,7 @@ Slice 123 adds original offline `scripts/gt4_vif_framing.py` and hand-authored
 controls before extracting any shape channels. `frame_packet(bytes,
 initial_cycle=(CL, WL))` bounds standard VIF command spans. It does not execute
 VIF/VU, reconstruct geometry, interpret GIF, or replace the existing runtime.
-Evidence: [slice 123 metadata](inputs/slice123-vif-framing.json).
+Evidence: [slice 123 metadata](../inputs/slice123-vif-framing.json).
 
 ## Contract and explicit assumption
 
@@ -38,7 +38,7 @@ corrected it against the pinned MIT donor's `unpack_words` implementation.
 The report also misstated V4-5 as 32-bit storage; the donor uses a packed 16-bit
 word. Packed forms are deliberately unqualified/rejected in this public subset.
 Frozen research is retained with errata; it is not adopted as an acceptance oracle.
-[Decision 0063](decisions/0063-explicit-vif-cycle-assumptions.md) explains the
+[Decision 0063](../decisions/0063-explicit-vif-cycle-assumptions.md) explains the
 parent's controlled conditional scope beyond the worker's deferral recommendation.
 
 ## Selected observations and limits

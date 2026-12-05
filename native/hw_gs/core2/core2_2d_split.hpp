@@ -1,5 +1,5 @@
 // MIT License. Copyright (c) 2026 João Alano and GT4Recomp contributors.
-// Written from docs/COREGS3-2D-SPLIT.md (TASK-090 phase 4), clean room (decision 0070).
+// Written from docs/coregs3/COREGS3-2D-SPLIT.md (TASK-090 phase 4), clean room (decision 0070).
 //
 // The stream-side rule of the 2D overlay split: where in a GS frame the 3D image ends and the 2D layer begins.
 //
@@ -7,7 +7,7 @@
 // full-screen post chain there, and end it with a full-screen present blit into the display buffer (FBP 0 or 0x140,
 // CT16 640 wide); every later batch into the display buffer is the 2D/HUD layer (gt4_coregs3_gs --census:
 // full-screen-present-blit at stream seq 2007, the HUD sprites after it). The EE's panel pass marker lands after those
-// sprites in the captured stream, so the marker cannot be the cut (docs/COREGS3-2D-SPLIT.md §4). The display registers
+// sprites in the captured stream, so the marker cannot be the cut (docs/coregs3/COREGS3-2D-SPLIT.md §4). The display registers
 // cannot name the target either: during the frame DISPFB still points at the buffer being scanned out, and the game
 // flips it to the frame's own buffer only at the end of the frame (the flip ordering the VBlank compose relies on).
 // This rule therefore cuts by the stream's own content:

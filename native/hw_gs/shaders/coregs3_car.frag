@@ -44,7 +44,7 @@ layout(pixel_interlock_ordered) in;
 // TASK-090 handoff: early depth prevents occluded storage-image writes, but an ATE/DATE discard would leave its depth
 // committed. The present layer draws every item that can discard and writes depth twice: the depth-only variant (late
 // tests) first, then this colour stage with depth write off, so the colour stage keeps early tests
-// (docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md P0).
+// (docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md P0).
 #if !COREGS3_DEPTH_ONLY
 layout(early_fragment_tests) in;
 #endif

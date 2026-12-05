@@ -2,7 +2,7 @@
 // Written from the TASK-026 specification (docs/hw-renderer-spec), clean room (decision 0069).
 //
 // Present scheduler, see hw_gs_present_scheduler.hpp. Chapter 12.5 plus the owner's
-// variable-frame-rate readiness requirements (docs/COREGS2-ROADMAP.md).
+// variable-frame-rate readiness requirements (docs/gs/COREGS2-ROADMAP.md).
 #include "hw_gs_present_scheduler.hpp"
 
 namespace hwgs::present {

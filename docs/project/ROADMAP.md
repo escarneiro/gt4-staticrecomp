@@ -1,10 +1,10 @@
 # Plan: Speed, Rendering, and Selective Migration to Native Code
 
 > **Superseded for current work (2026-10-15):** the active plan, order and status are in
-> [OPTIMIZATION-PLAN](OPTIMIZATION-PLAN.md) and [STATUS](STATUS.md). This document is kept
+> [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
 > as technical context.
 
-**2026-10-14 active branch:** [Hybrid Port Plan](HYBRID-PORT-PLAN.md) defines the
+**2026-10-14 active branch:** [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md) defines the
 owner's new Windows-first optimization, GS improvements and no-JIT mobile
 direction. This document and the scene-renderer plan remain technical context;
 their old phase ordering is not the next task on the hybrid branch.
@@ -12,7 +12,7 @@ their old phase ordering is not the next task on the hybrid branch.
 2026-10-13, following slice 114 / commit e431fb3. Planning requested by owner;
 no implementation, performance profiling, or new race run in this revision.
 
-**2026-10-13 planning update:** [Native Port Plan](NATIVE-PORT-PLAN.md) supersedes
+**2026-10-13 planning update:** [Native Port Plan](../ports/NATIVE-PORT-PLAN.md) supersedes
 the phase ordering below for the owner's game-scene renderer direction. Deferred
 rendering and a graphical remaster are outside the current roadmap.
 This document retains the earlier timing mechanisms and contracts as context.
@@ -202,7 +202,7 @@ decoupled rendering once interface boundaries are formalized.
 ## Scope and Commencement Decision
 
 **Superseded phase order:** the native scene-renderer sequence and first package
-are now defined in [Native Port Plan](NATIVE-PORT-PLAN.md). The following paragraph
+are now defined in [Native Port Plan](../ports/NATIVE-PORT-PLAN.md). The following paragraph
 records the earlier recommendation, not the current implementation instruction.
 
 Recommended first milestone: reproducible EE code generation recipe and automated build pipeline.

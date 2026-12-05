@@ -1,4 +1,4 @@
-"""TASK-100 S1: Spec II patch-set tools (docs/SPEC2-PATCHES.md).
+"""TASK-100 S1: Spec II patch-set tools (docs/features/SPEC2-PATCHES.md).
 
 Pure checks: they never read the owner's discs. The beta container, the injector ELF and the diff are exercised with
 synthetic images built here, and the disc-derived constants are pinned so an accidental edit fails.
@@ -73,7 +73,7 @@ class CrcTests(unittest.TestCase):
 class SalsaTests(unittest.TestCase):
     def test_keystream_is_pinned(self):
         # A change in the state layout or the rounds changes this hash; the disc-derived evidence for the variant is
-        # in docs/SPEC2-PATCHES.md.
+        # in docs/features/SPEC2-PATCHES.md.
         stream = beta.salsa20_stream_xor(beta.SALSA_KEY, bytes.fromhex('0800fafd86b828ed'), bytes(128))
         self.assertEqual(stream[:16].hex(), 'edf8d425eceaa4009ab024b00c6f1a78')
         self.assertEqual(hashlib.sha256(stream).hexdigest(),

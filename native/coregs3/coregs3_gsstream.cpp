@@ -2,7 +2,7 @@
 //
 // The guest path (packet, pass marker, frame boundary) only appends records to a preallocated ring; the file is opened
 // at configuration time and written once, header first, at shutdown. That split is the measured lesson of the v5 capture
-// (docs/COREGS3-HOOKS.md §7): I/O on the EE timeline changes guest state at 3x, a memory copy does not.
+// (docs/coregs3/COREGS3-HOOKS.md §7): I/O on the EE timeline changes guest state at 3x, a memory copy does not.
 #include "coregs3_gsstream.hpp"
 
 #include <atomic>

@@ -1,7 +1,7 @@
 // CTest native_coregs3_vertex: the measured VU1 vertex transform (native/coregs3/coregs3_vertex.{hpp,cpp}) on
 // hand-authored data only. No game data is read.
 //
-//   - the three hand-checked pairs of docs/COREGS3-HOOKS.md §10.2 (draw 0 pairs 0-1, draw 3 pair 0), with the raw VU0
+//   - the three hand-checked pairs of docs/coregs3/COREGS3-HOOKS.md §10.2 (draw 0 pairs 0-1, draw 3 pair 0), with the raw VU0
 //     columns and the captured shape `value` transcribed from the gate's printed vf24..vf27/value: the corrected metre
 //     transform must project within 0.3 px of the tapped screen position minus the inferred XYOFFSET;
 //   - the upload rule: the linear columns c0..c2 are vf24..vf26 * cmd.value, the translation c3 = vf27 is never scaled,
@@ -56,7 +56,7 @@ Vu0Block vu0_from_floats(const float values[4][4]) {
   return block;
 }
 
-// The measured raw columns of two night-race draws, transcribed from build/coregs3-r7/gate-fits.txt (docs/COREGS3-HOOKS.md
+// The measured raw columns of two night-race draws, transcribed from build/coregs3-r7/gate-fits.txt (docs/coregs3/COREGS3-HOOKS.md
 // §10.2). Order: c0 = vf24, c1 = vf25, c2 = vf26, c3 = vf27.
 const float kDraw0Vf[4][4] = {
     {2.037678f, -0.09633104f, -0.108714f, -0.1086959f},

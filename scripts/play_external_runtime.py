@@ -109,7 +109,7 @@ if __name__ == '__main__':
     parser.add_argument('--force-480p', action='store_true',
                         help='Experimental: rewrite the default 480i request to 480p progressive (GT4_FORCE_480P=1)')
     parser.add_argument('--controls', type=Path, default=None,
-                        help='Controls TOML file (docs/CONTROLS.md); default: built-in bindings')
+                        help='Controls TOML file (docs/features/CONTROLS.md); default: built-in bindings')
     options = parser.parse_args()
     try:
         play(force_480p=options.force_480p, controls_file=options.controls)

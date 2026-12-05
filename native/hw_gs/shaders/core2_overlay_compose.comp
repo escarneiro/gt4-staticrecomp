@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 //
-// CORE2 2D overlay compose (TASK-090 2D overlay split, docs/COREGS3-2D-SPLIT.md §3). Copyright (c) 2026 GT4Recomp
+// CORE2 2D overlay compose (TASK-090 2D overlay split, docs/coregs3/COREGS3-2D-SPLIT.md §3). Copyright (c) 2026 GT4Recomp
 // contributors.
 //
 // Composes the split's 2D layer from the overlay target into a display-sized RGBA8 image, through the same circuit

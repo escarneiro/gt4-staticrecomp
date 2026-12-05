@@ -1,9 +1,9 @@
 # Native Driving Force Pro wheels: plan (TASK-018, research TASK-123)
 
 Status: **plan only** (owner, 2026-11-04). Not part of 1.3.0. Nothing here is implemented. Owner hardware for acceptance:
-Logitech G27. Evidence base: [DFP-PCSX2-FACTS](research/DFP-PCSX2-FACTS.md) (secondary, PCSX2-derived prose),
-[TASK-123 brief](tasks/TASK-123-DFP-WHEEL-RESEARCH.md), [WHEEL.md](WHEEL.md) (the withdrawn 1.2.x pad bridge),
-[MENUS-AND-WHEEL.md](MENUS-AND-WHEEL.md), [IOP-MAP.md](IOP-MAP.md), [INPUT-SDL3.md](INPUT-SDL3.md), PR #151 (external study).
+Logitech G27. Evidence base: [DFP-PCSX2-FACTS](../research/DFP-PCSX2-FACTS.md) (secondary, PCSX2-derived prose),
+[TASK-123 brief](../tasks/TASK-123-DFP-WHEEL-RESEARCH.md), [WHEEL.md](WHEEL.md) (the withdrawn 1.2.x pad bridge),
+[MENUS-AND-WHEEL.md](MENUS-AND-WHEEL.md), [IOP-MAP.md](../runtime/IOP-MAP.md), [INPUT-SDL3.md](INPUT-SDL3.md), PR #151 (external study).
 
 ## Goal
 
@@ -54,7 +54,7 @@ EP2 interrupt OUT, 8-byte packets every 10 ms. Input: 14-bit steering (centre 0x
 a hat, inverted 8-bit throttle and brake, a 0x11 marker. Output: 8-byte force commands on 4 slots (constant, spring,
 damper, friction, auto-centre, periodic shapes) and 0xF8 extended commands (DFP mode, range 200 / 900 degrees). PCSX2
 implements neither the range commands nor several effects, and swaps the root hub's ports because GT4 cares. Details:
-[DFP-PCSX2-FACTS](research/DFP-PCSX2-FACTS.md).
+[DFP-PCSX2-FACTS](../research/DFP-PCSX2-FACTS.md).
 
 ### What can be reused from the withdrawn 1.2.x bridge (commit `cbfd8b8a`, PRs #101/#109/#111)
 

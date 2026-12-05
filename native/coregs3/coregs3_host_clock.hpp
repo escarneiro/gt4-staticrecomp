@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0: the host presentation clock (docs/COREGS3-PLAN.md §5.5).
+// TASK-090 CoreGS 3.0: the host presentation clock (docs/coregs3/COREGS3-PLAN.md §5.5).
 //
 // The guest is a fixed 60 Hz machine and stays bit-exact; its frames are captured at VBlank. The presentation timeline
 // (coregs3_presentation.hpp) samples that history on a uniform guest-tick grid, and every grid instant becomes due when a

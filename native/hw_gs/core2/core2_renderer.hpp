@@ -124,7 +124,7 @@ struct Core2Counters {
     std::uint64_t drawnPagesMissed = 0;        // IN-508: stores left out because the write shares no page with the drawn area
     std::uint64_t uploadChecks = 0;            // GT4_CORE2_UPLOAD_CHECK: fast uploads compared with the generic path
     std::uint64_t uploadCheckMismatches = 0;   // ... of which differed (also printed per upload)
-    // TASK-090 2D overlay split (CoreGS 3.0 present only; docs/COREGS3-2D-SPLIT.md): frames whose 2D layer was split
+    // TASK-090 2D overlay split (CoreGS 3.0 present only; docs/coregs3/COREGS3-2D-SPLIT.md): frames whose 2D layer was split
     // from the 3D image, 2D batches redirected into the overlay target, checkpoints composed, frames and batches
     // refused (no present blit, another layout, a batch sampling the split framebuffer), and the present composite.
     std::uint64_t splitFrames = 0;
@@ -143,7 +143,7 @@ struct Core2Counters {
     // the 3D image's alpha and a blend factored by destination alpha never sees the 3D destination. FBMSK is mapped onto
     // the overlay's RGB lanes; a draw that protects every RGB lane (a full-screen alpha-only write, the night B-Spec
     // panel does it after the HUD) has no visible content and is dropped and counted. The measured A-Spec panel has none
-    // (docs/COREGS3-2D-SPLIT.md §6, §8.7).
+    // (docs/coregs3/COREGS3-2D-SPLIT.md §6, §8.7).
     std::uint64_t splitDateDraws = 0;
     std::uint64_t splitFbmskDraws = 0;       // redirected draws with an FBMSK mask (applied per RGB lane)
     std::uint64_t splitAlphaOnlyDraws = 0;   // ... of which protect every RGB lane: dropped (no visible content)
@@ -189,7 +189,7 @@ public:
     // IN-433: 0 textures filtered as the game asks, 1 bilinear on every textured draw, 2 on all but sprites.
     void SetForcedBilinear(std::uint32_t mode);
     // TASK-090 2D overlay split: the CoreGS 3.0 present layer asks for the frame's 3D image and its 2D layer as two
-    // images (docs/COREGS3-2D-SPLIT.md). False/enabled only from the present path; GT4_COREGS3_2D_OVERLAY=0 is the A/B
+    // images (docs/coregs3/COREGS3-2D-SPLIT.md). False/enabled only from the present path; GT4_COREGS3_2D_OVERLAY=0 is the A/B
     // and leaves the faithful behavior byte for byte.
     void SetCoregs3Overlay(bool enabled, bool replace3d);
     // TASK-090 C0: the present layer's per-frame verdict. With 3D replace on, a frame whose native world does not cover

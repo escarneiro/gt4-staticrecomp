@@ -1,5 +1,5 @@
 #pragma once
-// Virtual Logitech Driving Force Pro on the emulated USB bus (TASK-018, docs/WHEEL-NATIVE-DFP.md).
+// Virtual Logitech Driving Force Pro on the emulated USB bus (TASK-018, docs/features/WHEEL-NATIVE-DFP.md).
 //
 // The device identity and the report and command layouts follow the prose facts in docs/research/DFP-PCSX2-FACTS.md
 // (itself a secondary source) and Logitech's published classic force feedback command format; the descriptors and all

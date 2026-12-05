@@ -1,6 +1,6 @@
 # CoreGS 3.0 phase 1: the observe-only EE hooks and the `.gt4scene` capture
 
-Date: 2026-11-05. State after the first implementation round of TASK-090 phase 1 (`docs/COREGS3-PLAN.md` §4, §5.2, §8).
+Date: 2026-11-05. State after the first implementation round of TASK-090 phase 1 (`docs/coregs3/COREGS3-PLAN.md` §4, §5.2, §8).
 Scope of this document: what the hooks are, where they sit, what they may read, what the capture contains, and what the
 first real captures proved and did not prove. Labels follow the plan: **C** Confirmed, **H** High confidence, **Hyp**
 Hypothesis, **U** Unknown.
@@ -228,7 +228,7 @@ fit at a mean rms of 0.97 px, and the 5 that do not (up to 37 px) are reported a
 **Variable FPS.** The presentation timeline (`native/coregs3/coregs3_timeline.{hpp,cpp}`, `native_coregs3_timeline`) is in
 place: guest timestamps, stable object identity (hash of the model's own addresses), a ring of frames, pairing with
 unmatched counts, matrix lerp and the interpolation factor. Design and the CoreGS 2.0 / HUD interaction:
-`docs/COREGS3-PLAN.md` section 5.5.
+`docs/coregs3/COREGS3-PLAN.md` section 5.5.
 
 ## 7. A measured gotcha: the capture must not write during the guest's frame
 
@@ -897,7 +897,7 @@ the 3x off/shadow identity gate with the main worktree reference exe (`COREGS3-N
 ## 16. Round 20 (2026-11-10, branch `task/090-textured-render`): the first textured offline car frame
 
 The offline reference renderer now samples the decoded car textures (§15). The work is the first milestone of the
-texture direction in TASKS.md TASK-090; it does not touch the E1/EE hooks, the capture format or the lighting and
+texture direction in docs/upstream/TASKS.md TASK-090; it does not touch the E1/EE hooks, the capture format or the lighting and
 vertex conventions.
 
 ### 16.1 The sampler (`native/coregs3/coregs3_sampler.{hpp,cpp}`, always built)
@@ -1392,7 +1392,7 @@ investigated. The 11 0x1278 items carry no UV channel and stay untextured.
 
 ## 24. Round 25 (2026-11-10, branch `task/090-pass-textures`): the per-job SLM snapshot and the world's own texture pixels
 
-The world-materials study (`docs/COREGS3-WORLD-MATERIALS.md`) measured that the frame-end `.gt4vram` snapshot is not the
+The world-materials study (`docs/coregs3/COREGS3-WORLD-MATERIALS.md`) measured that the frame-end `.gt4vram` snapshot is not the
 world-pass content: page `0x36D0`, 53.7% of the compared mask, is an advert atlas at frame end and at every pass begin,
 while the course draws sample road there. This round adds the capture that holds the pixels a draw's own VU1 job
 samples, and the offline binding that uses them.
@@ -1496,7 +1496,7 @@ must be rendered with `--no-mip`.
 
 One problem: record every PATH2/PATH3 GIF transfer of the captured frames, with the pass and VBlank it belongs to, into a
 bounded `.gt4gs` sidecar, without rendering and without changing the guest. This is S1 of
-`docs/COREGS3-GSSTREAM-CAPTURE.md` (§3 format, §5.4 brief, §6 open questions); S2 (the offline post layer), S3 (the HUD
+`docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md` (§3 format, §5.4 brief, §6 open questions); S2 (the offline post layer), S3 (the HUD
 layer) and S4 (the live layer) are not implemented.
 
 ### 25.1 Where it records (C)
@@ -1845,7 +1845,7 @@ job ran under.
 
 One branch from `task/090-coregs3` at `aa5816ac` (worktree `O:/Antigavity/gt4-wt-090-gs-post-layer`). One problem: decode
 the S1 `.gt4gs` PATH2/PATH3 stream, identify the wet-road reflection colour composite, draw it faithfully over the
-offline world and measure how much of the additive term it explains. S1's S2 plan (`docs/COREGS3-GSSTREAM-CAPTURE.md`
+offline world and measure how much of the additive term it explains. S1's S2 plan (`docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md`
 §4-§5) named PATH3; the measurement says the composite is **PATH2**, and the answer is that it explains **none** of the
 additive term.
 

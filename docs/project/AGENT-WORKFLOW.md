@@ -1,12 +1,12 @@
 # Multi-Model Engineering Workflow
 
-2026-10-13. Planning companion to [Native Port Plan](NATIVE-PORT-PLAN.md).
+2026-10-13. Planning companion to [Native Port Plan](../ports/NATIVE-PORT-PLAN.md).
 No external agent dispatch, provider purchase/configuration, scheduler or
 unattended execution is started by publishing this workflow.
 
-**Current branch routing2026-10-14:** [Hybrid Port Plan](HYBRID-PORT-PLAN.md)
+**Current branch routing2026-10-14:** [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md)
 supersedes the scene-renderer task order here. Preserve the R00-R12 historical
-backlog; prioritize the [H0/H1 package](tasks/HYBRID-H0-H1.md). Economical workers
+backlog; prioritize the [H0/H1 package](../tasks/HYBRID-H0-H1.md). Economical workers
 inventory dependencies/portability and prepare bounded fixtures; strong review
 covers GPU synchronization, GS coherence and VU semantics. No automatic24/7
 execution or new external-agent messaging is configured by this change.
@@ -131,7 +131,7 @@ wrapping/flags/memory semantics.
 ### Reusable worker instruction
 
 ```text
-Read docs/STATUS.md first, then the task's named references. Follow AGENTS.md.
+Read docs/upstream/STATUS.md first, then the task's named references. Follow AGENTS.md.
 Execute only the attached task contract. If a required semantic contract is
 missing, return the unknown and the smallest evidence needed to resolve it.
 Do not invent permission to launch gameplay, profile, modify another task's
@@ -172,7 +172,7 @@ instruction to execute the entire backlog unattended.
 | R08 | License/provenance adoption review | None | Economical researcher | Revision/license per candidate; no incompatible implementation copied |
 | R09 | PS2 dependency retirement ledger | R02 plus service inventory | Worker + coordinator | Each dependency has caller, behavior, native replacement and removal test |
 
-The [EE producer](EE-PRODUCER.md) and [render contracts](RENDER-CONTRACTS.md)
+The [EE producer](../runtime/EE-PRODUCER.md) and [render contracts](../gs/RENDER-CONTRACTS.md)
 record this first package's evidence and remaining gates. Continue bounded P1
 qualification before P2/P3 runtime replacement. Do not give an overnight
 worker the prompt “make the whole renderer native.” Give one measurable contract.

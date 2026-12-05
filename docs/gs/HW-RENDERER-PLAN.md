@@ -1,7 +1,7 @@
 # GT4-Specialist Hardware Renderer (based on PCSX2) — Study
 
 2026-10-15, slice 151. Read-only study; nothing imported. GPL-3.0 reuse is
-accepted ([decision 0066](decisions/0066-gpl-reuse-accepted.md)). Sources:
+accepted ([decision 0066](../decisions/0066-gpl-reuse-accepted.md)). Sources:
 PCSX2 `aa7ab43` (private checkout) and the owner's ARMSX2 checkout.
 
 ## PCSX2 GS architecture (Confirmed)

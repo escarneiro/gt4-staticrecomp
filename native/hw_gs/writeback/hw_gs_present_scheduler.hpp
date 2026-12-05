@@ -3,7 +3,7 @@
 //
 // Present scheduler (M6 interface): a finished image and a decision about when to show it. Chapter 12.5
 // assumes one present per guest VBlank; the owner's variable-frame-rate readiness requirements
-// (docs/COREGS2-ROADMAP.md) need the decision separated from the VBlank, so that
+// (docs/gs/COREGS2-ROADMAP.md) need the decision separated from the VBlank, so that
 //   - a VBlank without a new image can re-present or hold the last one without stalling,
 //   - the host may present more often than the guest updates (VRR, 120/144 Hz),
 //   - a late input hook can run just before the decision.

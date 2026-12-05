@@ -1,4 +1,4 @@
-// TASK-011 step 2: VU1 worker thread (MTVU) runtime, used by the slice170 capsule (docs/MTVU-PLAN.md section 11).
+// TASK-011 step 2: VU1 worker thread (MTVU) runtime, used by the slice170 capsule (docs/runtime/MTVU-PLAN.md section 11).
 //
 // Threads: the EE thread (emulation, shadow VIF1, GS front end, journal) and one VU1 worker. The EE posts each
 // VIF1 packet, VIF1 register write and VU1 reset as a job with a journal placeholder; the worker runs the donor

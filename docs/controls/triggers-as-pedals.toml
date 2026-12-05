@@ -1,6 +1,6 @@
 # GT4Recomp controls: triggers as analog pedals on L2/R2 with a small deadzone.
 # Pair this with the in-game setting that assigns accelerate/brake to R2/L2 (to be confirmed
-# by the owner test in docs/CONTROLS.md). Everything else keeps the default XInput mapping.
+# by the owner test in docs/features/CONTROLS.md). Everything else keeps the default XInput mapping.
 schema = 1
 
 [bindings]

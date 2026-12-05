@@ -4,7 +4,7 @@ Status: **built and checked headless; owner windowed test pending** (2026-10-16)
 (TASK-041, slice198; on gt4-gs 0.4.0 from slice199, section 10.5). JIT-free package: section 10. Cursor auto-hide,
 "Compiling shaders" notice, performance overlay and the stable gt4-gs 1.0.0: section 11 (slice201). Branch `task/036-gs-live` (main
 repo, MIT) and `gt4gs/live` in the GPL fork [moesuito/gt4recomp-gs](https://github.com/moesuito/gt4recomp-gs).
-Decision [0070](decisions/0070-pcsx2-gs-separate-process.md), plan [GSDX-PLAN](GSDX-PLAN.md) sections B.3 and C,
+Decision [0070](../decisions/0070-pcsx2-gs-separate-process.md), plan [GSDX-PLAN](GSDX-PLAN.md) sections B.3 and C,
 protocol [GS-STREAM-PROTOCOL](GS-STREAM-PROTOCOL.md). Labels: **Confirmed**, **High confidence**, **Hypothesis**,
 **Unknown**.
 
@@ -64,7 +64,7 @@ hard reset instead (no error). Confirmed for the boot-to-menus schedule.
 
 ## 3. Launcher (`--mode pcsx2`, slice193)
 
-- Manifest [`docs/inputs/slice193-pcsx2.json`](inputs/slice193-pcsx2.json): runtime
+- Manifest [`docs/inputs/slice193-pcsx2.json`](../inputs/slice193-pcsx2.json): runtime
   `private/slice193-gs-live-build/build/gt4vulkan.exe` (same runtime capsule, port and shaders as slice191), and a
   `gs_stream` block naming `private/slice193-gt4gs-pkg/gt4-gs.exe` (pinned as a runtime dependency) and the package
   tree digest (`tree_sha256` over "path, size, sha256" of all 140 files). The package is the **local build** of fork
@@ -155,7 +155,7 @@ the owner test and TASK-041.
 
 Status: **built and checked headless; owner windowed test pending** (2026-10-16). Branch `task/037-038-gs-window`
 (main) and `gt4gs/window` in the fork (commit `10851476b`, tag `gt4gs-v0.3.0`). `--mode pcsx2` now selects
-[`slice194-pcsx2.json`](inputs/slice194-pcsx2.json); `--mode pcsx2-slice193` keeps the TASK-036 build.
+[`slice194-pcsx2.json`](../inputs/slice194-pcsx2.json); `--mode pcsx2-slice193` keeps the TASK-036 build.
 
 ### 6.1 Night race late frames (owner run 2026-10-16, 3x): cause
 
@@ -293,7 +293,7 @@ fine; in real PCSX2 with deinterlace Automatic the menus are perfect. `gt4-gs.in
 
 - Game (MIT, `native/gs_stream/gs_stream_client.cpp`): SetGsCrt also posts SYNCV for NTSC and PAL (GS User's
   Manual timings, VFP 1), between SMODE1 and SMODE2. Progressive, HDTV and VESA modes are unchanged.
-- Protocol 1.1 (`docs/GS-STREAM-PROTOCOL.md` 6.1, 7): VSYNC `field` is the display field of the frame that ends at
+- Protocol 1.1 (`docs/gs/GS-STREAM-PROTOCOL.md` 6.1, 7): VSYNC `field` is the display field of the frame that ends at
   that VSYNC. Our producer's values are unchanged (the field after the donor's flip is exactly that), so this only
   fixes the meaning.
 - gt4-gs 0.3.2 (fork `gt4gs/deinterlace`, commit `08d394a87`, prerelease `gt4gs-v0.3.2`): CSR FIELD at the vsync post
@@ -340,7 +340,7 @@ only).
 Status: **owner tested on gt4-gs 0.3.2** (slice198, 2026-10-16 night race with 5 AI: 59.97 FPS, 53 late frames, was 69;
 EE critical path 11.81 of 16.68 ms). Branch `task/041-gs-perf` (main repo only; the fork is unchanged). slice198 pins the
 `gt4gs-v0.3.2` package as slice196; **slice199 runs the same changes on the JIT-free gt4-gs 0.4.0** (section 10.5, pin
-[`slice199-pcsx2.json`](inputs/slice199-pcsx2.json)). `--mode pcsx2` now selects slice199; `--mode pcsx2-slice198` and
+[`slice199-pcsx2.json`](../inputs/slice199-pcsx2.json)). `--mode pcsx2` now selects slice199; `--mode pcsx2-slice198` and
 `--mode pcsx2-slice197` keep the A/B pins; `--mode pcsx2-slice196` keeps TASK-047.
 
 ### 9.1 A headless race
@@ -464,7 +464,7 @@ the menus; both are small next to the 6.4 ms of EE game code). Races are the own
 
 Status: **built, published and checked headless; owner windowed check pending** (2026-10-16). Branch
 `task/042-gs-nojit` (main) and `gt4gs/nojit` in the fork (commit `4c8b63a6e`, prerelease `gt4gs-v0.4.0`). `--mode pcsx2`
-now selects [`slice197-pcsx2.json`](inputs/slice197-pcsx2.json); `--mode pcsx2-slice196` keeps 0.3.2. The game runtime
+now selects [`slice197-pcsx2.json`](../inputs/slice197-pcsx2.json); `--mode pcsx2-slice196` keeps 0.3.2. The game runtime
 is the slice196 build, unchanged (same file and hash); only the GS package changes. Project rule: no JIT ever
 (GPU driver shader compilation is allowed).
 
@@ -546,7 +546,7 @@ are pending. Checks (2026-10-16, headless, slice157 menus schedule): donor 42/42
 Status: **built, published and checked headless and with short visible fixtures; owner windowed test pending**
 (2026-10-16). Branch `task/060-062-osd` (main, from `3b5334d`) and `gt4gs/osd` in the fork (commit `3b9aae399`, tag
 `gt4gs-v1.0.0`, **the first stable gt4-gs release**, not a prerelease). `--mode pcsx2` selects
-[`slice201-pcsx2.json`](inputs/slice201-pcsx2.json); `--mode pcsx2-slice199` keeps slice199. Protocol 1.2
+[`slice201-pcsx2.json`](../inputs/slice201-pcsx2.json); `--mode pcsx2-slice199` keeps slice199. Protocol 1.2
 ([GS-STREAM-PROTOCOL](GS-STREAM-PROTOCOL.md) sections 6.1, 6.2, 6.5, 6.6). The fork side is PCSX2-tainted work; no PCSX2
 code is in this repository.
 
@@ -648,4 +648,4 @@ Top-right, PCSX2 OSD font and margins, updated about twice per second:
 ### 11.6 Owner test and slice202
 
 Owner test 2026-10-16 (slice201): overlay, cursor auto-hide and the shader notice OK; approved. slice202 merges main
-(TASK-058/059) and pins the same gt4-gs 1.0.0 ([BUILD](BUILD.md) slice202). Known issue: gt4-gs 1.0.0 writes under `Documents\PCSX2`: `VMManager::Internal::LoadStartupSettings()` runs before `[GT4GS] DataRoot` is applied, so it rewrites `Documents\PCSX2\logs\emulog.txt` every session (Confirmed: before/after snapshot of the folder) and creates the PCSX2 user folders there (bios, memcards, logs, ...) on a PC that has none (High confidence, `EmuFolders::EnsureFoldersExist`). The log line "MemoryCards Directory: ...Documents\PCSX2\memcards" is that early pass; the session itself uses DataRoot. Fix on fork branch `gt4gs/datadir` (commit `b30870fe8`, version 1.0.1, NOT released): the call moves after the stream folders; checked: 0 changes under `Documents\PCSX2`, emulog in DataRoot\logs.
+(TASK-058/059) and pins the same gt4-gs 1.0.0 ([BUILD](../upstream/BUILD.md) slice202). Known issue: gt4-gs 1.0.0 writes under `Documents\PCSX2`: `VMManager::Internal::LoadStartupSettings()` runs before `[GT4GS] DataRoot` is applied, so it rewrites `Documents\PCSX2\logs\emulog.txt` every session (Confirmed: before/after snapshot of the folder) and creates the PCSX2 user folders there (bios, memcards, logs, ...) on a PC that has none (High confidence, `EmuFolders::EnsureFoldersExist`). The log line "MemoryCards Directory: ...Documents\PCSX2\memcards" is that early pass; the session itself uses DataRoot. Fix on fork branch `gt4gs/datadir` (commit `b30870fe8`, version 1.0.1, NOT released): the call moves after the stream folders; checked: 0 changes under `Documents\PCSX2`, emulog in DataRoot\logs.

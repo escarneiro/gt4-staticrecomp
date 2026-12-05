@@ -45,7 +45,7 @@ mock processes only. No game navigation or simulated gameplay is performed.
 ## Build recipe
 
 From the managed checkout, with the assets checkout and qualified environment
-described in [BUILD](BUILD.md), first prepare a fresh capsule:
+described in [BUILD](../upstream/BUILD.md), first prepare a fresh capsule:
 
 ```powershell
 & C:\Antigravity\gt4-staticrecomp\private\tooling-venv\Scripts\python.exe scripts/ee_candidate.py prepare --assets-root C:\Antigravity\gt4-staticrecomp --output private/slice118-ee-candidates
@@ -88,9 +88,9 @@ end-to-end clean-checkout game build.
 and passed CTest 3/3; Python 59/59 passed without skips, including the actual native
 candidate fixtures. All nine shaders equal production. Baseline CTest took 13.04s;
 recovered CTest took 12.13s. These are check durations, not gameplay benchmarks.
-See [baseline metadata](inputs/slice118-ee-baseline.json),
-[recovered metadata](inputs/slice118-ee-recovered.json) and
-[library metadata](inputs/slice118-ee-libraries.json).
+See [baseline metadata](../inputs/slice118-ee-baseline.json),
+[recovered metadata](../inputs/slice118-ee-recovered.json) and
+[library metadata](../inputs/slice118-ee-libraries.json).
 
 No manual game session was launched during build qualification. The owner had an active OpenCode baseline
 session, which was preserved at that checkpoint. Ready local `launch-baseline.cmd` and

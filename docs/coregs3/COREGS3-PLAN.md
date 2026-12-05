@@ -72,7 +72,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
   Platforms: Windows, macOS, Linux, Android, iOS, Meta Quest (README).
 - **"No original code remains" (C in substance):** `docs/FORMATS.md` says of `CORE.GT3` that "The engine **never
   executes this code**"; it reads it only to identify the release and to check its built-in tables against the disc.
-  `CONTRIBUTING.md` rule 1: "Never commit the game program ... including listings of its code". The README calls it "an
+  `docs/upstream/CONTRIBUTING.md` rule 1: "Never commit the game program ... including listings of its code". The README calls it "an
   independent reimplementation". The press (Android Authority, 2026-10-21) called it a "recompilation" built "with Claude
   AI assistance"; the repository's own wording is reimplementation. Whether private pre-release work started as a
   recompilation: **U**.
@@ -83,7 +83,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
   out of scope). Only the rendering lessons transfer.
 - **Assets (C, README, `docs/ARCHITECTURE.md`):** read from the user's disc image at run time, "Nothing is extracted to
   disk or redistributed"; `gt3tool` extracts only on the user's request. Disc tests run only when `GT3R_DISC` points at
-  the user's own image and skip otherwise (CONTRIBUTING.md "Tests").
+  the user's own image and skip otherwise (docs/upstream/CONTRIBUTING.md "Tests").
 
 ### 1.2 GT3 Revisited: how it renders (C, `docs/dev/RENDERING.md`, `docs/formats/car_model.md`)
 
@@ -116,7 +116,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
 
 | Project | What it does (source) | Lesson for GT4 |
 |---|---|---|
-| celosia, SotC PS2 port, GPL-3.0 (prose only: `private/research/celosia-study.md` and `docs/COREGS3-CELOSIA.md`; source never read) | Recompiled EE; renderer fed at `modelDisp` from the game's own model/LOD/material/VIF structures in RAM; content-hash GPU caches; **50 of 50 tracked features native by 2026-11-09**, no GS/VU1/VIF on the drawing path; `SOTC_NATIVE=2` draws natively without showing it; GS raster skipped but DMA chains walked for SIGNAL/FINISH/LABEL; all settings live | Same level as approach A; shadow mode first; the GS quirks and effect-chain traps they had to reproduce are our Phase 1/2/4 checklists (§3-§4 of the note) |
+| celosia, SotC PS2 port, GPL-3.0 (prose only: `private/research/celosia-study.md` and `docs/coregs3/COREGS3-CELOSIA.md`; source never read) | Recompiled EE; renderer fed at `modelDisp` from the game's own model/LOD/material/VIF structures in RAM; content-hash GPU caches; **50 of 50 tracked features native by 2026-11-09**, no GS/VU1/VIF on the drawing path; `SOTC_NATIVE=2` draws natively without showing it; GS raster skipped but DMA chains walked for SIGNAL/FINISH/LABEL; all settings live | Same level as approach A; shadow mode first; the GS quirks and effect-chain traps they had to reproduce are our Phase 1/2/4 checklists (§3-§4 of the note) |
 | OpenGOAL, Jak and Daxter (opengoal.dev "porting tfrag") | First built slow renderers matching the PS2 exactly (XGKICK output to a "DirectRenderer" for debugging), then a fast PC renderer from game data structures with offline preprocessing; GPU does transform and clipping; "you can often leave out huge chunks of code" | Keep a faithful oracle (CoreGS 2.0 plus the VU1 tap), then replace; reduce draw calls |
 | RT64 / Zelda64Recomp (github.com/rt64/rt64 README) | Replays matched draw calls at a higher rate with interpolated, decomposed transforms | Draw identity across ticks is the key to above-60 presentation (Phase 6) |
 
@@ -134,7 +134,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
 - draw merging, background pipeline warm-up, texture deduplication, dynamic resolution and MSAA on phones;
 - offscreen 3D target composited under the 2D layer;
 - **the GS rules and effect-chain traps celosia had to reproduce** (alpha-test depth, untextured colour, blend
-  rounding, `COLCLAMP`, fog, texture LOD, UV row, bloom history): `docs/COREGS3-CELOSIA.md` §3-§4. Add them to the
+  rounding, `COLCLAMP`, fog, texture LOD, UV row, bloom history): `docs/coregs3/COREGS3-CELOSIA.md` §3-§4. Add them to the
   Phase 1/2/4 acceptance lists.
 
 **Does not transfer:**
@@ -152,11 +152,11 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
 |---|---|---|
 | Feasibility study of a native renderer at `pgluCallShape` (H1..H23 hook table, render passes, GS tricks, VU1 census) | `private/research/gt4-native-renderer-study.md` (= `docs/native-renderer/STUDY.md` on branch `native-renderer/main`, 495e3ff8) | C, 2026-10-17; folded into TASK-090 by `_rules/project-rules` |
 | VU1 study (one GIF shape dominates, 70-80% of race vertices are ADC no-draw, hot families A/B, relaxed "CoreGS 3.0" option) | `private/research/vu1-direct-gpu-study.md` | C, 2026-10-22 |
-| Read-back inventory (four call sites of `func_004A5178`; the flare table is consumed only by VU1; photo autofocus is read by the EE) | `docs/GS-READBACK-STUDY.md` §1-2 | C |
+| Read-back inventory (four call sites of `func_004A5178`; the flare table is consumed only by VU1; photo autofocus is read by the EE) | `docs/gs/GS-READBACK-STUDY.md` §1-2 | C |
 | Hooks in translated units at a `jal` or a label, with byte-exact receipts | `scripts/camera360_units.py` (TASK-159/160/161/095) | C, in use |
 | Runtime dispatch hooks (indirect calls, e.g. `RaceDisplay::render` 0x0039F498, camera `initMonitor` return 0x00388B38) | `scripts/display_aspect_overlay.inc` | C, in use |
-| Shape-call observer (bounded tokens, epochs, exports) at the H1 frontier 0x00455A5C/0x00455A64 | `native/shape_observer.*`, `docs/SCENE-OBSERVATION.md` | C, slices 127-139 |
-| Offline readers: GT4.VOL catalogue and PS2ZIP, MDLS/shape/material/texture record bounds, VIF framing | `scripts/gt4_volume.py`, `scripts/gt4_model_records.py`, `scripts/gt4_vif_framing.py`; `docs/VOLUME-READER.md`, `MODEL-RECORDS.md`, `VIF-FRAMING.md` | C, slices 120-126 |
+| Shape-call observer (bounded tokens, epochs, exports) at the H1 frontier 0x00455A5C/0x00455A64 | `native/shape_observer.*`, `docs/coregs3/SCENE-OBSERVATION.md` | C, slices 127-139 |
+| Offline readers: GT4.VOL catalogue and PS2ZIP, MDLS/shape/material/texture record bounds, VIF framing | `scripts/gt4_volume.py`, `scripts/gt4_model_records.py`, `scripts/gt4_vif_framing.py`; `docs/runtime/VOLUME-READER.md`, `MODEL-RECORDS.md`, `VIF-FRAMING.md` | C, slices 120-126 |
 | Recorded drives, headless replays, frame dumps, simulation digests, state dumps, frame diff/compare/sheet tools | `scripts/coregs2_bench/` (README), `native/frame_skip.cpp:122-132`, `private/coregs2-bench/inputs/` | C, in use |
 | CoreGS 2.0 (in-process MIT GS renderer: targets at scale, SLM, readbacks, tone hook, flare deadline) | `native/hw_gs/` | C |
 | Pinned glslang shader toolchain | `native/hw_gs/CMakeLists.txt:177` | C |
@@ -202,7 +202,7 @@ CoreGS 2.0 drawing everything not yet native in the same frame; (B) only where (
 | **Effort** | High total (each effect and mode), but each step is visible and testable | B-exact 8-14 weeks just for the strip families, then still a GS raster; B-relaxed 6-12 months and still GS-shaped | (A) plus a thin coexistence seam |
 | **Risk to game logic** | Zero with observe-only host calls (Phase 1); "replace" skips VU1 work only on the VU1 worker (guest-invisible, H); gated per VBlank | Zero (VU1 output is not guest-visible, H; `vu1-direct-gpu-study.md` §3.2) | Zero, same gates |
 | **PC performance** | Removes, for covered draws, the VU1 worker work (3.5-8.5 ms per race frame, C) and the CoreGS 2.0 front end per kick (85k kicks per 480p race frame, ~80% ADC no-draw, C) once "replace" is on; GPU work becomes a forward pass with hardware blending (Hyp: well under CoreGS 2.0's interlocked uber-shader cost at 6x-12x). EE render code still runs (no gain on EE-bound PCs) | Removes VU1 CPU work; GS raster cost remains (interlock path) | Same as (A) in covered scenes |
-| **Android (Adreno 740)** | Best fit: standard attachments and fixed-function blending, no per-primitive barriers (CoreGS 2.0 needs ~750 fragment barriers per VBlank there, C: `docs/IOS-MACOS-PORT-NOTES.md`), MSAA in tile memory, dynamic resolution | Still pays the GS-emulation raster on a tiler | As (A) |
+| **Android (Adreno 740)** | Best fit: standard attachments and fixed-function blending, no per-primitive barriers (CoreGS 2.0 needs ~750 fragment barriers per VBlank there, C: `docs/ports/IOS-MACOS-PORT-NOTES.md`), MSAA in tile memory, dynamic resolution | Still pays the GS-emulation raster on a tiler | As (A) |
 | **Apple (MoltenVK)** | Standard pipeline, nothing depends on raster-order or interlock exposure (U on MoltenVK) | Depends on CoreGS 2.0's ordered-blend path for exactness | As (A) |
 
 ### 3.3 Recommendation
@@ -489,7 +489,7 @@ depth buffer at the presentation instant's interpolated matrices; the guest stay
 reports 0 clock/digest/state differences. First measured picture (night race 6600-7400): 3,853 items / 108,677
 triangles / 338 textures, 0 refusals, every texture one guest frame stale (the worker executes a frame's jobs after the
 VBlank that claims it), fog/blending/filtering/reflection/post chain deferred, and the HUD covered where the world
-draws — the 2D overlay split is the next step. The frame-locked A/B is in docs/COREGS3-HOOKS.md §31.
+draws — the 2D overlay split is the next step. The frame-locked A/B is in docs/coregs3/COREGS3-HOOKS.md §31.
 
 
 ---
@@ -959,8 +959,8 @@ patterns exist.
 |---|---|---|---|
 | VU1 lighting/fog/texgen formulas per family are hard to re-derive | high | quality | VU1 tap gate; derive from AOT C++ of ~30 hot entries; allow approximations behind the image gate |
 | Mixed GS/native frames show order or depth seams | medium | quality | Inject at exact stream positions; GEQUAL with GS-equivalent Z; own3d as soon as a scene is covered |
-| GS state quirks not reproduced (alpha-test depth, untextured colour, blend rounding, `COLCLAMP`, texture LOD, UV row) | medium | quality | The checklist in `docs/COREGS3-CELOSIA.md` §3 applied to the PGL state table and the Phase 1/2 image gates |
-| Post effects approximated generically (bloom/glare shape, history feedback) | high | quality | Start Phase 4 from the game's own pass chain and parameters; a generic bloom is a rejected candidate (`docs/COREGS3-CELOSIA.md` §4) |
+| GS state quirks not reproduced (alpha-test depth, untextured colour, blend rounding, `COLCLAMP`, texture LOD, UV row) | medium | quality | The checklist in `docs/coregs3/COREGS3-CELOSIA.md` §3 applied to the PGL state table and the Phase 1/2 image gates |
+| Post effects approximated generically (bloom/glare shape, history feedback) | high | quality | Start Phase 4 from the game's own pass chain and parameters; a generic bloom is a rejected candidate (`docs/coregs3/COREGS3-CELOSIA.md` §4) |
 | Effects that read the frame (tone, brightness, smoke grab, feedback blur) misbehave in overlay/replace | medium | quality | They run after the inject on the merged frame; native versions in Phase 4 |
 | Guest-visible side effects of skipping VU1 programs | low | logic | PATH1 identity of non-skipped programs; G-LOGIC per VBlank |
 | EE-consumed read-backs (photo, icons, loading picture) | known | logic | Always answered by CoreGS 2.0 (shadow at 1x if needed) |
@@ -987,7 +987,7 @@ patterns exist.
 
 ## Appendix: external sources (accessed 2026-11-05)
 
-- GT3 Revisited repository and its files `README.md`, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `docs/FORMATS.md`,
+- GT3 Revisited repository and its files `README.md`, `docs/upstream/CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `docs/FORMATS.md`,
   `docs/dev/RENDERING.md`, `docs/dev/RACE.md`, `docs/dev/PHYSICS.md`, `docs/formats/car_model.md`:
   https://github.com/matt-pulsipher/GT3-revisited (read through `gh api`, default branch `master`).
 - Android Authority, 2026-10-21, on GT3 Revisited:
@@ -998,6 +998,6 @@ patterns exist.
   facts only): local clones under `private/slice151-research/nenkai/`.
 - gt4-decomp (MIT, local clone `e0b70c4d6`; README progress paragraph: 29,551 of 30,962 functions matched, 95.4%):
   `private/slice151-research/gt4-decomp/README.md`.
-- celosia (GPL-3.0, prose only): https://github.com/HenryKun55/celosia, `README.md` and `docs/STATUS.md`,
+- celosia (GPL-3.0, prose only): https://github.com/HenryKun55/celosia, `README.md` and `docs/upstream/STATUS.md`,
   `docs/native_port_plan.md`, `docs/native_port_log.md`, `docs/native_renderer_map.md`, `docs/known_issues.md`
-  (accessed 2026-11-09; no source read; see `docs/COREGS3-CELOSIA.md`).
+  (accessed 2026-11-09; no source read; see `docs/coregs3/COREGS3-CELOSIA.md`).

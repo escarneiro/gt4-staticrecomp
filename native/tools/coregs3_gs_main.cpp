@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0, phase S1: the `.gt4gs` PATH2/PATH3 capture tools (docs/COREGS3-GSSTREAM-CAPTURE.md §5.4).
+// TASK-090 CoreGS 3.0, phase S1: the `.gt4gs` PATH2/PATH3 capture tools (docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md §5.4).
 //
 //   gt4_coregs3_gs --stats <file.gt4gs>
 //       totals: records and payload bytes per path, per pass and per frame, the frames opened/closed, the refusal

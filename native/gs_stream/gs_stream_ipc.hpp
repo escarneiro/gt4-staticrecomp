@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Shared-memory transport for the GS stream protocol (gs_stream_protocol.h; docs/GS-STREAM-PROTOCOL.md section 3).
+// Shared-memory transport for the GS stream protocol (gs_stream_protocol.h; docs/gs/GS-STREAM-PROTOCOL.md section 3).
 //
 // One named mapping per session ("Local\<prefix>-<producer pid>-<128-bit random hex>") holds the control block, the
 // producer -> consumer command ring, the readback response area and the consumer -> producer event ring. Both rings

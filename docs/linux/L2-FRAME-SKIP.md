@@ -3,7 +3,7 @@
 The launcher's Frame rate setting: "60 FPS" (the default) passes `GT4_FRAME_SKIP=1`, which leaves frames out in a running
 race only when the PC falls behind; "30 FPS" passes `GT4_FRAME_SKIP_FORCE=2`, one frame drawn in two. The simulation keeps
 60 Hz either way. The rule and the policy are in `native/frame_skip.hpp`; the state of the study in
-`docs/TASK-082-UNLOCKED-FPS-STATE.md`.
+`docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`.
 
 ## What was missing
 

@@ -1,4 +1,4 @@
-"""TASK-039: the GS settings table, gt4-gs.ini generation and allow-list (docs/GS-SETTINGS.md).
+"""TASK-039: the GS settings table, gt4-gs.ini generation and allow-list (docs/gs/GS-SETTINGS.md).
 
 Pure checks: they read docs/launcher/gs-settings.toml and need no game build, assets or GPU.
 """

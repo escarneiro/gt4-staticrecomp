@@ -2,7 +2,7 @@
 
 Running log of the TASK-027 implementation on `task/027-coregs2`. The implementer updates it with every pushed
 step; the same state goes to the ai-memory page `decisions/coregs2-implementation`. Clean room: written from
-`docs/hw-renderer-spec` only. Brief: [AGENT-BRIEF-COREGS2.md](../../AGENT-BRIEF-COREGS2.md).
+`docs/hw-renderer-spec` only. Brief: [docs/upstream/AGENT-BRIEF-COREGS2.md](../upstream/AGENT-BRIEF-COREGS2.md).
 
 ## Milestones
 
@@ -97,7 +97,7 @@ Item 2 of `PARITY-PLAN.md`, first step (the strip executor), implemented and gat
 - 2026-10-21: branch `task/027-coregs2` from `main` (db99f9e) merging `task/027-hw-renderer` (80c87a2) and the
   cpuref docs checkpoint (03bdd0d). paraLLEl-GS and its pins dropped (decision 0070). `GT4_RENDERER=hw` now rides
   `main`'s GS stream seam through `native/gs_stream/gs_stream_sink.hpp`. Check build slice216 (see
-  `docs/BUILD.md`). Handed to the external implementation agent.
+  `docs/upstream/BUILD.md`). Handed to the external implementation agent.
 
 ## Open questions
 
@@ -177,7 +177,7 @@ drawn opaque, IN-500) and M6 (HWR frame dumps from the sink, first owner look at
 
 ## 2026-10-21 M6 presentation interface checkpoint (IN-331)
 
-- Audit against docs/COREGS2-ROADMAP.md: M5 does not conflict. The draw path holds no per-frame target (writes back per chunk) and reads the destination at draw time, so holding a frame or running an auxiliary pass cannot corrupt blending. Two real gaps: presentation composed inside the VBlank and owned no image; and write-back always landed in guest memory.
+- Audit against docs/gs/COREGS2-ROADMAP.md: M5 does not conflict. The draw path holds no per-frame target (writes back per chunk) and reads the destination at draw time, so holding a frame or running an auxiliary pass cannot corrupt blending. Two real gaps: presentation composed inside the VBlank and owned no image; and write-back always landed in guest memory.
 - Decided and implemented as interfaces: `present::Scheduler` (stamp per frame end, `presentNew` / `presentHeld` / `none`, newest-wins backlog, late-input hook), a reused compose buffer plus the kept shown image, `BeginAuxiliaryFrame`/`EndAuxiliaryFrame` (4 MiB snapshot and restore, readbacks refused, guest display history untouched) and per-pass CPU timers with session totals (`executeGpuUs` reserved at 0).
 - Parity: default policy presents every VBlank, so the windowed path and the donor renderer are unchanged; default headless 42/42 dumps equal slice214 with the card copy unchanged.
 - Confirmed: 212 CTests, 210 pass, Q-07 skip and only the known `python_native_contracts` distribution pin failure. Five new fixtures cover the scheduler (new/held/dropped, hold off, 2x rate + hook calls), the auxiliary-frame contract (guest SLM hash identical, readback refused, nested begin refused) and the timers (compose measured, draw timers 0 without a device, GPU field reserved).
@@ -209,7 +209,7 @@ drawn opaque, IN-500) and M6 (HWR frame dumps from the sink, first owner look at
 ## Handover 2026-10-21 (local227) - continue in Claude
 
 Branch `task/027-coregs2`, worktree `C:\Antigravity\gt4-wt-027-coregs2`, last commit **04daf64**, tree
-clean, nothing merged. Read before working: `AGENTS.md`, `AGENT-BRIEF-COREGS2.md`, this file,
+clean, nothing merged. Read before working: `AGENTS.md`, `docs/upstream/AGENT-BRIEF-COREGS2.md`, this file,
 `IMPLEMENTATION-NOTES.md` (IN-331..IN-334), and the ai-memory page `decisions/coregs2-implementation`.
 
 ### Where the work stands

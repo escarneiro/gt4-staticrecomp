@@ -9,7 +9,7 @@ Labels: **Confirmed** (in code or tests), **Hypothesis** (not yet tested on hard
 **slice210 (TASK-075/076):** the pad backend is SDL3 3.4.18 (`GT4_INPUT=sdl`, the default; `GT4_INPUT=xinput` keeps the
 XInput path for one release). The file format is unchanged: the `xinput:` source names name the physical positions
 and drive every pad. The built-in keyboard keys changed to the TASK-076 layout (section `keyboard-default`). See
-`docs/INPUT-SDL3.md`.
+`docs/features/INPUT-SDL3.md`.
 
 ## What the file does
 
@@ -64,7 +64,7 @@ game not started: ...` and exit code 1.
 | `rstick_x`, `rstick_y` | right stick | axis | RX, RY (invert=true on Y) | none |
 | `lstick_x`, `lstick_y` | left stick | axis | LX, LY (invert=true on Y) | none |
 
-The XInput names are positions (SDL 3.4.18, `docs/INPUT-SDL3.md`): `A` is the bottom face button (Cross on a
+The XInput names are positions (SDL 3.4.18, `docs/features/INPUT-SDL3.md`): `A` is the bottom face button (Cross on a
 PlayStation pad), `B` the right, `X` the left, `Y` the top.
 
 Stick and trigger sources are listed below. A stick input accepts only stick sources; a button
@@ -222,7 +222,7 @@ pressure). F7, F8, F9 and F11 belong to the host and are not used.
 
 Meaning: D-pad left and right also run on A and D; cross is accelerate and confirm; circle is handbrake; square brake;
 triangle back; L1 look back; R1 nitro; L2 gear down; R2 gear up; select the camera. `start` = P is a hypothesis
-pending the owner's choice (the table gives no Start key; Enter is Cross). Evidence and confidence: `docs/INPUT-SDL3.md`.
+pending the owner's choice (the table gives no Start key; Enter is Cross). Evidence and confidence: `docs/features/INPUT-SDL3.md`.
 
 ## Limits
 

@@ -5,7 +5,7 @@
 // The car pass runs one VU1 microprogram per item. The item's ITOP word selects it (the raw VIF ITOP immediate is in
 // 8-byte units, so the dispatch address is `(run_itop & 0x3FF) * 8`), and the item's own light block is the state the
 // program reads at TOPS+0xC9. Round 13 mapped the dispatches; round 14 measured the formulas against the real AOT
-// fragments and the r13 tap (docs/COREGS3-HOOKS.md sections 12-13, evidence under build/analysis-lighting/r14/). The
+// fragments and the r13 tap (docs/coregs3/COREGS3-HOOKS.md sections 12-13, evidence under build/analysis-lighting/r14/). The
 // per-item block and selector come from `.gt4scene` version 4 (coregs3_scene.hpp, CapturedItem).
 //
 // The body program and the seven measured families, their constants and their inputs:
@@ -26,7 +26,7 @@
 //                     The task brief grouped 0x0250 with the first-power family; the real AOT fragment disproves that:
 //                     with N = (127,127,115)/127 and q4..q7 = 10, first-power gives 29, power-8 gives 24 and power-16
 //                     gives 22, and the fragment writes 24 for dispatch 0x0250 (probe evidence in the fixture and
-//                     docs/COREGS3-HOOKS.md section 14).
+//                     docs/coregs3/COREGS3-HOOKS.md section 14).
 //
 //   nine_qword_pow16  ITOP 0x03D8 (V3-16 positions, V3-8 normal at 0x80 through the 0x1878 prologue) and the direct
 //                     ITOP 0x0418 (no prologue: V3-32 positions and V3-32 unit normals at TOPS+0x80). Same block:
@@ -88,10 +88,10 @@
 // the capture did not keep it, so a carried block is validated by its qword count and, when present, its command. The
 // passthrough program reads no block, so its item's light_source does not gate it.
 //
-// Evidence (round 11/12/14, TASKS.md TASK-090): the body formula reproduces the tapped RGBAQ on 3,822 unambiguous body
+// Evidence (round 11/12/14, docs/upstream/TASKS.md TASK-090): the body formula reproduces the tapped RGBAQ on 3,822 unambiguous body
 // vertices with max 1 level and alpha exact; round 14's validator reproduces every family with max 1 level and alpha
 // exact where the item's own block is captured. The rms/max of the implementation against the v4 capture and tap are in
-// docs/COREGS3-HOOKS.md section 14.
+// docs/coregs3/COREGS3-HOOKS.md section 14.
 #pragma once
 
 #include <array>

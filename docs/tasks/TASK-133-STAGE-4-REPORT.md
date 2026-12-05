@@ -57,7 +57,7 @@ Comparing the 24 files touched in reviewed controller commit `8b73fa0` against t
 | `launcher/crates/gt4l-tauri/ui/dev/nav-test.js` | Ported / Extended | Added shared fixture vector assertions across all 7 curves for 3 deadzones (0.0, 30/255, 0.5) testing rest, mid, and full travel. |
 | `launcher/crates/gt4l-tauri/ui/locales/en-US.json` | Added | Added `choice.curve.s_curve`, `choice.curve.smooth_power`, `choice.curve.sublinear`, `choice.curve.logarithmic`. |
 | `launcher/crates/gt4l-tauri/ui/locales/pt-BR.json` | Added | Added localized Brazilian Portuguese equivalents with matching keys. |
-| `docs/CONTROLS.md` | Ported | Documented the 7 canonical curves and explained standardized SDL3 Gamepad trigger behavior. |
+| `docs/features/CONTROLS.md` | Ported | Documented the 7 canonical curves and explained standardized SDL3 Gamepad trigger behavior. |
 | `launcher/crates/gt4l-app/src/main.rs` | Ported | Updated legacy Slint curve mapping and `curve_index` for exhaustive match integrity. |
 | `launcher/crates/gt4l-app/ui/controller.slint` | Ported | Added the 4 curves to Slint ComboBox model and path preview command. |
 | `docs/inputs/slice1200-pcsx2.json` | Excluded | Release pin for old stable 1.2.5 branch; inapplicable to rc7 candidate. |

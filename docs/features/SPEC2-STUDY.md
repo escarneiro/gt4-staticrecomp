@@ -5,7 +5,7 @@
 
 **Status (2026-10-22):** the owner decided that Spec II support means a second target on the
 SCUS-97436 Public Beta lineage ISO, with its own executable, not a merge into v2.00. Recorded,
-not scheduled: [decision 0072](decisions/0072-spec2-second-target.md).
+not scheduled: [decision 0072](../decisions/0072-spec2-second-target.md).
 
 ## Identity [C]
 

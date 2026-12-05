@@ -1,5 +1,5 @@
 // MIT License. Copyright (c) 2026 João Alano and GT4Recomp contributors.
-// Written from docs/COREGS3-2D-SPLIT.md (TASK-090 phase 4), clean room (decision 0070).
+// Written from docs/coregs3/COREGS3-2D-SPLIT.md (TASK-090 phase 4), clean room (decision 0070).
 
 #include "core2_2d_split.hpp"
 

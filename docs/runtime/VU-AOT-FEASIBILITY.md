@@ -2,7 +2,7 @@
 
 2026-10-14, slice145. Read-only source review of pinned MIT donor
 `1b4808793a12c45125262fd2d5f50a9ec9f7c020`; no generated GT4 VU code is adopted.
-Parent: [Hybrid Port Plan](HYBRID-PORT-PLAN.md). Windows first, no guest JIT.
+Parent: [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md). Windows first, no guest JIT.
 
 ## Confirmed source mechanisms
 

@@ -5,7 +5,7 @@ game executable, the launcher 1.0.0, the **PCSX2 GS** renderer (separate process
 `gt4-gs.exe`, downloaded during setup) with **CoreGS 1.1** built in as the
 fallback, controller and keyboard input with a mapping menu, save/replay manager.
 No racing wheels (TASK-018) and no IOP work (TASK-016 deferred). Unsigned installer.
-Renderer decision: [decision 0070](decisions/0070-pcsx2-gs-separate-process.md).
+Renderer decision: [decision 0070](../decisions/0070-pcsx2-gs-separate-process.md).
 
 **Release order (2026-10-17):** (1) TASK-044 packaging and notes (done); (2) the launcher and installer
 (TASK-019, paused, and TASK-043 renderer download); (3) the owner's end-to-end test of the installer;
@@ -63,8 +63,8 @@ State on 2026-10-17 (docs only, no build or game run):
 - **Fork release** `gt4gs-v1.0.1` (`moesuito/gt4recomp-gs`): notes edited, assets unchanged (`gt4-gs-1.0.1-windows-x64.zip`,
   `gt4recomp-gs-1.0.1-source.zip`, `SHA256SUMS`). The notes carry the upstream base, our patch list, GPL-3.0-or-later and the
   source tag and archive, and the SHA256SUMS check.
-- **Main repository:** [README](../README.md) renderer section, known issues and license and legal note;
-  [THIRD_PARTY](../native/THIRD_PARTY.md) (shipped, separate GPL program, build-only, research, dropped, open items).
+- **Main repository:** [README](../../README.md) renderer section, known issues and license and legal note;
+  [THIRD_PARTY](../../native/THIRD_PARTY.md) (shipped, separate GPL program, build-only, research, dropped, open items).
 - **Installed folder** (what the NSIS installer will place): `gt4vulkan.exe`, `shaders\`, the three Visual C++ runtime DLLs,
   `licenses\` (MIT texts and THIRD_PARTY), `MANIFEST.json`. Then `gs\gt4-gs.exe` (1.0.1 zip, verified by SHA-256 and
   protocol version) from the launcher. The disc is supplied by the user. See [DISTRIBUTION](DISTRIBUTION.md).
@@ -73,7 +73,7 @@ State on 2026-10-17 (docs only, no build or game run):
 
 ## Known issues for 1.0.0
 
-Full text in the [README](../README.md#known-issues). Summary:
+Full text in the [README](../../README.md#known-issues). Summary:
 
 - License demos and backgrounds that decrypt wrong do not play (licenses playable; TASK-063 is the exact FPU fix).
 - MSI Afterburner / RivaTuner on-screen display does not show with the PCSX2 GS. Suspected cause: gt4-gs Arbitrary Code

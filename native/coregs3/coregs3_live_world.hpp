@@ -3,7 +3,7 @@
 // The `.gt4vram` sidecar solves the same problem offline: the world passes sample texture pages that the frame uploads
 // *during* the course pass, so the frame-end snapshot and every pass-begin snapshot hold the wrong content (page 0x36D0
 // is an advert atlas there, while the road draws sample road). The measured fix is the per-VU1-job snapshot taken on the
-// GS worker right before the job executes (docs/COREGS3-HOOKS.md §24): every command posted before the job, its texture
+// GS worker right before the job executes (docs/coregs3/COREGS3-HOOKS.md §24): every command posted before the job, its texture
 // uploads included, has run and nothing of the job has. This module is that snapshot, kept in memory instead of written
 // to a file, so `GT4_COREGS3=present` can bind the world textures live.
 //

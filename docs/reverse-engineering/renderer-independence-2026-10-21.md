@@ -41,7 +41,7 @@ The examined `task/027` m0, m0b, m1, m2, m3, m4-shaders, m5, m7, m9, m13
 and m16 component branches are ancestors of `task/027-coregs2`.
 
 **Confirmed as documentation, not reproduced gameplay:** the CoreGS2 branch's
-`docs/STATUS.md` records resumption on 2026-10-21 despite main's older paused
+`docs/upstream/STATUS.md` records resumption on 2026-10-21 despite main's older paused
 entry. Its `docs/hw-renderer-spec/PROGRESS.md`, section IN-344..346, reports
 approximately 14 ms/frame for 2D menus, 100 ms for the car menu and 113 ms for
 the race; CPU texture decode costs about 25 ms and write-backs about 33 ms per

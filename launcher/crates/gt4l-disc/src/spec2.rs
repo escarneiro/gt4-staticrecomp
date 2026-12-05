@@ -1,4 +1,4 @@
-//! Gran Turismo 4 Spec II 1.10: identification and setup (TASK-101, `docs/MULTI-GAME-LAUNCHER-PLAN.md`).
+//! Gran Turismo 4 Spec II 1.10: identification and setup (TASK-101, `docs/project/MULTI-GAME-LAUNCHER-PLAN.md`).
 //!
 //! Identification is by the **executable**, not by the whole image: SCUS-97436 plus the pinned SHA-256 of the disc's
 //! `SCUS_974.36` (the program our derived ELF and plugin map depend on). The known full images are named

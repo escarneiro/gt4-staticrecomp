@@ -4,7 +4,7 @@
 
 ## Summary
 
-- A hybrid "native races, GS for the rest" renderer is technically plausible but is still far from a first visible result. The repo's own gates put the first native car behind unresolved contracts: the live model instance, the callback/VM cadence, and the matrix/clip conventions are all **Unknown** (docs/RENDER-CONTRACTS.md, docs/CAR-ASSET-RESEARCH.md slice 121 end).
+- A hybrid "native races, GS for the rest" renderer is technically plausible but is still far from a first visible result. The repo's own gates put the first native car behind unresolved contracts: the live model instance, the callback/VM cadence, and the matrix/clip conventions are all **Unknown** (docs/gs/RENDER-CONTRACTS.md, docs/coregs3/CAR-ASSET-RESEARCH.md slice 121 end).
 - The decomp gives good entry points (RacePS2Base render family, ModelSet2 render, CameraBase getters), but their names are community match names with medium confidence, and several "getters" run VU0 microprograms and can update state (RENDER-CONTRACTS.md, "Camera getters").
 - **Recommendation:** get visible quality soonest from the **hardware GS path** (TASK-026 spec, TASK-027 implementation, plus a paraLLEl-GS spike, which is already on the roadmap), and take **ultrawide** as a separate, cheap guest-side projection/HUD project that does not need a native renderer. Start the native race renderer only as a **separate fork** with its own decision record, and only after the owner accepts that it departs from the current "original game, as faithful as possible" mission in CLAUDE.md. It should not block TASK-012/026/027.
 
@@ -39,18 +39,18 @@
 
 - The decomp does not name the GS/VU1 packet builder. `knowledge/architecture.md` section 8 says "drawing is spread over `mRenderContextPS2`, model/image objects, `PGLXshapeBuilder` (0x494500) and unnamed code (unit_0046A050 and GS/VU-side helpers). The low-level graphics path is unknown." `knowledge/architecture.md` section 13 lists "GS/VU1 packet building and the display-list code are not named."
 - `knowledge/hwmap.md`: 622 of 31,164 functions touch hardware directly. The biggest cluster is `unit_00494578` (196 scratchpad, 99 register, 77 VU0, 64 sync functions), described there as "the rendering back end". Note the decomp places this unit in its `network` folder, which suggests the label is a heuristic. **Unknown** whether it is really render code.
-- Matrix and light state flow through VU0 (`docs/VU0-MICROCODE-MAP.md`, `recomp` VU0 macro helpers in `docs/NATIVE-PORT-PLAN.md` section 2). **Unknown:** where light parameters are set and the matrix convention (row/column, handedness, clip range).
+- Matrix and light state flow through VU0 (`docs/runtime/VU0-MICROCODE-MAP.md`, `recomp` VU0 macro helpers in `docs/ports/NATIVE-PORT-PLAN.md` section 2). **Unknown:** where light parameters are set and the matrix convention (row/column, handedness, clip range).
 
 ### 1.3 VU1 microprograms
 
-- **Confirmed** (`docs/VU1-MICROCODE-SOURCE.md`): the whole VU1 microcode is one 16 KiB image, XOR-stream-encrypted in the ELF at file offset 0x525DD0. It is already AOT-compiled (`tools/vu_recomp`, 102 entries, interpreter as counted fallback; `docs/ARCHITECTURE.md` update 2026-10-15). All 86 recorded snapshots were identical.
+- **Confirmed** (`docs/runtime/VU1-MICROCODE-SOURCE.md`): the whole VU1 microcode is one 16 KiB image, XOR-stream-encrypted in the ELF at file offset 0x525DD0. It is already AOT-compiled (`tools/vu_recomp`, 102 entries, interpreter as counted fallback; `docs/ARCHITECTURE.md` update 2026-10-15). All 86 recorded snapshots were identical.
 - **Hypothesis:** the program roles (transform, lighting, clipping, environment/effects) follow the usual PS2 GT pattern, but no role mapping exists in the repo. Mapping them is a prerequisite for any mid-level option.
 
 ### 1.4 Models and textures
 
-- **Confirmed** (`docs/MODEL-RECORDS.md`, `docs/VIF-FRAMING.md`, `docs/CAR-ASSET-RESEARCH.md` slices 120-125): Ford Ka '01 (ID 59) is resolved to model code `fdeu0006` through CAR_VARIATION -> VARIATION -> ModelCode. The garage/racing MDLS pair is extracted into a private capsule. Counts: garage 22 shapes / 154 descriptors / 14 materials / 49 textures; racing 113 shapes / 312 descriptors / 18 materials / 123 textures. Packet QWC and start alignment are checked. Vertex decoding, pixel decoding and the live link are **not** done.
-- Format facts (Nenkai templates, High confidence for layout; `docs/RENDER-CONTRACTS.md`): MDLS header 0x80, model count at 0x16, model table at 0x38, 0x28-byte records with commands at 0x18; shape templates are VIF-packed with DMA quadword lengths and packed material/texture indices. Relocation is not handled.
-- Tools: PDTools (MIT; `PGLUshape.cs`, `VIFPacket.cs`, `TextureSet1.cs`, `GSMemory.cs`) is the best source. The repo's Nenkai notes say its readers still need bounds and payload qualification (`docs/NENKAI-REFERENCES.md`). GTPS2ModelTool says GT4 support is unfinished. No tool is a qualified GT4 extractor.
+- **Confirmed** (`docs/coregs3/MODEL-RECORDS.md`, `docs/coregs3/VIF-FRAMING.md`, `docs/coregs3/CAR-ASSET-RESEARCH.md` slices 120-125): Ford Ka '01 (ID 59) is resolved to model code `fdeu0006` through CAR_VARIATION -> VARIATION -> ModelCode. The garage/racing MDLS pair is extracted into a private capsule. Counts: garage 22 shapes / 154 descriptors / 14 materials / 49 textures; racing 113 shapes / 312 descriptors / 18 materials / 123 textures. Packet QWC and start alignment are checked. Vertex decoding, pixel decoding and the live link are **not** done.
+- Format facts (Nenkai templates, High confidence for layout; `docs/gs/RENDER-CONTRACTS.md`): MDLS header 0x80, model count at 0x16, model table at 0x38, 0x28-byte records with commands at 0x18; shape templates are VIF-packed with DMA quadword lengths and packed material/texture indices. Relocation is not handled.
+- Tools: PDTools (MIT; `PGLUshape.cs`, `VIFPacket.cs`, `TextureSet1.cs`, `GSMemory.cs`) is the best source. The repo's Nenkai notes say its readers still need bounds and payload qualification (`docs/runtime/NENKAI-REFERENCES.md`). GTPS2ModelTool says GT4 support is unfinished. No tool is a qualified GT4 extractor.
 - Textures are GS-format (swizzled, CLUT). A native renderer must decode them itself, so the GS texture-format census is reusable here.
 
 ## 2. Interception options for a hybrid
@@ -71,7 +71,7 @@
   - What breaks: missing geometry at the new edges (original culling and LOD tuned for 4:3 or 16:9), projected shadows and reflections sized to the old viewport, mirror and HUD anchoring, and any 2D overlay positioned by pixel. NATIVE-PORT-PLAN.md P5 already lists these risks.
   - HUD: `RaceDisplay` and its 32 display elements (`knowledge/classes.md`) need an explicit anchor policy. Stretching the HUD is the known failure mode.
 - **Modern lighting, shadows, LOD:** possible only in a native path, and each one changes the look. The game's own light parameters and projection shadows are the starting points. This is a creative change, not fidelity, and it conflicts with the repo's "as faithful as possible" mission unless the owner opts in.
-- **Frame rate:** physics stays on the original cadence. **Unknown:** the race update cadence. NATIVE-PORT-PLAN.md P6 requires separating simulation from presentation first, and the repo has no measurement of it. The current VBlank-driven callback is the source of pacing (`docs/ROADMAP.md`, `runtime/src/system.cpp:85` cited there).
+- **Frame rate:** physics stays on the original cadence. **Unknown:** the race update cadence. NATIVE-PORT-PLAN.md P6 requires separating simulation from presentation first, and the repo has no measurement of it. The current VBlank-driven callback is the source of pacing (`docs/project/ROADMAP.md`, `runtime/src/system.cpp:85` cited there).
 
 ## 4. Effort and staging
 
@@ -89,12 +89,12 @@ Team: one lead plus two engineers for A-C is a rough **Hypothesis**; D needs gra
 
 ## 5. Risks
 
-1. **Decomp completeness:** 5,676 functions have no translator entry; `render_*` functions may be among them via function pointers (`docs/DECOMP-INTEGRATION.md`, `docs/EE-CALLBACK-COVERAGE.md`). A hook on a missing entry halts the game (`runtime/src/dispatch.cpp`).
+1. **Decomp completeness:** 5,676 functions have no translator entry; `render_*` functions may be among them via function pointers (`docs/runtime/DECOMP-INTEGRATION.md`, `docs/runtime/EE-CALLBACK-COVERAGE.md`). A hook on a missing entry halts the game (`runtime/src/dispatch.cpp`).
 2. **Effects as GS tricks:** lens flare, channel shuffles, feedback and readbacks cannot be reproduced by object-level capture.
 3. **Side effects:** callbacks, VM calls and state-restoring getters must not run twice (RENDER-CONTRACTS.md). This is the main correctness risk.
 4. **Replays, photo mode, multiple cameras, split-screen:** `RacePhotoMode`, `RecordedSceneCamera`, `RaceSplitBattle` each have separate render paths (decomp `classes.md`). Each needs its own contract.
 5. **Asset completeness:** only one car is decoded. Relocation, texture-slot indirection and zero-size slots are unresolved (MODEL-ASSET-PROBE, slice 121).
-6. **Licensing and provenance:** PDTools and GT4FS have unclear root licenses in places (`docs/NENKAI-REFERENCES.md`). Format facts are usable; code is not without review.
+6. **Licensing and provenance:** PDTools and GT4FS have unclear root licenses in places (`docs/runtime/NENKAI-REFERENCES.md`). Format facts are usable; code is not without review.
 7. **Mobile:** a native path does not remove GS work. The HUD and any effects still run on the GS path, and the ARMSX2 GS pipeline is that path on mobile. Native geometry mainly saves GS cost on opaque geometry. **Unknown** how much.
 
 ## 6. Interaction with other work
@@ -102,7 +102,7 @@ Team: one lead plus two engineers for A-C is a rough **Hypothesis**; D needs gra
 - **TASK-012 paraLLEl-GS and TASK-026/027 own HW renderer:** these cover the whole frame and produce visible quality at 1x-6x sooner. They are the prerequisite for any hybrid, because the GS path still draws HUD, menus and effects. The native race renderer needs the GS path to keep working.
 - **TASK-011 MTVU:** unaffected at the contract level; it changes when VU1 results are needed. Option (b) would change that sync point.
 - **TASK-020 decomp names:** the names this study depends on come from gthd and will be formalized there. Do the naming work before Phase A.
-- **Scene observation work (`docs/SCENE-OBSERVATION.md`, slices 127-129):** already the right first step for Phase A, but it is scoped to the shape-call boundary and not yet live.
+- **Scene observation work (`docs/coregs3/SCENE-OBSERVATION.md`, slices 127-129):** already the right first step for Phase A, but it is scoped to the shape-call boundary and not yet live.
 
 ## 7. Recommendation
 

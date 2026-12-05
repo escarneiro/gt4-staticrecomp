@@ -99,7 +99,7 @@ interpreted, not compiled.
 - Confirmed: the owner's `Gran Turismo 4 (USA) (v2.00).iso` passes (`SYSTEM.CNF` `VER = 2.00`, volume `GRANTURISMO4`,
   CORE SHA-256 equal to the pin, full image hash equal to the pin; real run below).
 - Confirmed: gt4-decomp labels its target "SCUS-97328 v1.01" and publishes the same `CORE.GT4` SHA-1
-  `30031137ce49...37d2` as ours (`docs/DECOMP-IDENTITY.md`). So a v1.01 disc with identical game code exists.
+  `30031137ce49...37d2` as ours (`docs/runtime/DECOMP-IDENTITY.md`). So a v1.01 disc with identical game code exists.
   High confidence that such a disc passes this rule; Unknown until a real v1.01 image is tried (none is on this
   machine).
 - Confirmed: `Gran Turismo 4 Spec II v1.10.iso` boots `SCUS_974.36` (GT4 Online's serial), `VER = 1.00`, volume

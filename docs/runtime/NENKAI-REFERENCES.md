@@ -24,7 +24,7 @@ The asset checkout and existing owner-controlled game session were preserved.
 | [GTSpecDB](https://github.com/Nenkai/GTSpecDB/tree/691e49fa6b85773bd4e8bc47e361c0a1cd6716a0) | `691e49fa6b85773bd4e8bc47e361c0a1cd6716a0` | MIT database editor/SQLite bridge. Source supplies schemas, not this ISO's vehicle-name/model-code mapping. GUI was not launched. |
 
 Root license hashes, repository pins and reviewed metadata are recorded in
-[slice 119 evidence](inputs/slice119-nenkai-assets.json). GTPS2ModelTool's root
+[slice 119 evidence](../inputs/slice119-nenkai-assets.json). GTPS2ModelTool's root
 `LICENSE.txt` retains placeholder copyright text; future redistribution needs
 qualified attribution. PDTools submodule pins differ across these tools:
 GTPS2ModelTool records `23afb2cea05ab83b097feaeadd2ff63460a41c6e`, GTSpecDB
@@ -55,7 +55,7 @@ values. No actual car payload was parsed in slice 119.
 
 **Confirmed:** bounded catalogue-page decoding now succeeds, with independently
 matching decoded hash/counts and real car/SpecDB directory leads. See
-[the asset ledger](CAR-ASSET-RESEARCH.md) for methods, controls and limits.
+[the asset ledger](../coregs3/CAR-ASSET-RESEARCH.md) for methods, controls and limits.
 
 **Unknown:** a named car's model code, database identity, extracted resources,
 geometry/texture correctness and live instance/camera contracts. A catalogue
@@ -67,7 +67,7 @@ identify one car, then that model's bounded resources. The experimental private
 reader has not been adopted as production tooling. No P2/P3 renderer, live hook,
 timing change, deferred rendering or graphical remaster is implemented here.
 
-The reusable worker scope is [P1-119](tasks/P1-NENKAI-ASSET-RESEARCH.md). Keep
+The reusable worker scope is [P1-119](../tasks/P1-NENKAI-ASSET-RESEARCH.md). Keep
 frozen capsule/source pins; a new extraction attempt uses a new output identity.
 
 ## Slice 120 — Reusable reader and file-payload framing
@@ -92,7 +92,7 @@ copied or linked. PDTools was not built or linked.
 The pinned Hub GT4 model guidance and PDTools CarVariation/Variation schema
 identify the correct ModelCode route. The bounded offline join resolves the
 Ford Ka to `fdeu0006`, independently reproduced on pinned selected records.
-[Model Asset Probe](MODEL-ASSET-PROBE.md) records sources, exact fields and the
+[Model Asset Probe](../coregs3/MODEL-ASSET-PROBE.md) records sources, exact fields and the
 source-to-payload disagreements: signed -1 VM metadata and zero-size Tex1 slots.
 Do not inherit unsigned-pointer or nonzero-size assumptions from generic header
 descriptions. No reference implementation was imported or linked; geometry,
@@ -100,7 +100,7 @@ pixels and live use remain unqualified.
 
 ## Slice 126 — Concrete converter coverage limits
 
-[Channel Selection Audit](CHANNEL-SELECTION-AUDIT.md) independently matches
+[Channel Selection Audit](../coregs3/CHANNEL-SELECTION-AUDIT.md) independently matches
 PDTools' source predicates to the selected raw inputs. The float-normal rule
 matches only 6/312 race packets; 23 garage UV matches are selected then skipped
 for three components. These are reference coverage limits, not missing game

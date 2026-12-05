@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // CoreGS 3.0 live post chain as one pass over the 3D image (TASK-090 C0). Copyright (c) 2026 GT4Recomp contributors.
-// Written from the captured chain (docs/COREGS3-HOOKS.md §28-29) and coregs3_post.glsl, clean room (decision 0070).
+// Written from the captured chain (docs/coregs3/COREGS3-HOOKS.md §28-29) and coregs3_post.glsl, clean room (decision 0070).
 //
 // The game draws its 3D in its own colour range and then brightens the whole frame with two full-screen multiplies
 // (FIX 127, then FIX 255) before the CT16 present blit; the HUD is drawn after that blit. When CoreGS 2.0's base frame

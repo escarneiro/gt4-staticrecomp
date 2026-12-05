@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0, phase S1: the bounded `.gt4gs` PATH2/PATH3 capture (docs/COREGS3-GSSTREAM-CAPTURE.md §3, §5.4).
+// TASK-090 CoreGS 3.0, phase S1: the bounded `.gt4gs` PATH2/PATH3 capture (docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md §3, §5.4).
 //
 // Every PATH2/PATH3 byte the game sends to the GS passes exactly one EE-thread function with MTVU on:
 // `gt4::mtvu::gif_transfer` (PATH3, and PATH2 when VIF1 is not shadowed) or `gt4::mtvu::shadow_direct` (PATH2 with the
@@ -171,7 +171,7 @@ struct GsStreamCounters {
 
 const GsStreamCounters &gsstream_counters() noexcept;
 
-// One `[coregs3] gsstream ...` report line (docs/COREGS3-GSSTREAM-CAPTURE.md §3.3). No-op when the switch is off.
+// One `[coregs3] gsstream ...` report line (docs/coregs3/COREGS3-GSSTREAM-CAPTURE.md §3.3). No-op when the switch is off.
 void gsstream_print_report(std::FILE *out) noexcept;
 
 }  // namespace gt4::coregs3

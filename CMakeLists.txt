@@ -52,7 +52,7 @@ add_subdirectory(tools/gs_live_check)
 set(GT4_PYTHON "${CMAKE_SOURCE_DIR}/private/tooling-venv/Scripts/python.exe"
     CACHE FILEPATH "Python environment with scripts/requirements.txt installed")
 if(NOT EXISTS "${GT4_PYTHON}")
-    message(FATAL_ERROR "Missing GT4_PYTHON environment; see docs/BUILD.md")
+    message(FATAL_ERROR "Missing GT4_PYTHON environment; see docs/upstream/BUILD.md")
 endif()
 add_test(NAME native_vulkan_pixels COMMAND $<TARGET_FILE:vulkan_fixture>)
 add_test(NAME native_vulkan_pixels_sync COMMAND $<TARGET_FILE:vulkan_fixture>)
@@ -103,7 +103,7 @@ add_test(NAME native_performance_accounting COMMAND $<TARGET_FILE:perf_accountin
 add_test(NAME native_performance_probe COMMAND $<TARGET_FILE:perf_probe_fixture>)
 # TASK-011 step 0: GIF scanner, worker overlap model, interval counters, report lines, GT4_MTVU_MEASURE switch.
 add_test(NAME native_mtvu_measure COMMAND $<TARGET_FILE:mtvu_measure_fixture>)
-# TASK-011 step 1: SPSC ring and ordered journal (docs/MTVU-PLAN.md section 5).
+# TASK-011 step 1: SPSC ring and ordered journal (docs/runtime/MTVU-PLAN.md section 5).
 add_test(NAME native_mtvu_ring COMMAND $<TARGET_FILE:mtvu_ring_fixture>)
 add_test(NAME native_mtvu_journal COMMAND $<TARGET_FILE:mtvu_journal_fixture>)
 add_test(NAME native_mtvu_perf COMMAND $<TARGET_FILE:mtvu_perf_fixture>)

@@ -1,4 +1,4 @@
-"""TASK-035: GS stream seam derivations, launcher wiring and pins (docs/GS-STREAM-PROTOCOL.md).
+"""TASK-035: GS stream seam derivations, launcher wiring and pins (docs/gs/GS-STREAM-PROTOCOL.md).
 
 Pure checks run everywhere. Checks on the real donor sources and the slice191 capsules use the assets checkout
 (GT4_ASSETS_ROOT, default this checkout) and are skipped when it has no private/ inputs. Pin checks against the

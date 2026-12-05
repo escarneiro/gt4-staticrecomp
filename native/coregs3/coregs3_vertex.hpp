@@ -1,6 +1,6 @@
 // TASK-090 CoreGS 3.0: the measured VU1 vertex transform, shared by the offline reference renderer (native/coregs3/
-// coregs3_render.cpp) and the live `present` layer. The measurement and its evidence are docs/COREGS3-HOOKS.md §10.2;
-// labels there follow docs/COREGS3-PLAN.md (H = High confidence).
+// coregs3_render.cpp) and the live `present` layer. The measurement and its evidence are docs/coregs3/COREGS3-HOOKS.md §10.2;
+// labels there follow docs/coregs3/COREGS3-PLAN.md (H = High confidence).
 //
 // The convention:
 //   * the matrix the VU1 receives at qword 0xC1 is four COLUMNS, not rows: c0 = VU0 vf24, c1 = vf25, c2 = vf26 and
@@ -17,14 +17,14 @@
 //     frames are 640x448; the formula itself is resolution independent.
 //
 // History: the previous revision of this module used vf24..vf27 unscaled with metre positions. That is wrong by
-// `(value or 1) * 4096` on the linear part; the correction and its measured effect are in docs/COREGS3-HOOKS.md
+// `(value or 1) * 4096` on the linear part; the correction and its measured effect are in docs/coregs3/COREGS3-HOOKS.md
 // §10.2 (the linear columns of the body/paint family are scaled by about 0.954, and the wheel/part families by 0.25
 // and 0.625, so the old reading placed them by multiples of their true size).
 //
 // The 16-bit wrap trap: after the transform the VU1 adds the drawing offset and the GS stores each screen coordinate as
 // a 16-bit 12.4 fixed-point value, so a coordinate more than 4096 px outside the drawing window wraps modulo 65536
 // units (4096 px). The measured off-screen draws read about +4096 px away from the true projection for exactly that
-// reason (docs/COREGS3-HOOKS.md §10.2). The wrap is arithmetic on an off-screen vertex, not a second transform. This
+// reason (docs/coregs3/COREGS3-HOOKS.md §10.2). The wrap is arithmetic on an off-screen vertex, not a second transform. This
 // module therefore never reconstructs it: it exposes the clip position, projects only when clip.w is positive, and
 // lets the caller clip triangles in clip space. `diagnostics_gs_wrapped_12_4` below reproduces the wrap for analysis
 // and is never used by the renderer.
@@ -115,7 +115,7 @@ VertexColumns vertex_columns_from_raw(const std::array<std::array<std::uint32_t,
 
 // The factor the guest upload applies to the linear columns (func_0049E548): the Cmd float `value`, or 1 when it is
 // exactly zero (the zero branch stores vf24..vf26 unscaled). Confirmed in the decompiled upload function and in the
-// captured packet rows (docs/COREGS3-HOOKS.md §10.2). NaN propagates, so the draw is refused instead of guessed.
+// captured packet rows (docs/coregs3/COREGS3-HOOKS.md §10.2). NaN propagates, so the draw is refused instead of guessed.
 Float32 vu1_linear_upload_factor(Float32 cmd_value) noexcept;
 
 // The linear scale from the RAW VU0 columns to the transform for METRE positions of one encoding:

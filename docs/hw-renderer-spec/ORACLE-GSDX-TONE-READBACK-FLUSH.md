@@ -25,7 +25,7 @@ functions, variables or comments from the reference sources; the only names it u
   auto-flush for sprites only, the Polyphony skip-draw hook (A3), and blending High as a recommendation only. It does
   not enable multi-batch draw buffering, GPU palette conversion, palettes read from GPU targets, CPU sprite or CLUT
   rendering, or effects at native scale.
-- **gt4-gs as our launcher writes it** (C, docs/GS-SETTINGS.md): blending High, texture preloading Full, readback mode
+- **gt4-gs as our launcher writes it** (C, docs/gs/GS-SETTINGS.md): blending High, texture preloading Full, readback mode
   accurate in normal mode and "no GPU readbacks" in Performance Mode.
 - **Reference defaults** (C): GPU palette conversion off; CPU spin and GPU spin during readbacks both off.
 

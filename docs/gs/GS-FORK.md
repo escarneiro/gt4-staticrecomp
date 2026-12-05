@@ -1,6 +1,6 @@
 # GS fork: `moesuito/gt4recomp-gs`
 
-Status: TASK-033, proof-of-concept package published (`gt4gs-v0.1.0-poc`), waiting for owner review. Decision [0070](decisions/0070-pcsx2-gs-separate-process.md) and
+Status: TASK-033, proof-of-concept package published (`gt4gs-v0.1.0-poc`), waiting for owner review. Decision [0070](../decisions/0070-pcsx2-gs-separate-process.md) and
 [GSDX-PLAN](GSDX-PLAN.md) section E.1 set the rules followed here.
 
 ## Repository
@@ -41,7 +41,7 @@ Changes from upstream are kept to `gt4gs/` (README, BUILD, NOTICE), the trimmed 
     success, dependency cache hit, release published.
 - Tool versions in the runs: CMake 4.4.4, Ninja 1.13.2, MSVC 14.51.36231 from Visual Studio 18 Enterprise
   (`windows-2025` image; the exact image version is in the job log).
-- Upstream workflows were set to `workflow_dispatch` only (see the TASK-033 section of [TASKS.md](../TASKS.md)).
+- Upstream workflows were set to `workflow_dispatch` only (see the TASK-033 section of [docs/upstream/TASKS.md](../upstream/TASKS.md)).
 - Upstream workflows were set to `workflow_dispatch` only, so PCSX2's own Linux, macOS, Qt, flatpak and cron
   jobs do not consume Actions minutes. Nothing was deleted.
 

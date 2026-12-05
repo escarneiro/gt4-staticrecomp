@@ -1,5 +1,5 @@
 #pragma once
-// TASK-160: field of view adjustment from the pad (docs/FOV-ADJUST.md).
+// TASK-160: field of view adjustment from the pad (docs/features/FOV-ADJUST.md).
 //
 // Idea from the "FoV Adjustment" PCSX2 patch by Duchi/Vyerq (v2.00) and Blitznoz (Spec II); our own implementation, no
 // patch words are used.

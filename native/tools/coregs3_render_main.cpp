@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0: the offline capture tools (docs/COREGS3-PLAN.md §4 step 1c).
+// TASK-090 CoreGS 3.0: the offline capture tools (docs/coregs3/COREGS3-PLAN.md §4 step 1c).
 //
 //   gt4_coregs3_render <capture.gt4scene> --list
 //       prints the frames of a capture with their VBlank, draw/record/packet counts and the channel scan of one frame.

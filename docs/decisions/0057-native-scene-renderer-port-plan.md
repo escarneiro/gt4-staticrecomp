@@ -25,9 +25,9 @@ progressive/resolution/time separation, cover all graphics, migrate game-facing
 services and remaining computations, then retire hardware models and guest-core
 dependencies. Deferred rendering is optional later work with a lightweight preset.
 
-See [Native Port Plan](../NATIVE-PORT-PLAN.md) for P0-P10, dependencies, risks,
+See [Native Port Plan](../ports/NATIVE-PORT-PLAN.md) for P0-P10, dependencies, risks,
 claim gates and qualification. It supersedes the ordering of the earlier
-[timing roadmap](../ROADMAP.md); that analysis remains useful technical context.
+[timing roadmap](../project/ROADMAP.md); that analysis remains useful technical context.
 
 Do not require 100% EE decomp before the first renderer milestone. VU0 macro
 operations are already translated with EE; VU microprograms need separate
@@ -41,7 +41,7 @@ Use economical workers for bounded evidence/tooling/approved-contract tasks.
 Use stronger coordination and independent semantic review for ambiguous hooks,
 timing, numerics and concurrency. Qualify models locally; do not assume provider
 equivalence or unlimited usage. One integration writer, serial build/test, private
-outputs and preserved input/producer/save pins. See [Agent Workflow](../AGENT-WORKFLOW.md).
+outputs and preserved input/producer/save pins. See [Agent Workflow](../project/AGENT-WORKFLOW.md).
 
 ## Limits and validation
 

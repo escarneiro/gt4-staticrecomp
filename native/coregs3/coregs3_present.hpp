@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0: the live frame ring of the debug-only `GT4_COREGS3=present` mode (docs/COREGS3-HOOKS.md §10.3).
+// TASK-090 CoreGS 3.0: the live frame ring of the debug-only `GT4_COREGS3=present` mode (docs/coregs3/COREGS3-HOOKS.md §10.3).
 //
 // The hooks close one FrameSnapshot per guest VBlank in finish_frame() (native/coregs3/coregs3_hooks.cpp). In `present`
 // mode that snapshot is published here with an O(1) vector swap; the live renderer (native/hw_gs/coregs3/) claims the
@@ -217,7 +217,7 @@ void note_render(std::uint64_t vblank, std::uint32_t draws, std::uint32_t draws_
                  const LightCounters &lighting) noexcept;
 void note_pass_refused(std::uint32_t draws_refused) noexcept;
 
-// --- the presentation timeline (docs/COREGS3-PLAN.md §5.5) ----------------------------------------------------------
+// --- the presentation timeline (docs/coregs3/COREGS3-PLAN.md §5.5) ----------------------------------------------------------
 // The live layer presents at a constant rate chosen by the owner (20/30/45/60/120/144 Hz, default 60) instead of once
 // per guest VBlank: every guest frame is recorded in a `coregs3::FrameRing` with its guest timestamp and camera, and
 // each presentation instant interpolates the two latest frames (coregs3_presentation.hpp). The guest itself is never

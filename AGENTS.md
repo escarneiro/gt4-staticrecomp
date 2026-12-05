@@ -18,12 +18,12 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 | Linux port: plan and per-step records | `docs/linux/PLAN.md`, `docs/linux/L1-*.md` .. `L4-*.md` |
 | Linux build from a clean checkout | `docs/linux/HOST-BUILD.md`, `docs/linux/L1-GAME-LIBRARY.md` |
 | CoreGS 3.0 on Linux (TASK-090): every fix, measurement and open item | `docs/linux/L5-COREGS3.md` |
-| CoreGS 3.0 design (upstream) and its handoff | `docs/COREGS3-PLAN.md`, `docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md` (read before editing native graphics or MTVU) |
+| CoreGS 3.0 design (upstream) and its handoff | `docs/coregs3/COREGS3-PLAN.md`, `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md` (read before editing native graphics or MTVU) |
 | Windows builds made on Linux | `docs/linux/WINDOWS-CROSS.md` |
 | What was done each day | `docs/journal/YYYY-MM-DD.md` |
 | Architecture, decisions | `docs/ARCHITECTURE.md`, `docs/decisions/` |
 
-`TASKS.md` and `docs/STATUS.md` are upstream's and describe upstream's (Windows) state up to the fork point; they are
+`docs/upstream/TASKS.md` and `docs/upstream/STATUS.md` are upstream's and describe upstream's (Windows) state up to the fork point; they are
 not kept current here. The fork's state is the newest journal plus the `docs/linux/` record of the work in progress.
 
 ## Mission and scope
@@ -84,7 +84,7 @@ The fork only cherry-picks from upstream. The local clone fetches only `origin/m
 (`remote.origin.fetch`; tags land in `refs/tags/upstream/*`), so the ~270 upstream task, docs and codex branches do not
 clutter `git branch -r`. To pick from another upstream branch, fetch it by name first:
 `git fetch origin <branch>:refs/remotes/origin/<branch>`. When cherry-picking, take the code paths only (`native/`,
-`scripts/`, `tools/`, `cmake/`, `launcher/`, `tests/`): upstream's `TASKS.md`, `docs/STATUS.md`, journals and other
+`scripts/`, `tools/`, `cmake/`, `launcher/`, `tests/`): upstream's `docs/upstream/TASKS.md`, `docs/upstream/STATUS.md`, journals and other
 docs are maintained separately. Code paths keep upstream's layout so picks apply; docs and `private/` may diverge.
 
 ## Repository layout
@@ -154,7 +154,7 @@ Windows pin.
 
 ## Gotchas
 
-- `TASKS.md`, `native/hw_gs/shaders/CMakeLists.txt` and `native/hw_gs/shaders/hw_shader_blobs.hpp` mix CRLF and LF
+- `docs/upstream/TASKS.md`, `native/hw_gs/shaders/CMakeLists.txt` and `native/hw_gs/shaders/hw_shader_blobs.hpp` mix CRLF and LF
   line endings: edit them bytes-exact, never with a text-mode rewrite.
 - Headless frame dumps on Linux are written as `<dir>\frame_N.ppm` (a backslash in the name;
   `hw_gs_stream_sink.cpp`); `coregs3-speed.sh` renames them.

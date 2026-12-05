@@ -206,7 +206,7 @@ class DisplayAspectLauncherTests(unittest.TestCase):
         self.assertNotEqual(base['frozen_game_library'], older['frozen_game_library'])
 
     def test_protocol_1_3_is_documented(self):
-        doc = source('docs/GS-STREAM-PROTOCOL.md')
+        doc = source('docs/gs/GS-STREAM-PROTOCOL.md')
         self.assertTrue(doc.startswith('# GS stream protocol, version 1.3 (normative)'))
         self.assertIn('display_aspect', doc)
         header = source('native/gs_stream/gs_stream_protocol.h')

@@ -3,7 +3,7 @@
 Date: 2026-10-21. Read-only research. Clean-room status: **not PCSX2-tainted** (no PCSX2, gt4recomp-gs, ARMSX2,
 `private/tooling/pcsx2-*` or `private/slice189-pcsx2-ref` opened). Sources: gt4-decomp at identical addresses
 (`private/slice151-research/gt4-decomp`), the reconstructed ELF `private/reconstructed/SCUS_973.28.elf` (words read and
-decoded by a small script; no external disassembler), `docs/ULTRAWIDE-NATIVE-STUDY.md`, `docs/INGAME-SETTINGS-STUDY.md`,
+decoded by a small script; no external disassembler), `docs/features/ULTRAWIDE-NATIVE-STUDY.md`, `docs/features/INGAME-SETTINGS-STUDY.md`,
 `docs/journal/2026-10-13.md`, `docs/hw-renderer-spec/`, ai-memory (`decisions/ultrawide-native-plan`,
 `decisions/coregs2-implementation`). The SilentWarrior pnach (no licence) was read for ideas only; nothing copied.
 
@@ -132,7 +132,7 @@ buffers: 1 = CT24, 2 = CT16 [C].
 
 ### 2.5 The 480p "Try..." pop-up (owner's lead) [C script names + C natives]
 
-- Script `ScreenRoot` (retail `projects/option/option.adc`, see `docs/INGAME-SETTINGS-STUDY.md` 1.4), in `TryModeChange`:
+- Script `ScreenRoot` (retail `projects/option/option.adc`, see `docs/features/INGAME-SETTINGS-STUDY.md` 1.4), in `TryModeChange`:
   1. sets `option.race_display_mode`;
   2. calls `option.applyRaceDisplayMode()` → `func_00436640` → `(2, 6, 640, 448)`. The flip switches the CRT
      (after the 60-frame blank) and rebuilds 640x448 CT16 frames; the pop-up page renders at full height

@@ -210,7 +210,7 @@ std::string template_text(const Folders &folders, const std::optional<std::files
       "fov_adjust=1\n"
       "trigger_full_range=1\n"
       "\n"
-      "# Controllers. wheel_file: a wheel.toml with enabled = true (docs/WHEEL-NATIVE-DFP.md). controls.toml in this\n"
+      "# Controllers. wheel_file: a wheel.toml with enabled = true (docs/features/WHEEL-NATIVE-DFP.md). controls.toml in this\n"
       "# folder is read when it exists.\n"
       "#wheel_file=~/.config/gt4recomp/wheel.toml\n";
   return text;

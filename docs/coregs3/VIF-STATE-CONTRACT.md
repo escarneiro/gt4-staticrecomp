@@ -3,7 +3,7 @@
 Slice 124 follows [conditional packet framing](VIF-FRAMING.md) into the pinned
 EE's shape submission code. This is source/ELF research only; no runtime hook,
 geometry decoder, performance probe or owner gameplay action was added.
-Evidence: [slice 124 metadata](inputs/slice124-vif-state-contract.json).
+Evidence: [slice 124 metadata](../inputs/slice124-vif-state-contract.json).
 
 ## Confirmed static submission flow
 

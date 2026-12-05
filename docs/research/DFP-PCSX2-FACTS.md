@@ -1,6 +1,6 @@
 # Driving Force Pro: protocol facts read from PCSX2 (secondary source, prose only)
 
-Status: research input for [the native DFP wheel plan](../WHEEL-DFP-PLAN.md) (TASK-018, TASK-123). 2026-11-04.
+Status: research input for [the native DFP wheel plan](../features/WHEEL-DFP-PLAN.md) (TASK-018, TASK-123). 2026-11-04.
 
 ## Provenance and rules
 

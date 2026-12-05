@@ -1,6 +1,6 @@
 # TASK-082: unlocked FPS, where the study stopped (2026-11-02)
 
-**Paused by the owner.** What shipped is the 30 FPS mode. The goal to come back to: drawing fully separate from the physics, which stay at 60 Hz, at any framerate below and above 60, with a basic interpolation between the states. Background: `docs/NATIVE-VARIABLE-FPS-STUDY.md` and ai-memory `decisions/native-variable-fps-plan`.
+**Paused by the owner.** What shipped is the 30 FPS mode. The goal to come back to: drawing fully separate from the physics, which stay at 60 Hz, at any framerate below and above 60, with a basic interpolation between the states. Background: `docs/runtime/NATIVE-VARIABLE-FPS-STUDY.md` and ai-memory `decisions/native-variable-fps-plan`.
 
 Branch `task/082-coregs2-frame-skip`, on top of `task/027-coregs2`.
 

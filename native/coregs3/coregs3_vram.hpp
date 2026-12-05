@@ -42,7 +42,7 @@
 //     job); `vblank` is the GS worker's VBlank counter during the job. The window table lists the texture and palette
 //     blocks the job's TEX0 writes bind, copied from the shadow memory.
 //
-// Why the per-job windows (docs/COREGS3-WORLD-MATERIALS.md and journal 2026-11-10): the frame-end v1 record and every
+// Why the per-job windows (docs/coregs3/COREGS3-WORLD-MATERIALS.md and journal 2026-11-10): the frame-end v1 record and every
 // pass-begin record carry the last upload of the frame (page 0x36D0 is byte-identical in all of them), and the K1 draw
 // marker also predates the upload. Only the per-job snapshot, taken on the GS worker before the job executes, holds the
 // content the draw samples.
@@ -51,7 +51,7 @@
 //
 // The dump is diagnostic only. It reads the CPU shadow memory from the GS worker (never guest state), copies bounded
 // blocks, and writes the file at shutdown, off the guest's timeline (the capture's measured rule,
-// docs/COREGS3-HOOKS.md §7). The magic is the file's first byte order: 'G', 'T', '4', 'V'.
+// docs/coregs3/COREGS3-HOOKS.md §7). The magic is the file's first byte order: 'G', 'T', '4', 'V'.
 //
 // This header is dependency-free so both the GS worker (CoreGS 2.0) and the Vulkan-free offline decoder can include it.
 #pragma once

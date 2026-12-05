@@ -1,7 +1,7 @@
 # Native variable frame rate study (N1 fixed-step render interpolation vs N2 variable dt)
 
 Date: 2026-10-21. Research only (no build). This is the study for TASK-082, planned after 1.0.0; the owner accepted its
-recommendations on 2026-10-21 (see TASKS.md).
+recommendations on 2026-10-21 (see docs/upstream/TASKS.md).
 Agent status: **not PCSX2-tainted** (no PCSX2 source, no `gt4recomp-gs` fork, no `private/tooling/pcsx2-*`, no
 `private/slice189-pcsx2-ref` opened). The BLACK-XBERecomp repository was **not** cloned or read; only the owner's
 prose notes (`private/references/black-xberecomp-notes/BLACK-XBERecomp-FPS-Desbloqueado.md`) were used, for ideas only.
@@ -11,9 +11,9 @@ Labels: **Confirmed** (read in decomp/ELF/translated code or measured in RAM), *
 
 Sources: decomp `private/slice151-research/gt4-decomp` (src, knowledge), ELF
 `private/reconstructed/SCUS_973.28.elf` (vtables read with a throwaway script), translated units
-`private/slice208-ee-entries-producer/generated`, `docs/data/ee-names.csv`, `docs/HIGH-FPS-STUDY.md` (main and
+`private/slice208-ee-entries-producer/generated`, `docs/data/ee-names.csv`, `docs/runtime/HIGH-FPS-STUDY.md` (main and
 branch `task/031-high-fps` section 9), `docs/native-renderer/STUDY.md` (branch `native-renderer/main`),
-`docs/ULTRAWIDE-NATIVE-STUDY.md`, `docs/GS-STREAM-PROTOCOL.md`, `docs/GS-LIVE.md`, `docs/SCENE-OBSERVATION.md`,
+`docs/features/ULTRAWIDE-NATIVE-STUDY.md`, `docs/gs/GS-STREAM-PROTOCOL.md`, `docs/gs/GS-LIVE.md`, `docs/coregs3/SCENE-OBSERVATION.md`,
 `native/pacing.{hpp,cpp}`, `native/window.cpp`, donor `runtime/src/system.cpp`, owner F8 logs
 `private/manual-play/session-*/probe.log` (read only), ai-memory pages (current-state, project-rules,
 native-renderer-branch).
@@ -170,7 +170,7 @@ STUDY 2.1). Every pass takes `t`. `RacePS2Base::render_world_split` (0x33FD88) e
 
 - Live race camera manager: embedded at race+0x80 (`RaceBase::getGT4CameraManager` = this+0x80), vptr 0x0067A078.
   `applyProjection(t)` = 0x00373490, `applyModelview(t)` = 0x00373548. Both pick the active camera
-  (`vt[27](index)`; records at +0x158, stride 0x19C; RAM: index 0, five cameras of vtable 0x0067A5D8) and call:
+  (`vt[27](../index)`; records at +0x158, stride 0x19C; RAM: index 0, five cameras of vtable 0x0067A5D8) and call:
   - `t == 0`: camera slot 13 `func_0037A208` (projection from current fov) / slot 14 `func_0037A3D8` (load the
     cached matrix at camera+0x100);
   - `t != 0`: slot 16 `func_0037A2F0` (fov = fov + (target - fov) * t) / slot 17 → `func_00379818`, which

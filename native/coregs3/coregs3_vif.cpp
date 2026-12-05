@@ -1,4 +1,4 @@
-// TASK-090 CoreGS 3.0: the bounded VIF decoder. See coregs3_vif.hpp for the contract and docs/VIF-FRAMING.md for the
+// TASK-090 CoreGS 3.0: the bounded VIF decoder. See coregs3_vif.hpp for the contract and docs/coregs3/VIF-FRAMING.md for the
 // framing rules this follows (write semantics from the pinned MIT donor's `vif.cpp`, re-derived here).
 #include "coregs3_vif.hpp"
 #include "coregs3_vram.hpp"

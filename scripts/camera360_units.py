@@ -1,6 +1,6 @@
 """TASK-159, TASK-160, TASK-161, TASK-095: translated EE units with the camera calls, the pedal statements and the 2D overlay
 canvas calls (native/camera_360.hpp, native/fov_adjust.hpp, native/trigger_range.hpp, native/display_aspect.hpp;
-docs/CAMERA-360.md, docs/FOV-ADJUST.md, docs/research/TRIGGER-SENSITIVITY.md, docs/ULTRAWIDE-OVERLAYS.md).
+docs/features/CAMERA-360.md, docs/features/FOV-ADJUST.md, docs/research/TRIGGER-SENSITIVITY.md, docs/features/ULTRAWIDE-OVERLAYS.md).
 
 The calls the camera needs are direct `jal`s, and the translator turns a direct `jal` into a direct C++ call into the callee's
 unit: no dispatch hook and no VBlank write can reach them. This script copies one target's translated units into a fresh folder
@@ -34,7 +34,7 @@ exists, and any result from which removing the insertions does not give the inpu
 copied unchanged and compared. A receipt (<output>.camera360-units.json, next to the folder) records the inventories.
 
 Idea and call site from the 360 Degree Chase Camera patch by Vyerq/unko_ (v2.00) and Nenkai's port from Duchi/Vyerq (Spec II).
-No patch words are used: the call sites and callees were read from the reconstructed ELFs (docs/CAMERA-360.md). The overlay call
+No patch words are used: the call sites and callees were read from the reconstructed ELFs (docs/features/CAMERA-360.md). The overlay call
 sites were read from the translated units (the ortho function's callers; names from gt4-decomp 3b1f2ae5b).
 
 usage: camera360_units.py <v200|spec2> <translated units folder> <fresh output folder>

@@ -5,7 +5,7 @@
 ;            /DOUTFILE=<path>\GT4Recomp-Setup-1.2.1.exe <path>\installer\gt4recomp.nsi
 ; A test build adds /DLABEL=rc5 (output GT4Recomp-Setup-1.3.0-rc5.exe; VERSION stays numeric).
 ; The default output name GT4Recomp-Setup-<VERSION>.exe is the asset name the launcher's updater looks for
-; (launcher\crates\gt4l-core\src\releases.rs, docs/RELEASES.md).
+; (launcher\crates\gt4l-core\src\releases.rs, docs/project/RELEASES.md).
 ; WEBVIEW2_BOOTSTRAPPER is Microsoft's Evergreen bootstrapper (https://go.microsoft.com/fwlink/p/?LinkId=2124703),
 ; Authenticode-signed by Microsoft Corporation. It is not in git; the release build records its SHA-256. The launcher
 ; window is a WebView2 page: the bootstrapper runs only when the runtime is missing (see WebView2Present below).
@@ -13,7 +13,7 @@
 ; launcher reads pads through SDL3 (launcher\crates\gt4l-platform\src\sdl_pads.rs).
 ; GAME_DIR must hold gt4.exe and (from 1.3.0, TASK-101; renamed TASK-108) gt4-spec2.exe, the runtime DLLs, shaders\ and the licence texts. It is not in git.
 ;
-; Layout (TASK-091; docs/BUILD.md "Slice 250", docs/release-notes/1.2.1.md):
+; Layout (TASK-091; docs/upstream/BUILD.md "Slice 250", docs/release-notes/1.2.1.md):
 ; - Program files in $INSTDIR (default C:\Program Files\GT4Recomp; the directory page lets the player pick any folder).
 ; - Large data in $INSTDIR\data (disc copy, prepared files, gt4-gs, caches, sessions, logs, Textures). The launcher
 ;   finds it relative to GT4Recomp.exe, so the folder can be copied elsewhere (portable). This script creates it and
@@ -783,7 +783,7 @@ Section "Install" SecInstall
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
-  ; version.json (docs/RELEASES.md): the installed GT4Recomp version and the settings schema. The launcher cannot write
+  ; version.json (docs/project/RELEASES.md): the installed GT4Recomp version and the settings schema. The launcher cannot write
   ; this program folder, so it keeps its own copy (with the gt4-gs version) in the data folder.
   FileOpen $0 "$INSTDIR\version.json" w
   FileWrite $0 '{"schema": 1, "gt4recomp": "${FULL_VERSION}", "gt4gs": null, "settings_schema": 1}$\r$\n'

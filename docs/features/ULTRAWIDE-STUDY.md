@@ -32,7 +32,7 @@ Source caveat: the decomp at `private/slice151-research/gt4-decomp` is named fro
 
 ### 2.2 Projection functions
 
-- **Confirmed:** `CameraBase::getProjectionMatrix(float*, float) const` at `0x0044F210` (`src/engine/CameraBase/CameraBase__getProjectionMatrix.cpp`; `include/gt4/CameraBase.h:23`). The body calls `func_004A53F8`, `func_004A7454`, the virtual `update(t)` (the repo's `docs/RENDER-CONTRACTS.md:107-110` says this slot is really `applyProjection` at vtable `0x10`), then `func_004A7550`, which copies VU0 vf28-vf31 (a VU0 result, so it is not pure host math). Modelview is `0x0044F280`.
+- **Confirmed:** `CameraBase::getProjectionMatrix(float*, float) const` at `0x0044F210` (`src/engine/CameraBase/CameraBase__getProjectionMatrix.cpp`; `include/gt4/CameraBase.h:23`). The body calls `func_004A53F8`, `func_004A7454`, the virtual `update(t)` (the repo's `docs/gs/RENDER-CONTRACTS.md:107-110` says this slot is really `applyProjection` at vtable `0x10`), then `func_004A7550`, which copies VU0 vf28-vf31 (a VU0 result, so it is not pure host math). Modelview is `0x0044F280`.
 - **Confirmed:** `RaceDisplay::setProjectionMatrix(f32 l, f32 r, f32 t, f32 b)` at `0x0039BB38` (`src/race/RaceDisplay/RaceDisplay__setProjectionMatrix.cpp`) builds an **orthographic** matrix in the object at `+0x70`: `m0 = 2/(r-l)`, `m14 = 2/(t-b)`, `m30 = (l+r)/(l-r)`, `m34 = (b+t)/(b-t)`, `m28 = -1`, `m3C = 1`. It is the 2D/HUD projection, not the 3D race perspective.
 - **Confirmed:** split-screen setup (`src/race/RaceSplitDisplay/RaceSplitDisplayBase__initialize.cpp:31-46`). Two branches: one calls `setProjectionMatrix(o, -106.666664, 320, 480, 0)` with size 320x448 (`0x140 x 0x1C0`); the other calls `setProjectionMatrix(o, 0, 640, f+240, f)` with `f = -10` or `0`, size 640x224 (`0x280 x 0xE0`). The pixel-space ortho frame is therefore 640x480 (or 640x448 for the HUD).
 - **Confirmed:** `func_0049AC00(fovy, aspect, near, far)` (`src/network/unit_00494578/func_0049AC00.c`) builds a perspective frustum. The half-angle uses `0x1.1df46a0000000p-7` (= pi/360, degrees to radians), and it calls `func_004A59B8(-top*aspect, top*aspect, -top, top, near, far, near)`. This is the only aspect-driven perspective in the decomp that I could confirm. Callers: `ResultLicense/func_003E13E8.cpp:34` and `unit_004271E8/func_00427E90.cpp:49`. **Race camera not confirmed.**
@@ -50,7 +50,7 @@ Source caveat: the decomp at `private/slice151-research/gt4-decomp` is named fro
 
 ## 3. Side effects and fixes
 
-- **Culling and geometry at the new edges:** **Unknown.** The decomp shows no explicit frustum cull in C. The culling is most likely in VU1 microcode (`docs/VU1-MICROCODE-SOURCE.md`) or in EE-side visibility; not checked. Expect objects to pop at the widened edges. The fix is to widen the cull frustum by the same factor, which again needs the cull constant.
+- **Culling and geometry at the new edges:** **Unknown.** The decomp shows no explicit frustum cull in C. The culling is most likely in VU1 microcode (`docs/runtime/VU1-MICROCODE-SOURCE.md`) or in EE-side visibility; not checked. Expect objects to pop at the widened edges. The fix is to widen the cull frustum by the same factor, which again needs the cull constant.
 - **LOD:** **Unknown**, not studied. LOD distance is likely independent of aspect, so it should not need changes.
 - **Shadows, reflections, mirrors:** the viewport sizes are from `RaceSplitDisplayBase__initialize` (640x224 / 320x448). Any viewport based on 4:3 would need the same factor. **Unknown** for the mirror path.
 - **Lens flare and sun position:** the sun is projected through the same matrix, so it moves with the widened frustum. **Hypothesis**, not checked.
@@ -77,7 +77,7 @@ Source caveat: the decomp at `private/slice151-research/gt4-decomp` is named fro
 
 ### Tests
 
-- **Default identical:** headless frame check, `GT4_ASPECT` unset, same frame hashes as the pinned baseline (the 480p check in `docs/BUILD.md` slice156 is the template: 42 frame dumps identical). Also `16:9` with the game's own flag set should match the native 16:9 output.
+- **Default identical:** headless frame check, `GT4_ASPECT` unset, same frame hashes as the pinned baseline (the 480p check in `docs/upstream/BUILD.md` slice156 is the template: 42 frame dumps identical). Also `16:9` with the game's own flag set should match the native 16:9 output.
 - **CTest:** pure functions for parse and factor math (like `race_display` fixtures), plus a presentation_rect test for 21:9 and 32:9 (the tests in `native/fixture.cpp:75-83` are the pattern).
 - **Owner checks:** Time Trial, Nordschleife, Supra Wood One, 480p (per CLAUDE.md scene): HUD anchoring at the edges, objects popping at new edges, menus, and one replay.
 
@@ -113,4 +113,4 @@ Source caveat: the decomp at `private/slice151-research/gt4-decomp` is named fro
 - [PCSX2 forum: Important Patching Notes 1.7.4546](https://forums.pcsx2.net/Thread-Important-Patching-Notes-1-7-4546-Pnach-2-0)
 - [PCSX2 forum: How PNACH files work 2.0](https://forums.pcsx2.net/Thread-How-PNACH-files-work-2-0?page=1)
 
-Local files read (no changes): `docs/NATIVE-RENDERER-STUDY.md`, `docs/NATIVE-PORT-PLAN.md` (P5, lines 266-282), `docs/RENDER-CONTRACTS.md` (lines 95-125), `docs/BUILD.md` (slice156 check, lines 430-450), `native/race_display.hpp`, `native/window.cpp`, `native/native_vulkan.cpp`, `native/gpu_tail.inc`, `native/fixture.cpp`, and the decomp files cited above.
+Local files read (no changes): `docs/coregs3/NATIVE-RENDERER-STUDY.md`, `docs/ports/NATIVE-PORT-PLAN.md` (P5, lines 266-282), `docs/gs/RENDER-CONTRACTS.md` (lines 95-125), `docs/upstream/BUILD.md` (slice156 check, lines 430-450), `native/race_display.hpp`, `native/window.cpp`, `native/native_vulkan.cpp`, `native/gpu_tail.inc`, `native/fixture.cpp`, and the decomp files cited above.

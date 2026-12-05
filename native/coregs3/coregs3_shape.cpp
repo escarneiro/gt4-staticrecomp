@@ -940,7 +940,7 @@ bool build_mesh(const std::uint8_t *packets, std::size_t packet_bytes, const Cap
       case ChannelRole::strip_table:
         // A later table in the same packet overwrites the earlier one on the VU (same destination), so keep the last.
         // The VU1 program writes the table through STMASK 0x3F3F3F3F, which lands the byte in lane 3 only (measured;
-        // docs/COREGS3-HOOKS.md §6). An unmasked write broadcasts it to every lane, so lane 3 is the stable source.
+        // docs/coregs3/COREGS3-HOOKS.md §6). An unmasked write broadcasts it to every lane, so lane 3 is the stable source.
         data.strip_table.clear();
         for (const VifVector &vector : vectors)
           data.strip_table.push_back(static_cast<std::uint8_t>(vector.v[3] & 0xFFu));

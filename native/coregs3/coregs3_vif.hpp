@@ -2,7 +2,7 @@
 //
 // The packets are the shape's own data as loaded from the user's disc and sent to VIF1: ordinary UNPACKs of the model's
 // channels plus STMOD/STMASK/STROW/STCOL state. They are not a GIF stream and they are not executed by the CPU
-// (docs/VIF-FRAMING.md, docs/VIF-STATE-CONTRACT.md). This decoder walks the command list with the resolved
+// (docs/coregs3/VIF-FRAMING.md, docs/coregs3/VIF-STATE-CONTRACT.md). This decoder walks the command list with the resolved
 // fill/skip cycle state and writes the unpacked vectors into two bounded 16 KiB images:
 //
 //   * `window`  the absolute VU1 data-memory writes (a packet address with the TOPS bit clear);
@@ -30,7 +30,7 @@ namespace gt4::coregs3 {
 // carry bit 14 = 0 and the tap only fits them when the 16-bit/8-bit deltas are sign-extended before the STMOD 2 (MODE 2,
 // 16.16 accumulation) addition; bit 14 = 1 keeps the zero-widened value (the sky's and reflection's V3-32 channels
 // carry it, and 32-bit formats are never widened anyway). This is the measured behavior, not an assumption about the
-// hardware name: docs/STATUS.md (2026-11-10, course transform recovered) records the fit (470 items, 99.99% within
+// hardware name: docs/upstream/STATUS.md (2026-11-10, course transform recovered) records the fit (470 items, 99.99% within
 // 1 px) that pinned it. A 32-bit element is stored as it stands regardless of the flag.
 //
 // The VIF register state (STCYCL/STMOD/STMASK/STROW/STCOL) is command state inside each captured packet: every course

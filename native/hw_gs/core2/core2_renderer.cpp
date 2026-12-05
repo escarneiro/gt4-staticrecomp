@@ -68,10 +68,10 @@ constexpr std::uint64_t kRecentUploadDraws = 500;  // 2.4b
 // GT4_COREGS3_VRAM_MAX_FRAMES the record bound (default 32; it bounds records, and a captured frame now holds one
 // vblank record plus one per pass marker plus one per draw). The block bytes are copied on the GS worker (or the EE
 // when the GS worker thread is off) and the file is written at shutdown, never on the guest's timeline (the capture's
-// rule, docs/COREGS3-HOOKS.md §7). It reads the CPU shadow memory only; it never writes guest memory and never touches
+// rule, docs/coregs3/COREGS3-HOOKS.md §7). It reads the CPU shadow memory only; it never writes guest memory and never touches
 // the renderer state.
 //
-// Four record kinds (docs/COREGS3-HOOKS.md §15, §24):
+// Four record kinds (docs/coregs3/COREGS3-HOOKS.md §15, §24):
 //   * the vblank record is the frame-end Flush sampled once per VBlank. Its `vblank` is the worker's counter at the
 //     flush: the capture frame with `vblank == header.vblank - 1` is the frame whose interval ended at that VSYNC. This
 //     is the version 1 record, kept as the counted fallback;
@@ -325,7 +325,7 @@ private:
         }
         const char *passes = std::getenv("GT4_COREGS3_VRAM_PASSES");
         if (passes != nullptr && *passes != '\0') {
-            // A comma list of PassIds (docs/COREGS3-HOOKS.md §17.1: 2 sky, 3 far underlay, 5 course, 7 reflection ...).
+            // A comma list of PassIds (docs/coregs3/COREGS3-HOOKS.md §17.1: 2 sky, 3 far underlay, 5 course, 7 reflection ...).
             const char *cursor = passes;
             while (*cursor != '\0') {
                 char *end = nullptr;
@@ -921,7 +921,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
                                      ? std::exp2(-std::max(0.0f, static_cast<float>(std::atof(std::getenv("GT4_CORE2_FSR_SHARPNESS")))))
                                      : 0.0f;
     static constexpr std::size_t kNoTargetSlot = static_cast<std::size_t>(-1);
-    // TASK-090 2D overlay split (docs/COREGS3-2D-SPLIT.md): only the CoreGS 3.0 present asks for it
+    // TASK-090 2D overlay split (docs/coregs3/COREGS3-2D-SPLIT.md): only the CoreGS 3.0 present asks for it
     // (Backend::SetCoregs3Overlay, GT4_COREGS3_2D_OVERLAY=0 is the A/B), and it never runs in a faithful mode. At the
     // frame's 2D boundary (the first batch into the display target after its present blit) the 3D image is composed as
     // a checkpoint and the rest of the frame draws into a transparent overlay target; the present draws the world
@@ -5605,7 +5605,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         return true;
     }
 
-    // ---- TASK-090 2D overlay split (docs/COREGS3-2D-SPLIT.md) ------------------------------------------------
+    // ---- TASK-090 2D overlay split (docs/coregs3/COREGS3-2D-SPLIT.md) ------------------------------------------------
 
     // Whether the frame's display layout can be split: one enabled circuit on a progressive frame, no FXAA (a post
     // pass over the final image). The target itself comes from the stream's present blit, never from DISPFB: during the

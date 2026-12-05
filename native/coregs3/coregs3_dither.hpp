@@ -14,7 +14,7 @@
 //     present model to the pixels they own (coregs3_post.glsl) with the DIMX/DTHE/COLCLAMP and the native display size
 //     noted from the GS registers at the VBlank flush. With the captured post multiplies (GT4_COREGS3_POST=1) that is
 //     the full captured chain; without them it is the pure present conversion. The measured modern default keeps both
-//     off, since the captured multiplies overshoot the reconstructed world's level (docs/COREGS3-HOOKS.md §34).
+//     off, since the captured multiplies overshoot the reconstructed world's level (docs/coregs3/COREGS3-HOOKS.md §34).
 // The CoreGS 2.0 composed base keeps its own CT16 dither in `GT4_COREGS3=present` until CoreGS 3.0 owns the 3D frame
 // (phase 4); that dither is CoreGS 2.0's faithful output and is not changed by this switch.
 //

@@ -2,7 +2,7 @@
 
 Slice142 adds host-only `perf_accounting_fixture` to CTest. It uses authored
 timestamps and requires no game/input/performance run. It does not replace the
-player's probe or runtime. See [attribution qualification](PERFORMANCE-ATTRIBUTION.md).
+player's probe or runtime. See [attribution qualification](../runtime/PERFORMANCE-ATTRIBUTION.md).
 
 ## Qualified Environment
 
@@ -30,14 +30,14 @@ The build validates the donor adapter sources and rejects an AOT library with a 
 The launcher verifies ISO / CORE / ELF / runtime / shaders / card seed before execution.
 Pins must not be updated to mask an underlying divergence.
 
-**Reproduction limit:** The [P0 EE producer](EE-PRODUCER.md) now reconstructs the
+**Reproduction limit:** The [P0 EE producer](../runtime/EE-PRODUCER.md) now reconstructs the
 pinned ELF from verified CORE/ISO input, rebuilds the donor translator and creates
 a separate AOT library with fresh CMake caches. It does not yet replace the
 production library or automate a clean-checkout playable game build. The ordinary
 native build still recompiles runtime/host/adapters and links the existing qualified
 library. Keep candidate and production qualification distinct.
 
-Slice 118 adds [isolated baseline/recovered EE builds](EE-CANDIDATES.md) with
+Slice 118 adds [isolated baseline/recovered EE builds](../runtime/EE-CANDIDATES.md) with
 separate library/executable manifests and a candidate launcher. The default build
 still uses the production pin. Both paths require prepared private assets;
 candidate native checks are distinct from owner gameplay qualification.
@@ -77,33 +77,33 @@ it uses the 16:9 or 4:3 seed corresponding to the `--aspect` argument.
 
 ## Offline selected-asset research
 
-[Volume Reader](VOLUME-READER.md) documents the bounded, hash-verified
+[Volume Reader](../runtime/VOLUME-READER.md) documents the bounded, hash-verified
 `scripts/gt4_volume.py` command. It needs the tooling Python/pycdlib and owner
 ISO, not a native rebuild. It writes only explicit selections to a fresh
 ignored capsule and preserves all inputs/pins. Its public synthetic tests are
 included automatically in existing Python discovery/CTest. SpecDB parsing in
 slice 120 remains a private experiment, not a general supported decoder.
 
-[Model Asset Probe](MODEL-ASSET-PROBE.md) adds a pure `probe_asset(bytes)` header
+[Model Asset Probe](../coregs3/MODEL-ASSET-PROBE.md) adds a pure `probe_asset(bytes)` header
 inventory in slice 121. It consumes separately verified, explicitly extracted
 CAR4/MDLS input; no native rebuild or runtime integration. Its public controls
 also run in Python discovery/CTest. Model and texture bodies remain unqualified.
 Slice122 adds `gt4_model_records.inventory_asset(bytes)` for fixed-record and
 packet-span metadata. Its controls use the same discovery; no VIF/pixel decoder
-or native build is involved. See [Model Records](MODEL-RECORDS.md).
+or native build is involved. See [Model Records](../coregs3/MODEL-RECORDS.md).
 Slice123's `gt4_vif_framing.frame_packet(bytes, initial_cycle=(CL, WL))` is a
 conditional offline scanner, included in existing controls. No live incoming
-cycle or VU/channel semantics are qualified. See [VIF Framing](VIF-FRAMING.md).
+cycle or VU/channel semantics are qualified. See [VIF Framing](../coregs3/VIF-FRAMING.md).
 Slice125's `gt4_raw_lanes.decode_integer_lanes` consumes explicitly framed
 ordinary input integers with exact data/alignment spans. Public controls use
-the same discovery; it adds no runtime decoder. See [Raw Lanes](RAW-CHANNEL-LANES.md).
+the same discovery; it adds no runtime decoder. See [Raw Lanes](../coregs3/RAW-CHANNEL-LANES.md).
 
 Slice128 adds `shape_observer_fixture`, a host-only C++ contract control included
 in native CTest and Python discovery. Reconfigure a fresh candidate build to
 include the new fourth CTest entry; frozen118 caches do not contain this target.
 The fresh128 build uses the existing qualified baseline library and private118
 port/shaders. No observer is linked into gt4vulkan. CTest4/4 and Python132/132
-pass with no skips. See [Shape Observation](SCENE-OBSERVATION.md) for scope.
+pass with no skips. See [Shape Observation](../coregs3/SCENE-OBSERVATION.md) for scope.
 Slice129 separately regenerates the exact two-probe source profile and compiles
 only changed D5 in a fresh unit-control cache. Producer CTest1/1 runs Python141/141
 using128 native fixtures; no full probed-library/runtime build is claimed.
@@ -113,7 +113,7 @@ Default is empty. CMake accepts only the reviewed three-source hashes, prevents
 shadow headers and rechecks changed private sources before rebuilding. The game
 target stays unoverlaid; synthetic observed/reference fixtures exercise runtime
 lifecycle and selected guest outputs. Fresh130 CTest5/5/Python147/147, no skips.
-This is not a playable probed-library profile. See [Observation](SCENE-OBSERVATION.md).
+This is not a playable probed-library profile. See [Observation](../coregs3/SCENE-OBSERVATION.md).
 
 Slice131 builds the complete two-probe library with the same `tools/ee_producer`
 project and translator disabled, in a fresh producer cache. Use
@@ -157,7 +157,7 @@ fresh `private/manual-play/session-.../shape-capture.json`, never a producer cap
 The native window consumes the explicit `GT4_OBSERVATION_OUTPUT` provided by that
 launcher; generic launches clear any inherited value. Invalid/existing native output
 fails closed before emulation. Default production launch remains unchanged.
-See [manual instructions](SCENE-OBSERVATION.md#owner-controlled-capture-slice134).
+See [manual instructions](../coregs3/SCENE-OBSERVATION.md#owner-controlled-capture-slice134).
 
 The current manual launcher selects the separately qualified136 candidate via
 `docs/inputs/slice136-keyboard-input.json`, replacing its active134 selection without
@@ -181,7 +181,7 @@ cannot be combined. Candidate native controls7/7 and separate full controls9/9
 with Python171/171 pass. This still depends on the private production library,
 not an end-to-end clean checkout build. Launch with `scripts/play_performance.py`
 and the owner-assets root, using the existing protected manual card flow.
-See [measurement instructions](PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143).
+See [measurement instructions](../runtime/PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143).
 
 Slice145 reuses the frozen143 sources/port/shaders strictly as shared pinned inputs
 and builds into separate fresh145 detailed/control caches. `GT4_PERF_FRAME_ONLY`
@@ -207,7 +207,7 @@ Owner command, from the repository root:
 
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode vu1-record
 
-The mode pins [slice151-vu1-record.json](inputs/slice151-vu1-record.json) to
+The mode pins [slice151-vu1-record.json](../inputs/slice151-vu1-record.json) to
 `private/slice149-vu-split-build/build/gt4vulkan.exe`. After the performance
 scrub of inherited `PS2_` options, it sets `PS2_VU_RECORD` to a fresh
 `vu1-corpus` directory in the session directory and `PS2_VU_COUNT=1`. Stderr
@@ -228,8 +228,8 @@ root:
 The build is configured like slice151 with the 152 adapter and shader paths
 (`GT4_PORT_DIR`, `GT4_SHADER_DIR`), the slice151 runtime capsule
 (`GT4_PERF_RUNTIME_SOURCE`) and the generated VU1 table (`GT4_VU1_GENERATED_DIR`).
-Runtime pins are [slice152-gs-async-runtime.json](inputs/slice152-gs-async-runtime.json)
-(port and shader hashes) and [slice152-gs-async.json](inputs/slice152-gs-async.json)
+Runtime pins are [slice152-gs-async-runtime.json](../inputs/slice152-gs-async-runtime.json)
+(port and shader hashes) and [slice152-gs-async.json](../inputs/slice152-gs-async.json)
 (launcher). CMake refuses any other port or shader directory on the performance
 profile. Owner command: `python scripts/play_performance.py --assets-root . --mode gs-async`.
 `GT4_GS_SYNC=1` in the environment restores the synchronous GS path for A/B.
@@ -240,8 +240,8 @@ slice152 files, byte-identical), build `private/slice153-pacing-build/build`, ru
 unchanged (`private/slice151-vu1-aot-runtime`). Configure with the slice152 cache values but
 `GT4_PORT_DIR` and `GT4_SHADER_DIR` pointing at the slice153 directories; CMake accepts them only
 with `GT4_PERF_RUNTIME_SOURCE` on the 151 capsule and reads
-[slice153-pacing-runtime.json](inputs/slice153-pacing-runtime.json). Launcher pins are
-[slice153-pacing.json](inputs/slice153-pacing.json). Owner command, from the repository root:
+[slice153-pacing-runtime.json](../inputs/slice153-pacing-runtime.json). Launcher pins are
+[slice153-pacing.json](../inputs/slice153-pacing.json). Owner command, from the repository root:
 
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode pacing
 
@@ -266,8 +266,8 @@ pins only: capsule `private/slice154-vu1-flags-runtime` (derived with
 `scripts/prepare_perf_runtime.py --vu1-aot`, overlay sha256 in its `runtime.json`), table
 `private/slice154-vu1-flags-gen` (generated from `private/slice151-vu1-corpus-union`, 100
 programs, 0 refused), build `private/slice154-vu1-flags-build/build`. The adapter and the nine
-shaders are the slice153 directories, unchanged. Pins: [slice154-vu1-flags-runtime.json](inputs/slice154-vu1-flags-runtime.json),
-[slice154-vu1-flags.json](inputs/slice154-vu1-flags.json). Configure with the slice153 cache values,
+shaders are the slice153 directories, unchanged. Pins: [slice154-vu1-flags-runtime.json](../inputs/slice154-vu1-flags-runtime.json),
+[slice154-vu1-flags.json](../inputs/slice154-vu1-flags.json). Configure with the slice153 cache values,
 `GT4_PERF_RUNTIME_SOURCE` and `GT4_VU1_GENERATED_DIR` pointing at the slice154 directories, and
 `GT4_VU_CORPUS_DIR` at the corpus. Regenerate the table with
 `gt4_vu_recomp <corpus> <fresh_dir>`; `--no-flag-elision` (and `--namespace NAME`) emit the donor
@@ -304,7 +304,7 @@ Evidence on this build (Confirmed unless marked):
 - CTest: see the journal entry. Corpus differential 208 checks, 0 failures (100 programs). Fixture
   differential 907 checks, 0 failures, with 40 budget exits resumed in the interpreter.
 - Headless smoke: 4,200 frames, the slice153 schedule (12 presses), no window: 42 frame dumps
-  identical to [slice153-smoke](../private/slice153-smoke/headless-153.frames.sha256) (run
+  identical to [slice153-smoke](../../private/slice153-smoke/headless-153.frames.sha256) (run
   `private/slice154-smoke/final-headless`).
 - Headless verify: `GT4_VU1_VERIFY=1` on the same schedule, every VU1 call compared with the
   interpreter: see the journal entry for the counters and mismatch count. Frames identical to
@@ -323,9 +323,9 @@ repository root:
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode vu1-full
 
 `--vu1-verify N` and `--vu1-interpret-only` apply as in vu1-flags. Pins:
-[slice155-vu1-image.json](inputs/slice155-vu1-image.json) (static image),
-[slice155-vu1-full-runtime.json](inputs/slice155-vu1-full-runtime.json) (runtime capsule, receipt
-identical to slice154) and [slice155-vu1-full.json](inputs/slice155-vu1-full.json) (launcher).
+[slice155-vu1-image.json](../inputs/slice155-vu1-image.json) (static image),
+[slice155-vu1-full-runtime.json](../inputs/slice155-vu1-full-runtime.json) (runtime capsule, receipt
+identical to slice154) and [slice155-vu1-full.json](../inputs/slice155-vu1-full.json) (launcher).
 Build directory `private/slice155-vu1-full-build/build`; table `private/slice155-vu1-full-gen`;
 capsule `private/slice155-vu1-full-runtime`. The adapter and the nine shaders are the slice153
 directories, unchanged.
@@ -334,7 +334,7 @@ Steps. All outputs are generated offline in fresh private directories and are no
 
 1. `scripts\vu1_image.py build --elf private\reconstructed\SCUS_973.28.elf --corpus private\slice151-vu1-corpus-union --out private\slice155-vu1-image`
    decrypts the blob (file offset 0x525DD0, length 0x3FF0; keystream in
-   [VU1-MICROCODE-SOURCE](VU1-MICROCODE-SOURCE.md)), appends the 16 tail bytes from the snapshots
+   [VU1-MICROCODE-SOURCE](../runtime/VU1-MICROCODE-SOURCE.md)), appends the 16 tail bytes from the snapshots
    (all 86 agree: zeros) and refuses any snapshot that differs. `check --image` verifies the pin.
 2. `scripts\vu1_image.py entries --image private\slice155-vu1-image\vu1_image.bin --policy targeted --table-manifest private\slice154-vu1-flags-gen\manifest.json --out private\slice155-vu1-image\entries-targeted.txt`
    writes the entry list (426 addresses).
@@ -413,9 +413,9 @@ fixture); `GT4_FORCE_480P=1` (`--force-480p`, default off) rewrites the guest de
 (SetGsCrt interlace 1, mode 0x2) to 480p progressive (interlace 0, mode 0x50); other modes are
 unchanged (`native/display_override.*`; hook in the donor `hw.cpp` `gs_set_crt`).
 
-Pins: [slice156-quickfix-runtime.json](inputs/slice156-quickfix-runtime.json) (capsule receipt;
+Pins: [slice156-quickfix-runtime.json](../inputs/slice156-quickfix-runtime.json) (capsule receipt;
 system, vu_micro and vif sources byte-identical to slice155, `hw.cpp` is the only new source) and
-[slice156-quickfix.json](inputs/slice156-quickfix.json) (launcher). Build directory
+[slice156-quickfix.json](../inputs/slice156-quickfix.json) (launcher). Build directory
 `private/slice156-quickfix-build/build`; capsule `private/slice156-quickfix-runtime`. The VU1
 table `private/slice155-vu1-full-gen`, the adapter and shaders `private/slice153-pacing-port` and
 `private/slice153-pacing-shaders` are reused unchanged.
@@ -459,8 +459,8 @@ command, from the repository root:
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode vu1-all
 
 `--vu1-verify N` and `--vu1-interpret-only` apply as in vu1-full. Pins:
-[slice157-vu1-all-runtime.json](inputs/slice157-vu1-all-runtime.json) (capsule, same overlay and
-donor hashes as slice155) and [slice157-vu1-all.json](inputs/slice157-vu1-all.json) (launcher,
+[slice157-vu1-all-runtime.json](../inputs/slice157-vu1-all-runtime.json) (capsule, same overlay and
+donor hashes as slice155) and [slice157-vu1-all.json](../inputs/slice157-vu1-all.json) (launcher,
 runtime `private/slice157-vu1-all-build/build/gt4vulkan.exe`, 95,125,504 bytes, sha256 40388a41...2369e).
 Directories: table `private/slice157-vu1-all-gen` (vu1_generated.cpp plus 128 parts
 `vu1_generated_000.cpp` to `vu1_generated_127.cpp`, 16 programs each), entries
@@ -564,9 +564,9 @@ Changes:
 - `late_frames` counts a release only when it is more than 1 ms (frequency / 1000 ticks) after its deadline
   (`native/pacing.*`, fixture `pacing_fixture`). Lateness within the tolerance is not counted.
 
-Pins: [slice158-quickfix2-runtime.json](inputs/slice158-quickfix2-runtime.json) (capsule; `vu_micro.cpp` and
+Pins: [slice158-quickfix2-runtime.json](../inputs/slice158-quickfix2-runtime.json) (capsule; `vu_micro.cpp` and
 `vif.cpp` byte-identical to slice157, `system.cpp` adds the boot hook) and
-[slice158-quickfix2.json](inputs/slice158-quickfix2.json) (launcher; runtime
+[slice158-quickfix2.json](../inputs/slice158-quickfix2.json) (launcher; runtime
 `private/slice158-quickfix2-build/build/gt4vulkan.exe`, 95,128,576 bytes, sha256 0f498bfc...b6e3b9).
 Directories: capsule `private/slice158-quickfix2-runtime`, build `private/slice158-quickfix2-build/build`, table
 `private/slice157-vu1-all-gen` (reused), smoke `private/slice158-smoke`.
@@ -640,7 +640,7 @@ Design:
   (including refused edge owners), write decision, one write then none at 480p, 1080i kept, invalid owner ignored.
 - Launcher: `--mode quickfix3` (`docs/inputs/slice164-quickfix3.json`, runtime
   `private/slice164-quickfix3-build/build/gt4vulkan.exe`); `--force-480p` is accepted by `quickfix3`.
-- Pins: [slice164-quickfix3-runtime.json](inputs/slice164-quickfix3-runtime.json) (capsule receipt and sources).
+- Pins: [slice164-quickfix3-runtime.json](../inputs/slice164-quickfix3-runtime.json) (capsule receipt and sources).
 
 Steps:
 
@@ -685,7 +685,7 @@ Changes (one variable per build directory):
 
 1. Serial recipes removed. The --parallel 1 option is gone from native/build_candidate.cmd,
    tools/ee_producer/build.cmd, tools/ee_producer/build_analysis.cmd and the two EE recipes in
-   docs/EE-CANDIDATES.md and docs/EE-CALLBACK-COVERAGE.md. Ninja now uses all cores by default.
+   docs/runtime/EE-CANDIDATES.md and docs/runtime/EE-CALLBACK-COVERAGE.md. Ninja now uses all cores by default.
 2. Corpus table compiled once. tools/vu_recomp/CMakeLists.txt builds the 426-file corpus table as the
    OBJECT library gt4_vu_corpus_table. gt4_vu1_mismatch_replay and gt4_vu_corpus_differential link its
    objects. Before, each compiled its own copy.
@@ -761,12 +761,12 @@ Limits:
 
 ## Slice 160 (TASK-013): VU0 microcode AOT
 
-The 14 `VCALLMS` entries of the pinned VU0 image (docs/VU0-MICROCODE-MAP.md) run compiled. The
+The 14 `VCALLMS` entries of the pinned VU0 image (docs/runtime/VU0-MICROCODE-MAP.md) run compiled. The
 VU0 emitter profile is `gt4_vu_recomp --unit 0`; the VU1 profile is unchanged (its table
 `vu1_generated.cpp` and manifest hashes equal slice157: 3eed39d6... and 07ae2077...). Pins:
-[slice160-vu0-image.json](inputs/slice160-vu0-image.json) (static image),
-[slice160-vu0-runtime.json](inputs/slice160-vu0-runtime.json) (runtime capsule, VU1 and VU0 overlays)
-and [slice160-vu0-aot.json](inputs/slice160-vu0-aot.json) (launcher).
+[slice160-vu0-image.json](../inputs/slice160-vu0-image.json) (static image),
+[slice160-vu0-runtime.json](../inputs/slice160-vu0-runtime.json) (runtime capsule, VU1 and VU0 overlays)
+and [slice160-vu0-aot.json](../inputs/slice160-vu0-aot.json) (launcher).
 
 Steps, from the repository root. Outputs go to fresh private directories:
 
@@ -835,7 +835,7 @@ ctest --test-dir private\slice168-audio-build\build -R native_audio_input --outp
 
 ## Slice 169 - MTVU measurement (TASK-011 step 0)
 
-Counters for the VU1 worker plan ([MTVU-PLAN](MTVU-PLAN.md) section 9). No guest-visible change.
+Counters for the VU1 worker plan ([MTVU-PLAN](../runtime/MTVU-PLAN.md) section 9). No guest-visible change.
 Built from the `task/011-mtvu` worktree with every private input in the main checkout (no junction):
 `native/CMakeLists.txt` and `tools/vu_recomp/CMakeLists.txt` now qualify capsules, port, shaders, donor and
 VU0 image against `GT4_ASSETS_ROOT` (equal to the source root in the main checkout, so main builds are unchanged).
@@ -1053,7 +1053,7 @@ probe records. `--mode mtvu` keeps the slice172 pin and binary. Owner A/B and we
 ## Slice191 - GS stream protocol and the `GT4_RENDERER=pcsx2` seam (TASK-035)
 
 Branch `task/035-gs-stream`, worktree `C:\Antigravity\gt4-wt-035-stream` (no `private/` junction; derived capsules and
-the build live in the main checkout's `private/`). Spec: [GS-STREAM-PROTOCOL](GS-STREAM-PROTOCOL.md).
+the build live in the main checkout's `private/`). Spec: [GS-STREAM-PROTOCOL](../gs/GS-STREAM-PROTOCOL.md).
 
 Derivations (fresh directories; `<A>` = `C:/Antigravity/gt4-staticrecomp`):
 
@@ -1121,7 +1121,7 @@ python scripts\external_runtime_probe.py C:/Antigravity/gt4-staticrecomp/private
 ## Slice193 - live PCSX2 GS process `gt4-gs.exe` (TASK-036)
 
 Branch `task/036-gs-live` (worktree `C:\Antigravity\gt4-wt-036-live`, from main `57d1fa5`), fork branch `gt4gs/live`
-(`C:\Antigravity\gt4recomp-gs`). Design and results: [GS-LIVE](GS-LIVE.md).
+(`C:\Antigravity\gt4recomp-gs`). Design and results: [GS-LIVE](../gs/GS-LIVE.md).
 
 Game build: the slice191 runtime capsule, port and shaders are reused unchanged (CMake accepts the pair as before);
 only `native/gs_stream/gs_stream_client.*` (GS process pin, `--config`, `WS_CLIPCHILDREN`, crash message),
@@ -1185,7 +1185,7 @@ private\slice193-gs-live-build\build\gs_live_check.exe private\slice193-gt4gs-pk
 
 Branch `task/037-038-gs-window` (worktree `C:\Antigravity\gt4-wt-037-gs`, from main `5cb714e`), fork branch
 `gt4gs/window` (`C:\Antigravity\gt4recomp-gs`, commit `10851476b`, tag `gt4gs-v0.3.0`). Design and results:
-[GS-LIVE](GS-LIVE.md) section 6.
+[GS-LIVE](../gs/GS-LIVE.md) section 6.
 
 Game build (same capsules as slice191/193; changed: `native/gs_stream/gs_stream_client.cpp`, `native/window.cpp`,
 `native/CMakeLists.txt`, `tools/gs_live_check`), script `private/slice194-gt4gs-scripts/build-game.bat`:
@@ -1248,7 +1248,7 @@ Pins `docs/inputs/slice196-pcsx2.json` (`gt4vulkan.exe` 95,655,936 bytes, sha256
 here, `--mode pcsx2-slice195` keeps slice195. Headless: `private/slice196-scripts/headless-196.sh <run> [env]`, outputs
 in `private/slice196-smoke`. Deinterlace evidence: `tools/gs_frame_metrics/gs_frame_metrics.py <dir> --pattern
 NAME_frame{:05d}.png --first N --last M`; work files `private/slice196-deinterlace-work`, samples
-`private/slice196-deinterlace-samples`; [GS-LIVE](GS-LIVE.md) section 8. Offline replays need a writable data root,
+`private/slice196-deinterlace-samples`; [GS-LIVE](../gs/GS-LIVE.md) section 8. Offline replays need a writable data root,
 `[GT4GS] DataRoot = <dir>` in the `--config` file (without it `gt4-gs.exe` exits with code 2 when
 `%LOCALAPPDATA%\GT4Recomp` cannot be created, for example in a sandbox).
 
@@ -1287,7 +1287,7 @@ wake on every record), `GT4_GS_STREAM_HASH=1` (test aid: F8 and session stream h
 Checks: CTest 29/29; Python 416 OK, 16 skipped; donor 42/42 identical to slice157 (two runs); pcsx2 1x 41/41 identical
 to slice196 (two runs); menus `.gscap` donor/pcsx2 slice198 = pcsx2 slice196 (`4ff3993d...`); race stream hash with the
 privileged sync on and off identical (`9b88c23e984ff940`, 588 queued writes), race frames 159/159 identical.
-Details and timings: [GS-LIVE](GS-LIVE.md) section 9.
+Details and timings: [GS-LIVE](../gs/GS-LIVE.md) section 9.
 
 ## Slice197 - JIT-free gt4-gs (TASK-042)
 
@@ -1318,7 +1318,7 @@ sha256 `f09489df...`) and pins the published gt4-gs 0.4.0 package.
 Checks: CTest 29/29 (slice196 build); Python 414 OK, 15 skipped (`GT4_NATIVE_BUILD` = the slice196 build; new
 `tests/python/test_gs_nojit.py`); static check pass (0.3.2 fails it with 22 markers); offline 1x/3x frames byte-identical to
 0.3.2 on both menu streams; headless game from the worktree: donor 42/42 identical to slice157, pcsx2 1x 41/41 identical to
-slice196 live, GS process exit 0, ACG on and 0 executable non-image regions in the log. Details: [GS-LIVE](GS-LIVE.md)
+slice196 live, GS process exit 0, ACG on and 0 executable non-image regions in the log. Details: [GS-LIVE](../gs/GS-LIVE.md)
 section 10.
 
 
@@ -1350,7 +1350,7 @@ python scripts\external_runtime_probe.py C:/Antigravity/gt4-staticrecomp/private
 ```
 
 Add `GT4_RENDERER=pcsx2 GT4_GS_SCALE=1 GT4_GS_ASPECT=auto` for the pcsx2 runs (`GT4_MTVU_REPORT_EVERY=500` for the F8 lines).
-Details: [GS-LIVE](GS-LIVE.md) section 10.5.
+Details: [GS-LIVE](../gs/GS-LIVE.md) section 10.5.
 
 ## Slice200 - release 1.0.0 hardening (TASK-058 crash-safe card, TASK-059 installed folder)
 
@@ -1403,7 +1403,7 @@ Checks (2026-10-16, build `private/slice200-build/build`):
 - Distribution (`tests/python/test_make_distribution.py`): folder content, no GS package, no game data, changed exe
   refused, output outside `private/` refused. Passed.
 - Donor headless, `--mode`-equivalent command from the distribution folder (`private/slice200-dist`, see
-  [DISTRIBUTION](DISTRIBUTION.md)): 42/42 frames identical to `private/slice157-smoke/headless-157/frames`, and to the
+  [DISTRIBUTION](../project/DISTRIBUTION.md)): 42/42 frames identical to `private/slice157-smoke/headless-157/frames`, and to the
   slice199 donor run.
 - pcsx2 headless from the distribution folder (`GT4_GS_PROCESS` = slice197 gt4-gs 0.4.0): 41/41 PNG dumps identical to
   the slice199 pcsx2 run; Arbitrary Code Guard on.
@@ -1413,7 +1413,7 @@ Checks (2026-10-16, build `private/slice200-build/build`):
   and the build. An in-game save check is the owner's test.
 
 Path audit (`gt4vulkan.exe`): one build-machine string remains, `C:/Antigravity/gt4-staticrecomp/private/slice153-pacing-shaders`
-(the build-time shader fallback, kept for development builds). No pdb path, no user name. Details: [DISTRIBUTION](DISTRIBUTION.md).
+(the build-time shader fallback, kept for development builds). No pdb path, no user name. Details: [DISTRIBUTION](../project/DISTRIBUTION.md).
 
 Distribution: `scripts/make_distribution.py` wrote `private/slice200-dist` (16 files: `gt4vulkan.exe`, `shaders/*.spv`,
 `vcruntime140.dll`, `msvcp140.dll`, `msvcp140_atomic_wait.dll`, `licenses/`, `MANIFEST.json`). No gt4-gs package, no game
@@ -1451,12 +1451,12 @@ run; they stop as inconclusive when another window covers them or the mouse move
 
 Checks: CTest 30/30; Python 455 OK, 25 skipped (`GT4_NATIVE_BUILD` = the slice201 build); donor 42/42 identical to
 slice157; pcsx2 1x 41/41 identical to slice199; no-JIT static check passes on the published package (23 modules).
-Details: [GS-LIVE](GS-LIVE.md) section 11.
+Details: [GS-LIVE](../gs/GS-LIVE.md) section 11.
 
 ## Slice203 - gt4-gs 1.0.1 (TASK-044: no writes under Documents\PCSX2)
 
 Game executable `private/slice203-build/build/gt4vulkan.exe` (copied from the slice202 build, same hash `d4cb6de6...`,
-95,685,120 bytes). Package: the stable gt4-gs 1.0.1 release (see [GS-FORK](GS-FORK.md)), extracted to
+95,685,120 bytes). Package: the stable gt4-gs 1.0.1 release (see [GS-FORK](../gs/GS-FORK.md)), extracted to
 `private/slice203-gt4gs-release-pkg` (tree `55939b2b...`). Pin `docs/inputs/slice203-pcsx2.json` (slice202 fields with the
 1.0.1 `gs_stream` and `runtime_dependencies`, written as a new file); `--mode pcsx2` = slice203, `pcsx2-slice202` kept.
 The test `tests/python/test_gs_slice203_pin.py` checks the pin, the release values and the copied files.
@@ -1510,7 +1510,7 @@ seeds `docs/inputs/slice208-ee-entries.txt` and `.json` (sha256 and expected cou
 Steps (serial; fresh directories under the main checkout's `private/`):
 
 1. Seeds: the high candidates plus the medium candidates with a decomp name from the Phase 1 ledger (1,105; see
-   `docs/EE-ENTRY-LEDGER.md`).
+   `docs/runtime/EE-ENTRY-LEDGER.md`).
 2. Producer: `python scripts/ee_entries.py prepare --assets-root C:\Antigravity\gt4-staticrecomp --output C:\Antigravity\gt4-staticrecomp\private\slice208-ee-entries-producer`,
    then `python scripts/ee_entries.py generate --output <same> --seed-set accepted`. The translator reports 0 rejected
    seeds, 138,813 analysis entries and 0 stop sites; 325 of 326 units change (`generation-entries.json`).
@@ -1679,8 +1679,8 @@ Owner command: `python scripts\play_performance.py --assets-root C:\Antigravity\
 
 ## Slice 212b - TASK-080 P1 native display aspect ratios (`--mode pcsx2`)
 
-The slice211 build plus native aspect ratios (decision [0071](decisions/0071-native-aspect-ratios-runtime-hooks.md),
-design [ULTRAWIDE-NATIVE-STUDY](ULTRAWIDE-NATIVE-STUDY.md)). Source: branch `task/080-aspect-ratios` (from main 26f83b8),
+The slice211 build plus native aspect ratios (decision [0071](../decisions/0071-native-aspect-ratios-runtime-hooks.md),
+design [ULTRAWIDE-NATIVE-STUDY](../features/ULTRAWIDE-NATIVE-STUDY.md)). Source: branch `task/080-aspect-ratios` (from main 26f83b8),
 worktree `C:\Antigravity\gt4-wt-080`. Build script `private/slice212b-scripts/build-game-212b.bat` (the slice211 recipe,
 clang-cl 22.1.3, serial) with `GT4_LICENSE_GUARD_SOURCE=private/slice212c-license-guard-runtime`. Executable
 `private/slice212b-build/build/gt4vulkan.exe`, 97,197,056 bytes, sha256 `d222a64772cba742...`. Game library, port,
@@ -1707,7 +1707,7 @@ Changes against slice211:
 - Presentation: CoreGS 1.1 fills a rectangle of the race projection ratio with linear filtering in the race view
   (`native_vulkan.cpp` `presentation_rect_ratio`, `set_race_view_presentation`), 16:9 pillarbox and nearest elsewhere.
   PCSX2 GS: protocol 1.3 producer, CONTROL kind 7 `display_aspect` (mode 0 game aspect, 1 fill) after a VSYNC when the
-  mode changes, only to a consumer whose READY minor is 3 or more (`docs/GS-STREAM-PROTOCOL.md` 1.3; header
+  mode changes, only to a consumer whose READY minor is 3 or more (`docs/gs/GS-STREAM-PROTOCOL.md` 1.3; header
   `kVersionMinor = 3`, `ErrorCode::bad_argument = 7`). Nothing is ever sent while the projection ratio is 16:9.
 - TASK-079 hardening (`native/race_widescreen.*`): the hold writes only after the game-data pointer settled (moved from
   the boot object and stable 30 VBlanks; 600 VBlanks if no move is seen). Headless: pointer 0 -> 0x0096E360 at VBlank 12,
@@ -1831,7 +1831,7 @@ through protocol 1.3 `display_aspect`.
 Launcher (same branch): the Aspect ratio row (Auto / 16:9 / 4:3 / Custom, Custom ratio 1.00-6.00) is the only aspect
 control; Input resolution and Widescreen stay retired (`GT4_FORCE_480P=1`, `GT4_FORCE_WIDESCREEN=1` always).
 Settings schema 4 migrates the 1.0.0 schema 3 file (drops `input_resolution`, `widescreen`, `[gs] aspect`; adds
-`aspect_ratio = "auto"`, `aspect_custom = "233"`; see [MIGRATIONS](launcher/MIGRATIONS.md)). The hidden owner test knob
+`aspect_ratio = "auto"`, `aspect_custom = "233"`; see [MIGRATIONS](../launcher/MIGRATIONS.md)). The hidden owner test knob
 `GT4_ASPECT_FOV_EXTRA` is passed through from the launcher's environment (`launch::PASSED_THROUGH`); every other
 inherited `GT4_`/`PS2_` variable is still scrubbed.
 
@@ -1856,7 +1856,7 @@ Checks (2026-10-21):
 
 Owner test installer (not a release): `private/release-110-test-out/GT4Recomp-Setup-ultrawide-test.exe`, 28,733,896
 bytes, sha256 `18dad203399dddd8ded9c2d9ebdbf7b3ad8dc3428fe75beea0bd34d3ecf83f46` (the 1.0.0 recipe of
-[RELEASES](RELEASES.md): `launcher/tools/build-release.ps1`, GT4Recomp.exe sha256 744c19dd..., path scan clean; the
+[RELEASES](../project/RELEASES.md): `launcher/tools/build-release.ps1`, GT4Recomp.exe sha256 744c19dd..., path scan clean; the
 1.0.0 WebView2 bootstrapper receipt `private/release-100-webview2`; `makensis /DVERSION=1.0.0`). The launcher refuses
 SemVer pre-release tags, so the app version stays 1.0.0 and only the file name says "ultrawide-test": the updater never
 offers it, and an installed 1.0.0 is not offered an update by it. 7-Zip extraction: launcher and game executable equal
@@ -2034,7 +2034,7 @@ OK, 24 skipped (the same skips as before); CTest 39 tests (the Python suite runs
 
 Launcher and installer only: the game executable, its pins and gt4-gs 1.2.0 are unchanged (game files
 `private\slice240-dist`, as in 1.2.0). Branch `task/091-install-layout-121` from
-main `ca0c262`. Owner decisions 2026-10-22 (TASKS.md TASK-091, release notes [1.2.1](release-notes/1.2.1.md)).
+main `ca0c262`. Owner decisions 2026-10-22 (docs/upstream/TASKS.md TASK-091, release notes [1.2.1](../release-notes/1.2.1.md)).
 
 Path model (`launcher\crates\gt4l-core\src\paths.rs`):
 
@@ -2349,7 +2349,7 @@ Checks:
 
 ## Slice 260/262 - TASK-084 frame cost, runtime side (`--mode pcsx2`)
 
-Owner request 2026-10-21; study `docs/FRAME-COST-STUDY.md`. Item 1 of the study (deferred flare readback) is out by
+Owner request 2026-10-21; study `docs/runtime/FRAME-COST-STUDY.md`. Item 1 of the study (deferred flare readback) is out by
 owner decision: readback work belongs to CoreGS 2.0 (`decisions/gt4-gs-frozen`). This slice implements the study's
 missing instrumentation (section 6) and items 2-4, each with a runtime A/B switch, and keeps the GS stream
 byte-identical.
@@ -2909,7 +2909,7 @@ slice214. Replay tool: `--scale N`, `--upscaled-dir D`, `--fxaa`; `scripts/hw_fr
 
 ## Spec II S3 - target-aware host hooks (TASK-100, v2.00 byte-identical)
 
-Second target: [decision 0072](decisions/0072-spec2-second-target.md), plan [SPEC2-PLAN](SPEC2-PLAN.md). This slice
+Second target: [decision 0072](../decisions/0072-spec2-second-target.md), plan [SPEC2-PLAN](../features/SPEC2-PLAN.md). This slice
 changes only the host side of v2.00.
 
 ### What changed
@@ -3092,7 +3092,7 @@ private/tooling-venv/Scripts/python.exe scripts/frame_cost_headless.py ^
 
 The Spec II table in `native/game_target.hpp` is filled for the 16:9 hold, the 480p race display hold, the race
 camera aspect and the HUD canvas. The full address table and how each value was found are in the S8 Progress entry of
-[SPEC2-PLAN](SPEC2-PLAN.md); the short version:
+[SPEC2-PLAN](../features/SPEC2-PLAN.md); the short version:
 
 - option chain: owner word `0x664EDC`, option `owner + 0x680`, wide flag `+0x14`, record `+0x24` (44 bytes, width
   `+0xC`, height `+0x10`), presets `0x664E20/50/80/B0`, published wide word `0x6655A0`, race display index `+0x1718`;
@@ -3123,7 +3123,7 @@ Checks:
 ## Spec II S8b - license demo guard (TASK-100)
 
 The TASK-017 guard is on for Spec II. Table values (all in `native/game_target.hpp`; evidence in the S8b Progress
-entry of [SPEC2-PLAN](SPEC2-PLAN.md)):
+entry of [SPEC2-PLAN](../features/SPEC2-PLAN.md)):
 
 - `RaceSolitaire::loadDemoInputs` `0x2012C8` (vtbl `0x6B3130 + 0x510`), loaders `0x10CA18`/`0x10CBA8` with return
   labels `0x10CB54`/`0x10CCE4` (vtbl `+0x510` and `+0x1C8`), `Manager::load` `0x207AA0`, game CRC-32 table `0x731DB0`;
@@ -3271,7 +3271,7 @@ GT4_DISPLAY_ASPECT=auto GT4_FULLSCREEN=1 GT4_PRESENT_MODE=fifo`) has the same da
 The window, fullscreen, the message boxes and a double click were not run (no game window opens in this slice).
 
 Launcher side (`launcher/`): `launch::standalone_config_text`, `AppState::write_standalone_files` (at start, after every
-settings change, before every Play), tests in `launch_contract.rs` and `flow_audit.rs`; portable build: see TASKS.md TASK-098.
+settings change, before every Play), tests in `launch_contract.rs` and `flow_audit.rs`; portable build: see docs/upstream/TASKS.md TASK-098.
 Cargo: `cargo test --workspace` with `CARGO_TARGET_DIR=O:\gt4recomp-scratch\slice278-cargo-target` and `GT4_SDL3_ROOT`, in both builds
 (`--features portable`).
 
@@ -3328,11 +3328,11 @@ The camera needs a host call inside two direct `jal`s per target, so its EE libr
 translated units changed by `scripts/camera360_units.py <v200|spec2> <units> <fresh folder>` (it checks the pinned unit hashes
 and that removing its insertions gives the units back), then `scripts/coregs2_bench/game/ee_configure.cmd`/`ee_build.cmd` and
 `configure.cmd` with `GT4_EE_LIBRARY` as for TASK-134. The executable always has the host side (`native/camera_360_hook.cpp`);
-an EE library from the plain units leaves it unused. Recipe and checks: `docs/CAMERA-360.md`.
+an EE library from the plain units leaves it unused. Recipe and checks: `docs/features/CAMERA-360.md`.
 
 ## TASK-181: the USB capsule of the native Driving Force Pro wheel (slice409)
 
-The native wheel (TASK-018, PR #205 by WaimateWihongi; `docs/WHEEL-NATIVE-DFP.md`) needs the USB capsule: a derived
+The native wheel (TASK-018, PR #205 by WaimateWihongi; `docs/features/WHEEL-NATIVE-DFP.md`) needs the USB capsule: a derived
 `runtime/src/iop/hw.cpp` whose OHCI registers reach `native/usb_ohci.cpp` while the virtual DFP is plugged in. Without a wheel
 file the donor's register stub answers as before, so a build with the capsule runs the game unchanged (gates below).
 

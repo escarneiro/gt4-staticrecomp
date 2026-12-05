@@ -1,7 +1,7 @@
 # Native Renderer and Game Port Plan
 
 > **Superseded for current work (2026-10-15):** the active plan, order and status are in
-> [OPTIMIZATION-PLAN](OPTIMIZATION-PLAN.md) and [STATUS](STATUS.md). This document is kept
+> [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
 > as technical context.
 
 **2026-10-14 direction update:** the owner now prioritizes the
@@ -64,7 +64,7 @@ The speedup from any proposed replacement is **Unknown** until measured.
 
 - Main EE code is AOT C++/x86-64. Current IOP and VU microprogram execution
   remains interpreted; Windows VU JIT is disabled. Native Vulkan currently
-  implements GS-oriented compute rendering. See [ARCHITECTURE](ARCHITECTURE.md).
+  implements GS-oriented compute rendering. See [ARCHITECTURE](../ARCHITECTURE.md).
 - VU0 macro instructions emitted by `recomp/codegen.cpp:389` and the cases
   around lines 670-720 call native C++ helpers. `Vcallms`/`Vcallmsr` enter
   separate microprogram execution. VU0 cannot be treated as one uniformly
@@ -149,12 +149,12 @@ implementation cannot advance past an unresolved semantic gate.
 
 ### P0 — Reproducible EE producer and migration contracts
 
-**Progress (slice 116):** [EE Producer](EE-PRODUCER.md) establishes independent
+**Progress (slice 116):** [EE Producer](../runtime/EE-PRODUCER.md) establishes independent
 input reconstruction, fresh translator/source/library production. Coverage omissions,
 candidate runtime integration, native checks and owner gameplay keep this phase open.
-**Slice 117:** [Callback Coverage](EE-CALLBACK-COVERAGE.md) recovers one omitted
+**Slice 117:** [Callback Coverage](../runtime/EE-CALLBACK-COVERAGE.md) recovers one omitted
 pair in four offline profiles and compiles the changed units, without production integration.
-**Slice 118:** [EE Candidates](EE-CANDIDATES.md) integrates separate baseline/
+**Slice 118:** [EE Candidates](../runtime/EE-CANDIDATES.md) integrates separate baseline/
 recovered runtime profiles; gameplay and remaining coverage still gate completion.
 
 **Dependencies:** current build/inputs and read-only reference inventory.
@@ -175,21 +175,21 @@ or adding permissive fallback to make boot pass is prohibited.
 
 ### P1 — One-car render contract and asset understanding
 
-**Progress (slice 116):** [Render Contracts](RENDER-CONTRACTS.md) maps seven static
+**Progress (slice 116):** [Render Contracts](../gs/RENDER-CONTRACTS.md) maps seven static
 candidates and their local effects. Concrete car data, ownership, conventions,
 complete callback dependencies and observation-hook qualification remain open.
-**Slice 118:** [Car Asset Research](CAR-ASSET-RESEARCH.md) verifies volume-index
+**Slice 118:** [Car Asset Research](../coregs3/CAR-ASSET-RESEARCH.md) verifies volume-index
 metadata but leaves page decoding and the named-car/live-instance mapping open.
-**Slice 119:** [Nenkai References](NENKAI-REFERENCES.md) pins six research checkouts.
+**Slice 119:** [Nenkai References](../runtime/NENKAI-REFERENCES.md) pins six research checkouts.
 Bounded private catalogue decoding and independent directory/file-bound checks
 now pass; car/SpecDB directory leads are observed. A production reader, named-car
 crosswalk, payload parsing and live-instance mapping remain open.
-**Slice 120:** [bounded volume tooling](VOLUME-READER.md) and public controls
+**Slice 120:** [bounded volume tooling](../runtime/VOLUME-READER.md) and public controls
 pass; selected USA SpecDB extraction and independent offline Ford Ka '01
 identity replay succeed. The actual menu/LOD basename is still Unknown;
 model/texture decoding, live ownership and all P1 exit gates remain open.
 
-**Slice140:** the [owner-capture crosswalk](LIVE-SHAPE-CROSSWALK.md) independently
+**Slice140:** the [owner-capture crosswalk](../coregs3/LIVE-SHAPE-CROSSWALK.md) independently
 matches18 serialized menu Ford Ka shape positions/signatures under one candidate
 guest MDLS translation. This is strong partial layout correspondence, not a P1
 exit: descriptor relocation/payloads, live resource/instance ownership, channel
@@ -401,7 +401,7 @@ performance investigation beside the owner-delegated OpenCode task.
 
 Start with a small pilot queue. Increase worker count only when enough approved
 independent tasks exist and reviewer throughput can keep up. More tokens do not
-resolve an unknown contract. See [Agent Workflow](AGENT-WORKFLOW.md) for model
+resolve an unknown contract. See [Agent Workflow](../project/AGENT-WORKFLOW.md) for model
 routing, task templates, escalation and unattended-work boundaries.
 
 ## 6. Performance and qualification policy
@@ -460,9 +460,9 @@ is **P0 plus the bounded P1 research**, followed by one-car native rendering.
 
 ## 8. Primary references and limits
 
-- [Active architecture](ARCHITECTURE.md), [build](BUILD.md),
-  [previous timing roadmap](ROADMAP.md), and
-  [external study](reverse-engineering/external-recomp-acceleration-2026-10-12.md).
+- [Active architecture](../ARCHITECTURE.md), [build](../upstream/BUILD.md),
+  [previous timing roadmap](../project/ROADMAP.md), and
+  [external study](../reverse-engineering/external-recomp-acceleration-2026-10-12.md).
   Existing pins/evidence are inherited, not requalified by this planning pass.
 - [ps2-web-recomp](https://github.com/snuri00/ps2-web-recomp): frozen MIT donor;
   local source locations above refer to the pinned revision, not latest upstream.

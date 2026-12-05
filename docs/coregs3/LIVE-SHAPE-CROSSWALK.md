@@ -2,7 +2,7 @@
 
 Slice 140 connects the first owner capture to the immutable Ford Ka '01 asset
 pair studied in slices 121/122. It changes no runtime or rendering behavior.
-See [published evidence](inputs/slice140-shape-crosswalk.json),
+See [published evidence](../inputs/slice140-shape-crosswalk.json),
 [capture contract](SCENE-OBSERVATION.md) and
 [serialized records](MODEL-RECORDS.md).
 

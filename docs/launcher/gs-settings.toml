@@ -1,4 +1,4 @@
-# GT4Recomp GS settings table (TASK-039, curated by TASK-049, docs/GS-SETTINGS.md).
+# GT4Recomp GS settings table (TASK-039, curated by TASK-049, docs/gs/GS-SETTINGS.md).
 #
 # One row per setting. Read by scripts/gs_settings.py (validation, gt4-gs.ini generation, allow-list, reset) and by
 # the launcher (TASK-019/043). Key names and value numbers are interface facts from the PCSX2 v2.8.2 sources
@@ -168,7 +168,7 @@ choices = [
   { name = "4:3", ini = "4:3", status = "ok" },
   { name = "auto", ini = "Auto 4:3/3:2", status = "ok" },
 ]
-notes = "Names and INI values from TASK-036 (GT4_GS_ASPECT). Confirmed at pcsx2/Pcsx2Config.cpp:639-645 (Stretch and 10:7 exist there and are not offered). auto is PCSX2's 4:3/3:2 output used for comparisons (docs/GS-LIVE.md). Loader pcsx2/Pcsx2Config.cpp:938."
+notes = "Names and INI values from TASK-036 (GT4_GS_ASPECT). Confirmed at pcsx2/Pcsx2Config.cpp:639-645 (Stretch and 10:7 exist there and are not offered). auto is PCSX2's 4:3/3:2 output used for comparisons (docs/gs/GS-LIVE.md). Loader pcsx2/Pcsx2Config.cpp:938."
 
 [[setting]]
 id = "vsync"

@@ -1,5 +1,5 @@
 > **Study by Luan Antony**, from pull request #171 (issue #135), imported on 2026-11-04 at the owner's word.
-> Task numbers inside are the author's own numbering (TASK-140); in our TASKS.md this study belongs to TASK-163.
+> Task numbers inside are the author's own numbering (TASK-140); in our docs/upstream/TASKS.md this study belongs to TASK-163.
 > It is a study, not a decision: anything it proposes is checked again before it is built.
 
 # TASK-140 — Hood Camera Wind Noise Attenuation & 480p Full Color Range Study

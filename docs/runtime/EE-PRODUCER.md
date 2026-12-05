@@ -67,7 +67,7 @@ not qualify a rebuilt toolchain. The full wrapper builds its own translator.
 Private receipts contain source/tool/configuration hashes and absolute paths:
 `producer.json`, `generation.json`, `library.json`, both `toolchain.txt` files and
 `generation.log`. ELF/CORE, generated code, executables and libraries stay ignored.
-The public [slice 116 metadata](inputs/slice116-ee-producer-contracts.json) records
+The public [slice 116 metadata](../inputs/slice116-ee-producer-contracts.json) records
 distributable evidence and limitations.
 
 Every generated file is hashed, with normalized names compared to the frozen
@@ -76,7 +76,7 @@ new entries or game modifications. Future deliberate changes require a separatel
 reviewed producer contract, input/options manifest and semantic qualification.
 Fresh compilation does not make a changed library eligible for production: the
 existing CMake and launcher hash gates remain unchanged.
-Slice129 adds a separate [observation recipe](SCENE-OBSERVATION.md) that permits
+Slice129 adds a separate [observation recipe](../coregs3/SCENE-OBSERVATION.md) that permits
 only two exact probe insertions and compares every other byte against the verified
 baseline. It does not relax this producer or qualify a new game library/runtime.
 The library receipt also validates AMD64 archive membership and a pinned inventory

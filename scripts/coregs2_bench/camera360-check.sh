@@ -1,5 +1,5 @@
 #!/bin/bash
-# TASK-159: the 360-degree chase camera against a build without it, on one recorded drive (docs/CAMERA-360.md).
+# TASK-159: the 360-degree chase camera against a build without it, on one recorded drive (docs/features/CAMERA-360.md).
 # usage: camera360-check.sh <recording> <reference exe> <candidate exe> <dump VBlank> [ENV=VAL ...]
 #   env NAME=<run prefix, default cam360> SCALE=1 EVERY=25 FROM=<first dumped frame> DYNAMICS=<0x10000 v2.00, 0x24000 Spec II>
 #       SWITCH=<the feature's switch, default GT4_CAMERA_360; GT4_FOV_ADJUST for TASK-160, which uses this script too>

@@ -1,5 +1,5 @@
 // TASK-090 CoreGS 3.0: the measured VU1 vertex transform. See coregs3_vertex.hpp for the convention and the 16-bit
-// wrap trap. The numbers behind the convention are measured in docs/COREGS3-HOOKS.md §10.2.
+// wrap trap. The numbers behind the convention are measured in docs/coregs3/COREGS3-HOOKS.md §10.2.
 #include "coregs3_vertex.hpp"
 
 #include <cmath>
@@ -57,7 +57,7 @@ VertexColumns vertex_columns_from_raw(const std::array<std::array<std::uint32_t,
 Float32 vu1_linear_upload_factor(Float32 cmd_value) noexcept {
   // func_0049E548 branches on `scale != 0.0f`: the scaled branch stores vf24..vf26 * scale, the zero branch stores them
   // unscaled. IEEE comparison makes -0.0 equal to zero, and NaN unequal (so a NaN value propagates into the columns and
-  // the draw is refused). Confirmed in docs/COREGS3-HOOKS.md §10.2 and in the captured packet rows.
+  // the draw is refused). Confirmed in docs/coregs3/COREGS3-HOOKS.md §10.2 and in the captured packet rows.
   return cmd_value != 0.0f ? cmd_value : 1.0f;
 }
 
@@ -144,7 +144,7 @@ ProjectionResult project_clip_position(const ClipPosition &clip, Float32 width, 
   const Float32 inverse_w = 1.0f / clip.w;
   const Float32 ndc_x = clip.x * inverse_w;
   const Float32 ndc_y = clip.y * inverse_w;
-  // The measured screen map (docs/COREGS3-HOOKS.md §10.2): x grows right, y grows down.
+  // The measured screen map (docs/coregs3/COREGS3-HOOKS.md §10.2): x grows right, y grows down.
   result.screen.x = (ndc_x * 0.5f + 0.5f) * width;
   result.screen.y = flip_y ? (0.5f - ndc_y * 0.5f) * height : (ndc_y * 0.5f + 0.5f) * height;
   if (!std::isfinite(result.screen.x) || !std::isfinite(result.screen.y)) {

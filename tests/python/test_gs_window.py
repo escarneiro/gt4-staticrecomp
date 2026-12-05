@@ -2,7 +2,7 @@
 
 Pure checks run everywhere. Package and binary pin checks use the assets checkout (GT4_ASSETS_ROOT, default this
 checkout) and GT4_NATIVE_BUILD (the slice194 build directory); they are skipped when those files are absent.
-See docs/GS-LIVE.md.
+See docs/gs/GS-LIVE.md.
 """
 import hashlib
 import json

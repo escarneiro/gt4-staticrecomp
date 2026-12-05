@@ -289,4 +289,4 @@ when the owner prefers (for example replacement packs before upscaling).
   comparison procedure, measured scenes).
 - Research report `output-postfx-vulkan-perf.md` B.13 (invariants and tests).
 - Research report `upscaling-clut-readbacks.md` acceptance checklist.
-- Project rules: `CLAUDE.md`, `TASKS.md` (task lifecycle, delegation).
+- Project rules: `CLAUDE.md`, `docs/upstream/TASKS.md` (task lifecycle, delegation).

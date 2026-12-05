@@ -1,7 +1,7 @@
 # 0070 — PCSX2 GS as the release renderer, in a separate GPL process
 
 Date: 2026-10-15. Status: Accepted (owner decision, 2026-10-15: all recommendations of
-[GSDX-PLAN](../GSDX-PLAN.md) approved; answers to its section G recorded below). Limits
+[GSDX-PLAN](../gs/GSDX-PLAN.md) approved; answers to its section G recorded below). Limits
 [0066](0066-gpl-reuse-accepted.md) and [0067](0067-mit-license-and-release-model.md) (paraLLEl-GS as a
 shipped DLL), and [0069](0069-own-hardware-renderer-clean-room.md) (renderer options). Drops the
 paraLLEl-GS option named in those decisions. [0068](0068-build-on-user-pc-and-pcsx2-gs.md) stays
@@ -42,7 +42,7 @@ GPL-3.0+, and our release executable contains translated game code (0067, 0069).
 - **No JIT:** `gt4-gs.exe` runs no guest code. A hardening task (TASK-042) builds it without the PCSX2
   recompilers, RWX memory and the software scanline JIT. **Required before release 1.0.0** (owner).
 - **Go/no-go gate:** after the proof of concept (TASK-034) the owner decides whether to invest in TASK-035
-  and TASK-036. The gate is recorded in [GSDX-PLAN](../GSDX-PLAN.md) section F.
+  and TASK-036. The gate is recorded in [GSDX-PLAN](../gs/GSDX-PLAN.md) section F.
 - **Clean room:** agents that read PCSX2 or the fork are PCSX2-tainted and never work on TASK-027. TASK-027
   agents never open PCSX2 or the fork. They may use `gt4-gs.exe` final frame images only, as a black-box
   reference (owner, answer 9); never its debug dumps or logs. The wording is in CLAUDE.md.
@@ -56,7 +56,7 @@ fork diff stays small and can follow upstream.
 **Consequences.**
 - New tasks TASK-032..044 (decision docs, fork, PoC replay, protocol, live MVP, readbacks, window, settings,
   textures, performance, no-JIT hardening, launcher download, packaging) and TASK-045 (high frame rate, after
-  1.0.0). Workstream W8 in [RELEASE-1.0.0-PLAN](../RELEASE-1.0.0-PLAN.md).
+  1.0.0). Workstream W8 in [RELEASE-1.0.0-PLAN](../project/RELEASE-1.0.0-PLAN.md).
 - The launcher gains a renderer download, verification and update step; the dev launcher pins
   `gt4-gs.exe` in `docs/inputs/`.
 - Each night-race readback becomes a cross-process round trip; measured in F8 (`[gs-ipc]`).
@@ -78,4 +78,4 @@ sprite and CLUT render, software renderer) runs PCSX2's C functions. Enforcement
 `tests/python/test_gs_nojit.py` on the pinned package; (2) Windows Arbitrary Code Guard (`ProhibitDynamicCode`) enabled by
 `gt4-gs.exe` at start, so any dynamic code in the process fails at the OS; (3) an executable-memory audit in the log at
 the end of the stream and at exit. GPU driver shader compilation stays allowed; the AMD driver works under the guard.
-Replayed frames are byte-identical to 0.3.2. Evidence: [GS-LIVE](../GS-LIVE.md) section 9.
+Replayed frames are byte-identical to 0.3.2. Evidence: [GS-LIVE](../gs/GS-LIVE.md) section 9.

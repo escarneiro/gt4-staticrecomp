@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // TASK-090 CoreGS 3.0 live post chain: the fragment epilogue shared by the world and the car stages. Copyright (c) 2026
-// GT4Recomp contributors. Written from the captured chain (docs/COREGS3-HOOKS.md §28-29: apply_full_screen_multiply,
+// GT4Recomp contributors. Written from the captured chain (docs/coregs3/COREGS3-HOOKS.md §28-29: apply_full_screen_multiply,
 // apply_present_ct16) and the dither round, clean room (decision 0070).
 //
 // The live present draws after CoreGS 2.0's compose, so its fragments must repeat the operations the base already

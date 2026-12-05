@@ -1,7 +1,7 @@
 # Windows-first hybrid optimization and portable no-JIT builds
 
 > **Superseded for current work (2026-10-15):** the active plan, order and status are in
-> [OPTIMIZATION-PLAN](OPTIMIZATION-PLAN.md) and [STATUS](STATUS.md). This document is kept
+> [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
 > as technical context.
 
 2026-10-14, slice 141. Owner-requested direction change from the scene-renderer
@@ -49,7 +49,7 @@ operation and is allowed; cache/precompile shader variants where supported.
 are interpreted. The current Vulkan adapter preserves GS algorithms and uses
 compute shaders. It is Windows-specific and only qualifies scale 1. Current
 60 FPS gameplay stability, root cause of low 3D performance, ARM64 execution and
-mobile performance are not established. See [Architecture](ARCHITECTURE.md).
+mobile performance are not established. See [Architecture](../ARCHITECTURE.md).
 
 **Confirmed source boundaries:**
 
@@ -261,7 +261,7 @@ copyright notices and build information as required; a separate module name is
 not an automatic exemption. Audit per-file/third-party licenses and project
 copyright authority first. Preserve MIT donor and Khronos/Naga notices.
 Store terms/signing and game-code rights remain separate release questions.
-See [third-party boundaries](../native/THIRD_PARTY.md).
+See [third-party boundaries](../../native/THIRD_PARTY.md).
 
 ## 5. Work allocation and immediate package
 
@@ -272,7 +272,7 @@ translation and backend cutover. One integrator owns tracked changes; builds/
 tests run serially. OpenCode's current investigation stays isolated and supplies
 evidence rather than assumptions. All gameplay remains owner-controlled.
 
-Next package: [H0/H1 baseline and attribution](tasks/HYBRID-H0-H1.md). Do not resume
+Next package: [H0/H1 baseline and attribution](../tasks/HYBRID-H0-H1.md). Do not resume
 the old geometry capture by default or launch all stages in one unreviewed rewrite.
 Each accepted slice gets code/tests/docs, fresh private outputs, a commit and a
 push on this track; `main` advances only when a qualified slice is explicitly

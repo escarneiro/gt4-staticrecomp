@@ -54,7 +54,7 @@ written. Never use extraction capsules as mutable card/save directories.
 **Confirmed:** public reader matches both slice 119 hashes and 407 pages,
 18,562 records, 210 directories and 18,352 files. Five selected SpecDB resources
 were extracted into a fresh capsule; all are kind 2 with validated PS2ZIP.
-[Slice 120 metadata](inputs/slice120-car-identity.json) records hashes/extents
+[Slice 120 metadata](../inputs/slice120-car-identity.json) records hashes/extents
 and subsequent identity evidence.
 
 **Confirmed:** 22 synthetic tests pass; baseline-candidate CTest 3/3, Python

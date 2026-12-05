@@ -4,7 +4,7 @@ Milestone A of the fork's TASK-090 roadmap: upstream's CoreGS 3.0 work (`origin/
 2026-11-17) merged into the Linux line (`task/074-linux-compat`) on branch `task/090-linux`, built and checked on Linux.
 Nothing of CoreGS 3.0 changes a normal build: the hooks exist only with `GT4_COREGS3=ON` and their own units, and every
 mode is chosen at run time by `GT4_COREGS3` (unset = `off`). What CoreGS 3.0 is and where it stands upstream:
-`docs/COREGS3-PLAN.md`, `docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md`, `docs/COREGS3-HOOKS.md`.
+`docs/coregs3/COREGS3-PLAN.md`, `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md`, `docs/coregs3/COREGS3-HOOKS.md`.
 
 ## What was ported
 
@@ -51,7 +51,7 @@ may start elsewhere: the frames in the evidence folder show where the presses we
 
 | Check | Result | Label |
 |---|---|---|
-| Merge | conflicts in `core2_renderer.cpp` (an include), `TASKS.md` (upstream's side was LF; kept CRLF), STATUS and two journals (both sides kept) | Confirmed |
+| Merge | conflicts in `core2_renderer.cpp` (an include), `docs/upstream/TASKS.md` (upstream's side was LF; kept CRLF), STATUS and two journals (both sides kept) | Confirmed |
 | Build, reference (`GT4_COREGS3` off) and candidate (on) | both build with no error; `gt4_linux_window` sha256 `46b89cdf…` (reference), `6623522e…` (candidate) | Confirmed |
 | Units check | the hook units give the slice408 release inventory `833876822d81…` once the insertions are removed; the hook units without the switch and the release units with the switch are both refused | Confirmed |
 | CTest | 294/294 in both builds, 1 skipped (`hw_replace_q07_pcsx2_dumps`), including the 21 `native_coregs3*` tests | Confirmed |
@@ -76,7 +76,7 @@ reference `fbaefc2c…`, hooks `c4328bff…` (both with the headless perf interv
 ### B1: capture with the tap, the GS-memory sidecar and the GS stream
 
 `scripts/linux/coregs3-capture.sh <hook build>` runs the scene once in `shadow` and writes `capture.gt4scene`,
-`capture.gt4tap`, `capture.gt4vram` (upstream's per-job recipe, §24.4 of `docs/COREGS3-HOOKS.md`) and `capture.gt4gs`
+`capture.gt4tap`, `capture.gt4vram` (upstream's per-job recipe, §24.4 of `docs/coregs3/COREGS3-HOOKS.md`) and `capture.gt4gs`
 for VBlanks `AT..AT+COUNT-1` (default 14300-14304, the car accelerating), plus the CoreGS 2.0 frames of the same VBlanks.
 `ALL_DRAWS=0` records the car pass only, which is what the offline car render reads; the default records every pass, for
 `--world`. `GT4_COREGS3_ALL_DRAWS` is a presence switch: the script leaves it unset for 0. About 30 s per run.
@@ -493,7 +493,7 @@ paint, garbled glass. Two runs of the same build differed in about 5,800 pixels 
 race, not a wrong state. A pixel probe named the layers at one black patch: the car's shadow (seq 197, drawn opaque,
 see below), then the body paint (nearest, w 4.1), then the reflection with DATE. The car and world fragment stages
 write colour with `imageLoad`/`imageStore` on the R32UI display image, and nothing orders those writes between
-overlapping draws (the hazard in `docs/COREGS3-NATIVE-PIPELINE-HANDOFF.md` P0). An earlier draw's store, the opaque
+overlapping draws (the hazard in `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md` P0). An earlier draw's store, the opaque
 shadow, could land after the body's, in the GPU's pixel tiles.
 
 Fix. Where the device has `VK_EXT_fragment_shader_interlock` (pixel, ordered), which the backend already enables for

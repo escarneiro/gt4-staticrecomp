@@ -131,7 +131,7 @@ hw_add_shader(core2_clut_target "${HW_SHADER_DIR}/core2_clut_target.comp" comp)
 hw_add_shader(core2_materialize "${HW_SHADER_DIR}/core2_materialize.comp" comp)
 hw_add_shader(hw_blend_exact "${HW_SHADER_DIR}/hw_blend_exact.comp" comp)
 hw_add_shader(hw_pixel_exact "${HW_SHADER_DIR}/hw_pixel_exact.comp" comp)
-# TASK-090 M4: the debug-only CoreGS 3.0 live `present` layer (docs/COREGS3-HOOKS.md §10.3).
+# TASK-090 M4: the debug-only CoreGS 3.0 live `present` layer (docs/coregs3/COREGS3-HOOKS.md §10.3).
 hw_add_shader(coregs3_present_vertex "${HW_SHADER_DIR}/coregs3_present.vert" vert)
 hw_add_shader(coregs3_present_fragment "${HW_SHADER_DIR}/coregs3_present.frag" frag)
 hw_add_shader(coregs3_car_vertex "${HW_SHADER_DIR}/coregs3_car.vert" vert)
