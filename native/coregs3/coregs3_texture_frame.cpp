@@ -1121,6 +1121,13 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
                  it != candidates_of_count.end(); ++it) {
               const std::size_t stream = *it;
               if (has_record && (!streams[stream].tex0_known || !key_matches(stream, fallback))) continue;
+              // A car item without a texture record is drawn untextured (the shadows: PRIM 0x6C, TME off, ABE on, RGB-only
+              // FBMSK, no Z write), so it pairs only with a stream whose PRIM has TME off. Without this rule it took the
+              // first same-count stream of the frame, often a textured body draw (High Speed Ring VBlank 4642: the player's
+              // shadow on a PRIM 0x3C body stream, drawn opaque black beside and under the car).
+              if (!has_record &&
+                  (!streams[stream].state.prim_known || ((streams[stream].state.prim >> 4) & 1u) != 0))
+                continue;
               if (!matched) {
                 chosen = stream;
                 matched = true;

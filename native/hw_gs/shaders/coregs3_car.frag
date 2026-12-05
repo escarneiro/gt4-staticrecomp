@@ -65,6 +65,7 @@ const uint kFlagLinear = 32u;
 const uint kFlagBlend = 64u;   // PRIM.ABE with a measured ALPHA equation: read-modify-write the display word
 const uint kFlagDate = 128u;   // TEST.DATE/DATM: the destination alpha test
 const uint kFlagCountReflection = 16777216u;  // 1 << 24: this range is a body/paint reflection pass
+const uint kFlagUntexturedState = 33554432u;  // 1 << 25: untextured (PRIM TME off) with its stream's blend/DATE/FBMSK
 
 uint channel(float value) {
     return uint(clamp(value, 0.0, 1.0) * 255.0 + 0.5);
@@ -206,7 +207,10 @@ void main() {
 #if COREGS3_INTERLOCK
     beginInvocationInterlockARB();
 #endif
-    if (textured && (flags & kFlagDate) != 0u) {
+    // The GS state applies to a textured item and to an untextured one paired with an untextured stream (the shadows);
+    // an item whose texture was refused keeps the offline prefetch write.
+    const bool gs_state = textured || (flags & kFlagUntexturedState) != 0u;
+    if (gs_state && (flags & kFlagDate) != 0u) {
         old_word = imageLoad(display_image, at).x;
         old_read = true;
         const bool expected = ((world.state.x >> 15) & 1u) != 0u;
@@ -217,7 +221,7 @@ void main() {
         }
     }
     if (write) {
-        if (textured && (flags & kFlagBlend) != 0u) {
+        if (gs_state && (flags & kFlagBlend) != 0u) {
             if (!old_read) {
                 old_word = imageLoad(display_image, at).x;
                 old_read = true;
@@ -232,7 +236,7 @@ void main() {
             result.w = as;  // the GS writes As to the alpha lane
         }
         uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
-        if (!textured) {
+        if (!gs_state) {
             // The offline prefetch write: the lit colour with an opaque alpha, no blend, no FBMSK.
             word = result.x | (result.y << 8) | (result.z << 16) | (255u << 24);
         } else {

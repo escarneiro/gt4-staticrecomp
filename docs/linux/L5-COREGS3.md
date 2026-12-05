@@ -513,6 +513,22 @@ leave its depth written. Still wrong on the car: rainbow noise in the environmen
 roof and the glass, the spoiler drawn white, and the shadow drawn opaque (an untextured item keeps the offline
 "prefetch" write, opaque and without blend).
 
+### C0: car shadows, untextured items with their stream's state (2026-12-05)
+
+The cars' shadows were drawn as opaque black shapes beside and under the cars. Two causes (Confirmed):
+
+- **Pairing.** A car item without a texture record (the shadows) paired by vertex count alone with the first
+  same-count stream of the frame, often a textured body draw (High Speed Ring VBlank 4642: the player's shadow on a
+  PRIM 0x3C body stream). The shadows' own streams are PRIM 0x6C (TME off, ABE on), ALPHA 0x44, FBMSK 0xFF000000 (RGB
+  only), no Z write. Such an item now pairs only with a stream whose PRIM has TME off.
+- **Shading.** An untextured car item kept the offline "prefetch" write (lit colour, opaque, no blend, no FBMSK).
+  Paired with an untextured stream it now carries `kCarFlagUntexturedState`, and the car stage applies that stream's
+  DATE, blend and FBMSK. An item whose texture was refused keeps the prefetch write.
+
+Result: 692 of 696 race frames closer to CoreGS 2.0 (mean 20.54 -> 19.56, none worse by more than 0.5). B-1 is also
+closer (14,400: 13.15 -> 12.89; 14,550: 13.55 -> 13.39). Sheet: `private/linux090-evidence/speed/shadow-ab.png`
+(CoreGS 2.0, before, after).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

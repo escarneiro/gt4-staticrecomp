@@ -83,6 +83,9 @@ constexpr VkDeviceSize kInitialWorldVertexBytes = 1u << 20;
 constexpr std::uint32_t kCarFlagBlend = 1u << 6;
 constexpr std::uint32_t kCarFlagDate = 1u << 7;
 constexpr std::uint32_t kCarFlagCountReflection = 1u << 24;
+// An untextured item drawn with its paired stream's GS state (PRIM TME off): blend, DATE and FBMSK apply as for a
+// textured item, instead of the opaque lit-colour prefetch write kept for items whose texture was refused.
+constexpr std::uint32_t kCarFlagUntexturedState = 1u << 25;
 
 // The world push-constant flags (mirrored by the fragment shader's kFlag* constants).
 constexpr std::uint32_t kWorldFlagTextured = 1u << 0;
@@ -2078,6 +2081,8 @@ struct PresentLayer::Impl {
           item.date = true;
         }
         item.depth_write = sample.zmsk == 0;
+        if (binding.texture == nullptr && sample.from_tap && sample.prim_known && ((sample.prim >> 4) & 1u) == 0)
+          flags |= kCarFlagUntexturedState;
         item.reflection = binding.reflection;
         if (binding.reflection) flags |= kCarFlagCountReflection;
         if (binding.reflection && !binding.vertex_fog.empty()) item.fog = &binding.vertex_fog;
