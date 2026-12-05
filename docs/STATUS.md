@@ -1,0 +1,58 @@
+# Status of the fork
+
+Living document: where the fork stands and what is open. Updated at the end of each task; the detail of each item is in
+the linked record. Upstream's own status (Windows, up to the fork point) is [`upstream/STATUS.md`](upstream/STATUS.md).
+
+Last updated: 2026-12-05.
+
+## Released
+
+**GT4Recomp 1.3.0-rc15 (Linux and Windows)**, a pre-release on the fork (`v1.3.0-rc15`, 2026-11-27): the Linux AppImage
+(both games, CoreGS 2.0) and Windows setup and portable packages cross-compiled on Linux
+([`release-notes/linux/1.3.0-rc15.md`](release-notes/linux/1.3.0-rc15.md),
+[`release-notes/windows/1.3.0-rc15.md`](release-notes/windows/1.3.0-rc15.md)). The Windows packages were tested under
+wine only.
+
+## TASK-074: Linux port (done for 1.3.0-rc15)
+
+GT4 v2.00 and Spec II play natively on Linux with CoreGS 2.0: SDL3 window, sound, pads (DualShock 4 tested), the
+racing wheel (Logitech G29 with force feedback), crash-safe memory cards, the game patches, frame skip, the SPU2 and
+IPU capsules, PGO builds, direct start from `game.ini`, the Tauri launcher and an AppImage. Records:
+[`linux/`](linux/) (L1-L4).
+
+Open:
+- A build for older distributions (Ubuntu 24.04, [`linux/L4-COMPAT.md`](linux/L4-COMPAT.md)) is done locally but not
+  released.
+- The Linux launcher still fails 14 of its tests (platform stubs).
+- The Windows packages have never run on real Windows.
+
+## TASK-090: CoreGS 3.0 on Linux (in progress, branch `task/090-linux`)
+
+Record: [`linux/L5-COREGS3.md`](linux/L5-COREGS3.md). Milestones A (builds and passes its checks) and B (see what
+upstream sees) are done; C0 (the whole track drawn natively) is in progress.
+
+Where it stands (headless, against CoreGS 2.0 on the owner's recordings):
+- High Speed Ring and Tokyo R246 races draw the whole course and the cars natively, mean difference to CoreGS 2.0
+  about 14-25 per frame (identical frames score 0).
+- The background build takes about 13 ms per frame, so every displayed frame gets a fresh build.
+- Opponent cars follow the current frame's positions.
+
+Open, roughly by visibility:
+- noisy textures on some tall buildings at the Tokyo start;
+- wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);
+- after the finish, the 3D layer is drawn over the result screens;
+- two frames of the previous shot after each pre-race camera cut;
+- the player's rear window (car reflection), and an occasional white player car in the intro close-up;
+- the garbled Magneti Marelli banner, the bridge beam's lettering, the fence mesh darker than CoreGS 2.0;
+- depth-written blended layers that overlap themselves (not measured);
+- milestones D-F: independence from the VU1 tap, the real VU1/GS skip, caches.
+
+The branch is 33 commits ahead of the fork's copy (`fork/task/090-linux`); it is pushed when the owner asks.
+
+## Repository upkeep
+
+- `private/` is kept small with `scripts/dev/private_tidy.py` ([`AGENTS.md`](../AGENTS.md) "Workflow").
+- The clone fetches only upstream's `main`, `release/*` and tags; features are cherry-picked from upstream, code paths
+  only.
+- The documentation is indexed in [`README.md`](README.md); the 2026-12-05 reorganisation is reproducible with
+  `scripts/dev/docs_reorg/`.

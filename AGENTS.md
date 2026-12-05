@@ -15,6 +15,8 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 
 | What | Where |
 |---|---|
+| Where the fork stands and what is open | `docs/STATUS.md` (keep it current at the end of each task) |
+| Every docs folder, its lifecycle, and the project's vocabulary (slice, L1-L5, milestones, pins, tap ...) | `docs/README.md` |
 | Linux port: plan and per-step records | `docs/linux/PLAN.md`, `docs/linux/L1-*.md` .. `L4-*.md` |
 | Linux build from a clean checkout | `docs/linux/HOST-BUILD.md`, `docs/linux/L1-GAME-LIBRARY.md` |
 | CoreGS 3.0 on Linux (TASK-090): every fix, measurement and open item | `docs/linux/L5-COREGS3.md` |
@@ -23,8 +25,10 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 | What was done each day | `docs/journal/YYYY-MM-DD.md` |
 | Architecture, decisions | `docs/ARCHITECTURE.md`, `docs/decisions/` |
 
-`docs/upstream/TASKS.md` and `docs/upstream/STATUS.md` are upstream's and describe upstream's (Windows) state up to the fork point; they are
-not kept current here. The fork's state is the newest journal plus the `docs/linux/` record of the work in progress.
+`docs/upstream/` holds upstream's `TASKS.md`, `STATUS.md`, `BUILD.md`, `AGENT-BRIEF-COREGS2.md` and `CONTRIBUTING.md`:
+upstream's (Windows) state up to the fork point, kept as history, not kept current. Documents are grouped by subject
+(`docs/coregs3`, `gs`, `runtime`, `features`, `ports`, `project`); a new document goes into the folder of its subject and
+gets a line in `docs/README.md`.
 
 ## Mission and scope
 
@@ -67,7 +71,9 @@ byte-identical to the gt4-decomp target), plus the Spec II target (SCUS-97436, `
 - **One variable per candidate.** Keep an A/B switch (an environment variable) for every behaviour change, so the
   previous behaviour can be compared in one run. Do not stack untested changes.
 - **Documentation is part of the work.** Record each fix in the relevant `docs/linux/*.md` (what, cause marked
-  Confirmed / High confidence / Hypothesis / Unknown, fix, measured result, sheet path) and append the day's journal.
+  Confirmed / High confidence / Hypothesis / Unknown, fix, measured result, sheet path), append the day's journal, and
+  update the open items in `docs/STATUS.md`. Journals and `docs/linux` records are dated records: add to them, never
+  rewrite them.
 - **Keep `private/` small.** At the end of every task run `python3 scripts/dev/private_tidy.py` (a dry run: read what it
   would delete), then the same command with `--apply`. It keeps every `private/` entry a build configuration, a pinned
   manifest or a tracked script names, every top-level file (cards, recordings) and everything listed in `private/KEEP`;
