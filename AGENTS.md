@@ -144,6 +144,20 @@ github.com/Kaezzey/gt4-staticrecomp is read-only.
   binaries) in every worktree and never let them accumulate. Keep the pinned artifacts the
   gates need (the v5 EE library, the reference executable), the docs and the `evidence-*`
   files; check free space before a build round.
+- **Keep `private/` small** (fork, 2026-12-05): at the end of every task run
+  `python3 scripts/dev/private_tidy.py` (a dry run: read what it would delete), then the same command with `--apply`.
+  It keeps every `private/` entry a build configuration, a pinned manifest or a tracked script names, every top-level
+  file (cards, recordings) and everything listed in `private/KEEP`; it removes evidence runs older than
+  `--evidence-days` (default 7) and old top-level logs. Add a run that a later comparison needs (a CoreGS 2.0
+  reference, the current result of a recording) to `private/KEEP` before cleaning, and drop superseded entries from
+  it. Unreferenced build directories are only reported; remove them by hand or with `--builds` when the owner agrees.
+- **Upstream branches** (fork, 2026-12-05): this fork no longer merges upstream
+  (`moesuito/gt4-staticrecomp`, remote `origin`); it only cherry-picks features from it. The local clone fetches only
+  `origin/main`, `origin/release/*` and the tags (`remote.origin.fetch`), so the ~270 upstream task, docs and codex
+  branches do not clutter `git branch -r`. To pick from another upstream branch, fetch it by name first:
+  `git fetch origin <branch>:refs/remotes/origin/<branch>`. When cherry-picking, take the code paths only (`native/`,
+  `scripts/`, `tools/`, `cmake/`, `launcher/`, `tests/`): upstream's `TASKS.md`, `docs/STATUS.md`, journals and other
+  docs are maintained separately here. Never push to `origin`.
 - Work is organized in `TASKS.md` (TASK-001, TASK-002, ...). Keep it current:
   states, branch, acceptance, and new tasks appended in order.
 - **Task lifecycle:** each task gets its own branch from `main`
