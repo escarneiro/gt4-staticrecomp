@@ -466,6 +466,26 @@ fix; this machine varies 59-80 between runs). Sheet: `private/linux090-evidence/
 The atlas dump (`GT4_COREGS3_ATLAS_DUMP`) now writes the whole used atlas and, per car item, its address, record, and
 the paired stream's job and VBlank.
 
+### C0: High Speed Ring trees and fences, the course TEST (2026-12-05)
+
+High Speed Ring drew its trees as solid dark blocks and its catch fences as black walls (the concrete wall behind them
+hidden). A pixel probe on VBlank 4,642 named the items: a tree and the fence over the right wall carried TEST 0x5800E
+(alpha test off) and no blend, so their zero-alpha texels were drawn opaque, while their own GS streams run TEST
+0x5820D (ATE on, GREATER 32).
+
+Cause (Confirmed). The course pass replaced every course item's TEST with the pass journal's (0x5800E). That rule
+guarded against a UV match landing on an alpha-tested duplicate record of the road on B-1. With the stream-job pairing
+the trap no longer shows, so a paired course item now keeps its stream's TEST; the unpaired items keep the
+neighbour/journal state as before.
+
+Result: all 696 sampled race frames moved closer to CoreGS 2.0 (whole-frame mean difference 22.48 -> 20.54, no frame
+worse). B-1 is unchanged within run-to-run variation (14,400: 13.15 -> 13.06; 14,550: 13.55 -> 13.74, about 13.6 in the
+A/B run), and the B-1 pixels that change are closer to CoreGS 2.0 (31.0 -> 27.8). Sheet:
+`private/linux090-evidence/speed/course-test-sheet.png` (CoreGS 2.0, before, after). CTest 294 + 1 skipped.
+
+Still open on High Speed Ring: the Polyphony boards are grey instead of blue, and the player's car has garbled patches
+(rear window and roof) in every frame.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

@@ -91,7 +91,6 @@ struct TextureFrameCounters {
   std::uint64_t tap_items_paired = 0;       // items that received a tapped state snapshot
   std::uint64_t tap_items_defaulted = 0;    // items with no matching tapped vertex record
   std::uint64_t tap_items_uv_unverified = 0;  // world items with no exact-UV record: state taken from the pass journal
-  std::uint64_t tap_items_course_journal_state = 0;  // course items whose TEST/ALPHA came from the pass journal
   std::uint64_t tap_items_ambiguous = 0;    // pairings with more than one candidate vertex record
   std::uint64_t tap_items_paired_moved = 0;  // car items paired with their previous key across a texture re-pack
   std::uint64_t tap_items_pair_key_fallback = 0;  // re-pack items whose stream matched only the other key

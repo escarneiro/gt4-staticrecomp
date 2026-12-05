@@ -1155,9 +1155,8 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       if (options.world_channels && !options.use_tap) {
         // TASK-090 live world: without a `.gt4tap` the world items' GS state is the pass journal's (the K7 pass-begin
         // shadow): TEST, ALPHA, FRAME, ZBUF, XYOFFSET and FOGCOL are measured pass state, and the PRIM keeps the
-        // measured default 0x3C (TME+FGE on, ABE off). The course pass below re-applies the same journal TEST/ALPHA,
-        // preserving its zero-TEST rule; the sky and far-underlay passes get the journal state here as well, which is
-        // what puts their XYOFFSET in the selection rule. Every such item is counted.
+        // measured default 0x3C (TME+FGE on, ABE off). The sky and far-underlay passes get the journal state here as
+        // well, which is what puts their XYOFFSET in the selection rule. Every such item is counted.
         const bool journal_pass = draw.pass == kPassSky || draw.pass == kPassFarUnderlay ||
                                   draw.pass == kPassCourse || draw.pass == kPassReflection;
         if (journal_pass) {
@@ -1184,23 +1183,14 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         }
         if (binding.state.world_pass_default) counters.tap_items_uv_unverified += 1;
       }
-      if (options.world_channels && draw.pass == kPassCourse) {
-        // The course pass's TEST/ALPHA come from the K7 pass journal. The tap re-emits duplicate records of the same
-        // geometry with different TEST states (the measured duplicate-record trap), so a per-item UV match can land on
-        // the alpha-tested duplicate (TEST 0x5820D, ATE GREATER 32) while the pass runs TEST 0x5800E (ATE off); with the
-        // CT32 palette's alpha 0 that rejects the road the reference shows. The journal is the measured pass-begin state
-        // and is used for these two write-once registers; PRIM/FBMSK/ZMSK and the per-vertex fog stay per item.
-        const SampleState journal = world_pass_default_state(frame, kPassCourse);
-        if (journal.world_pass_default) {
-          // Preserve the paired record's zero-TEST fact (the 3 measured no-state items) before the journal replaces the
-          // field, so the selection rule can still exclude them.
-          if (binding.state.test_known && binding.state.test == 0) binding.state.world_test_zero = true;
-          if (journal.test_known) {
-            binding.state.test = journal.test;
-            binding.state.test_known = true;
-          }
-          counters.tap_items_course_journal_state += 1;
-        }
+      if (options.world_channels && draw.pass == kPassCourse && matched) {
+        // A paired course item keeps its own stream's TEST. The pass journal's TEST (0x5800E, alpha test off) used to
+        // replace it for every course item, a guard against a UV match landing on an alpha-tested duplicate record of the
+        // road on B-1; with the stream-job pairing that trap no longer shows (B-1 unchanged within 0.1 mean difference),
+        // and the replacement drew High Speed Ring's trees and fences opaque (their streams run TEST 0x5820D, ATE GREATER
+        // 32): solid dark tree blocks and black walls. Keeping the item's TEST brought every one of 696 race frames closer
+        // to CoreGS 2.0 (mean 22.48 -> 20.54). The unpaired items keep the neighbour/journal state set above.
+        if (binding.state.test_known && binding.state.test == 0) binding.state.world_test_zero = true;
       }
 
       // TASK-090 track textures: the world passes (sky, far underlay, course) bind the GS state the tap measured, not
