@@ -339,11 +339,14 @@ TextureStatus decode_record_fields(const SlmImage &slm, const TextureRecord &rec
 
   // Content key over the same rectangle, using the shared Format G key code.
   const SlmTexels source(slm.local);
-  out.key = hw_gs_replace::ComputeFormatGKey(source, desc);
-  out.format_p = hw_gs_replace::ComputeFormatPKeys(source, desc);
-  out.format_p_name = hw_gs_replace::FormatPDumpName(out.format_p.fullChain, hw_gs_replace::ImageExtension::Png);
-  if (out.key.width != out.width || out.key.height != out.height) {
-    return refuse(out, error, TextureStatus::refused_state, "Format G key rectangle does not match the decode rectangle");
+  if (options.content_keys) {
+    out.key = hw_gs_replace::ComputeFormatGKey(source, desc);
+    out.format_p = hw_gs_replace::ComputeFormatPKeys(source, desc);
+    out.format_p_name = hw_gs_replace::FormatPDumpName(out.format_p.fullChain, hw_gs_replace::ImageExtension::Png);
+    if (out.key.width != out.width || out.key.height != out.height) {
+      return refuse(out, error, TextureStatus::refused_state,
+                    "Format G key rectangle does not match the decode rectangle");
+    }
   }
 
   // RGBA8 decode: the CoreGS 2.0 dump's loop over the same source, palette and direct expansion.
@@ -356,6 +359,14 @@ TextureStatus decode_record_fields(const SlmImage &slm, const TextureRecord &rec
                            : hw_gs_replace::ExpandDirectTexel(desc.psm, stored, desc.texa);
       std::memcpy(out.rgba.data() + (static_cast<std::size_t>(y) * out.width + x) * 4u, &word, 4u);
     }
+  }
+
+  if (!options.content_keys) {
+    // The payload identity without the Format G pass: the decoded level 0 itself (palette already applied).
+    out.key.textureHash = content_hash64(out.rgba.data(), out.rgba.size(), 0x5247);
+    out.key.paletteHash = 0;
+    out.key.width = out.width;
+    out.key.height = out.height;
   }
 
   // TASK-090 texture mip: levels 1..MXL at the MIPTBP1/MIPTBP2 addresses, each with the same palette. A level whose
@@ -603,17 +614,11 @@ TextureStatus decode_texture(const SlmImage &slm, const std::uint8_t *record_byt
   return decode_record_fields(slm, out.record, options, nullptr, out, error);
 }
 
-TextureStatus decode_texture_state(const SlmImage &slm, const TextureState &state, const TextureDecodeOptions &options,
-                                   DecodedTexture &out, std::string &error) {
-  out = DecodedTexture{};
-  // A tapped state missing one of the three sampling registers is an explicit refusal: half a state would make the
-  // sampler's fields a guess, and the caller counts the refusal instead of substituting the 40-byte record.
-  if (!state.tex0_known) return refuse(out, error, TextureStatus::refused_state, "the tapped state carries no TEX0 write");
-  if (!state.tex1_known) return refuse(out, error, TextureStatus::refused_state, "the tapped state carries no TEX1 write");
-  if (!state.clamp_known)
-    return refuse(out, error, TextureStatus::refused_state, "the tapped state carries no CLAMP write");
-
-  TextureRecord &record = out.record;
+bool texture_record_from_state(const TextureState &state, const TextureDecodeOptions &options, TextureRecord &record,
+                               bool &miptbp_from_state) noexcept {
+  miptbp_from_state = false;
+  if (!state.tex0_known || !state.tex1_known || !state.clamp_known) return false;
+  record = TextureRecord{};
   record.tex0 = state.tex0;
   record.tex1 = state.tex1;
   record.clamp = state.clamp;
@@ -643,16 +648,145 @@ TextureStatus decode_texture_state(const SlmImage &slm, const TextureState &stat
   // The source is reported so the report can say whether the chain addresses are measured at the draw or inherited.
   if (state.miptbp1_known) {
     record.miptbp1 = state.miptbp1;
-    out.miptbp_from_state = true;
+    miptbp_from_state = true;
   } else if (options.mip_registers_known) {
     record.miptbp1 = options.mip_bp1;
   }
   if (state.miptbp2_known) {
     record.miptbp2 = state.miptbp2;
-    out.miptbp_from_state = out.miptbp_from_state || state.miptbp1_known;
+    miptbp_from_state = miptbp_from_state || state.miptbp1_known;
   } else if (options.mip_registers_known) {
     record.miptbp2 = options.mip_bp2;
   }
+  return true;
+}
+
+namespace {
+
+// The blocks of every page a rectangle of a texture touches (texture_blocks_covered's rule), masked to the 16 Ki blocks.
+void add_texture_blocks(std::vector<std::uint32_t> &blocks, std::uint32_t psm, std::uint32_t tbp, std::uint32_t tbw,
+                        std::uint32_t x0, std::uint32_t y0, std::uint32_t width, std::uint32_t height) {
+  if (width == 0 || height == 0) return;
+  const hw_gs_replace::PsmGeometry geometry = hw_gs_replace::GeometryOf(hw_gs_replace::PsmFromCode(psm));
+  if (geometry.pageWidth == 0 || geometry.pageHeight == 0) return;
+  const std::uint32_t pages_per_row = std::max<std::uint32_t>(1u, tbw * 64u / geometry.pageWidth);
+  const std::uint32_t x_last = x0 + width - 1u;
+  const std::uint32_t y_last = y0 + height - 1u;
+  for (std::uint32_t page_y = y0 / geometry.pageHeight; page_y <= y_last / geometry.pageHeight; ++page_y)
+    for (std::uint32_t page_x = x0 / geometry.pageWidth; page_x <= x_last / geometry.pageWidth; ++page_x) {
+      const std::uint32_t page = page_y * pages_per_row + page_x;
+      for (std::uint32_t entry = 0; entry < 32u; ++entry)
+        blocks.push_back((tbp + 32u * page + entry) & (vram::kBlocksTotal - 1u));
+    }
+}
+
+}  // namespace
+
+std::uint64_t texture_footprint_hash(const SlmImage &base, const VramRecord *overlay, const TextureRecord &record,
+                                     bool mip_levels, std::uint64_t seed, FootprintMemo *memo) noexcept {
+  std::uint64_t hash = content_hash64(&seed, sizeof seed, 0x4650);
+  if (record.tw > 10u || record.th > 10u) return hash;  // refused by the decode before it reads memory
+  std::vector<std::uint32_t> blocks;
+  const hw_gs_replace::Region region_u = hw_gs_replace::ResolveRegion(
+      hw_gs_replace::WrapAxis{wrap_mode(record.wms), record.minu, record.maxu}, record.tw);
+  const hw_gs_replace::Region region_v = hw_gs_replace::ResolveRegion(
+      hw_gs_replace::WrapAxis{wrap_mode(record.wmt), record.minv, record.maxv}, record.th);
+  add_texture_blocks(blocks, record.psm, record.tbp0, record.tbw, region_u.present ? region_u.minimum : 0u,
+                     region_v.present ? region_v.minimum : 0u, region_u.present ? region_u.Size() : (1u << record.tw),
+                     region_v.present ? region_v.Size() : (1u << record.th));
+  if (is_indexed(record.psm)) {
+    for (std::uint32_t entry = 0; entry < 256u; ++entry) {
+      std::uint32_t x = 0, y = 0;
+      hwgs::clut::CsmEntryPosition(entry, true, x, y);
+      hwgs::clut::PixelLocation location;
+      if (hwgs::clut::LocatePixel(record.cpsm, record.cbp, 1, x, y, location))
+        blocks.push_back(location.block & (vram::kBlocksTotal - 1u));
+    }
+  }
+  if (mip_levels && record.mxl != 0u && record.mxl <= 6u) {
+    for (std::uint32_t level = 1; level <= record.mxl; ++level) {
+      const hwgs::lod::MipLevelAddress address =
+          hwgs::lod::mip_level_address(level, record.tbp0, record.tbw, record.miptbp1, record.miptbp2);
+      const hwgs::lod::MipSize size = hwgs::lod::mip_level_size(record.tw, record.th, level);
+      add_texture_blocks(blocks, record.psm, address.tbp, address.tbw, 0u, 0u, size.width, size.height);
+    }
+  }
+  std::sort(blocks.begin(), blocks.end());
+  blocks.erase(std::unique(blocks.begin(), blocks.end()), blocks.end());
+  // Where each overlay window's bytes start in the record's concatenated payload.
+  std::vector<std::size_t> overlay_offsets;
+  if (overlay != nullptr) {
+    std::size_t offset = 0;
+    for (const vram::Window &window : overlay->windows) {
+      overlay_offsets.push_back(offset);
+      offset += static_cast<std::size_t>(window.block_count) * vram::kBlockBytes;
+    }
+  }
+  const auto base_bytes = base.local.bytes();
+  if (memo != nullptr && memo->base != &base) {
+    memo->base = &base;
+    memo->base_blocks.assign(vram::kBlocksTotal, 0u);
+    memo->overlay_blocks.clear();
+  }
+  std::vector<std::uint64_t> *overlay_memo = nullptr;
+  if (memo != nullptr && overlay != nullptr) {
+    std::vector<std::uint64_t> &entry = memo->overlay_blocks[overlay];
+    if (entry.empty()) entry.assign(overlay->block_count(), 0u);
+    overlay_memo = &entry;
+  }
+  const auto block_hash = [](const std::uint8_t *bytes, std::uint64_t &slot) {
+    if (slot == 0) slot = content_hash64(bytes, vram::kBlockBytes, 0x424C) | 1u;  // never 0: 0 marks "not hashed"
+    return slot;
+  };
+  for (const std::uint32_t block : blocks) {
+    std::uint64_t content = 0;
+    std::uint32_t kind = 0;  // 0 uncovered, 1 the overlay, 2 the base
+    if (overlay != nullptr) {
+      std::size_t window_first = 0;  // the window's first block's index in the record's block order
+      for (std::size_t index = 0; index < overlay->windows.size(); ++index) {
+        const vram::Window &window = overlay->windows[index];
+        if (block >= window.first_block && block - window.first_block < window.block_count) {
+          const std::size_t local = window_first + (block - window.first_block);
+          const std::size_t at = overlay_offsets[index] + static_cast<std::size_t>(block - window.first_block) *
+                                                              vram::kBlockBytes;
+          if (at + vram::kBlockBytes <= overlay->bytes.size()) {
+            std::uint64_t scratch = 0;
+            content = block_hash(overlay->bytes.data() + at, overlay_memo != nullptr ? (*overlay_memo)[local] : scratch);
+            kind = 1;
+          }
+          break;
+        }
+        window_first += window.block_count;
+      }
+    }
+    if (kind == 0 && base.covers(block)) {
+      const std::size_t at = static_cast<std::size_t>(block) * vram::kBlockBytes;
+      if (at + vram::kBlockBytes <= base_bytes.size()) {
+        std::uint64_t scratch = 0;
+        content = block_hash(base_bytes.data() + at, memo != nullptr ? memo->base_blocks[block] : scratch);
+        kind = 2;
+      }
+    }
+    const std::uint64_t entry[3] = {block, kind, content};
+    hash = content_hash64(entry, sizeof entry, hash);
+  }
+  return hash;
+}
+
+TextureStatus decode_texture_state(const SlmImage &slm, const TextureState &state, const TextureDecodeOptions &options,
+                                   DecodedTexture &out, std::string &error) {
+  out = DecodedTexture{};
+  // A tapped state missing one of the three sampling registers is an explicit refusal: half a state would make the
+  // sampler's fields a guess, and the caller counts the refusal instead of substituting the 40-byte record.
+  if (!state.tex0_known) return refuse(out, error, TextureStatus::refused_state, "the tapped state carries no TEX0 write");
+  if (!state.tex1_known) return refuse(out, error, TextureStatus::refused_state, "the tapped state carries no TEX1 write");
+  if (!state.clamp_known)
+    return refuse(out, error, TextureStatus::refused_state, "the tapped state carries no CLAMP write");
+
+  bool miptbp_from_state = false;
+  texture_record_from_state(state, options, out.record, miptbp_from_state);
+  out.miptbp_from_state = miptbp_from_state;
+  const TextureRecord &record = out.record;
   return decode_record_fields(slm, record, options, &state, out, error);
 }
 

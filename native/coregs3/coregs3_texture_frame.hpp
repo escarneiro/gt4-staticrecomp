@@ -32,6 +32,7 @@
 #include <string>
 #include <memory>
 #include <unordered_map>
+#include <mutex>
 #include <vector>
 
 #include "coregs3_gif.hpp"
@@ -235,20 +236,28 @@ struct TextureDecodeCache {
 // TASK-090 speed work: parsed tapped GIF records kept across frames, keyed by the record's emission sequence (unique
 // in a run; TapFileRecord::sequence). A stored record never changes, so its parse is reused while it stays in the live
 // store's window. Owned by the caller; only records with a payload pointer and a sequence use it.
+// TASK-090 speed work: one per half of a build (the car and world lanes run on two threads; a shared, locked cache
+// measured slower: lock waits and erasing the ordered entries). A lookup hands out the shared parse, so dropping an
+// entry never frees one in use.
 struct GifParseCache {
   struct Entry {
     std::shared_ptr<const GifPacket> packet;
     std::uint64_t last_frame = 0;
   };
-  std::unordered_map<std::uint64_t, Entry> entries;
-  std::deque<std::uint64_t> order;  // the cached sequences in insertion order (ascending: snapshots are in order)
-  std::uint64_t frame = 0;
-  std::uint64_t hits = 0, misses = 0;
-  void begin_frame() { ++frame; }
+  void begin_frame();
+  // The parse of a stored record (`payload`, `bytes`), parsed and kept on the first request.
+  std::shared_ptr<const GifPacket> lookup(std::uint64_t sequence, const std::uint8_t *payload, std::size_t bytes);
   // The store drops records oldest first and a snapshot lists every stored record in sequence order, so a sequence
-  // below the snapshot's first can never be asked for again: dropping them is a pop from the front, not a scan (a scan
-  // of the ~33,000 live entries cost ~5 ms per frame).
+  // below the snapshot's first can never be asked for again: dropping them is a pop from the front of the insertion
+  // order, not a scan (a scan of the ~33,000 live entries cost ~5 ms per frame).
   void forget_before(std::uint64_t sequence);
+  std::size_t size() const noexcept { return entries_.size(); }
+  std::uint64_t hits = 0, misses = 0;
+
+ private:
+  std::unordered_map<std::uint64_t, Entry> entries_;
+  std::deque<std::uint64_t> order_;  // the cached sequences in insertion order (ascending: snapshots are in order)
+  std::uint64_t frame_ = 0;
 };
 
 struct TextureFrameOptions {
@@ -288,6 +297,13 @@ struct TextureFrameOptions {
   // TASK-090 speed work: the cross-frame decode cache (see TextureDecodeCache). Used only when every image of the build
   // has a known content (no pass images, no per-draw or per-job sidecar images); null decodes every texture.
   TextureDecodeCache *decode_cache = nullptr;
+  // TASK-090 speed work: key the decode cache on the blocks each texture can read (texture_footprint_hash) instead of
+  // the whole image, so a texture hits across frames while unrelated GS memory (render targets) changes. Off keeps the
+  // whole-image key (the A/B, GT4_COREGS3_DECODE_KEY=image in the live present).
+  bool decode_footprint_keys = false;
+  // TASK-090 speed work: compute the Format G/P content keys on a decode (TextureDecodeOptions::content_keys). The live
+  // present turns them off: it never names a texture-pack file and shares payloads by the decoded pixels.
+  bool decode_content_keys = true;
   // TASK-090 speed work: the parse cache (see GifParseCache); null parses every record.
   GifParseCache *parse_cache = nullptr;
   // TASK-090 C0: the car pairing's memory across texture re-packs (see CarPairMemory); null pairs by the record only.

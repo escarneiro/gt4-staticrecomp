@@ -793,6 +793,40 @@ Still open:
 - The emitted colour is a tap dependency, like the fog and the texture state (handoff P1): a modelled 0x0EA0 light
   would remove it.
 
+### C0: build speed, round 1 (2026-12-05)
+
+The background build took about 35 ms per race frame, so a third of the ticks drew an older build. Profile: `eu-stack`
+samples of the builder thread over the full lap, 300 samples. A preload library calling
+`prctl(PR_SET_PTRACER_ANY)` lets a non-ancestor sampler attach under `ptrace_scope` 1.
+
+What it showed, as a share of build time:
+- 25% texture state decodes, almost all of it the Format G key (`ComputeFormatGKey` reading every texel through
+  `LocalMemory::readPixel`);
+- 14% VIF packet decodes, each course packet decoded four times per build (channel scan, UV read, shape rule, mesh);
+- 12% allocation;
+- about 8% GIF parsing.
+
+Changes, in order. Wall time per build is from `GT4_COREGS3_PRESENT_TIMING=1` (`wall=`), synchronous builds,
+`hsr2-race.rec` VBlanks 4,500-6,000:
+
+| Change | Wall ms per build | Switch (A/B) |
+|---|---|---|
+| start (whole-image decode key, serial) | 28.0 | |
+| decode cache keyed on each texture's own GS memory blocks (`texture_footprint_hash`: its pages, palette and mip pages; base image or the job's windows), not the whole 4 MiB image (render targets changed it every frame, so every texture missed every frame): misses 75 -> 6 per frame | 18.2 | `GT4_COREGS3_DECODE_KEY=image` |
+| block hashes kept per frame table (`FootprintMemo`) | 17.3 | |
+| the car and world halves on two threads: base image copied once, the car table on a helper thread, the world waits for it before packing the atlas (same order as before); one GIF parse cache per half (a shared, locked one measured slower) | about 14.0 | `GT4_COREGS3_PARALLEL_BUILD=0` |
+| VIF decodes reuse a packet and clear only the written qwords | 14.7 | |
+| decoded VIF packets cached by content across builds (byte comparison on a hit; at most 2,048 entries, 60 builds): 7.1 M hits, 3,507 misses over the lap | 14.2 | `GT4_COREGS3_VIF_CACHE=0` |
+| the live table holds the decoded textures and reads their pixels in place instead of copying every texture every frame; the Format G/P passes are skipped live (payloads shared by a hash of the decoded pixels) | 12.9 and 13.1 (two runs) | |
+
+Result: pictures identical within run-to-run variation (largest frame difference to the start 0.017). Full lap in
+async mode: 7,133 builds for 6,751 drawn VBlanks (before: 4,700 for 6,705), so every tick now draws a fresh build;
+mean difference to CoreGS 2.0 over the lap 15.67 (`lap2-ref`, the re-recorded `hsr2-race.rec`). CTest 295 + 1
+skipped.
+
+Left in the build (both halves summed): GIF stream building 4.6 ms, the world mesh 3.5 ms (after the join),
+footprint hashing 1.8 ms, the channel scan 1.3 ms. The atlas is still repacked and fully uploaded every build (F1).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

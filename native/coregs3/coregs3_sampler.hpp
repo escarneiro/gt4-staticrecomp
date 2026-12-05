@@ -32,6 +32,7 @@
 #include <array>
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <vector>
 
 namespace gt4::coregs3 {
@@ -176,6 +177,10 @@ struct FrameTextureTable {
   std::vector<std::vector<TextureBinding>> draws;
   std::deque<SampledTexture> textures;
   std::vector<std::vector<std::uint8_t>> payloads;  // decoded RGBA8, one per Format G cache slot
+  // TASK-090 speed work: with the decode cache, the decoded textures themselves, held for the table's life; a slot's
+  // pixels are then read in place (payload_data) instead of copied into `payloads` every frame.
+  std::vector<std::shared_ptr<const struct DecodedTexture>> held;
+  std::vector<const std::uint8_t *> payload_data;  // per slot: the slot's RGBA8 (into `payloads` or a held texture)
 
   const std::vector<TextureBinding> *for_draw(std::uint32_t draw_sequence) const noexcept {
     for (std::size_t index = 0; index < sequence.size(); ++index)

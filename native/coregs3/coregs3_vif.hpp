@@ -16,6 +16,8 @@
 #pragma once
 
 #include <array>
+#include <memory>
+#include <bitset>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -82,10 +84,46 @@ struct VifPacket {
   std::uint32_t cycle_wl = 1;
   bool ok = false;
   std::string error;
+  // TASK-090 speed work: the lowest and highest qword a decode wrote in each image (lo > hi: none), so
+  // decode_packet_into clears only that range before the next decode.
+  std::uint32_t window_lo = kVuQwords, window_hi = 0;
+  std::uint32_t packed_lo = kVuQwords, packed_hi = 0;
 };
 
 // Decodes one item packet. `bytes` must be the exact DMA REF range (qwords * 16).
 VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size);
+// TASK-090 speed work: the same decode into an existing packet, which then equals decode_packet's result. Only the
+// qwords the previous decode into it wrote are cleared (a fresh decode zero-fills 32 KiB and allocates; the live world
+// decodes about a thousand packets several times per frame).
+void decode_packet_into(const std::uint8_t *bytes, std::size_t size, VifPacket &packet);
+
+// TASK-090 speed work: decoded packets by content, shared by every caller and thread. The key is the packet's bytes (a
+// 64-bit hash and the size, then a byte comparison on a hit, so a hash collision never returns another packet), and an
+// entry is immutable, so dropping one never frees a packet in use. Off (the default, every offline tool) decodes each
+// request. The live present turns it on: course packets repeat from frame to frame, and each was decoded about four
+// times per build (channel scan, UV read, shape rule, mesh).
+std::shared_ptr<const VifPacket> decode_packet_shared(const std::uint8_t *bytes, std::size_t size);
+void set_vif_decode_cache(bool enabled) noexcept;
+// One step per build: drops the entries not used within the last 60 builds and, above 2,048 entries (each holds two
+// 16 KiB VU images), the least recently used ones.
+void vif_decode_cache_begin_build() noexcept;
+struct VifDecodeCacheCounters {
+  std::uint64_t hits = 0, misses = 0, entries = 0;
+};
+VifDecodeCacheCounters vif_decode_cache_counters() noexcept;
+
+// A reusable packet from a small per-thread pool, returned to it on destruction (nested uses get distinct packets).
+class ScratchVifPacket {
+ public:
+  ScratchVifPacket();
+  ~ScratchVifPacket();
+  ScratchVifPacket(const ScratchVifPacket &) = delete;
+  ScratchVifPacket &operator=(const ScratchVifPacket &) = delete;
+  VifPacket &operator*() noexcept { return *packet_; }
+
+ private:
+  std::unique_ptr<VifPacket> packet_;
+};
 
 // Reads a decoded channel as 4-component vectors. `qword` is the channel's destination qword in `packed` (relative) or
 // `window` (absolute, when `relative` is false). The output vector is the number of vectors declared by the command.

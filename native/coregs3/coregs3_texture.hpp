@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "hw_gs_replace/clut.hpp"
@@ -212,6 +213,10 @@ struct TextureDecodeOptions {
   bool mip_registers_known = false;
   std::uint64_t mip_bp1 = 0;
   std::uint64_t mip_bp2 = 0;
+  // TASK-090 speed work: compute the Format G/P content keys (texture-pack names). Off, the key's texture hash is a hash
+  // of the decoded RGBA8 level 0 and its palette hash 0: enough for the live table's payload sharing, which compares
+  // keys for equality only, and it skips two full passes over the texels through the per-pixel reader.
+  bool content_keys = true;
 };
 TextureStatus decode_texture(const SlmImage &slm, const std::uint8_t *record_bytes, std::size_t size,
                              const TextureDecodeOptions &options, DecodedTexture &out, std::string &error);
@@ -225,6 +230,24 @@ TextureStatus decode_texture(const SlmImage &slm, const std::uint8_t *record_byt
 //     otherwise), and TEX2's CBP/CPSM/CSM must equal TEX0's, so the bank the decoder reads is the bank the GS loaded.
 //     Anything else is an explicit `refused_state` naming the register that is outside the measured set, never a guess.
 // `state` must carry TEX0, TEX1 and CLAMP; an incomplete state is refused with the missing register named.
+// TASK-090 speed work: the record a tapped state decodes as (decode_texture_state's own conversion). False when the state
+// lacks TEX0, TEX1 or CLAMP (the decode refuses those).
+bool texture_record_from_state(const TextureState &state, const TextureDecodeOptions &options, TextureRecord &record,
+                               bool &miptbp_from_state) noexcept;
+// TASK-090 speed work: a content hash of exactly the GS memory a decode of `record` can read: the 32 blocks of every
+// page the level-0 rectangle touches (the coverage check's own rule), the palette's blocks for an indexed format, and
+// with `mip_levels` the pages of levels 1..MXL. Each block is read from `overlay`'s windows when they hold it, else from
+// `base` when it covers it, else hashed as uncovered (so a coverage refusal is keyed too). The decode cache keys on it
+// instead of the whole image, so a texture whose own blocks did not change hits in every frame.
+// `memo` (optional, one per frame table) keeps each block's content hash once computed, per source: the base image's
+// blocks and each overlay record's window blocks, so a texture looked up through many jobs hashes its bytes once.
+struct FootprintMemo {
+  const SlmImage *base = nullptr;
+  std::vector<std::uint64_t> base_blocks;  // 0: not hashed yet (a block hash is never 0)
+  std::unordered_map<const VramRecord *, std::vector<std::uint64_t>> overlay_blocks;  // per window block, in order
+};
+std::uint64_t texture_footprint_hash(const SlmImage &base, const VramRecord *overlay, const TextureRecord &record,
+                                     bool mip_levels, std::uint64_t seed, FootprintMemo *memo = nullptr) noexcept;
 TextureStatus decode_texture_state(const SlmImage &slm, const TextureState &state, const TextureDecodeOptions &options,
                                    DecodedTexture &out, std::string &error);
 

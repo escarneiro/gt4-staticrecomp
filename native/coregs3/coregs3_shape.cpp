@@ -666,7 +666,9 @@ WorldShapeStatus world_shape_status(const std::uint8_t *packets, std::size_t pac
   if (item.packet_bytes == 0) return WorldShapeStatus::unsupported_program;
   if (item.packet_offset > packet_bytes || item.packet_bytes > packet_bytes - item.packet_offset)
     return WorldShapeStatus::unsupported_program;
-  const VifPacket packet = decode_packet(packets + item.packet_offset, item.packet_bytes);
+  // TASK-090 speed work: the shared decode (decode_packet_shared; a plain decode when its cache is off).
+  const std::shared_ptr<const VifPacket> decoded = decode_packet_shared(packets + item.packet_offset, item.packet_bytes);
+  const VifPacket &packet = *decoded;
   if (!packet.ok) return WorldShapeStatus::unsupported_program;
   const std::uint32_t dispatch = item.run_valid != 0 ? resolve_world_dispatch((item.run_itop & 0x3FFu) * 8u, packet) : 0u;
   return world_shape_status_packet(packet, dispatch, morph, facts);
@@ -758,7 +760,9 @@ bool read_item_uv(const std::uint8_t *packets, std::size_t packet_bytes, const C
   uvs.clear();
   if (item.packet_bytes == 0) return false;
   if (item.packet_offset > packet_bytes || item.packet_bytes > packet_bytes - item.packet_offset) return false;
-  const VifPacket packet = decode_packet(packets + item.packet_offset, item.packet_bytes);
+  // TASK-090 speed work: the shared decode (decode_packet_shared; a plain decode when its cache is off).
+  const std::shared_ptr<const VifPacket> decoded = decode_packet_shared(packets + item.packet_offset, item.packet_bytes);
+  const VifPacket &packet = *decoded;
   if (!packet.ok) return false;
   if (!read_uv_channel(packet, 0x40u, limit, uvs)) return false;
   // Format version 6: the 0x00A0 tap record's S/Q,T/Q are the post-morph UV, so the pairing compares that array. Only
@@ -795,7 +799,9 @@ ChannelScan scan_channels(const std::uint8_t *packets, std::size_t packet_bytes,
       continue;
     }
     scan.packets += 1;
-    const VifPacket packet = decode_packet(packets + item.packet_offset, item.packet_bytes);
+    // TASK-090 speed work: the shared decode (decode_packet_shared; a plain decode when its cache is off).
+    const std::shared_ptr<const VifPacket> decoded = decode_packet_shared(packets + item.packet_offset, item.packet_bytes);
+    const VifPacket &packet = *decoded;
     if (!packet.ok) {
       scan.errors.push_back(packet.error);
       continue;
@@ -837,7 +843,9 @@ bool build_mesh(const std::uint8_t *packets, std::size_t packet_bytes, const Cap
       error = "item packet range outside the capture block";
       return false;
     }
-    const VifPacket packet = decode_packet(packets + item.packet_offset, item.packet_bytes);
+    // TASK-090 speed work: the shared decode (decode_packet_shared; a plain decode when its cache is off).
+    const std::shared_ptr<const VifPacket> decoded = decode_packet_shared(packets + item.packet_offset, item.packet_bytes);
+    const VifPacket &packet = *decoded;
     if (!packet.ok) {
       error = "VIF decode: " + packet.error;
       return false;

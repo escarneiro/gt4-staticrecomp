@@ -181,10 +181,26 @@ std::size_t TextureDecodeCache::KeyHash::operator()(const Key &key) const noexce
   return static_cast<std::size_t>(content_hash64(&key, sizeof key, 0x4B4559));
 }
 
+void GifParseCache::begin_frame() { ++frame_; }
+
+std::shared_ptr<const GifPacket> GifParseCache::lookup(std::uint64_t sequence, const std::uint8_t *payload,
+                                                       std::size_t bytes) {
+  auto found = entries_.find(sequence);
+  if (found == entries_.end()) {
+    found = entries_.emplace(sequence, Entry{std::make_shared<const GifPacket>(parse_gif(payload, bytes)), 0}).first;
+    order_.push_back(sequence);
+    misses += 1;
+  } else {
+    hits += 1;
+  }
+  found->second.last_frame = frame_;
+  return found->second.packet;
+}
+
 void GifParseCache::forget_before(std::uint64_t sequence) {
-  while (!order.empty() && order.front() < sequence) {
-    entries.erase(order.front());
-    order.pop_front();
+  while (!order_.empty() && order_.front() < sequence) {
+    entries_.erase(order_.front());
+    order_.pop_front();
   }
 }
 
@@ -223,11 +239,14 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
   if (options.pass_slms != nullptr || options.draw_textures != nullptr || options.job_textures != nullptr)
     decode_cache = nullptr;
   std::uint64_t base_hash = 0;
-  if (decode_cache != nullptr) {
+  if (decode_cache != nullptr && options.decode_footprint_keys) {
+    base_hash = 1;  // the footprint keys read the image themselves: only "the base image is cacheable" is needed here
+  } else if (decode_cache != nullptr) {
     const SectionTimer timer(counters.us_base_hash);
     base_hash = slm_image_hash(slm);
   }
   if (base_hash == 0) decode_cache = nullptr;
+  FootprintMemo footprint_memo;  // this table's block hashes (the base image and the job records do not change in it)
   table.draws.resize(frame.draws.size());
   table.sequence.resize(frame.draws.size());
   for (std::size_t index = 0; index < frame.draws.size(); ++index) table.sequence[index] = frame.draws[index].sequence;
@@ -298,19 +317,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         GifPacket parsed_here;  // the uncached path (every offline tool) parses into this, as before
         const GifPacket *packet_source = &parsed_here;
         if (options.parse_cache != nullptr && record.payload != nullptr && record.sequence != 0) {
-          GifParseCache &cache = *options.parse_cache;
-          auto found = cache.entries.find(record.sequence);
-          if (found == cache.entries.end()) {
-            found = cache.entries.emplace(record.sequence,
-                                          GifParseCache::Entry{std::make_shared<const GifPacket>(parse_gif(payload, record.bytes)), 0})
-                        .first;
-            cache.order.push_back(record.sequence);
-            cache.misses += 1;
-          } else {
-            cache.hits += 1;
-          }
-          found->second.last_frame = cache.frame;
-          parsed = found->second.packet;
+          parsed = options.parse_cache->lookup(record.sequence, payload, record.bytes);
           packet_source = parsed.get();
         } else {
           parsed_here = parse_gif(payload, record.bytes);
@@ -447,7 +454,10 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
   std::vector<std::pair<StateKey, const SampledTexture *>> state_cache;
 
   // Finds or creates the payload slot of a decoded texture (the Format G content key cache).
-  const auto payload_slot = [&](const DecodedTexture &decoded) -> std::uint32_t {
+  // TASK-090 speed work: with the decode cache the decoded texture is held by the table and read in place (it was
+  // copied into `payloads` every frame); without it the pixels are copied as before.
+  const auto payload_slot = [&](const std::shared_ptr<const DecodedTexture> &held) -> std::uint32_t {
+    const DecodedTexture &decoded = *held;
     const TextureKey key{decoded.key.textureHash, decoded.key.paletteHash, decoded.key.width, decoded.key.height};
     for (const auto &[cached_key, cached_slot] : cache) {
       if (cached_key == key) {
@@ -455,8 +465,14 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         return cached_slot;
       }
     }
-    const std::uint32_t slot = static_cast<std::uint32_t>(table.payloads.size());
-    table.payloads.push_back(decoded.rgba);
+    const std::uint32_t slot = static_cast<std::uint32_t>(table.payload_data.size());
+    if (decode_cache != nullptr) {
+      table.held.push_back(held);
+      table.payload_data.push_back(decoded.rgba.data());
+    } else {
+      table.payloads.push_back(decoded.rgba);
+      table.payload_data.push_back(table.payloads.back().data());
+    }
     cache.emplace_back(key, slot);
     return slot;
   };
@@ -524,7 +540,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     sampler.x0 = decoded.x0;
     sampler.y0 = decoded.y0;
     sampler.cache_slot = slot;
-    sampler.rgba = table.payloads[slot].data();
+    sampler.rgba = table.payload_data[slot];
     sampler.from_state = from_state;
     sampler.palette_via_tex2 = decoded.palette_via_tex2;
     // The register words the sampler state was decoded from: the tapped writes on the state path, the record's own
@@ -581,6 +597,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     TextureDecodeOptions decode_options;
     decode_options.level0_mip_fallback = options.world_channels;
     decode_options.decode_mip_levels = options.world_channels && options.world_mip;
+    decode_options.content_keys = options.decode_content_keys;
     const bool cacheable = decode_cache != nullptr && image_hash != 0;
     TextureDecodeCache::Key cache_key;
     if (cacheable) {
@@ -588,6 +605,17 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       cache_key.flags = (decode_options.level0_mip_fallback ? 1u : 0u) | (decode_options.decode_mip_levels ? 2u : 0u);
       cache_key.record_hash = content_hash64(record.bytes, sizeof record.bytes, 0x5245);
       cache_key.image_hash = image_hash;
+      if (options.decode_footprint_keys) {
+        // The image is the base (`image` is &slm) or the base with this item's job windows still to be patched in.
+        const SectionTimer timer(counters.us_base_hash);
+        TextureRecord fields;
+        std::string parse_error;
+        cache_key.image_hash =
+            parse_texture_record(record.bytes, sizeof record.bytes, fields, parse_error)
+                ? texture_footprint_hash(slm, image != nullptr ? nullptr : overlay, fields,
+                                         decode_options.decode_mip_levels, 0x5245, &footprint_memo)
+                : content_hash64(record.bytes, sizeof record.bytes, 0x4652);  // refused before reading memory
+      }
     }
     std::shared_ptr<const DecodedTexture> held;
     if (cacheable) {
@@ -632,7 +660,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     if (decoded.level0_mip_fallback) counters.records_level0_fallback += 1;
     if (decoded.mip_levels_missing != 0u) counters.records_mip_levels_missing += 1;
     if (!decoded.mip_levels.empty()) counters.records_mip_chains += 1;
-    const std::uint32_t slot = payload_slot(decoded);
+    const std::uint32_t slot = payload_slot(held);
     table.textures.push_back(make_sampler(decoded, slot, false, nullptr));
     entry.sampler = &table.textures.back();
     return entry.sampler;
@@ -674,6 +702,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     decode_options.mip_registers_known = mip_registers_known;
     decode_options.mip_bp1 = miptbp1;
     decode_options.mip_bp2 = miptbp2;
+    decode_options.content_keys = options.decode_content_keys;
     // The decode reads only the state's own fields (decode_texture_state): the TEX0/TEX1/CLAMP words, the MIPTBP words
     // (the tapped ones or the options') and the image. The key holds exactly those.
     const bool cacheable = decode_cache != nullptr && image_hash != 0;
@@ -691,6 +720,16 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       cache_key.miptbp1 = state.miptbp1_known ? state.miptbp1 : miptbp1;
       cache_key.miptbp2 = state.miptbp2_known ? state.miptbp2 : miptbp2;
       cache_key.image_hash = image_hash;
+      if (options.decode_footprint_keys) {
+        const SectionTimer timer(counters.us_base_hash);
+        TextureRecord fields;
+        bool from_state = false;
+        cache_key.image_hash =
+            texture_record_from_state(state, decode_options, fields, from_state)
+                ? texture_footprint_hash(slm, image != nullptr ? nullptr : overlay, fields,
+                                         decode_options.decode_mip_levels, 0x5354, &footprint_memo)
+                : 0x5354u;  // an incomplete state is refused before reading memory
+      }
     }
     std::shared_ptr<const DecodedTexture> held;
     std::string decode_error;
@@ -747,7 +786,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     if (decoded.mip_levels_missing != 0u) counters.records_mip_levels_missing += 1;
     if (!decoded.mip_levels.empty()) counters.records_mip_chains += 1;
     if (decoded.palette_via_tex2) counters.world_state_palette_tex2 += 1;
-    const std::uint32_t slot = payload_slot(decoded);
+    const std::uint32_t slot = payload_slot(held);
     table.textures.push_back(make_sampler(decoded, slot, true, &state));
     const SampledTexture *result = &table.textures.back();
     state_cache.emplace_back(key, result);

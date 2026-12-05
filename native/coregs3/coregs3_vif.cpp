@@ -1,7 +1,13 @@
 // TASK-090 CoreGS 3.0: the bounded VIF decoder. See coregs3_vif.hpp for the contract and docs/VIF-FRAMING.md for the
 // framing rules this follows (write semantics from the pinned MIT donor's `vif.cpp`, re-derived here).
 #include "coregs3_vif.hpp"
+#include "coregs3_vram.hpp"
 
+#include <algorithm>
+#include <vector>
+#include <memory>
+#include <unordered_map>
+#include <mutex>
 #include <cstring>
 
 namespace gt4::coregs3 {
@@ -120,13 +126,147 @@ const char *channel_format_name(ChannelFormat format) noexcept {
 
 VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
   VifPacket packet;
+  decode_packet_into(bytes, size, packet);
+  return packet;
+}
+
+namespace {
+thread_local std::vector<std::unique_ptr<VifPacket>> scratch_pool;
+}  // namespace
+
+ScratchVifPacket::ScratchVifPacket() {
+  if (!scratch_pool.empty()) {
+    packet_ = std::move(scratch_pool.back());
+    scratch_pool.pop_back();
+  } else {
+    packet_ = std::make_unique<VifPacket>();
+  }
+}
+
+ScratchVifPacket::~ScratchVifPacket() {
+  if (scratch_pool.size() < 8) scratch_pool.push_back(std::move(packet_));
+}
+
+namespace {
+
+struct DecodeCacheEntry {
+  std::vector<std::uint8_t> bytes;  // the packet itself, compared on a hit
+  std::shared_ptr<const VifPacket> packet;
+  std::uint64_t last_build = 0;
+};
+
+struct DecodeCache {
+  std::mutex mutex;
+  bool enabled = false;
+  std::uint64_t build = 0;
+  std::unordered_map<std::uint64_t, std::vector<DecodeCacheEntry>> entries;  // by hash; a bucket holds collisions
+  std::size_t count = 0;
+  std::uint64_t hits = 0, misses = 0;
+};
+
+DecodeCache &decode_cache() {
+  static DecodeCache cache;
+  return cache;
+}
+
+}  // namespace
+
+std::shared_ptr<const VifPacket> decode_packet_shared(const std::uint8_t *bytes, std::size_t size) {
+  DecodeCache &cache = decode_cache();
+  std::uint64_t key = 0;
+  {
+    const std::lock_guard<std::mutex> lock(cache.mutex);
+    if (cache.enabled) {
+      key = content_hash64(bytes, size, 0x5649) ^ (static_cast<std::uint64_t>(size) << 1);
+      const auto found = cache.entries.find(key);
+      if (found != cache.entries.end())
+        for (DecodeCacheEntry &entry : found->second)
+          if (entry.bytes.size() == size && (size == 0 || std::memcmp(entry.bytes.data(), bytes, size) == 0)) {
+            entry.last_build = cache.build;
+            cache.hits += 1;
+            return entry.packet;
+          }
+    }
+  }
+  auto decoded = std::make_shared<VifPacket>();
+  decode_packet_into(bytes, size, *decoded);
+  std::shared_ptr<const VifPacket> result = std::move(decoded);
+  const std::lock_guard<std::mutex> lock(cache.mutex);
+  if (!cache.enabled) return result;
+  cache.misses += 1;
+  std::vector<DecodeCacheEntry> &bucket = cache.entries[key];
+  for (const DecodeCacheEntry &entry : bucket)  // decoded meanwhile by the other lane
+    if (entry.bytes.size() == size && (size == 0 || std::memcmp(entry.bytes.data(), bytes, size) == 0))
+      return entry.packet;
+  bucket.push_back(DecodeCacheEntry{std::vector<std::uint8_t>(bytes, bytes + size), result, cache.build});
+  cache.count += 1;
+  return result;
+}
+
+void set_vif_decode_cache(bool enabled) noexcept {
+  DecodeCache &cache = decode_cache();
+  const std::lock_guard<std::mutex> lock(cache.mutex);
+  cache.enabled = enabled;
+  if (!enabled) {
+    cache.entries.clear();
+    cache.count = 0;
+  }
+}
+
+void vif_decode_cache_begin_build() noexcept {
+  constexpr std::uint64_t kMaxAge = 60;
+  constexpr std::size_t kMaxEntries = 2048;
+  DecodeCache &cache = decode_cache();
+  const std::lock_guard<std::mutex> lock(cache.mutex);
+  if (!cache.enabled) return;
+  cache.build += 1;
+  std::uint64_t cutoff = cache.build > kMaxAge ? cache.build - kMaxAge : 0;
+  if (cache.count > kMaxEntries) {
+    // Over the bound: raise the cutoff to the age that keeps at most kMaxEntries (the least recently used go first).
+    std::vector<std::uint64_t> ages;
+    ages.reserve(cache.count);
+    for (const auto &[hash, bucket] : cache.entries)
+      for (const DecodeCacheEntry &entry : bucket) ages.push_back(entry.last_build);
+    std::nth_element(ages.begin(), ages.begin() + static_cast<std::ptrdiff_t>(ages.size() - kMaxEntries), ages.end());
+    cutoff = std::max(cutoff, ages[ages.size() - kMaxEntries]);
+  }
+  for (auto it = cache.entries.begin(); it != cache.entries.end();) {
+    std::vector<DecodeCacheEntry> &bucket = it->second;
+    const std::size_t before = bucket.size();
+    bucket.erase(std::remove_if(bucket.begin(), bucket.end(),
+                                [cutoff](const DecodeCacheEntry &entry) { return entry.last_build < cutoff; }),
+                 bucket.end());
+    cache.count -= before - bucket.size();
+    it = bucket.empty() ? cache.entries.erase(it) : std::next(it);
+  }
+}
+
+VifDecodeCacheCounters vif_decode_cache_counters() noexcept {
+  DecodeCache &cache = decode_cache();
+  const std::lock_guard<std::mutex> lock(cache.mutex);
+  return VifDecodeCacheCounters{cache.hits, cache.misses, cache.count};
+}
+
+void decode_packet_into(const std::uint8_t *bytes, std::size_t size, VifPacket &packet) {
+  // Back to a fresh packet's state: the written qwords zeroed, everything else reset.
+  if (packet.window_lo <= packet.window_hi)
+    std::memset(packet.window.data() + packet.window_lo * 16u, 0, (packet.window_hi - packet.window_lo + 1u) * 16u);
+  if (packet.packed_lo <= packet.packed_hi)
+    std::memset(packet.packed.data() + packet.packed_lo * 16u, 0, (packet.packed_hi - packet.packed_lo + 1u) * 16u);
+  packet.window_lo = packet.packed_lo = kVuQwords;
+  packet.window_hi = packet.packed_hi = 0;
+  packet.commands.clear();
+  packet.cycle_cl = 1;
+  packet.cycle_wl = 1;
+  packet.ok = false;
+  packet.error.clear();
   if (bytes == nullptr || size == 0) {
     packet.error = "empty packet";
-    return packet;
+    return;
   }
   if (size % 4 != 0) {
     packet.error = "packet is not a whole number of VIF words";
-    return packet;
+    return;
   }
 
   // Register state that changes later writes. STMOD/STMASK/STROW/STCOL/BASE/OFFSET start at the reset values; the
@@ -144,7 +284,7 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
   while (at + 4 <= size) {
     if (packet.commands.size() >= kMaxCommands) {
       packet.error = "command count above the cap";
-      return packet;
+      return;
     }
     const std::uint32_t command = read_u32(bytes + at);
     const std::uint32_t opcode = (command >> 24) & 0x7Fu;
@@ -163,7 +303,7 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
       const ChannelFormat format = format_of(vn, vl);
       if (format == ChannelFormat::unknown) {
         packet.error = "unsupported UNPACK form at offset " + std::to_string(at);
-        return packet;
+        return;
       }
       const std::uint32_t vectors = num == 0 ? 256u : num;
       const std::uint32_t sources = source_vectors(vectors, cl, wl);
@@ -171,7 +311,7 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
       const std::size_t payload = at + 4;
       if (words > (size - payload) / 4u) {
         packet.error = "UNPACK payload overruns the packet at offset " + std::to_string(at);
-        return packet;
+        return;
       }
       entry.unpack = true;
       entry.tops = (command >> 15) & 1u;
@@ -236,6 +376,13 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
           }
         }
         std::uint32_t *destination = reinterpret_cast<std::uint32_t *>(image + static_cast<std::size_t>(address) * 16u);
+        if (entry.tops) {
+          packet.packed_lo = std::min(packet.packed_lo, address);
+          packet.packed_hi = std::max(packet.packed_hi, address);
+        } else {
+          packet.window_lo = std::min(packet.window_lo, address);
+          packet.window_hi = std::max(packet.window_hi, address);
+        }
         const std::uint32_t mask_row = cycle < 4 ? cycle : 3;
         for (std::uint32_t component = 0; component < 4; ++component) {
           // STMASK applies only to a masked write (UNPACK bit 28); 0 = write the value, 1 = STROW, 2 = STCOL,
@@ -310,7 +457,7 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
     case 0x20:  // STMASK
       if (size - at < 4 + 4) {
         packet.error = "STMASK without payload";
-        return packet;
+        return;
       }
       mask = read_u32(bytes + at + 4);
       at += 8;
@@ -318,7 +465,7 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
     case 0x30:  // STROW
       if (size - at < 4 + 16) {
         packet.error = "STROW without payload";
-        return packet;
+        return;
       }
       for (std::uint32_t index = 0; index < 4; ++index) row[index] = read_u32(bytes + at + 4 + index * 4);
       at += 20;
@@ -326,7 +473,7 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
     case 0x31:  // STCOL
       if (size - at < 4 + 16) {
         packet.error = "STCOL without payload";
-        return packet;
+        return;
       }
       for (std::uint32_t index = 0; index < 4; ++index) column[index] = read_u32(bytes + at + 4 + index * 4);
       at += 20;
@@ -336,7 +483,7 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
       const std::uint64_t payload = static_cast<std::uint64_t>(immediate == 0 ? 0x10000u : immediate) * 16u;
       if (payload > size - at - 4) {
         packet.error = "DIRECT payload overruns the packet";
-        return packet;
+        return;
       }
       at += 4 + static_cast<std::size_t>(payload);
       break;
@@ -344,15 +491,15 @@ VifPacket decode_packet(const std::uint8_t *bytes, std::size_t size) {
     case 0x32:  // not a VIF command; refused instead of guessed (the packets of the car shapes never use it)
     default:
       packet.error = "unhandled VIF opcode " + std::to_string(opcode) + " at offset " + std::to_string(at);
-      return packet;
+      return;
     }
   }
   if (at != size) {
     packet.error = "trailing bytes after the last command";
-    return packet;
+    return;
   }
   packet.ok = true;
-  return packet;
+  return;
 }
 
 bool read_vu_vectors(const std::uint8_t *image, std::uint32_t offset, std::uint32_t count,

@@ -25,6 +25,7 @@
 #include "../writeback/hw_gs_vulkan_device_table.hpp"
 
 #include "coregs3_alpha_span.hpp"
+#include "coregs3_vif.hpp"
 #include "coregs3_dither.hpp"
 #include "hw_coregs3_post.hpp"
 #include "coregs3_live_world.hpp"
@@ -54,6 +55,8 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <functional>
+#include <future>
 #include <thread>
 #include <tuple>
 #include <unordered_map>
@@ -281,7 +284,22 @@ struct PhaseTimes {
   std::array<std::uint64_t, 7> table_us{};
   std::uint64_t cache_hits = 0, cache_misses = 0;
   std::uint64_t upkeep_us = 0, call_us = 0;
+  std::uint64_t wall_us = 0;  // TASK-090 speed work: run_build's wall time (the phases are summed over both lanes)
   std::size_t cache_entries = 0, parse_entries = 0;  // sizes after the last build  // cache begin_frame, and the whole build_frame_texture_table call
+  // TASK-090 speed work: adds another timer's sums (the car half's, built on its own thread) and clears them.
+  void absorb(PhaseTimes &other) {
+    for (std::size_t phase = 0; phase < count; ++phase) us[phase] += other.us[phase];
+    for (std::size_t index = 0; index < table_us.size(); ++index) table_us[index] += other.table_us[index];
+    cache_hits += other.cache_hits;
+    cache_misses += other.cache_misses;
+    cache_entries += other.cache_entries;
+    parse_entries += other.parse_entries;
+    upkeep_us += other.upkeep_us;
+    call_us += other.call_us;
+    other.us.fill(0);
+    other.table_us.fill(0);
+    other.cache_hits = other.cache_misses = other.upkeep_us = other.call_us = 0;
+  }
   void add_table(const gt4::coregs3::TextureFrameCounters &c) {
     if (!on) return;
     table_us[0] += c.us_tap_streams;
@@ -317,7 +335,9 @@ struct PhaseTimes {
       total += ms;
       std::fprintf(stderr, " %s=%.2f", kNames[phase], ms);
     }
-    std::fprintf(stderr, " total=%.2f\n", total);
+    std::fprintf(stderr, " total=%.2f", total);
+    if (wall_us != 0) std::fprintf(stderr, " wall=%.2f", static_cast<double>(wall_us) / 1000.0 / static_cast<double>(frames));
+    std::fprintf(stderr, "\n");
     const double n = static_cast<double>(frames) * 1000.0;
     if (std::strcmp(label, "build") != 0) {
       us.fill(0);
@@ -334,8 +354,13 @@ struct PhaseTimes {
                  "table calls %.2f ms/frame; decode entries %zu, parse entries %zu\n",
                  static_cast<unsigned long long>(cache_hits), static_cast<unsigned long long>(cache_misses),
                  upkeep_us / n, call_us / n, cache_entries, parse_entries);
+    const gt4::coregs3::VifDecodeCacheCounters vif = gt4::coregs3::vif_decode_cache_counters();
+    std::fprintf(stderr, "[coregs3] present timing, VIF decode cache (session): hits %llu misses %llu entries %llu\n",
+                 static_cast<unsigned long long>(vif.hits), static_cast<unsigned long long>(vif.misses),
+                 static_cast<unsigned long long>(vif.entries));
     cache_hits = cache_misses = 0;
     upkeep_us = call_us = 0;
+    wall_us = 0;
     table_us.fill(0);
     us.fill(0);
     frames = 0;
@@ -502,24 +527,36 @@ struct PresentLayer::Impl {
   // TASK-090 speed work: the decoded textures of earlier frames, one cache per table (coregs3_texture_frame.hpp).
   // GT4_COREGS3_DECODE_CACHE=0 decodes every texture every frame (the A/B).
   bool decode_cache_enabled = true;
+  // TASK-090 speed work: the decode cache keys on each texture's own blocks (GT4_COREGS3_DECODE_KEY=image: the whole
+  // image, the A/B).
+  bool decode_footprint_keys = true;
   double replace_min_coverage = 0.98;  // GT4_COREGS3_REPLACE_3D_MIN_COVERAGE (0..1)
   gt4::coregs3::TextureDecodeCache car_decode_cache;
   gt4::coregs3::TextureDecodeCache world_decode_cache;
   gt4::coregs3::CarPairMemory car_pair_memory;  // the car pairing's keys across texture re-packs
-  // The parsed tapped records, shared by both tables (the same stored records), and the job records a snapshot points
-  // into, held while the table reads them. GT4_COREGS3_PARSE_CACHE=0 copies and parses every record (the A/B).
+  // GT4_COREGS3_PARSE_CACHE=0 copies and parses every record (the A/B).
   bool parse_cache_enabled = true;
-  gt4::coregs3::GifParseCache parse_cache;
-  std::vector<std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> tap_keep_alive;
-  // TASK-090 C0: the snapshot's job records by job id (pointing into tap_keep_alive), so a paired item decodes against
-  // the job that emitted its stream (TextureFrameOptions::live_job_records_by_job).
-  std::map<std::uint64_t, const gt4::coregs3::VramRecord *> records_by_job;
-  const std::map<std::uint64_t, const gt4::coregs3::VramRecord *> *index_records_by_job() {
-    records_by_job.clear();
-    for (const auto &record : tap_keep_alive)
-      if (record != nullptr && !record->texture.windows.empty()) records_by_job.emplace(record->job, &record->texture);
-    return &records_by_job;
-  }
+  // TASK-090 speed work: what one half of a build (the car table or the world) owns while it runs, so the two halves
+  // can run on two threads: the parsed tapped records, the job records a snapshot points into (held while the table
+  // reads them), those records by job id (TASK-090 C0: a paired item decodes against the job that emitted its stream,
+  // TextureFrameOptions::live_job_records_by_job), and the phase timer it laps.
+  struct BuildLane {
+    gt4::coregs3::GifParseCache parse_cache;  // the lane's parsed tapped records
+    std::vector<std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> tap_keep_alive;
+    std::map<std::uint64_t, const gt4::coregs3::VramRecord *> records_by_job;
+    PhaseTimes *timing = nullptr;
+    const std::map<std::uint64_t, const gt4::coregs3::VramRecord *> *index_records_by_job() {
+      records_by_job.clear();
+      for (const auto &record : tap_keep_alive)
+        if (record != nullptr && !record->texture.windows.empty()) records_by_job.emplace(record->job, &record->texture);
+      return &records_by_job;
+    }
+  };
+  BuildLane car_lane, world_lane;
+  PhaseTimes car_timing;  // the car lane's timer, absorbed into `timing` after each build
+  // TASK-090 speed work: the car half builds on its own thread while the world builds its tables (GT4_COREGS3_PARALLEL_
+  // BUILD=0 builds them one after the other, the A/B).
+  bool parallel_build = true;
   std::uint64_t verify_frames = 0, verify_items = 0, verify_differ = 0;
   // Builds a table filtered to `mask` and, in the verify mode, the all-pass table it replaces; counts the differences.
   bool build_filtered_table(const gt4::coregs3::FrameSnapshot &frame, const gt4::coregs3::SlmImage &slm,
@@ -527,17 +564,20 @@ struct PresentLayer::Impl {
                             const std::vector<gt4::coregs3::TapFileRecord> &tap_records,
                             gt4::coregs3::TextureFrameOptions options, std::uint32_t mask,
                             gt4::coregs3::FrameTextureTable &table, gt4::coregs3::TextureFrameCounters &counters,
-                            std::string &error) {
+                            BuildLane &lane, std::string &error) {
     options.pass_mask = mask;
+    PhaseTimes &timing = *lane.timing;
     gt4::coregs3::TextureDecodeCache &cache = mask == kCarPassMask ? car_decode_cache : world_decode_cache;
     const auto upkeep_start = std::chrono::steady_clock::now();
     if (decode_cache_enabled) {
       cache.begin_frame();
       options.decode_cache = &cache;
+      options.decode_footprint_keys = decode_footprint_keys;
+      options.decode_content_keys = false;  // no texture-pack names live; payloads are shared by their pixels
     }
     if (parse_cache_enabled) {
-      parse_cache.begin_frame();
-      options.parse_cache = &parse_cache;
+      lane.parse_cache.begin_frame();
+      options.parse_cache = &lane.parse_cache;
     }
     if (mask == kCarPassMask) {
       if (car_pair_memory.items.size() > 65536) car_pair_memory.items.clear();  // a bound, never reached in a race
@@ -553,8 +593,9 @@ struct PresentLayer::Impl {
           std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - call_start).count());
     if (!built) return false;
     timing.add_table(counters);
-    timing.cache_entries = car_decode_cache.entries.size() + world_decode_cache.entries.size();
-    timing.parse_entries = parse_cache.entries.size();
+    // This lane's own sizes only (the other lane may be changing its caches on another thread); absorb() sums them.
+    timing.cache_entries = cache.entries.size();
+    timing.parse_entries = lane.parse_cache.size();
     timing.cache_hits += counters.decode_cache_hits;
     timing.cache_misses += counters.decode_cache_misses;
     if (!table_verify) return true;
@@ -2248,22 +2289,9 @@ struct PresentLayer::Impl {
       return;
     }
     reset_atlas(b);
+    PhaseTimes &timing = *car_lane.timing;
     timing.start();
-    {
-      std::vector<std::uint8_t> base_bytes;
-      std::uint32_t base_first = 0, base_blocks = 0;
-      std::uint64_t base_vblank = 0;
-      auto bytes = world_base_slm.local.bytes();
-      std::fill(bytes.begin(), bytes.end(), 0);
-      world_base_slm.covered.clear();
-      if (gt4::coregs3::live_world::copy_vram_base(base_bytes, base_first, base_blocks, base_vblank, b.frame.vblank + 1u)) {
-        const std::size_t at = static_cast<std::size_t>(base_first) * gt4::coregs3::vram::kBlockBytes;
-        if (at + base_bytes.size() <= bytes.size()) {
-          std::memcpy(bytes.data() + at, base_bytes.data(), base_bytes.size());
-          world_base_slm.cover(gt4::coregs3::vram::Window{base_first, base_blocks});
-        }
-      }
-    }
+    // The base image (world_base_slm) is copied once per build by run_build, before either half starts.
     timing.lap(PhaseTimes::car_base);
     b.car_live_records.clear();
     b.car_live_map.clear();
@@ -2299,12 +2327,12 @@ struct PresentLayer::Impl {
     car_tap_records.clear();
     const bool live_tap =
         gt4::coregs3::live_world::build_tap_snapshot(b.frame.vblank, addresses, car_tap_data, car_tap_records,
-                                                    parse_cache_enabled ? &tap_keep_alive : nullptr);
+                                                    parse_cache_enabled ? &car_lane.tap_keep_alive : nullptr);
     timing.lap(PhaseTimes::car_tap);
     gt4::coregs3::TextureFrameOptions options;
     options.use_tap = live_tap;
     options.live_job_textures = &b.car_live_map;
-    if (live_tap && parse_cache_enabled) options.live_job_records_by_job = index_records_by_job();
+    if (live_tap && parse_cache_enabled) options.live_job_records_by_job = car_lane.index_records_by_job();
     // TASK-090 C0: the body/paint reflection pass samples the car's environment map, which the game renders on the GPU
     // into one shared place (TBP 0x2BC0) once per car, just before drawing that car: only the car job's own snapshot
     // holds that car's map (the frame-end image holds the last car's), and the GS worker writes the CT32 targets over a
@@ -2316,9 +2344,9 @@ struct PresentLayer::Impl {
     std::string table_error;
     const bool car_table_built =
         build_filtered_table(b.frame, world_base_slm, live_tap ? car_tap_data.data() : nullptr, car_tap_records, options,
-                             kCarPassMask, b.car_table, texture_counters, table_error);
-    // The records may point into job records only `tap_keep_alive` holds, which the world snapshot replaces: never keep
-    // them past the build.
+                             kCarPassMask, b.car_table, texture_counters, car_lane, table_error);
+    // The records may point into job records only `car_lane.tap_keep_alive` holds, which the next snapshot replaces:
+    // never keep them past the build.
     car_tap_records.clear();
     car_tap_data.clear();
     if (!car_table_built) {
@@ -2682,11 +2710,13 @@ struct PresentLayer::Impl {
   // state is the K7 pass journal (no `.gt4tap` exists in the live path, so the table's journal branch supplies it), and
   // the pixels come from the live per-job store (`coregs3_live_world.hpp`). Every exclusion, refusal and simplification
   // is counted; nothing is guessed. Called on the claim thread with `world_mutex` held.
-  void build_world(FrameBuild &b) {
+  // `before_mesh` runs after the world's tables and before it packs its first texture into the atlas: in a parallel
+  // build it waits for the car half (which packs first) and resets the atlas when no car frame was built.
+  void build_world(FrameBuild &b, const std::function<void()> &before_mesh) {
     b.world_valid = false;
     b.world_vertices.clear();
     b.world_ranges.clear();
-    if (!b.car_textures_frame) reset_atlas(b);
+    PhaseTimes &timing = *world_lane.timing;
     b.world_built_vblank = b.frame.vblank;
     gt4::coregs3::present::WorldFrameCounters counts;
     timing.start();
@@ -2733,25 +2763,7 @@ struct PresentLayer::Impl {
     // world items' GS state, and the live job record for their pixels. The base image is the b.frame-end GS local memory
     // over the measured world range (the `.gt4vram` vblank record's role offline): a page no job window covers decodes
     // from it, never from a zero fill. Without a base yet the table refuses those decodes and counts them.
-    {
-      std::vector<std::uint8_t> base_bytes;
-      std::uint32_t base_first = 0, base_blocks = 0;
-      std::uint64_t base_vblank = 0;
-      auto bytes = world_base_slm.local.bytes();
-      std::fill(bytes.begin(), bytes.end(), 0);
-      world_base_slm.covered.clear();
-      if (gt4::coregs3::live_world::copy_vram_base(base_bytes, base_first, base_blocks, base_vblank, b.frame.vblank + 1u)) {
-        const std::size_t at = static_cast<std::size_t>(base_first) * gt4::coregs3::vram::kBlockBytes;
-        if (at + base_bytes.size() <= bytes.size()) {
-          std::memcpy(bytes.data() + at, base_bytes.data(), base_bytes.size());
-          world_base_slm.cover(gt4::coregs3::vram::Window{base_first, base_blocks});
-        }
-      }
-      if (present_debug)
-        std::fprintf(stderr, "[coregs3] world base: blocks 0x%04X..0x%04X vblank %llu\n", base_first,
-                     base_blocks == 0 ? 0u : base_first + base_blocks - 1u,
-                     static_cast<unsigned long long>(base_vblank));
-    }
+    // The base image (world_base_slm) is copied once per build by run_build, before either half starts.
     timing.lap(PhaseTimes::world_base);
     gt4::coregs3::TextureFrameOptions texture_options;
     texture_options.world_channels = true;
@@ -2766,15 +2778,15 @@ struct PresentLayer::Impl {
     world_addresses.erase(std::unique(world_addresses.begin(), world_addresses.end()), world_addresses.end());
     const bool live_tap =
         gt4::coregs3::live_world::build_tap_snapshot(b.frame.vblank, world_addresses, tap_data, tap_records,
-                                                    parse_cache_enabled ? &tap_keep_alive : nullptr);
+                                                    parse_cache_enabled ? &world_lane.tap_keep_alive : nullptr);
     timing.lap(PhaseTimes::world_tap);
     texture_options.use_tap = live_tap;
-    if (live_tap && parse_cache_enabled) texture_options.live_job_records_by_job = index_records_by_job();
+    if (live_tap && parse_cache_enabled) texture_options.live_job_records_by_job = world_lane.index_records_by_job();
     gt4::coregs3::FrameTextureTable table;
     gt4::coregs3::TextureFrameCounters texture_counters;
     std::string table_error;
     if (!build_filtered_table(b.frame, world_base_slm, live_tap ? tap_data.data() : nullptr, tap_records, texture_options,
-                              kWorldPassMask, table, texture_counters, table_error)) {
+                              kWorldPassMask, table, texture_counters, world_lane, table_error)) {
       std::fprintf(stderr, "[coregs3] live world: texture table refused: %s\n", table_error.c_str());
       counts.refused_draws += 1;
       gt4::coregs3::present::note_world_frame(counts);
@@ -2782,6 +2794,8 @@ struct PresentLayer::Impl {
     }
     counts.mip_defaulted += static_cast<std::uint32_t>(texture_counters.records_level0_fallback);
     timing.lap(PhaseTimes::world_table);
+    before_mesh();
+    timing.start();  // the wait for the car half is not world time
     if (present_debug)
       std::fprintf(stderr,
                    "[coregs3] world table: tap %d textured %llu no_record %llu no_uv %llu decode_refused %llu "
@@ -3398,16 +3412,66 @@ struct PresentLayer::Impl {
     return gt4::coregs3::live_world::records_for_frame(b.frame.vblank, addresses);
   }
 
+  // The GS memory image the GS worker noted at the build's frame + 1, into world_base_slm: the base both tables decode
+  // against (the car half and the world half read it, neither writes it).
+  void copy_base_image(const FrameBuild &b) {
+    std::vector<std::uint8_t> base_bytes;
+    std::uint32_t base_first = 0, base_blocks = 0;
+    std::uint64_t base_vblank = 0;
+    auto bytes = world_base_slm.local.bytes();
+    std::fill(bytes.begin(), bytes.end(), 0);
+    world_base_slm.covered.clear();
+    if (gt4::coregs3::live_world::copy_vram_base(base_bytes, base_first, base_blocks, base_vblank, b.frame.vblank + 1u)) {
+      const std::size_t at = static_cast<std::size_t>(base_first) * gt4::coregs3::vram::kBlockBytes;
+      if (at + base_bytes.size() <= bytes.size()) {
+        std::memcpy(bytes.data() + at, base_bytes.data(), base_bytes.size());
+        world_base_slm.cover(gt4::coregs3::vram::Window{base_first, base_blocks});
+      }
+    }
+    if (present_debug)
+      std::fprintf(stderr, "[coregs3] world base: blocks 0x%04X..0x%04X vblank %llu\n", base_first,
+                   base_blocks == 0 ? 0u : base_first + base_blocks - 1u, static_cast<unsigned long long>(base_vblank));
+  }
+
   void run_build(FrameBuild &b, const gt4::coregs3::FrameSnapshot &claimed) {
     if (&claimed != &b.frame) b.frame = claimed;
-    build_car_table(b);
-    if (live_world_enabled) {
-      build_world(b);
+    const auto wall_start = std::chrono::steady_clock::now();
+    gt4::coregs3::vif_decode_cache_begin_build();
+    // TASK-090 speed work: the base image both halves decode against, copied once (it was copied by each half).
+    timing.start();
+    if (car_textures || live_world_enabled) copy_base_image(b);
+    timing.lap(PhaseTimes::world_base);
+    car_lane.timing = &car_timing;
+    world_lane.timing = &timing;
+    car_timing.on = timing.on;
+    const auto reset_without_cars = [this, &b] {
+      if (!b.car_textures_frame) reset_atlas(b);
+    };
+    if (live_world_enabled && parallel_build && !table_verify) {
+      // The car half on a helper thread; the world builds its tables meanwhile and waits for it before packing.
+      std::future<void> car_half = std::async(std::launch::async, [this, &b] { build_car_table(b); });
+      bool waited = false;
+      build_world(b, [&] {
+        car_half.wait();
+        waited = true;
+        reset_without_cars();
+      });
+      car_half.get();
+      if (!waited) reset_without_cars();
     } else {
-      b.world_valid = false;
-      b.world_vertices.clear();
-      b.world_ranges.clear();
+      build_car_table(b);
+      if (live_world_enabled) {
+        build_world(b, reset_without_cars);
+      } else {
+        b.world_valid = false;
+        b.world_vertices.clear();
+        b.world_ranges.clear();
+      }
     }
+    timing.absorb(car_timing);
+    if (timing.on)
+      timing.wall_us += static_cast<std::uint64_t>(
+          std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - wall_start).count());
     maybe_dump_atlas(b);
     ++builds_done;
     if (builds_done % 600 == 0 && !excluded_programs.empty()) {
@@ -4153,6 +4217,27 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 speed work: decoded VIF packets by content across builds (GT4_COREGS3_VIF_CACHE=0 decodes every request).
+  {
+    const char *vif_cache = std::getenv("GT4_COREGS3_VIF_CACHE");
+    gt4::coregs3::set_vif_decode_cache(vif_cache == nullptr || std::strcmp(vif_cache, "0") != 0);
+  }
+  if (const char *parallel = std::getenv("GT4_COREGS3_PARALLEL_BUILD"); parallel != nullptr) {
+    if (std::strcmp(parallel, "0") == 0) {
+      s.parallel_build = false;
+    } else if (std::strcmp(parallel, "1") != 0) {
+      error = std::string("GT4_COREGS3_PARALLEL_BUILD=") + parallel + " is not 0 or 1";
+      return false;
+    }
+  }
+  if (const char *key = std::getenv("GT4_COREGS3_DECODE_KEY"); key != nullptr) {
+    if (std::strcmp(key, "image") == 0) {
+      s.decode_footprint_keys = false;
+    } else if (std::strcmp(key, "footprint") != 0) {
+      error = std::string("GT4_COREGS3_DECODE_KEY=") + key + " is not footprint or image";
+      return false;
+    }
+  }
   // TASK-090 dither option: an invalid value refuses the layer instead of being interpreted. The mode does not change
   // this pass's pixels (they are written as 8-bit RGBA8 words); it is one setting across the offline and live paths.
   {
