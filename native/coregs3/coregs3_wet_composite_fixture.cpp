@@ -515,6 +515,20 @@ void test_live_post_words() {
               static_cast<std::uint8_t>(fix255 > 255u ? 255u : fix255),
           "the FIX 255 multiply matches apply_full_screen_multiply");
   }
+  // TASK-090 C0: post_undo inverts the chain wherever it did not saturate: chain(undo(chain(x))) == chain(x) for every
+  // x, and undo(chain(x)) == x for every x whose chain image is reached by x alone (the chain is monotone).
+  const auto chain = [](std::uint32_t value) {
+    return gt4::hw::coregs3::post_multiply(gt4::hw::coregs3::post_multiply(static_cast<std::uint8_t>(value), 127), 255);
+  };
+  int exact = 0;
+  for (std::uint32_t value = 0; value < 256; ++value) {
+    const std::uint8_t forward = chain(value);
+    const std::uint8_t undone = gt4::hw::coregs3::post_undo_both(forward);
+    check(chain(undone) == forward, "post_undo gives a value with the same chain image");
+    check(undone <= value, "post_undo gives the smallest value with that chain image");
+    if (undone == value) ++exact;
+  }
+  check(exact >= 120, "post_undo recovers the exact value below the chain's saturation (about 129 values)");
 }
 
 void test_dither_mode_parsing() {

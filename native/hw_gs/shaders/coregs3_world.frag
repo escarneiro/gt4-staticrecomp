@@ -194,12 +194,16 @@ void main() {
         const uint equation = flags >> 8u;
         const uint as = result.w;
         const uint ad = (old_word >> 24) & 0xFFu;
-        result = uvec4(uint(blend_channel(result.x, old_word & 0xFFu, as, ad, equation)),
-                       uint(blend_channel(result.y, (old_word >> 8) & 0xFFu, as, ad, equation)),
-                       uint(blend_channel(result.z, (old_word >> 16) & 0xFFu, as, ad, equation)), as);
+        // The destination in the game's own range (post_undo: a no-op unless the chain runs per fragment).
+        const uint cd_r = post_undo(old_word & 0xFFu, world.post);
+        const uint cd_g = post_undo((old_word >> 8) & 0xFFu, world.post);
+        const uint cd_b = post_undo((old_word >> 16) & 0xFFu, world.post);
+        result = uvec4(uint(blend_channel(result.x, cd_r, as, ad, equation)),
+                       uint(blend_channel(result.y, cd_g, as, ad, equation)),
+                       uint(blend_channel(result.z, cd_b, as, ad, equation)), as);
     }
     // The captured post chain on this fragment (coregs3_post.glsl): the two multiplies and the CT16 model.
-    result = post_epilogue(result, world.post);
+    result = post_epilogue(result, world.post, uvec2(gl_FragCoord.xy));
     uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
     const uint fbmsk = world.state.z;
     if (fbmsk != 0u) {

@@ -205,9 +205,10 @@ void main() {
         const uint equation = world.state.w >> 8u;
         const uint as = result.w;
         const uint ad = (old_word >> 24) & 0xFFu;
-        result.x = uint(blend_channel(result.x, old_word & 0xFFu, as, ad, equation));
-        result.y = uint(blend_channel(result.y, (old_word >> 8) & 0xFFu, as, ad, equation));
-        result.z = uint(blend_channel(result.z, (old_word >> 16) & 0xFFu, as, ad, equation));
+        // The destination in the game's own range (post_undo: a no-op unless the chain runs per fragment).
+        result.x = uint(blend_channel(result.x, post_undo(old_word & 0xFFu, world.post), as, ad, equation));
+        result.y = uint(blend_channel(result.y, post_undo((old_word >> 8) & 0xFFu, world.post), as, ad, equation));
+        result.z = uint(blend_channel(result.z, post_undo((old_word >> 16) & 0xFFu, world.post), as, ad, equation));
         result.w = as;  // the GS writes As to the alpha lane
     }
     uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
@@ -221,7 +222,7 @@ void main() {
         }
         // The captured post chain on this fragment's final colour (the alpha lane is not post-processed).
         const uvec4 post = post_epilogue(uvec4(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu,
-                                               (word >> 24) & 0xFFu), world.post);
+                                               (word >> 24) & 0xFFu), world.post, uvec2(at));
         word = post.x | (post.y << 8) | (post.z << 16) | (word & 0xFF000000u);
         const uint fbmsk = world.state.z;
         if (fbmsk != 0u) word = (old_word & fbmsk) | (word & ~fbmsk);

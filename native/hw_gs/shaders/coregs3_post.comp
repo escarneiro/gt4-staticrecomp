@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: MIT
+//
+// CoreGS 3.0 live post chain as one pass over the 3D image (TASK-090 C0). Copyright (c) 2026 GT4Recomp contributors.
+// Written from the captured chain (docs/COREGS3-HOOKS.md §28-29) and coregs3_post.glsl, clean room (decision 0070).
+//
+// The game draws its 3D in its own colour range and then brightens the whole frame with two full-screen multiplies
+// (FIX 127, then FIX 255) before the CT16 present blit; the HUD is drawn after that blit. When CoreGS 2.0's base frame
+// carries no 3D of its own (the 3D replace), the present layer draws the world and the cars without the chain, so
+// their GS blends read and write colours in the game's own range, and this pass applies the chain once to every pixel
+// of the 3D image, before the 2D layer is composited over it. Applying the chain per fragment instead double-brightens
+// every blended item (it reads a destination that was already multiplied). The alpha lane is left as it is.
+#version 450
+
+#extension GL_GOOGLE_include_directive : require
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, r32ui) uniform uimage2D display_image;
+
+// The packed post word of hw_coregs3_post.hpp (build_post_words): output size, native size and flags, DIMX.
+layout(push_constant) uniform CoreGS3PostPush {
+    uvec4 post;
+} push;
+
+#include "coregs3_post.glsl"
+
+void main() {
+    const uvec2 pixel = gl_GlobalInvocationID.xy;
+    const uint width = push.post.x & 0xFFFFu;
+    const uint height = push.post.x >> 16u;
+    if (pixel.x >= width || pixel.y >= height) return;
+    const uint word = imageLoad(display_image, ivec2(pixel)).x;
+    const uvec4 colour = uvec4(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu, word >> 24);
+    const uvec4 post = post_epilogue(colour, push.post, pixel);
+    imageStore(display_image, ivec2(pixel), uvec4(post.x | (post.y << 8) | (post.z << 16) | (word & 0xFF000000u)));
+}

@@ -1323,6 +1323,8 @@ int main(int argc, char **argv) {
     std::uint32_t probe_refused_afail = 0, probe_refused_other = 0;
     std::string probe_filter_detail;
     std::map<std::uint64_t, std::uint32_t> probe_test_hist;
+    // TASK-090 C0: the FOGCOL each fogged (PRIM.FGE) selected item draws toward, per pass: (pass << 32 | FOGCOL) -> items.
+    std::map<std::uint64_t, std::uint32_t> probe_fogcol_hist;
     // TASK-090 track textures: the binding table, one row per (pass, sampler state), and the selected-item census of the
     // record-vs-tap differences. The sampler state the row prints is exactly what the renderer samples.
     struct BindingRow {
@@ -1403,6 +1405,8 @@ int main(int argc, char **argv) {
           }
         }
         probe_test_hist[binding->state.test & 0xFFFFFFFFu] += 1;
+        if (((binding->state.prim >> 5) & 1u) != 0)
+          probe_fogcol_hist[(static_cast<std::uint64_t>(draw.pass) << 32) | (binding->state.fog_colour & 0xFFFFFFu)] += 1;
         switch (check_world_binding(*binding)) {
         case BindingStatus::ok: probe_textured += 1; break;
         case BindingStatus::no_texture:
@@ -1489,6 +1493,14 @@ int main(int argc, char **argv) {
       }
       world_report += "\n";
     }
+    world_report += "world fogged items by FOGCOL (pass:R,G,B items):";
+    for (const auto &[key, count] : probe_fogcol_hist) {
+      const std::uint32_t colour = static_cast<std::uint32_t>(key & 0xFFFFFFu);
+      std::snprintf(line, sizeof line, " %s:%u,%u,%u %u", pass_name(static_cast<std::uint32_t>(key >> 32)),
+                    colour & 0xFFu, (colour >> 8) & 0xFFu, (colour >> 16) & 0xFFu, count);
+      world_report += line;
+    }
+    world_report += "\n";
     std::snprintf(line, sizeof line,
                   "world selected texture bindings: textured %u, no-record %u, no-texture %u, refused-filter %u, "
                   "refused-afail %u, refused-other %u",

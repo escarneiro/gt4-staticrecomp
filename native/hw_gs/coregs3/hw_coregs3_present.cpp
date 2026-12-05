@@ -503,18 +503,25 @@ struct PresentLayer::Impl {
   // the fragment stages apply the captured CT16 present model to the pixels they write (the dither round's model); in
   // `off` they keep the modulated 8-bit colour. The CoreGS 2.0 composed base keeps its own CT16 dither either way.
   gt4::coregs3::DitherMode dither = gt4::coregs3::kDefaultDitherMode;
-  // TASK-090 live post chain (hw_coregs3_post.hpp): the two captured multiplies and the CT16 model on the pixels this
-  // pass owns. The chain is opt-in: the 2026-11-11 A/B measured the captured multiplies (FIX 127 then 255) against the
-  // reference and they overshoot the live world's level (luma 44.40 against 28.54; PSNR 14.60 dB against 17.36 dB with
-  // the chain off), because the reconstructed world's colours are not at the game's pre-post framebuffer level. The
-  // multiplies have separate measurement switches and an invalid value refuses the layer like the dither option does.
-  bool post_enabled = false;   // GT4_COREGS3_POST=1: the captured multiplies (off by default, the measured right operation)
+  // TASK-090 live post chain (hw_coregs3_post.hpp): the two captured multiplies and the CT16 model. On by default since
+  // C0 (docs/linux/L5-COREGS3.md, "the darker picture"): with the world drawing the tapped GS state its colours are at
+  // the game's pre-post level, and the chain runs once over the 3D image when the base carries no 3D (coregs3_post.comp).
+  // The 2026-11-11 A/B that kept it opt-in measured an overshoot that came from applying it per fragment, where every
+  // blended item read an already multiplied destination. The multiplies have separate measurement switches and an
+  // invalid value refuses the layer like the dither option does.
+  bool post_enabled = true;    // GT4_COREGS3_POST (0 = the A/B): the game's two full-screen multiplies, on since C0
   bool post_fix127 = true;     // GT4_COREGS3_POST_FIX127=0
   bool post_fix255 = true;     // GT4_COREGS3_POST_FIX255=0
   // Written by the draw (update_post_words), read by the world build's counters: atomic, the build may be elsewhere.
   std::atomic<bool> post_faithful{false};  // the effective faithful mode: the switch is 1 and a frame environment was noted
   std::atomic<bool> post_env_missing_frame{false};  // this frame asked for faithful with no noted dither environment
   std::uint32_t post_words[4] = {0u, 0u, 0u, 0u};  // the packed push word the fragment stages read
+  // TASK-090 C0: the base frame the backend handed over has no 3D of its own (core 2's 3D replace ran for it). Then the
+  // world and the cars draw in the game's own colour range and the chain runs once over the whole 3D image
+  // (`post_pass_words`, coregs3_post.comp); otherwise the fragment stages apply it to the pixels they write.
+  std::atomic<bool> base_replaced3d{false};
+  bool post_pass_now = false;
+  std::uint32_t post_pass_words[4] = {0u, 0u, 0u, 0u};
   // TASK-090 car pass round: the textured + reflection car path. GT4_COREGS3_CAR_TEXTURES=0 keeps the legacy path (lit
   // vertex colour only) byte for byte and is the A/B.
   bool car_textures = true;
@@ -606,6 +613,11 @@ struct PresentLayer::Impl {
   VkShaderModule world_fragment_module = VK_NULL_HANDLE;
   VkPipeline world_pipeline = VK_NULL_HANDLE;      // depth test GEQUAL, depth write
   VkPipeline world_sky_pipeline = VK_NULL_HANDLE;  // the sky background: no depth test, no depth write
+  // TASK-090 C0: the post chain as one compute pass over the 3D image (coregs3_post.comp), used when the base frame
+  // carries no 3D of its own (the 3D replace); its layout is the set above with a 16-byte push word.
+  VkShaderModule post_compute_module = VK_NULL_HANDLE;
+  VkPipelineLayout post_pipeline_layout = VK_NULL_HANDLE;
+  VkPipeline post_pipeline = VK_NULL_HANDLE;
   VkBuffer world_vertex_buffer = VK_NULL_HANDLE;
   VkDeviceMemory world_vertex_memory = VK_NULL_HANDLE;
   void *world_vertex_mapped = nullptr;
@@ -765,6 +777,12 @@ struct PresentLayer::Impl {
     destroy_fragment_counter();
     destroy_vertex_buffer();
     if (pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, pipeline, nullptr);
+    if (post_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, post_pipeline, nullptr);
+    if (post_pipeline_layout != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipelineLayout(device, post_pipeline_layout, nullptr);
+    if (post_compute_module != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, post_compute_module, nullptr);
+    post_pipeline = VK_NULL_HANDLE;
+    post_pipeline_layout = VK_NULL_HANDLE;
+    post_compute_module = VK_NULL_HANDLE;
     if (render_pass != VK_NULL_HANDLE) gt4_hwd_vkDestroyRenderPass(device, render_pass, nullptr);
     if (pipeline_layout != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipelineLayout(device, pipeline_layout, nullptr);
     if (descriptor_pool != VK_NULL_HANDLE) gt4_hwd_vkDestroyDescriptorPool(device, descriptor_pool, nullptr);
@@ -785,6 +803,38 @@ struct PresentLayer::Impl {
     command_pool = VK_NULL_HANDLE;
     descriptor_set = VK_NULL_HANDLE;
     initialised = false;
+  }
+
+  // TASK-090 C0: the post chain's compute pass (coregs3_post.comp): binding 0 of the present set, a 16-byte push word.
+  bool create_post_pipeline(std::string &error) {
+    if (!make_shader(hwgs::shaders::coregs3_post_compute_words, hwgs::shaders::coregs3_post_compute_word_count,
+                     post_compute_module, error))
+      return false;
+    VkPushConstantRange push{};
+    push.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    push.offset = 0;
+    push.size = sizeof(post_pass_words);
+    VkPipelineLayoutCreateInfo layout_info{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    layout_info.setLayoutCount = 1;
+    layout_info.pSetLayouts = &set_layout;
+    layout_info.pushConstantRangeCount = 1;
+    layout_info.pPushConstantRanges = &push;
+    if (gt4_hwd_vkCreatePipelineLayout(config.device, &layout_info, nullptr, &post_pipeline_layout) != VK_SUCCESS) {
+      error = "vkCreatePipelineLayout failed for the CoreGS 3.0 post pass";
+      return false;
+    }
+    VkComputePipelineCreateInfo info{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    info.stage.module = post_compute_module;
+    info.stage.pName = "main";
+    info.layout = post_pipeline_layout;
+    if (gt4_hwd_vkCreateComputePipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &post_pipeline) !=
+        VK_SUCCESS) {
+      error = "vkCreateComputePipelines failed for the CoreGS 3.0 post pass";
+      return false;
+    }
+    return true;
   }
 
   bool make_shader(const std::uint32_t *words, std::size_t count, VkShaderModule &module, std::string &error) {
@@ -810,7 +860,7 @@ struct PresentLayer::Impl {
     bindings[0].binding = 0;
     bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
     bindings[0].descriptorCount = 1;
-    bindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+    bindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_COMPUTE_BIT;  // compute: the post pass
     bindings[1].binding = 1;  // TASK-090 live world: the decoded texture atlas
     bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
     bindings[1].descriptorCount = 1;
@@ -840,6 +890,7 @@ struct PresentLayer::Impl {
       error = "vkCreatePipelineLayout failed for the CoreGS 3.0 present layer";
       return false;
     }
+    if (!create_post_pipeline(error)) return false;
 
     // One D32 depth attachment, no colour attachment: the fragment stage writes the display image as a storage image.
     VkAttachmentDescription depth{};
@@ -3127,6 +3178,27 @@ struct PresentLayer::Impl {
       }
     }
     gt4_hwd_vkCmdEndRenderPass(command);
+    if (post_pass_now) {
+      // TASK-090 C0: the post chain once over the whole 3D image, after every world and car fragment (their GS blends
+      // read the game's own colour range), before the 2D layer is composited over it.
+      VkImageMemoryBarrier drawn{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+      drawn.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+      drawn.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+      drawn.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      drawn.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      drawn.image = reinterpret_cast<VkImage>(target);
+      drawn.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+      drawn.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+      drawn.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                  VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &drawn);
+      gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_COMPUTE, post_pipeline);
+      gt4_hwd_vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_COMPUTE, post_pipeline_layout, 0, 1,
+                                      &descriptor_set, 0, nullptr);
+      gt4_hwd_vkCmdPushConstants(command, post_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof post_pass_words,
+                                 post_pass_words);
+      gt4_hwd_vkCmdDispatch(command, (width + 7u) / 8u, (height + 7u) / 8u, 1u);
+    }
     {
       // The next reader is the present copy, the dump readback (a transfer) or the next tick's restore copy.
       VkImageMemoryBarrier after{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
@@ -3139,7 +3211,7 @@ struct PresentLayer::Impl {
       after.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
       after.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_READ_BIT |
                             VK_ACCESS_SHADER_WRITE_BIT;
-      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                                   VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0,
                                   nullptr, 1, &after);
     }
@@ -3216,6 +3288,15 @@ struct PresentLayer::Impl {
     parameters.native_height = env.native_height;
     parameters.output_width = width;
     parameters.output_height = height;
+    // With the base's 3D replaced the chain runs once over the whole 3D image and the fragment stages get it off;
+    // otherwise they write over a base that is already post-processed and apply it to their own pixels.
+    const bool chain_wanted = parameters.enabled || parameters.faithful;
+    post_pass_now = chain_wanted && base_replaced3d.load(std::memory_order_relaxed);
+    gt4::hw::coregs3::build_post_words(parameters, post_pass_words);
+    if (post_pass_now) {
+      parameters.enabled = false;
+      parameters.faithful = false;
+    }
     gt4::hw::coregs3::build_post_words(parameters, post_words);
   }
 
@@ -3273,6 +3354,7 @@ struct PresentLayer::Impl {
     frame_drew_any = true;
     drew = true;
     gt4::coregs3::present::note_draw_tick();
+    if (post_enabled || post_faithful) gt4::coregs3::present::note_post_tick(post_pass_now);
     if (world_drawn) gt4::coregs3::present::note_world_tick(last_world_draw_calls, last_world_samples);
     const std::uint64_t vertex_count = static_cast<std::uint64_t>(vertices.size());
     gt4::coregs3::present::note_render(frame.vblank, static_cast<std::uint32_t>(ranges.size()), refused, unlit_draws,
@@ -3514,6 +3596,10 @@ bool PresentLayer::replace_3d_now() {
   const std::uint64_t seen = build.world_items_drawn + build.world_items_lost;
   if (seen == 0) return true;
   return static_cast<double>(build.world_items_drawn) >= s.replace_min_coverage * static_cast<double>(seen);
+}
+
+void PresentLayer::note_base(bool replaced3d) {
+  impl_->base_replaced3d.store(replaced3d, std::memory_order_relaxed);
 }
 
 void PresentLayer::shutdown() { impl_->shutdown(); }

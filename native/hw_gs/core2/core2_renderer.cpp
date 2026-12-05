@@ -938,6 +938,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     std::size_t splitOverlayIndex_ = kNoTargetSlot;   // the overlay target slot
     std::size_t splitDisplayIndex_ = kNoTargetSlot;   // the 3D target the present blit wrote
     bool splitCheckpoint_ = false;                // the checkpoint compose produced this frame's 3D image
+    bool splitReplaced3d_ = false;                // that checkpoint is the background alone (the 3D replace ran)
     // The display circuit's geometry at the cut, for the overlay compose (all placements in output pixels).
     std::uint32_t splitOutWidth_ = 0, splitOutHeight_ = 0, splitOutScale_ = 1;
     std::uint32_t splitReadX_ = 0, splitReadY_ = 0, splitReadWidth_ = 0, splitReadHeight_ = 0;
@@ -5868,6 +5869,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
             return false;
         }
         if (replace3d) stats.splitReplace3dFrames++;
+        splitReplaced3d_ = replace3d;
         std::uint32_t presentWidth = presentWidth_, presentHeight = presentHeight_;
         if (const char *forced = std::getenv("GT4_CORE2_PRESENT_SIZE")) {
             unsigned w2 = 0, h2 = 0;
@@ -5961,6 +5963,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         splitDisplayIndex_ = kNoTargetSlot;
         splitFrameActive_ = false;
         splitCheckpoint_ = false;
+        splitReplaced3d_ = false;
     }
 
     // The VBlank's split compose: the 2D layer through the overlay compose and its present resampling, delivered next
@@ -6018,6 +6021,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         out.image = splitPresentScaled_ ? gpu_.PresentImage() : gpu_.DisplayImage();
         out.presentScaled = splitPresentScaled_;
         out.overlay = splitPresentScaled_ ? gpu_.OverlayPresentImage() : gpu_.OverlayImage();
+        out.replaced3d = splitReplaced3d_;
         // Diagnostics: the composed 2D layer (RGBA8 words; alpha is the coverage).
         if (const char *dump = std::getenv("GT4_COREGS3_2D_DUMP"); dump != nullptr && DumpSplitLayerAt(vblanks_)) {
             std::vector<std::uint32_t> pixels;

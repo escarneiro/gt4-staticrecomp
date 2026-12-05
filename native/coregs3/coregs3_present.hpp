@@ -93,6 +93,9 @@ struct WorldFrameCounters {
 };
 void note_world_frame(const WorldFrameCounters &counts) noexcept;
 void note_world_tick(std::uint32_t draw_calls, std::uint64_t samples) noexcept;
+// TASK-090 C0: how a drawn tick applied the post chain: as one pass over the 3D image (the base carries no 3D) or per
+// fragment (the base keeps its own, already post-processed 3D). Ticks with the chain off count in neither.
+void note_post_tick(bool whole_image) noexcept;
 
 struct Counters {
   std::atomic<std::uint64_t> published{0};       // frames moved into the ring
@@ -155,6 +158,8 @@ struct Counters {
   std::atomic<std::uint64_t> world_post_items{0};
   std::atomic<std::uint64_t> world_post_faithful{0};
   std::atomic<std::uint64_t> world_post_env_missing{0};
+  std::atomic<std::uint64_t> world_post_pass_ticks{0};      // the chain as one pass over the 3D image
+  std::atomic<std::uint64_t> world_post_fragment_ticks{0};  // the chain per fragment (base 3D kept)
   std::atomic<std::uint64_t> world_light_draws_lit{0};
   std::atomic<std::uint64_t> world_light_draws_fallback{0};
   std::atomic<std::uint64_t> world_light_vertices_lit{0};

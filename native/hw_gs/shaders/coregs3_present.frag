@@ -33,7 +33,7 @@ void main() {
     uint green = level(colour.g);
     uint blue = level(colour.b);
     // The captured post chain, the same epilogue as the world stage (coregs3_post.glsl).
-    const uvec4 post = post_epilogue(uvec4(red, green, blue, 255u), world.post);
+    const uvec4 post = post_epilogue(uvec4(red, green, blue, 255u), world.post, uvec2(gl_FragCoord.xy));
     uint word = post.x | (post.y << 8) | (post.z << 16) | (255u << 24);
     imageStore(display_image, ivec2(gl_FragCoord.xy), uvec4(word, 0u, 0u, 0u));
 }

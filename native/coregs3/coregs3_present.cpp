@@ -387,6 +387,11 @@ void note_world_tick(std::uint32_t draw_calls, std::uint64_t samples) noexcept {
   g_counters.world_samples.fetch_add(samples, std::memory_order_relaxed);
 }
 
+void note_post_tick(bool whole_image) noexcept {
+  (whole_image ? g_counters.world_post_pass_ticks : g_counters.world_post_fragment_ticks)
+      .fetch_add(1, std::memory_order_relaxed);
+}
+
 void note_pass_refused(std::uint32_t draws_refused) noexcept {
   g_counters.passes_refused.fetch_add(1, std::memory_order_relaxed);
   g_counters.draws_refused.fetch_add(draws_refused, std::memory_order_relaxed);

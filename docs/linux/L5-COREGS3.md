@@ -387,6 +387,50 @@ Speed: B-1 drawn bench 86 VBlanks/s (82 before, when the tables skipped the tap 
 The player's car on High Speed Ring is not fixed by the snapshot fix: inline builds still show it wrong at VBlanks
 4278/4280/4282 and right from 4300 (`speed/hsr-snap-sheet.png`).
 
+### C0: the darker picture (2026-12-05)
+
+The native layer was about half as bright as CoreGS 2.0 everywhere (B-1 whole frame 0.46x, High Speed Ring 0.45-0.48x).
+Cause (Confirmed): the game draws its 3D in its own colour range and then brightens the whole frame with two full-screen
+multiplies, `(Cd * FIX) >> 7` with FIX 127 and then FIX 255 (B-1 VBlank 14300, GS stream seq 302 and 359,
+`full-screen-multiply`), before the CT16 present blit (seq 370); the HUD is drawn after the blit. The present layer
+already had this chain (`GT4_COREGS3_POST`), opt-in since 2026-11-11 because it "overshot". That overshoot was the way
+it was applied: per fragment, so every GS-blended item read a destination that had already been multiplied and
+multiplied it again. On B-1 that made the road 1.5-2x too bright, with bright blocky patches where the skid-mark and
+shade decal blends over the asphalt.
+
+| Change | Where |
+|---|---|
+| core 2 notes whether the split checkpoint is the background alone (the 3D replace ran) in `GpuFrame::replaced3d`; the backend hands it to the present layer (`PresentLayer::note_base`) before each draw | `core2_renderer.cpp`, `hw_gs_backend.cpp` |
+| When the base carries no 3D, the world and the cars draw with the chain off (their blends mix the game's own colours) and one compute pass applies it to every pixel of the 3D image after them, before the 2D layer is composited (`coregs3_post.comp`, the same `post_epilogue` and push word as the fragment stages, the faithful CT16 model included) | `hw_coregs3_present.cpp` |
+| When the base keeps its own (already post-processed) 3D, the fragment stages still apply the chain, and a blend now reads its destination through `post_undo` (each multiply inverted with a ceiling; exact below the chain's saturation; fixture round trip in `coregs3_wet_composite_fixture`) | `coregs3_post.glsl`, `coregs3_world.frag`, `coregs3_car.frag` |
+| `GT4_COREGS3_POST` defaults to on; `0` is the A/B. Counters `post_pass_ticks` / `post_fragment_ticks` on the live-world line | |
+| The offline report prints the FOGCOL each fogged item draws toward, per pass | `coregs3_render_main.cpp` |
+
+Measured against CoreGS 2.0 at the same VBlank (sum of RGB means, ratio to the reference):
+
+| Scene | Region | chain off | chain per fragment | one pass (new default) |
+|---|---|---|---|---|
+| B-1 14400 | whole frame | 0.47 | 1.13 | 0.87 |
+| B-1 14400 | sky | 0.49 | 0.95 | 0.88 |
+| B-1 14400 | road near the car | 0.53 | 1.96 | 0.95 |
+| High Speed Ring 4900 | whole frame | 0.47 | | 0.89 |
+| High Speed Ring 4900 | sky | 0.50 | | 0.96 |
+| High Speed Ring 5500 | whole frame | 0.45 | | 0.87 |
+
+Sheet: `speed/darker-sheet.png` (reference / chain off / new default, B-1 14400 and High Speed Ring 4900 and 5500).
+High Speed Ring run: 1,262 drawn ticks through the pass, 0 per fragment; core 2 replaced 2,506 split frames and
+withheld 48. Speed: B-1 84 VBlanks/s, High Speed Ring 70 (78 with `GT4_COREGS3_POST=0`, one run each; the pass is one
+640x448 compute dispatch per tick). CTest 293 passed + 1 skipped.
+
+Ruled out for the remaining ~12%: fog. Every B-1 vertex carries its own fog (137,948 XYZF2, no XYZ2), FOGCOL reaches
+the items (course 47,52,57 offline and live, sky 94,104,114 where the sky's fog bytes are all 255), and turning world
+fog off makes the far stands brighter, not darker. The pass between the two multiplies (seq 300, an additive copy of
+a 64x64 target weighted by destination alpha) adds nothing on B-1: the target is cleared, and the one VU1 draw into it
+(job 248691, a 4-vertex sun-glare quad) has every vertex address-disabled. What remains is per material and not
+global: B-1 far stands fit `ref = 0.8 x native + 20`, the near road `0.92 x native + 4`, the sky is about 13 levels low
+at the top; the cars' paint is darker than CoreGS 2.0, flags are missing from their poles, and a High Speed Ring wall is
+drawn black. The chain's FIX values are taken as measured (127, 255); a fade that changes them is not followed yet.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

@@ -15,16 +15,29 @@ uint post_multiply(uint value, uint fix) {
     return min(255u, (value * fix) >> 7u);
 }
 
+// TASK-090 C0: a destination word a blended fragment reads back into the game's own colour range. In the per-fragment
+// form (the base keeps its own 3D) the display image already holds post-processed colours, and a GS blend must mix the
+// colours the game mixed, before its multiplies. The smallest pre-chain value whose chain result is `value` (each
+// multiply `(x * FIX) >> 7` inverted with a ceiling, the FIX 255 one first); exact except where the chain saturated.
+uint post_undo(uint value, uvec4 post) {
+    const uint flags = post.y >> 22u;
+    if ((flags & 1u) == 0u) return value;
+    uint result = value;
+    if ((flags & 32u) != 0u) result = (result * 128u + 254u) / 255u;  // undo FIX 255
+    if ((flags & 16u) != 0u) result = (result * 128u + 126u) / 127u;  // undo FIX 127
+    return min(result, 255u);
+}
+
 // The captured DIMX entry at this output pixel: the native 4x4 cell it falls in, signed -4..3 (gs_dither_entry's
 // arithmetic with the native cell derived from the output/native ratio, so any output resolution works).
-int post_dither_entry(uvec4 post) {
+int post_dither_entry(uvec4 post, uvec2 pixel) {
     const uint output_width = post.x & 0xFFFFu;
     const uint output_height = post.x >> 16u;
     const uint native_width = post.y & 0x7FFu;
     const uint native_height = (post.y >> 11u) & 0x7FFu;
     if (output_width == 0u || output_height == 0u || native_width == 0u || native_height == 0u) return 0;
-    const uint nx = (uint(gl_FragCoord.x) * native_width) / output_width;
-    const uint ny = (uint(gl_FragCoord.y) * native_height) / output_height;
+    const uint nx = (pixel.x * native_width) / output_width;
+    const uint ny = (pixel.y * native_height) / output_height;
     const uint cell = 4u * (ny & 3u) + (nx & 3u);
     const uint field = cell < 8u ? ((post.z >> (4u * cell)) & 7u) : ((post.w >> (4u * (cell - 8u))) & 7u);
     return field >= 4u ? int(field) - 8 : int(field);
@@ -37,7 +50,8 @@ uint post_ct16_channel(int value, bool clamp_enabled) {
     return (uint(value >> 3) & 0x1Fu) << 3u;
 }
 
-uvec4 post_epilogue(uvec4 colour, uvec4 post) {
+// `pixel` is the output pixel (gl_FragCoord.xy in the fragment stages, the invocation in coregs3_post.comp).
+uvec4 post_epilogue(uvec4 colour, uvec4 post, uvec2 pixel) {
     const uint flags = post.y >> 22u;
     const bool chain = (flags & 1u) != 0u;       // GT4_COREGS3_POST=1: the captured multiplies
     const bool faithful = (flags & 2u) != 0u;    // GT4_COREGS3_DITHER=1: the captured CT16 present model
@@ -56,7 +70,7 @@ uvec4 post_epilogue(uvec4 colour, uvec4 post) {
         blue = post_multiply(blue, 255u);
     }
     if (faithful) {  // the captured CT16 present model (dither when DTHE is on, five bits, << 3)
-        const int dither = ((flags & 4u) != 0u) ? post_dither_entry(post) : 0;
+        const int dither = ((flags & 4u) != 0u) ? post_dither_entry(post, pixel) : 0;
         const bool clamp_enabled = (flags & 8u) != 0u;
         red = post_ct16_channel(int(red) + dither, clamp_enabled);
         green = post_ct16_channel(int(green) + dither, clamp_enabled);

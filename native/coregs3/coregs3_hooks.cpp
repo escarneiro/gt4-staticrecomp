@@ -1109,7 +1109,7 @@ void print_report(std::FILE *out) noexcept {
                  "skipped_reflection %llu sky_skipped %llu far_skipped %llu fog_items %llu fog_missing %llu "
                  "blend_deferred %llu depth_defaulted %llu alpha_fail_defaulted %llu texture_untextured %llu "
                  "texture_no_record %llu untextured_drawn %llu texture_no_uv %llu texture_texgen %llu filter_linear %llu filter_defaulted %llu "
-                 "mip_defaulted %llu post_items %llu post_faithful %llu post_env_missing %llu light_draws_lit %llu "
+                 "mip_defaulted %llu post_items %llu post_faithful %llu post_env_missing %llu post_pass_ticks %llu post_fragment_ticks %llu light_draws_lit %llu "
                  "light_draws_fallback %llu light_vertices_lit %llu light_vertices_fallback %llu\n",
                  static_cast<unsigned long long>(load(p.world_frames)),
                  static_cast<unsigned long long>(load(p.world_items)),
@@ -1150,6 +1150,8 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(load(p.world_post_items)),
                  static_cast<unsigned long long>(load(p.world_post_faithful)),
                  static_cast<unsigned long long>(load(p.world_post_env_missing)),
+                 static_cast<unsigned long long>(load(p.world_post_pass_ticks)),
+                 static_cast<unsigned long long>(load(p.world_post_fragment_ticks)),
                  static_cast<unsigned long long>(load(p.world_light_draws_lit)),
                  static_cast<unsigned long long>(load(p.world_light_draws_fallback)),
                  static_cast<unsigned long long>(load(p.world_light_vertices_lit)),

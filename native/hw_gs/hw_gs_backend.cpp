@@ -2273,6 +2273,7 @@ bool Backend::scanout(ScanoutRequest &request) {
     if (s.renderer->ComposeFrameGpu(gpuFrame)) {
       // TASK-090 M4: headless runs never reach end_frame, so the live present layer is drawn here, after the compose
       // submission and before the readback (same queue, submission order).
+      if (s.coregs3_present) s.coregs3_present->note_base(gpuFrame.replaced3d);
       s.overlay_coregs3(reinterpret_cast<VkImage>(gpuFrame.image), gpuFrame.width, gpuFrame.height);
       // TASK-090 2D overlay split: composite the frame's 2D layer before the readback reads the image.
       s.renderer->CompositeCoregs3Overlay(gpuFrame);
@@ -2501,6 +2502,8 @@ bool Backend::end_frame(PresentPhase phase) {
   // drawn and the normal once-per-VBlank present shows its newest tick.
   s.host_clock_presented = false;
   if (s.frameOnGpu) {
+    // TASK-090 C0: whether this base carries its own 3D decides where the present applies the post chain.
+    if (s.coregs3_present) s.coregs3_present->note_base(s.composedFrame.replaced3d);
     if (s.coregs3_host_clock) {
       // The presenter's copies read the renderer's display image (record_frame's GPU path), which the draw_tick calls
       // here update for every presentation tick.

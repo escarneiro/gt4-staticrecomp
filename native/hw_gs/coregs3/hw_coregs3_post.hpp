@@ -73,6 +73,15 @@ inline std::uint8_t post_multiply(std::uint8_t value, std::uint32_t fix) noexcep
   return static_cast<std::uint8_t>(result > 255u ? 255u : result);
 }
 
+// TASK-090 C0: coregs3_post.glsl's post_undo for one channel with both multiplies on: the smallest pre-chain value whose
+// chain (FIX 127, then FIX 255) gives `value`, each multiply inverted with a ceiling. A blended fragment in the
+// per-fragment form reads its destination through it, so the GS blend mixes the game's own colours.
+inline std::uint8_t post_undo_both(std::uint8_t value) noexcept {
+  std::uint32_t result = (static_cast<std::uint32_t>(value) * 128u + 254u) / 255u;  // undo FIX 255
+  result = (result * 128u + 126u) / 127u;                                           // undo FIX 127
+  return static_cast<std::uint8_t>(result > 255u ? 255u : result);
+}
+
 // The captured DIMX entry at an output pixel: the native 4x4 cell it falls in, signed -4..3. A zero native size has
 // no defined cell and yields 0 (the shader does the same; the caller refuses the faithful mode when the size is 0).
 inline int dither_entry(std::uint64_t dimx, std::uint32_t x, std::uint32_t y, std::uint32_t output_width,

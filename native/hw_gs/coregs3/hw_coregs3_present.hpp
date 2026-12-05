@@ -7,11 +7,13 @@
 // window, and it never touches CoreGS 2.0's targets or resources beyond writing the already composed display image it
 // is handed. `GT4_COREGS3=present` is the only thing that activates it; the faithful renderer stays the reference.
 //
-// Post chain and dither: the fragment stages apply the captured chain to the pixels they own (coregs3_post.glsl): the
-// two full-screen multiplies with `GT4_COREGS3_POST=1`, and the CT16 present model (dither, five bits) with
-// `GT4_COREGS3_DITHER=1`. Both default off in the modern path, measured: the captured multiplies overshoot the
-// reconstructed world's level (docs/COREGS3-HOOKS.md §34), and the composed base already carries its own CT16 dither
-// until CoreGS 3.0 owns the 3D frame (phase 4).
+// Post chain and dither: the game's two full-screen multiplies (FIX 127, then FIX 255; `GT4_COREGS3_POST`, default on
+// since C0) and the CT16 present model (dither, five bits; `GT4_COREGS3_DITHER=1`, default off). When the base frame
+// carries no 3D of its own (the 3D replace, note_base) the world and the cars draw in the game's own colour range and
+// coregs3_post.comp applies the chain once to the whole 3D image before the 2D layer goes over it, as the game does;
+// when the base keeps its own (already post-processed) 3D, the fragment stages apply it to the pixels they write
+// (coregs3_post.glsl). The per-fragment form alone double-brightened every GS-blended item, which read a destination
+// that was already multiplied: that, not the multiplies, was the overshoot measured before (docs/linux/L5-COREGS3.md).
 //
 // Colour has no attachment: the composed display image is created by core 2 without VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
 // on a discrete GPU, so the fragment stage writes the R32_UINT word with an imageStore (the same packed RGBA8 word
@@ -89,6 +91,10 @@ class PresentLayer {
   // untextured)); otherwise the frame keeps CoreGS 2.0's 3D under the native layer, so a missing piece shows the faithful
   // picture instead of a hole. A build with no world items allows it (nothing to lose).
   bool replace_3d_now();
+  // TASK-090 C0: the base image the next render()/render_tick() draws into has no 3D of its own (GpuFrame::replaced3d:
+  // core 2 composed the checkpoint as the background alone). The post chain then runs once over the whole 3D image
+  // after the world and the cars, as the game's full-screen multiplies do; otherwise per fragment over the kept base.
+  void note_base(bool replaced3d);
 
  private:
   struct Impl;
