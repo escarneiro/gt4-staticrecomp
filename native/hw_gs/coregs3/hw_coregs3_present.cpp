@@ -2034,6 +2034,33 @@ struct PresentLayer::Impl {
         }
       }
     };
+    // GT4_COREGS3_CAR_DEBUG_PIXEL=<x>,<y>: every car range of the frame over that display pixel, in drawing order, with
+    // its depth there (1/cw, larger is nearer) and its state, to see which layer a decal pass is tested against.
+    static const std::array<int, 2> probe_pixel = [] {
+      std::array<int, 2> value{-1, -1};
+      if (const char *text = std::getenv("GT4_COREGS3_CAR_DEBUG_PIXEL")) {
+        if (std::sscanf(text, "%d,%d", &value[0], &value[1]) != 2) value = {-1, -1};
+      }
+      return value;
+    }();
+    if (probe_pixel[0] >= 0 && probe_pixel[0] < static_cast<int>(width) && probe_pixel[1] >= 0 &&
+        probe_pixel[1] < static_cast<int>(height)) {
+      const std::size_t target = static_cast<std::size_t>(probe_pixel[1]) * width + static_cast<std::size_t>(probe_pixel[0]);
+      for (const CarRange &range : car_ranges) {
+        float nearest = -1.0f;
+        rasterise(range, [&](std::size_t pixel, float depth) {
+          if (pixel == target) nearest = std::max(nearest, depth);
+        });
+        if (nearest < 0.0f) continue;
+        std::fprintf(stderr,
+                     "[coregs3] car debug pixel vblank %llu (%d,%d): seq %llu item %u depth %.6f (w %.4f) refl %d blend %d "
+                     "date %d zwrite %d tex0 %08X%08X test %08X\n",
+                     static_cast<unsigned long long>(frame.vblank), probe_pixel[0], probe_pixel[1],
+                     static_cast<unsigned long long>(range.sequence), range.item, static_cast<double>(nearest),
+                     static_cast<double>(1.0f / nearest), range.reflection ? 1 : 0, range.blend ? 1 : 0, range.date ? 1 : 0,
+                     range.depth_write ? 1 : 0, range.push.tex0_hi, range.push.tex0_lo, range.push.test);
+      }
+    }
     std::uint64_t base_fragments = 0;
     for (const CarRange &range : car_ranges) {
       if (range.sequence >= debug || !range.depth_write) continue;
@@ -2043,19 +2070,27 @@ struct PresentLayer::Impl {
       });
     }
     std::uint64_t tested = 0, passed = 0;
+    // The relative shortfall (base - depth) / base of each failing fragment: how far behind the decal pass lands.
+    std::vector<float> shortfall;
     for (const CarRange &range : car_ranges) {
       if (range.sequence != debug || !range.reflection) continue;
       rasterise(range, [&](std::size_t pixel, float depth) {
         ++tested;
         if (depth >= base_depth[pixel]) ++passed;
+        else if (base_depth[pixel] > 0.0f) shortfall.push_back((base_depth[pixel] - depth) / base_depth[pixel]);
       });
     }
+    std::sort(shortfall.begin(), shortfall.end());
+    const auto quantile = [&](double q) {
+      return shortfall.empty() ? 0.0 : static_cast<double>(shortfall[static_cast<std::size_t>(q * (shortfall.size() - 1))]);
+    };
     std::fprintf(stderr,
                  "[coregs3] car debug depth vblank %llu draw %lld: base fragments %llu reflection tested %llu depth "
-                 "passed %llu (%.1f%%)\n",
+                 "passed %llu (%.1f%%); failing shortfall relative median %.3g p90 %.3g p99 %.3g max %.3g\n",
                  static_cast<unsigned long long>(frame.vblank), static_cast<long long>(car_debug_sequence),
                  static_cast<unsigned long long>(base_fragments), static_cast<unsigned long long>(tested),
-                 static_cast<unsigned long long>(passed), tested == 0 ? 0.0 : 100.0 * static_cast<double>(passed) / tested);
+                 static_cast<unsigned long long>(passed), tested == 0 ? 0.0 : 100.0 * static_cast<double>(passed) / tested,
+                 quantile(0.5), quantile(0.9), quantile(0.99), quantile(1.0));
   }
 
   // The shared texture atlas of the frame: the car table and the world table pack their decoded textures into the same

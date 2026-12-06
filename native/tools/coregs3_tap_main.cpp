@@ -14,14 +14,20 @@
 //       S/Q against the shape's u and T/Q against its v (the measured signed 16-bit / 4096 convention, no V flip). Exit
 //       code 1 when an item cannot be paired, has no UV channel, or a residual is above 1e-6.
 //
+//   gt4_coregs3_tap rgba <tap.gt4tap> <capture.gt4scene> <draw> [--carry <earlier draw>] [--from <first tapped record>]
+//       the lighting gate: the same pairing as `uv`, then per item the RGBA of the per-item programs
+//       (shade_mesh_items, what the live car path draws) against the tapped RGBAQ, with the worst lane difference.
+//
 // A capture and its tap come from the same run; records and draws are both in submission order, so record k of a frame
 // belongs to draw k of that frame until proven otherwise (the tool reports the vertex counts it had to match).
 #include "coregs3_gif.hpp"
+#include "coregs3_lighting.hpp"
 #include "coregs3_render.hpp"
 #include "coregs3_scene.hpp"
 #include "coregs3_shape.hpp"
 #include "coregs3_tap.hpp"
 #include "coregs3_tap_file.hpp"
+#include "coregs3_vif.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -441,7 +447,12 @@ int command_fit(const char *tap_path, const char *capture_path, std::size_t reco
 // whose vertex count and TEX0 (TBP0, PSM) match. The comparison is |S/Q - u| and |T/Q - v| with u,v from build_mesh (the
 // signed 16-bit / 4096 convention, no V flip); the gate fails when an item cannot be paired, has no UV channel, or any
 // residual is above 1e-6.
-int command_uv(const char *tap_path, const char *capture_path, std::uint32_t draw_sequence) {
+// compare_rgba (the `rgba` command): after the same pairing, shades the mesh with the per-item programs
+// (shade_mesh_items, the live path's colours) and prints per item the lit RGBA against the tapped GS RGBAQ.
+// carry_sequence (rgba only, >= 0): before comparing, take each vertex colour from that draw's lit mesh (same item and
+// vertex index): the hypothesis that a pass-through item emits the colours an earlier draw left in VU memory.
+int command_uv(const char *tap_path, const char *capture_path, std::uint32_t draw_sequence, bool compare_rgba = false,
+               long long carry_sequence = -1, std::size_t first_stream = 0) {
   std::vector<std::uint8_t> tap;
   std::vector<TapRecord> records;
   std::string error;
@@ -571,7 +582,9 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
     return 1;
   }
 
-  std::size_t cursor = 0;
+  // first_stream: where the search starts. Draws that share a VU1 job (a second pass over the same geometry) have
+  // records of the same vertex counts and TEX0 earlier in the job; the search must start after the earlier draw's.
+  std::size_t cursor = first_stream;
   bool mapped_all = true;
   for (UvItem &item : items) {
     for (std::size_t index = cursor; index < streams.size(); ++index) {
@@ -590,6 +603,86 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
       std::printf("  item %u (mesh %u..%u): no tapped record with %u vertices and TEX0 TBP0=0x%04X PSM=0x%02X\n",
                   item.item, item.first, item.first + item.count - 1, item.count, item.tex0.tbp0, item.tex0.psm);
     }
+  }
+
+  if (compare_rgba) {
+    LightCounters counters;
+    shade_mesh_items(*draw, mesh, counters, nullptr);
+    for (const ShapeChannel &channel : scan.channels)
+      if (channel.item == 0)
+        std::printf("  item 0 channel: command %u tops %d destination 0x%03X format %d vectors %u role %d\n",
+                    channel.command, channel.tops ? 1 : 0, channel.destination, static_cast<int>(channel.format),
+                    channel.vectors, static_cast<int>(channel.role));
+    for (std::uint32_t index = 0; index < draw->item_count && index < 2; ++index) {
+      const CapturedItem &captured = draw->items[index];
+      if (captured.packet_bytes == 0) continue;
+      const VifPacket packet = decode_packet(frame.packets.data() + captured.packet_offset, captured.packet_bytes);
+      for (const VifCommand &command : packet.commands)
+        if (command.unpack)
+          std::printf("  item %u unpack dest 0x%03X tops %d format %s vectors %u masked %d stmask %08X mode %u usn %u\n",
+                      index, command.destination, command.tops ? 1 : 0, channel_format_name(command.format),
+                      command.vectors, command.masked ? 1 : 0, command.stmask, command.mode, command.usn);
+    }
+    std::uint32_t without_colour = 0;
+    for (const MeshVertex &vertex : mesh.vertices) without_colour += vertex.has_color ? 0u : 1u;
+    std::printf("draw %u: %zu mesh vertices, %u without a decoded colour\n", draw_sequence, mesh.vertices.size(),
+                without_colour);
+    if (carry_sequence >= 0) {
+      const CapturedDraw *carry = nullptr;
+      for (const CapturedDraw &candidate : frame.draws)
+        if (candidate.sequence == static_cast<std::uint32_t>(carry_sequence)) carry = &candidate;
+      Mesh carried;
+      if (carry == nullptr || !build_mesh(frame.packets.data(), frame.packets.size(), *carry, mesh_options, carried, error)) {
+        std::fprintf(stderr, "gt4_coregs3_tap: the carry draw %lld is not in this frame or does not decode\n", carry_sequence);
+        return 1;
+      }
+      LightCounters carry_counters;
+      shade_mesh_items(*carry, carried, carry_counters, nullptr);
+      // Only the vertices both meshes have (an extra item at the end keeps its own colours).
+      const std::size_t shared = std::min(carried.vertices.size(), mesh.vertices.size());
+      for (std::size_t index = 0; index < shared; ++index)
+        for (int lane = 0; lane < 4; ++lane) mesh.vertices[index].color[lane] = carried.vertices[index].color[lane];
+      std::printf("colours carried from draw %lld\n", carry_sequence);
+    }
+    for (const UvItem &item : items) {
+      if (!item.mapped) continue;
+      const Stream &stream = streams[item.stream];
+      int ours_min[4] = {255, 255, 255, 255}, ours_max[4] = {0, 0, 0, 0};
+      int tap_min[4] = {255, 255, 255, 255}, tap_max[4] = {0, 0, 0, 0};
+      int worst = 0;
+      std::uint32_t with_rgba = 0;
+      for (std::uint32_t index = 0; index < item.count; ++index) {
+        const MeshVertex &vertex = mesh.vertices[item.first + index];
+        const GifVertex &gif = stream.vertices[index];
+        if (!gif.has_rgba) continue;
+        ++with_rgba;
+        const int tapped[4] = {gif.r, gif.g, gif.b, gif.a};
+        for (int lane = 0; lane < 4; ++lane) {
+          const int ours = vertex.color[lane];
+          ours_min[lane] = std::min(ours_min[lane], ours);
+          ours_max[lane] = std::max(ours_max[lane], ours);
+          tap_min[lane] = std::min(tap_min[lane], tapped[lane]);
+          tap_max[lane] = std::max(tap_max[lane], tapped[lane]);
+          worst = std::max(worst, std::abs(ours - tapped[lane]));
+        }
+      }
+      if (with_rgba == 0) {
+        std::printf("  item %u: %u vertices, the tapped record has no RGBAQ\n", item.item, item.count);
+        continue;
+      }
+      const CapturedItem &captured = draw->items[item.item];
+      std::printf("  item %u address 0x%08X bytes %u itop 0x%08X mscal 0x%08X light_source %u stream %zu of %zu (jobs %zu)\n",
+                  item.item, captured.address, captured.packet_bytes, captured.run_itop, captured.run_mscal,
+                  captured.light_source, item.stream, streams.size(), jobs.size());
+      std::printf("  item %u (mesh %u..%u) dispatch 0x%04X %s block %u qwords: %u vertices | ours A %d..%d RGB "
+                  "%d..%d/%d..%d/%d..%d | tap A %d..%d RGB %d..%d/%d..%d/%d..%d | worst lane difference %d\n",
+                  item.item, item.first, item.first + item.count - 1, item_dispatch(captured),
+                  light_program_name(light_program_of_item(captured)), captured.light_block_qwords, with_rgba,
+                  ours_min[3], ours_max[3], ours_min[0],
+                  ours_max[0], ours_min[1], ours_max[1], ours_min[2], ours_max[2], tap_min[3], tap_max[3], tap_min[0],
+                  tap_max[0], tap_min[1], tap_max[1], tap_min[2], tap_max[2], worst);
+    }
+    return mapped_all ? 0 : 1;
   }
 
   double sum_u = 0.0, sum_v = 0.0, worst_u = 0.0, worst_v = 0.0;
@@ -1357,6 +1450,19 @@ int main(int argc, char **argv) {
       return 2;
     }
     return command_uv(argv[2], argv[3], static_cast<std::uint32_t>(std::atoi(argv[4])));
+  }
+  if (command == "rgba") {
+    if (argc < 5) {
+      std::fprintf(stderr, "gt4_coregs3_tap: rgba needs a tap, a capture and a draw sequence\n");
+      return 2;
+    }
+    long long carry = -1;
+    std::size_t from = 0;
+    for (int index = 5; index + 1 < argc; index += 2) {
+      if (std::string(argv[index]) == "--carry") carry = std::atoll(argv[index + 1]);
+      else if (std::string(argv[index]) == "--from") from = static_cast<std::size_t>(std::atoll(argv[index + 1]));
+    }
+    return command_uv(argv[2], argv[3], static_cast<std::uint32_t>(std::atoi(argv[4])), true, carry, from);
   }
   if (command == "dump") {
     if (argc < 4) {
