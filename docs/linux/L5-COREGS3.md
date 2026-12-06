@@ -918,6 +918,45 @@ Speed: 64.5 VBlanks/s headless against 65.7 before (store 187 MB of 384). High S
 frames against `lap2-ref`): 15.70 -> 15.55, worst frame +0.47 (build-timing noise). Sheet:
 `private/evidence/speed/tokyo-palette-ab.png` (VBlanks 2,900, 3,200, 3,500; CoreGS 2.0, before, after).
 
+### Flicker when the frame skip leaves frames out (2026-12-06)
+
+The owner played Seattle Circuit and Tokyo in a window (`GT4_COREGS3=present`, scale 2, HUD,
+`GT4_COREGS3_REPLACE_3D_MIN_COVERAGE=0`): flickering, and about 45 fps at the race start with every car in view; none
+of it alone in a time trial.
+
+**Trigger (Confirmed).** `play.sh` runs the 60 FPS mode (`GT4_FRAME_SKIP=1`), which leaves frames out once the host
+falls behind, so only in the heavy scenes. Headless, the Tokyo lap (`private/tokyo-lap.rec`, VBlanks 3,300-3,311) with
+every second frame left out (`GT4_FRAME_SKIP_FORCE=2`): CoreGS 2.0 alternates a new picture (mean change about 14) and
+an exact repeat (0.0); CoreGS 3.0 jumped by 67-82, with a black 3D under the HUD on some frames and the 3D without the
+HUD on others.
+
+**Causes (Confirmed), two:**
+- **The split composed GS memory on a skipped VBlank.** The 2D overlay split delivers a frame only for the VBlank right
+  after its present blit (`ComposeSplitFrame`); a frame left out has none, so `ComposeGpu` fell through to the faithful
+  compose of GS memory, and the backend drew the world into that picture and composited a 2D layer of no frame over it.
+- **The hooks published the skipped frame's empty scene.** A left-out frame calls no `pgluCallShape`, and the empty
+  frame went into the present ring; the builder built it (`car table: VBlank 3301 draws 0`), and the layer sometimes drew
+  that empty build: the black 3D.
+
+**Fix:**
+- core 2: while the split is on, a VBlank with no draw since the last delivered split frame (`drawCounter_`) re-delivers
+  that frame with `GpuFrame::held`; the backend (window and headless paths) shows a held frame as it is, without drawing
+  the world or compositing the 2D layer again (its image already holds both). Counted: `held_frames` on the 2D split line.
+- hooks: a frame with no draws that the frame skip left out (`frame_skip::Controller::frame_left_out()`) is not
+  published, so the layer keeps the last drawn frame. Counted: `left_out_not_published` on the `present published` line.
+- A/B for both: `GT4_COREGS3_HOLD_SKIPPED=0`.
+
+**Result.** Same scene, frame-to-frame mean change: before `81.6, 22.3, 2.8, 67.7, 80.6 ...`; after
+`0.0, 11.0, 0.0, 11.1, 0.0 ...` (a drawn frame, then its exact repeat, as CoreGS 2.0); the A/B still flickers. 546
+left-out frames not published, 40 VBlanks held. Without frame skip neither path acts (held 0, not published 0) and the
+frames are those of the A/B within run-to-run variation (the same one-pixel spots differ between two runs of one
+setting). CTest 295 + 1 skipped. Sheet: `private/evidence/speed/frameskip-hold-sheet.png` (CoreGS 2.0, before, after;
+VBlanks 3,300-3,305).
+
+Not addressed here: the speed that makes the frame skip start. At the Tokyo start the background build takes about
+18.5 ms wall per frame (28.5 ms over its two threads: world table 10.5-10.8, car table 6.8-7.4, world mesh 3.9-4.1) and
+the drawing thread 10-11 ms per tick for the layer (draw 8-9, geometry 2), on top of CoreGS 2.0.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

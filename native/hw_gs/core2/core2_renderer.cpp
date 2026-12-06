@@ -935,6 +935,12 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     bool replace3dNow_ = true;  // TASK-090 C0: the present layer's per-frame verdict (SetCoregs3Replace3dNow)
     bool splitFrameActive_ = false;      // this frame's 2D layer is being redirected
     std::uint64_t splitFrameVblank_ = 0;  // the vblanks_ the split belongs to
+    // TASK-090 frame skip: the draw counter when the last split frame was delivered. A VBlank with no draw since then
+    // (a frame the frame skip left out) re-delivers that frame, held, instead of composing GS memory under the split.
+    // GT4_COREGS3_HOLD_SKIPPED=0 composes such a VBlank from GS memory as before (A/B).
+    std::uint64_t splitDeliveredDraws_ = ~0ull;
+    const bool holdSkipped_ = std::getenv("GT4_COREGS3_HOLD_SKIPPED") == nullptr ||
+                              std::strcmp(std::getenv("GT4_COREGS3_HOLD_SKIPPED"), "0") != 0;
     std::size_t splitOverlayIndex_ = kNoTargetSlot;   // the overlay target slot
     std::size_t splitDisplayIndex_ = kNoTargetSlot;   // the 3D target the present blit wrote
     bool splitCheckpoint_ = false;                // the checkpoint compose produced this frame's 3D image
@@ -6046,6 +6052,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
                 counters.scaledComposedFrames++;
                 composedVblank_ = vblanks_;
                 lastFrame_ = out;
+                splitDeliveredDraws_ = drawCounter_;
                 RetireSplitOverlay();
                 return true;
             }
@@ -6077,6 +6084,18 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
             return true;
         }
         frontEnd_.FlushBatch(FlushReason::VBlank);
+        // TASK-090 frame skip: the split is on, the last delivered frame was a split frame and nothing was drawn since
+        // (the frame skip left this frame out). Show that frame again, held, as the GS would scan out the unchanged
+        // buffer: composing GS memory here would put the game's own (replaced) 3D or a stale buffer under the native
+        // world and a 2D layer of no frame over it.
+        if (holdSkipped_ && splitRequested_ && !splitFrameActive_ && lastFrame_.valid && lastFrame_.overlay != 0 &&
+            drawCounter_ == splitDeliveredDraws_) {
+            lastFrame_.held = true;
+            out = lastFrame_;
+            composedVblank_ = vblanks_;
+            stats.splitHeldFrames++;
+            return true;
+        }
         const display::DisplayLayout layout = display::compute_layout(displayRegs_, previousDby_);
         if (!layout.valid) {
             counters.blankFrames++;
@@ -6313,14 +6332,14 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
     if (c.splitFrames == 0 && c.splitRefusedFrames == 0 && c.splitUnavailableDraws == 0) return;
     std::fprintf(stderr,
                  "[coregs3] 2d split frames=%llu batches=%llu checkpoints=%llu replace3d=%llu refused_frames=%llu dropped_frames=%llu "
-                 "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu | overlay "
+                 "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu held_frames=%llu | overlay "
                  "composes=%llu merges=%llu merge_px=%.2fM refusals=%llu | fbmsk_masked=%llu alpha_only_skipped=%llu | "
                  "approximated date=%llu dst_alpha=%llu\n",
                  (unsigned long long)c.splitFrames, (unsigned long long)c.splitBatches,
                  (unsigned long long)c.splitCheckpoints, (unsigned long long)c.splitReplace3dFrames,
                  (unsigned long long)c.splitRefusedFrames, (unsigned long long)c.splitDroppedFrames, (unsigned long long)c.splitRefusedSamples,
                  (unsigned long long)c.splitLayoutChanges, (unsigned long long)c.splitUnavailableDraws,
-                 (unsigned long long)c.splitReplace3dWithheld,
+                 (unsigned long long)c.splitReplace3dWithheld, (unsigned long long)c.splitHeldFrames,
                  (unsigned long long)g.overlayComposes, (unsigned long long)g.overlayMerges,
                  static_cast<double>(g.overlayMergePixels) / 1.0e6, (unsigned long long)g.overlayRefusals,
                  (unsigned long long)c.splitFbmskDraws, (unsigned long long)c.splitAlphaOnlyDraws,

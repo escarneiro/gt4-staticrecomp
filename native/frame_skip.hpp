@@ -146,6 +146,9 @@ public:
   bool gate_open() const { return gateOpen_; }
   // A frame was left out in the last 2 seconds of frames.
   bool skipping_recently() const { return framesSinceSkip_ < 120; }
+  // TASK-090 frame skip: the current frame's drawing is being left out (decided at its render; reset when the next frame
+  // starts, so at the frame's VBlank it still describes the frame that just ended).
+  bool frame_left_out() const { return skippingFrame_; }
   const Stats &stats() const { return stats_; }
 
 private:

@@ -169,6 +169,10 @@ struct GpuFrame {
     // TASK-090 C0: the split checkpoint in `image` is the background alone (core 2's 3D replace ran for this frame), so
     // the present layer owns every 3D pixel and applies the game's post chain to the whole image itself.
     bool replaced3d = false;
+    // TASK-090 frame skip: the game drew nothing since the last delivered split frame (a frame the frame skip left
+    // out), so this is that frame again and `image` already holds its finished picture (the world drawn into it and the
+    // 2D layer composited). The present shows it as it is: no world draw, no second composite.
+    bool held = false;
 };
 
 struct FrameOutput {

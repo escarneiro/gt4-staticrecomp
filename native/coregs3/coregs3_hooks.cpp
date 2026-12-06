@@ -29,6 +29,7 @@
 #include "coregs3_tap.hpp"
 #include "coregs3_texwin.hpp"
 #include "coregs3_vram.hpp"
+#include "frame_skip.hpp"
 #include "mtvu_runtime.hpp"
 
 #include "ps2/memory.hpp"
@@ -355,6 +356,9 @@ bool frame_is_in_capture_range(std::uint64_t vblank) noexcept {
   return vblank >= g.capture_first && vblank <= g.capture_last;
 }
 
+// TASK-090 frame skip: frames the frame skip left out, not published to the present ring (reported with `present`).
+std::atomic<std::uint64_t> g_frames_left_out{0};
+
 void finish_frame() noexcept {
   g.counters.frames += 1;
   if (g.trace_frames != 0 && g.counters.frames <= g.trace_frames)
@@ -375,8 +379,18 @@ void finish_frame() noexcept {
   // `present` (docs/coregs3/COREGS3-HOOKS.md §10.3): publish the complete frame for the live renderer. It needs no capture file
   // and never touches the guest; the O(1) swap keeps the buffers for the next VBlank. Only `shadow` writes the file.
   if (g.mode == Mode::present) {
-    g.frame.index = static_cast<std::uint32_t>(g.counters.frames);
-    present::publish(g.frame);
+    // TASK-090 frame skip: a frame the frame skip left out drew nothing, and the GS shows the previous picture again;
+    // publishing its empty scene would hand the layer a frame with no world (a black 3D under the HUD). It is not
+    // published, so the layer keeps the last drawn frame. GT4_COREGS3_HOLD_SKIPPED=0 publishes it as before (A/B).
+    static const bool hold_skipped = std::getenv("GT4_COREGS3_HOLD_SKIPPED") == nullptr ||
+                                     std::strcmp(std::getenv("GT4_COREGS3_HOLD_SKIPPED"), "0") != 0;
+    if (hold_skipped && g.frame.draw_count == 0 && gt4::frame_skip::g_enabled &&
+        gt4::frame_skip::controller().frame_left_out()) {
+      g_frames_left_out.fetch_add(1, std::memory_order_relaxed);
+    } else {
+      g.frame.index = static_cast<std::uint32_t>(g.counters.frames);
+      present::publish(g.frame);
+    }
   }
   if (!wanted) return;
   g.block.clear();
@@ -1109,7 +1123,7 @@ void print_report(std::FILE *out) noexcept {
     std::fprintf(out,
                  "[coregs3] present published %llu dropped %llu claims %llu empty %llu passes %llu refused_frames %llu "
                  "draws %llu refused_draws %llu unlit_draws %llu vertices %llu unlit_vertices %llu triangles %llu "
-                 "last_vblank %llu\n",
+                 "last_vblank %llu left_out_not_published %llu\n",
                  static_cast<unsigned long long>(load(p.published)),
                  static_cast<unsigned long long>(load(p.dropped_publish)),
                  static_cast<unsigned long long>(load(p.claims)),
@@ -1122,7 +1136,8 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(load(p.vertices)),
                  static_cast<unsigned long long>(load(p.vertices_unlit)),
                  static_cast<unsigned long long>(load(p.triangles)),
-                 static_cast<unsigned long long>(load(p.last_vblank)));
+                 static_cast<unsigned long long>(load(p.last_vblank)),
+                 static_cast<unsigned long long>(g_frames_left_out.load(std::memory_order_relaxed)));
   if (load(p.world_frames) != 0)
     std::fprintf(out,
                  "[coregs3] live world frames %llu items %llu vertices %llu triangles %llu draws %llu ticks %llu "
