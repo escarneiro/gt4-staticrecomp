@@ -5,7 +5,7 @@
 # Usage: scripts/linux/play.sh <disc image> <memory card file> [game arguments...]
 #
 # Environment (each optional):
-#   GT4_LINUX_GAME      gt4 (default: GT4 v2.00) or spec2 (Spec II, docs/linux/L2-SPEC2.md)
+#   GT4_LINUX_GAME      gt4 (default: GT4 v2.00) or spec2 (Spec II, docs/history/linux/L2-SPEC2.md)
 #   GT4_LINUX_BUILD     build folder holding gt4_linux_window (default: private/build for gt4, the build made from
 #                       scripts/linux/bootstrap.sh's private/deps; private/release/spec2-pgo-build, else
 #                       private/build-spec2, for spec2)
@@ -15,7 +15,7 @@
 #   GT4_HW_SCALE        CoreGS 2.0 internal resolution multiplier, 1..12 (default 3)
 #   GT4_LINUX_FXAA      1 (default) or 0; 0 by default with GT4_COREGS3=present (the HUD split refuses FXAA)
 #   GT4_LINUX_FRAME_RATE  CoreGS 2.0 races: 60 (default, frames left out only when behind), 30 or off; the frame skip
-#                       needs a build with the slice376 guard capsule (docs/linux/L2-FRAME-SKIP.md)
+#                       needs a build with the slice376 guard capsule (docs/history/linux/L2-FRAME-SKIP.md)
 #   GT4_WHEEL_FILE      a wheel.toml with enabled = true: the racing wheel drives the virtual Driving Force Pro
 #                       (docs/features/WHEEL-NATIVE-DFP.md; the build needs -DGT4_LINUX_USB_RUNTIME)
 # Any other GT4_* variable already set (GT4_FULLSCREEN=1, GT4_OUTPUT_SIZE=2560x1080, GT4_PRESENT_MODE=mailbox,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TASK-074 + TASK-100: derive every Spec II input of the Linux build from the player's Spec II disc, each checked against
-# the Windows release pins (docs/linux/L2-SPEC2.md). Nothing is written over: every output folder must be new.
+# the Windows release pins (docs/history/linux/L2-SPEC2.md). Nothing is written over: every output folder must be new.
 #
 # Usage: scripts/linux/spec2-inputs.sh <Spec II 1.10 disc image>
 # Writes private/deps/spec2/ (must not exist yet; DEPS names another deps folder) and the CMake initial cache

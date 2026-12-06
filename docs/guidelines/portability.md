@@ -2,7 +2,7 @@
 
 Rules for changes that touch both systems. The general code rules are in [`AGENTS.md`](../../AGENTS.md), "Code and
 evidence". Where these rules came from: [`history/linux/`](../history/linux) (HOST-BUILD, L1-GAME-LIBRARY, L1-VULKAN,
-L2-PERFORMANCE, WINDOWS-CROSS).
+L2-PERFORMANCE, WINDOWS-CROSS, and the L2 records of the game on Linux).
 
 ## Source code
 
@@ -19,6 +19,18 @@ L2-PERFORMANCE, WINDOWS-CROSS).
 - **Timing and CPU**: TSC through `<cpuid.h>`/`__rdtsc` and `CLOCK_MONOTONIC`, thread time through
   `CLOCK_THREAD_CPUTIME_ID`; sleeps with `std::this_thread::sleep_for` instead of waitable timers.
 - **Vulkan on Linux** loads `libvulkan.so.1` with `dlopen`; X11 and Wayland surface entry points are each optional.
+
+- **Windows structures stay as they are.** A Linux-only member or function exists only under `#ifndef _WIN32`
+  (for example `InProcessSink::attach_linux_window`), so the Windows layout and code are unchanged.
+- **A feature that Linux lacks refuses clearly**, with a message naming it, instead of failing later (the GS process
+  transport: `GT4_RENDERER=pcsx2` and `GT4_GS_CAPTURE` on Linux).
+- **Derived donor files change through checked, reversible anchors** in their derivation scripts (for example
+  `prepare_external_vulkan.py --linux-surfaces`). Without the option the derivation is byte-identical to before; the
+  donor-side `native/gpu_*.inc` files are not edited.
+- **Durable files on POSIX**: write to a temporary file, `fsync` it, rename it over the target, then `fsync` the
+  folder, or the rename itself may not survive a power loss (`native/memcard_store.cpp`).
+- **Order at exit**: the window and SDL stay open until the process ends, because the Vulkan context releases its
+  swapchain and surface in its destructor; destroying the window first crashes.
 
 ## Recipes and receipts
 

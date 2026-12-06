@@ -25,7 +25,7 @@ Gameplay has not been tested by a person yet.
 
 ## How to run it
 
-After the [L1 steps](../history/linux/L1-VULKAN.md#how-to-reproduce), derive the port with Linux surfaces and point the build at it:
+After the [L1 steps](L1-VULKAN.md#how-to-reproduce), derive the port with Linux surfaces and point the build at it:
 
 ```sh
 private/tooling-venv/bin/python scripts/prepare_external_vulkan.py private/<port> --linux-surfaces

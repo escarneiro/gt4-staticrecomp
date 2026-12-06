@@ -1,11 +1,11 @@
 # Spec II on Linux: its own translated code, capsules and executable (TASK-074 with TASK-100)
 
-The second target ([decision 0072](../decisions/0072-spec2-second-target.md), [SPEC2-PLAN](../features/SPEC2-PLAN.md)) built and
+The second target ([decision 0072](../../decisions/0072-spec2-second-target.md), [SPEC2-PLAN](../../features/SPEC2-PLAN.md)) built and
 run on Linux. Every Spec II input is derived on Linux from the player's Spec II 1.10 disc and is **byte-identical to the
 Windows 1.3.0-rc14 pins** (`pins/slice408-spec2.json` and the pins it names). The executable is a separate build
 (`GT4_TARGET=spec2`); the v2.00 build, its inputs and its pins are untouched.
 
-## Inputs (2026-11-22, this machine: clang 23.1.4, the Linux translator of [L1](../history/linux/L1-GAME-LIBRARY.md))
+## Inputs (2026-11-22, this machine: clang 23.1.4, the Linux translator of [L1](L1-GAME-LIBRARY.md))
 
 | Input | How | Result against the pin | Label |
 |---|---|---|---|
@@ -76,7 +76,7 @@ GT4_LINUX_GAME=spec2 scripts/linux/pgo-build.sh optimize
 | Headless boot to Arcade, 9,600 frames, CoreGS 2.0 at 1x, warm shader cache, interleaved 3+3 | plain 19.48-19.58 s, PGO 14.99-15.05 s: **-23% wall time**; the same 47,186,042,123 EE cycles in every run | Confirmed (this scene) |
 | Frames, native backend, every 300th of 9,600 | **32 of 32 byte-identical** to the plain build (30 distinct images) | Confirmed |
 
-Not on Linux yet for either target: see [L2-PERFORMANCE](../history/linux/L2-PERFORMANCE.md) "Not yet on Linux".
+Not on Linux yet for either target: see [L2-PERFORMANCE](L2-PERFORMANCE.md) "Not yet on Linux".
 
 ## Paths since 2026-12-06
 

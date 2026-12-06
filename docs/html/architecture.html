@@ -102,6 +102,20 @@ library as <code>libps2game.a</code> and the executable <code>gt4_linux_window</
 <code>gt4vulkan.exe</code>, cross-compiled on Linux (<a href="build-windows.html">Windows build</a>). Linux-only code
 sits behind <code>#ifndef _WIN32</code> or in the Linux CMake files, so the Windows build keeps working.</p>
 
+<h2>The Linux host</h2>
+<p>On Linux the game runs in an SDL3 window (<code>native/linux/</code>) with the same shape as the Windows host: one
+thread that, at every guest VBlank, handles window events and the pad, presents, and paces.</p>
+<ul>
+  <li><strong>Picture</strong>: SDL3 reports the X11 or Wayland window, and the Vulkan surface is created for it; the
+    swapchain code is the Windows code.</li>
+  <li><strong>Pacing</strong>: a 60 Hz grid on <code>CLOCK_MONOTONIC</code>, absolute sleeps and a short final spin;
+    the frame skip and the presentation latency control feed it as on Windows.</li>
+  <li><strong>Sound</strong>: an SDL3 stream at 48 kHz; the game's sound is resampled within ±0.5% so the queue
+    stays at its target without gaps.</li>
+  <li><strong>Input</strong>: keyboard bindings are translated to SDL scancodes, and pads go through the same SDL3
+    gamepad table on both systems.</li>
+</ul>
+
 <h2>The game's other code</h2>
 <ul>
   <li><strong>Spec II</strong> is built the same way from its own disc, with its own ELF, units, VU0 table and a

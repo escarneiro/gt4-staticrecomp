@@ -18,7 +18,7 @@ wine only.
 GT4 v2.00 and Spec II play natively on Linux with CoreGS 2.0: SDL3 window, sound, pads (DualShock 4 tested), the
 racing wheel (Logitech G29 with force feedback), crash-safe memory cards, the game patches, frame skip, the SPU2 and
 IPU capsules, PGO builds, direct start from `game.ini`, the Tauri launcher and an AppImage. Records:
-[`linux/`](linux) (L2) and [`history/linux/`](history/linux) (plan, L1, L4).
+[`history/linux/`](history/linux) (plan, L1, L2, L4).
 
 Open:
 - A build for older distributions (Ubuntu 24.04, [`history/linux/L4-COMPAT.md`](history/linux/L4-COMPAT.md)) has a working recipe; it

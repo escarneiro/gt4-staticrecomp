@@ -2534,7 +2534,7 @@ keyboard through the controls table and a fixture-checked virtual-key to HID sca
 `read_sdl_gamepad` (moved unchanged to `native/sdl_gamepad.cpp`), 48 kHz audio pacing the game, F11/Alt+Enter
 fullscreen. Wayland and X11 both present 595 frames in 600 at 60 Hz and exit with code 0. Not yet: the frame clock and
 audio rate control, game patches, wheels, achievements, the probe. Not checked: the Windows build; gameplay by a person.
-Details: [docs/linux/L2-WINDOW.md](../../linux/L2-WINDOW.md).
+Details: [docs/history/linux/L2-WINDOW.md](../linux/L2-WINDOW.md).
 
 Progress (2026-11-20, same branch, L2 frame pacing): the Windows host's pacing on Linux. `FrameClock` has a Linux branch
 (`CLOCK_MONOTONIC`, absolute `clock_nanosleep`, final spin); `sdl_window.cpp` releases each VBlank on the `FramePacer` grid
@@ -2557,7 +2557,7 @@ Progress (2026-11-21, same branch, CoreGS 2.0 part 1): CoreGS (`native/hw_gs`) b
 `-DGT4_LINUX_HW_GS=ON`; Windows API spots behind `#ifdef`, HUD and CPU sampler off on Linux) and passes 257 of 258 tests on
 RADV (1 skipped). A Mesa RADV bug (push-constant array indexed per invocation) broke `hw_tone_hle_exact`; `hw_tone_strips.comp`
 now reads the array through constant indices. Not yet connected to the game. Clean room kept (no PCSX2 material read).
-Details: [docs/linux/L2-COREGS.md](../../linux/L2-COREGS.md).
+Details: [docs/history/linux/L2-COREGS.md](../linux/L2-COREGS.md).
 
 Progress (2026-11-21, same branch, CoreGS 2.0 part 2): the game runs on CoreGS 2.0 in a Linux window (`GT4_RENDERER=hw`,
 `GT4_HW_CORE=2`): `--gs-stream` capsule equal to the slice191 pins, the GS stream client compiled on Linux (GS process half
@@ -2570,7 +2570,7 @@ Progress (2026-11-21, same branch, game patches): the release's game code (aspec
 capsules (also equal to their pins). New `native/linux/linux_main.cpp`, the 480p hold, display aspect, `GT4_FULLSCREEN`
 and `GT4_OUTPUT_SIZE` in the window host, `scripts/linux/play.sh` with the launcher's defaults. Camera, FoV, trigger range,
 aspect, 480p and 16:9 report active and set the game's values. Not yet: frame skip, the other release capsules.
-Details: [docs/linux/L2-PATCHES.md](../../linux/L2-PATCHES.md).
+Details: [docs/history/linux/L2-PATCHES.md](../linux/L2-PATCHES.md).
 
 Progress (2026-11-23, same branch, frame skip): the launcher's Frame rate setting on Linux. The hook was missing, not
 only the host side: the slice408 pins name the slice262/slice277 guard (no frame skip hook), while the Windows release is
@@ -2582,7 +2582,7 @@ the plain build `private/linux074-frameskip-build`; headless, the controller see
 the menus. Tester (2026-11-23, plain build): races at 30 and 60 FPS work as expected. PGO + ThinLTO rebuilt for both games with the new guard and the existing
 profiles (`private/linux074-pgo-build` exe `ac2e93e2...`, `linux074-spec2-pgo-build` exe `33c01d78...`); both start the frame
 skip and count one frame per VBlank headless. Details:
-[docs/linux/L2-FRAME-SKIP.md](../../linux/L2-FRAME-SKIP.md).
+[docs/history/linux/L2-FRAME-SKIP.md](../linux/L2-FRAME-SKIP.md).
 
 Progress (2026-11-23, same branch, Windows test build): the Windows game cross-compiled on Linux (clang-cl, lld-link, xwin
 CRT/SDK, `scripts/windows-cross/`), every configure.cmd input equal to its pin except the slice200 port's hand-edited
@@ -2595,24 +2595,24 @@ in the Linux game for both games (`GT4_LINUX_MEMCARD_RUNTIME`): atomic card writ
 folder fsync on Linux) and the pending save written at exit, with and without a window. The build inputs, deleted from
 `private/` earlier the same day, derived again equal to their pins (`scripts/linux/v200-inputs.sh`, new, and
 `spec2-inputs.sh`). CTest 271/271 in both plain builds. Not yet: a save made by the tester, the PGO builds (new training
-needed). Details: [docs/linux/L2-MEMCARD.md](../../linux/L2-MEMCARD.md).
+needed). Details: [docs/history/linux/L2-MEMCARD.md](../linux/L2-MEMCARD.md).
 
 Progress (2026-11-23, same branch, SPU2): the release's SPU2 capsule (slice396, TASK-125: the envelope decrease reaches
 silence, issue #104) in the Linux game for both games (`GT4_LINUX_SPU2_RUNTIME`, receipt equal to the slice408 pins).
 CTest 271/271 in both plain builds; sound at start with 0 underruns. Not yet: the tester hearing the GT Auto bubbles stop;
-the PGO builds. Details: [docs/linux/L2-SPU2.md](../../linux/L2-SPU2.md).
+the PGO builds. Details: [docs/history/linux/L2-SPU2.md](../linux/L2-SPU2.md).
 
 Progress (2026-11-23, same branch, IPU): the release's fast IPU decoder capsule (slice365, IN-490) in the Linux game for
 both games (`GT4_LINUX_IPU_RUNTIME`, receipt equal to the slice408 pins). v2.00 intro, 3,000 frames headless: 120/120
 frames and the IPU counters identical to the donor decoder, 9.8 s -> 7.4 s. CTest 271/271 in both plain builds. With it
 every release capsule is on Linux. Not yet: the tester watching the videos; the PGO builds. Details:
-[docs/linux/L2-IPU.md](../../linux/L2-IPU.md).
+[docs/history/linux/L2-IPU.md](../linux/L2-IPU.md).
 
 Progress (2026-11-23, same branch, host extras): on Linux the cursor auto-hide (TASK-060), the CoreGS latency shift of the
 pacer grid (IN-521) and input recording and replay (IN-520, F9 ends a recording), as in `window.cpp`. CTest 271/271; a
 replay changes the game and repeats exactly; a windowed recording ends complete. Then the F7/F8/F9 performance report
 (the shared probe, with the pacing section and the `pacing_wait`/`host_vblank` scopes). Details:
-[docs/linux/L2-HOST-EXTRAS.md](../../linux/L2-HOST-EXTRAS.md).
+[docs/history/linux/L2-HOST-EXTRAS.md](../linux/L2-HOST-EXTRAS.md).
 
 ### TASK-018 — Racing wheels
 

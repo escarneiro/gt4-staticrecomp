@@ -83,7 +83,7 @@ the frame pacing and sound. The tester has not played it yet.
 
 ### How to run it
 
-Build as in [L2 performance](../history/linux/L2-PERFORMANCE.md#how-to-build-it) with these changes: `-DGT4_LINUX_HW_GS=ON`, a capsule
+Build as in [L2 performance](L2-PERFORMANCE.md#how-to-build-it) with these changes: `-DGT4_LINUX_HW_GS=ON`, a capsule
 from `prepare_perf_runtime.py <out> --gs-stream`, and a port from
 `prepare_external_vulkan.py <out> --gs-stream-hooks --linux-surfaces`. Then, with the launcher's CoreGS 2.0 settings:
 

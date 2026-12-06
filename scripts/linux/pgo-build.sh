@@ -10,7 +10,7 @@
 #                                                    (private/release/gt4-pgo-build); play it with
 #                                                    GT4_LINUX_BUILD=private/release/gt4-pgo-build scripts/linux/play.sh ...
 #
-# GT4_LINUX_GAME=spec2 does the same for Spec II (docs/linux/L2-SPEC2.md): private/release/spec2-pgo-gen, spec2-pgo and
+# GT4_LINUX_GAME=spec2 does the same for Spec II (docs/history/linux/L2-SPEC2.md): private/release/spec2-pgo-gen, spec2-pgo and
 # spec2-pgo-build.
 #
 # The settings are the plain release build's: the CMake initial cache of private/deps (linux.cmake for v2.00,

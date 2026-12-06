@@ -17,7 +17,7 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 |---|---|
 | Where the fork stands and what is open | `docs/STATUS.md` (keep it current at the end of each task) |
 | Every docs folder, its lifecycle, and the project's vocabulary (slice, L1-L5, milestones, pins, tap ...) | `docs/README.md` |
-| Linux port: plan and per-step records | `docs/history/linux/` (plan, L1, L4), `docs/linux/L2-*.md`, `L5-COREGS3.md` |
+| Linux port: plan and per-step records | `docs/history/linux/` (plan, L1, L2, L4); CoreGS 3.0 on Linux: `docs/linux/L5-COREGS3.md` |
 | Linux build from a clean checkout | `docs/html/build-linux.html` |
 | CoreGS 3.0 on Linux (TASK-090): every fix, measurement and open item | `docs/linux/L5-COREGS3.md` |
 | CoreGS 3.0 design (upstream) and its handoff | `docs/coregs3/COREGS3-PLAN.md`, `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md` (read before editing native graphics or MTVU) |

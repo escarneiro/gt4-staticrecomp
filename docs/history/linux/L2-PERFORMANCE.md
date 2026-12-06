@@ -31,7 +31,7 @@ The older `slice1210-pcsx2.json` still names a slice160 VU0 table; the Linux out
 
 ## How to build it
 
-After the [L1](L1-VULKAN.md#how-to-reproduce) and [L2 window](../../linux/L2-WINDOW.md#how-to-run-it) steps:
+After the [L1](L1-VULKAN.md#how-to-reproduce) and [L2 window](L2-WINDOW.md#how-to-run-it) steps:
 
 ```sh
 P=private/tooling-venv/bin/python; E=private/<producer>/SCUS_973.28.elf

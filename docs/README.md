@@ -26,7 +26,7 @@ Every document has one of three lifecycles, stated here per folder:
 | [`index.html`](index.html), [`html/`](html) | The user and developer documentation, hand-written HTML with one stylesheet; each developer page (runtime, CoreGS 2.0, CoreGS 3.0, GSdx) links the Markdown references below | living |
 | [`history/`](history) | Superseded records, kept as written under their old sub-paths: the first Linux records (`history/linux/`), the 2026-10 `ARCHITECTURE.md`, and upstream's `upstream/` (STATUS, BUILD, TASKS), `project/` (roadmap, release and agent process), `ports/` (platform plans), `tasks/` (task briefs, reviews and evidence), `studies/`, `lessons/`, `reverse-engineering/`, and the finished plans, studies and progress logs of `hw-renderer-spec/`, `gs/` and `runtime/`. Their rules are in `AGENTS.md` and `guidelines/` | record |
 | [`guidelines/`](guidelines) | Topic rules too detailed for `AGENTS.md`: `portability.md`, `releases.md`, `evidence.md` | living |
-| [`linux/`](linux) | The fork's Linux work: one record per step (L1-L5, below); the plan and the first steps are in `history/linux/` | record |
+| [`linux/`](linux) | `L5-COREGS3.md`: CoreGS 3.0 on Linux (TASK-090), the active record; the earlier steps (plan, L1, L2, L4) are in `history/linux/` | record |
 | [`journal/`](journal) | One file per working day | record |
 | [`decisions/`](decisions) | Numbered decisions with their reasons | record |
 | [`coregs3/`](coregs3) | CoreGS 3.0 (TASK-090) design: plan, hook map, capture formats, world/car studies, model and VIF records, the native pipeline handoff | upstream |

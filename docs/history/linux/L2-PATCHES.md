@@ -94,8 +94,8 @@ scripts/linux/play.sh <disc image> <memory card>       # GT4_FULLSCREEN=1, GT4_O
 
 ## Not yet on Linux
 
-- ~~The frame skip~~: done 2026-11-23, `docs/linux/L2-FRAME-SKIP.md` (the hook needs the slice376 guard capsule).
-- ~~The other release capsules~~: all done since: memory card flush (`docs/linux/L2-MEMCARD.md`), SPU2
-  (`docs/linux/L2-SPU2.md`), IPU fast decoder (`docs/linux/L2-IPU.md`), USB (racing wheels).
+- ~~The frame skip~~: done 2026-11-23, `docs/history/linux/L2-FRAME-SKIP.md` (the hook needs the slice376 guard capsule).
+- ~~The other release capsules~~: all done since: memory card flush (`docs/history/linux/L2-MEMCARD.md`), SPU2
+  (`docs/history/linux/L2-SPU2.md`), IPU fast decoder (`docs/history/linux/L2-IPU.md`), USB (racing wheels).
 - The standalone start (`game.ini`), racing wheels, RetroAchievements, the performance HUD, input recording.
 - Spec II (its own units, capsules and executable).

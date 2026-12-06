@@ -496,7 +496,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         if(NOT gt4_capsule_profile)
             message(FATAL_ERROR "GT4_LINUX_RUNTIME_CAPSULE differs from every accepted pin of target ${GT4_TARGET} "
                                 "(${gt4_capsule_candidates}); derive it with prepare_perf_runtime.py (docs/history/linux/L2-PERFORMANCE.md, "
-                                "docs/linux/L2-SPEC2.md)")
+                                "docs/history/linux/L2-SPEC2.md)")
         endif()
         message(STATUS "Linux runtime capsule: ${gt4_capsule_profile} (every source equals its pin)")
         set(gt4_capsule_gs_stream OFF)
