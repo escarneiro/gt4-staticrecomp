@@ -113,11 +113,13 @@ docs are maintained separately. Code paths keep upstream's layout so picks apply
   `deps/README`), made by `scripts/linux/bootstrap.sh` with the donor (`references/`, path fixed by the pins), the
   Python venv (`tooling-venv`) and `fingerprint-check/CORE.GT4`. Delete `deps/` and rerun the script to recreate it.
   Spec II inputs: `scripts/linux/spec2-inputs.sh`.
-- **Builds** (`*-build`, `*-dist`, `linux074-appimage`): disposable, rebuilt with the recipes below.
+- **Builds**: `build/` (CoreGS 3.0, from `deps/linux-coregs3.cmake`) and `build-ref/` (plain, from `deps/linux.cmake`,
+  the B-1 gate's reference): disposable, rebuilt with the recipe below. Release builds (AppImage, Windows) are made
+  when needed; their scripts still name the old `linux074-*`/`slice*` input folders and need repointing to `deps/`.
 - **Evidence** (`evidence/`): headless runs and comparison sheets, kept per `private/KEEP`.
 
 The owner's memory card (`private/my-card.ps2`) is copied for every run, never written. Input recordings
-(`private/*.rec`) drive headless replays.
+(`private/*.rec`) drive headless replays. `launcher-user/` keeps the replays and config of the old portable launcher.
 
 ## Build and test (Linux)
 

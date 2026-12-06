@@ -24,19 +24,19 @@ Windows-only files" came from `draw.cmd_*` field names matching a `.cmd` search)
 ## Recipe
 
 ```
-# the hook units: the release units (the camera360/aspect output pinned by slice408) plus the CoreGS 3.0 calls
-private/tooling-venv/bin/python scripts/coregs3_units.py private/linux074-release-units private/linux090-units
-# reference build (no hooks): the rc15 plain recipe in a fresh folder
-cmake -S . -B private/linux090-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ <the GT4_* values of
-      private/linux074-frameskip-build/CMakeCache.txt>
-# candidate build: the same line with the hook units and the switch
-cmake -S . -B private/linux090-coregs3-build ... -DGT4_LINUX_GAME_UNITS=$PWD/private/linux090-units -DGT4_COREGS3=ON
+# every input, including the hook units (deps/coregs3-units: the slice408 release units plus the CoreGS 3.0 calls)
+scripts/linux/bootstrap.sh <GT4 v2.00 ISO>
+# reference build (no hooks) and candidate build (hook units and the switch)
+cmake -C private/deps/linux.cmake -S . -B private/build-ref -G Ninja && cmake --build private/build-ref
+cmake -C private/deps/linux-coregs3.cmake -S . -B private/build -G Ninja && cmake --build private/build
 # the gate on licence test B-1 (the card is copied per run, never written)
-CARD=private/my-card.ps2 scripts/linux/coregs3-b1.sh private/linux090-build private/linux090-coregs3-build
+CARD=private/my-card.ps2 scripts/linux/coregs3-b1.sh private/build-ref private/build
 ```
 
-The Python controls need Pillow, numpy and scipy in `private/tooling-venv` (installed 2026-12-03: Pillow 13.0.0,
-numpy 2.5.5, scipy 1.18.1).
+Until 2026-12-06 the recipe made the units and both builds by hand, in `private/linux090-units`, `linux090-build` and
+`linux090-coregs3-build`; the entries below name those folders. The gate needs only the bootstrap's venv. The comparison
+sheets and frame diffs (`scripts/coregs2_bench/`, `scripts/coregs3_bench/`) also need Pillow, numpy and scipy:
+`private/tooling-venv/bin/pip install pillow==13.0.0 numpy==2.5.5 scipy==1.18.1` (the versions in use since 2026-12-03).
 
 ## The B-1 scene
 
@@ -107,11 +107,11 @@ gt4_coregs3_render capture.gt4scene --frame 0 --out car.png --tap capture.gt4tap
 | Car | 24 draws, 0 refused, 86 items textured, 32 reflected, 5 without a record; the Demio's plate, badge and lamps are recognisable, the body is far darker than CoreGS 2.0 | Confirmed |
 | A car render from the every-pass capture | draws every pass in car space (a full-screen smear): the car path needs the car-only capture | Confirmed |
 
-Sheet: `private/linux090-evidence/b1-capture/render/sheet-f0.png` (CoreGS 2.0, offline world, offline car).
+Sheet: `private/evidence/b1-capture/render/sheet-f0.png` (CoreGS 2.0, offline world, offline car).
 
 ### B3: the live `present` layer on RADV
 
-Headless B-1 in `GT4_COREGS3=present` with frame dumps every 50 VBlanks (`private/linux090-evidence/b1-present/`):
+Headless B-1 in `GT4_COREGS3=present` with frame dumps every 50 VBlanks (`private/evidence/b1-present/`):
 no crash, 14,799 frames published, 0 dropped, 0 refused frames or draws; live world 17 frames, 687 draws, 0 refused;
 car textures 22,029 textured / 544 reflection / 98 refused; 2D split 1,280 frames, 0 refused. The dumped frames show the
 native course and Demio under the CoreGS 2.0 HUD, with the black sky and darker picture upstream documents (sheet
@@ -208,7 +208,7 @@ before exit() destroys the frame ring and the live store (one SIGSEGV at exit wa
 Checks (Confirmed): the simulation is untouched: inline and async runs agree on 14,607 VBlanks (401 racing), 0 clock
 and 0 digest differences. `GT4_COREGS3_TABLE_VERIFY=1` on the builder thread: 16,000 tables, 58,006 race items, 0
 differences. CTest 293 + 1 skipped. The dumped frames of the inline and async runs show the same car, course and HUD
-(sheet `private/linux090-evidence/speed/async-sheet.png`). Not yet: the window (the tester), and a quit-time SIGSEGV in
+(sheet `private/evidence/speed/async-sheet.png`). Not yet: the window (the tester), and a quit-time SIGSEGV in
 the tester's first `present` window session (2026-12-04 09:33, before any of this work): only one thread was left in
 the core, at an unmapped address, and the binary has been rebuilt since, so the thread is Unknown.
 
@@ -217,7 +217,7 @@ the timer and the course map mostly hidden.** Cause (Confirmed): `play.sh` turns
 refuses every FXAA frame (`SplitLayoutUsable`: a post-process over the whole picture cannot keep the HUD apart), so the
 log shows `2d split frames=0 ... unavailable_draws=8198` and the native 3D was drawn over the HUD. Reproduced headless
 (`GT4_HW_POSTFX=fxaa`: split frames 0, the speed/gear/rev HUD under the native car and road; without FXAA 1,090 split
-frames, the whole HUD on top; sheet `private/linux090-evidence/speed/fxaa-sheet.png`). Fix: with `GT4_COREGS3=present`
+frames, the whole HUD on top; sheet `private/evidence/speed/fxaa-sheet.png`). Fix: with `GT4_COREGS3=present`
 `play.sh` defaults FXAA off (`GT4_LINUX_FXAA=1` still forces it, with a note), and the backend prints a warning when the
 live layer starts with FXAA on. The remaining artifacts are the native renderer's own state (black sky, darker picture,
 course items of programs it does not draw yet): milestone C.
@@ -258,7 +258,7 @@ items, 1,090 of 1,090 split frames replaced, 0 withheld.
 
 Checks: CTest 294 run, 293 passed + 1 skipped; the track fixture's new checks pass; Python 18/18. Offline world renders
 now include `0x14F8` (they differ from the earlier B-1 renders on purpose). Sheets:
-`private/linux090-evidence/b1-capture/render/sheet-14f8.png` (offline), `private/linux090-evidence/speed/c0-sheet2.png`
+`private/evidence/b1-capture/render/sheet-14f8.png` (offline), `private/evidence/speed/c0-sheet2.png`
 (live: before / `0x14F8` opaque / `0x14F8` blended).
 
 ### C0 on High Speed Ring (tester's race, 2026-12-04)
@@ -277,14 +277,14 @@ items, 15,492 vertices); no `0x0080` at all, so the native course had nothing to
 |---|---|
 | `0x1508` in the course (the sky's program: decode and three-qword gain lighting already measured) | accepted, every item bound to a paired tapped state |
 | `0x12C8` as the main view (positions 0x00, V4-8 colour 0x80, V3-32 at 0x40 read as UV); lighting passthrough | accepted, its items UV-pair with the tap (geometry/UV High confidence; the colour rule Unknown, not yet checked against the emitted RGBA) |
-| offline world | course exclusions 0; bridge, boards, walls and road where CoreGS 2.0 has them (sheet `private/linux090-evidence/hsr-capture/render/sheet.png`) |
+| offline world | course exclusions 0; bridge, boards, walls and road where CoreGS 2.0 has them (sheet `private/evidence/hsr-capture/render/sheet.png`) |
 | atlas placement keyed by the decoded pixels, not the sampler | atlas refusals 184,108 -> 168,718 |
 | atlas 2048 -> 4096 | atlas refusals 0, speed unchanged (98 VBlanks/s, 2.4 ms per tick on the drawing thread) |
 | TME-off items drawn with their colour (`untextured_drawn`) | none on this course: the 5,237 remaining no-record items had neither a paired state nor a record |
 
 Replace now on 1,268 of 2,654 split frames (the rest withheld by the 98% gate: the ~2% no-record items).
 
-**Open (seen in the live frames, `private/linux090-evidence/speed/hsr-sheet.png`, `hsr-car.png`):**
+**Open (seen in the live frames, `private/evidence/speed/hsr-sheet.png`, `hsr-car.png`):**
 - The sky backdrop is garbage: the `0x1508` course items that draw it sample a T4 512x256 texture (TEX0
   `06078CE625423D1E`: TBP 0x3D1E, CBP 0x3C67, CSA 6, palette through TEX2) that decodes to blocky noise, offline too.
   The pattern looks like wrong indices, not a wrong palette. Cause Unknown; next: compare the decode with CoreGS 2.0's
@@ -306,7 +306,7 @@ Fix (`stream_job_image`, `coregs3_texture_frame.cpp`): a paired item decodes aga
 emitted its paired stream (`TapStream::job`); live through `TextureFrameOptions::live_job_records_by_job`, offline
 through the sidecar's per-job records; the world, car base and car reflection decodes all use it. Offline High Speed
 Ring: both textures decode as CoreGS 2.0's dumps, the garbage over the upper half is gone (sheet
-`private/linux090-evidence/hsr-capture/render/sheet-fix.png`). Live: 464 of 464 textured car decodes use their job.
+`private/evidence/hsr-capture/render/sheet-fix.png`). Live: 464 of 464 textured car decodes use their job.
 
 **The live base image is the frame's own (fix).** The live layer kept only the newest frame-end image, so a build that
 runs a frame or two behind decoded uncovered blocks from a later frame. The store now keeps the last eight
@@ -364,7 +364,7 @@ a per-tick line naming the drawn build and the atlas upload).
 ### C0: the B-1 sky (2026-12-05)
 
 Licence test B-1 drew a black sky live and a plain dark gradient offline. Four causes, each measured on the B-1 capture
-(`private/linux090-evidence/b1-capture`, VBlank 14300) and fixed:
+(`private/evidence/b1-capture`, VBlank 14300) and fixed:
 
 | Cause | Evidence | Fix |
 |---|---|---|
@@ -460,7 +460,7 @@ Result on the same scan: 0 of 696 frames off around the player's car (the car-re
 33-38 on every frame, the same as the frames that were already right; before, 63 frames were above 45 and the worst at
 100). The whole-frame difference fell from 22.8 to 22.5, with no frame worse. Car table counters over the scan: 27,948
 item pairings through an older key, 19 fallbacks. B-1 speed unchanged (best of two runs 79.6 committed, 79.7 with the
-fix; this machine varies 59-80 between runs). Sheet: `private/linux090-evidence/speed/car-repack-sheet.png`
+fix; this machine varies 59-80 between runs). Sheet: `private/evidence/speed/car-repack-sheet.png`
 (CoreGS 2.0, before, after). CTest 294 + 1 skipped.
 
 The atlas dump (`GT4_COREGS3_ATLAS_DUMP`) now writes the whole used atlas and, per car item, its address, record, and
@@ -481,7 +481,7 @@ neighbour/journal state as before.
 Result: all 696 sampled race frames moved closer to CoreGS 2.0 (whole-frame mean difference 22.48 -> 20.54, no frame
 worse). B-1 is unchanged within run-to-run variation (14,400: 13.15 -> 13.06; 14,550: 13.55 -> 13.74, about 13.6 in the
 A/B run), and the B-1 pixels that change are closer to CoreGS 2.0 (31.0 -> 27.8). Sheet:
-`private/linux090-evidence/speed/course-test-sheet.png` (CoreGS 2.0, before, after). CTest 294 + 1 skipped.
+`private/evidence/speed/course-test-sheet.png` (CoreGS 2.0, before, after). CTest 294 + 1 skipped.
 
 Still open on High Speed Ring: the Polyphony boards are grey instead of blue, and the player's car has garbled patches
 (rear window and roof) in every frame.
@@ -505,7 +505,7 @@ feature keep the unordered stages. `GT4_COREGS3_INTERLOCK=0` is the A/B, and the
 Result (RX 6600, RADV, Mesa 26.2.5): two runs of High Speed Ring VBlank 4,642 are now identical (0 pixels differ, was
 about 5,800 on the car). The blocks are gone, and the frame's difference to CoreGS 2.0 fell from 20.92 to 20.54. The
 cost is a few percent: B-1 80.0 and 78.4 VBlanks/s with interlock against 82.4 and 81.3 without, High Speed Ring
-75.6 against 78.7 (single runs). Sheet: `private/linux090-evidence/speed/interlock-car.png` (CoreGS 2.0, before, after).
+75.6 against 78.7 (single runs). Sheet: `private/evidence/speed/interlock-car.png` (CoreGS 2.0, before, after).
 CTest 294 + 1 skipped.
 
 What this does not fix (handoff P0, second half): with `early_fragment_tests` an alpha-test or DATE discard can still
@@ -526,7 +526,7 @@ The cars' shadows were drawn as opaque black shapes beside and under the cars. T
   DATE, blend and FBMSK. An item whose texture was refused keeps the prefetch write.
 
 Result: 692 of 696 race frames closer to CoreGS 2.0 (mean 20.54 -> 19.56, none worse by more than 0.5). B-1 is also
-closer (14,400: 13.15 -> 12.89; 14,550: 13.55 -> 13.39). Sheet: `private/linux090-evidence/speed/shadow-ab.png`
+closer (14,400: 13.15 -> 12.89; 14,550: 13.55 -> 13.39). Sheet: `private/evidence/speed/shadow-ab.png`
 (CoreGS 2.0, before, after).
 
 ### C0: the car reflection from CoreGS 2.0's live target (2026-12-05)
@@ -550,7 +550,7 @@ reach the CPU copy of GS memory only through a readback, so the texture tables d
 
 Result: all 696 race frames closer to CoreGS 2.0 (mean 19.56 -> 17.85, none worse by more than 0.3). B-1 closer
 (14,400: 12.89 -> 12.52; 14,550: 13.39 -> 12.91), speed unchanged (81.9 VBlanks/s). Checked at 1x and 3x. Two runs of
-VBlank 4642 differ in 2 pixels (at most 4 levels). Sheet: `private/linux090-evidence/speed/envcopy-ab.png` (CoreGS 2.0,
+VBlank 4642 differ in 2 pixels (at most 4 levels). Sheet: `private/evidence/speed/envcopy-ab.png` (CoreGS 2.0,
 before, after). CTest 295 + 1 skipped (new `native_coregs3_target_copy`).
 
 Still open on the cars: the spoiler drawn white, depth committed on a discard (handoff P0, second half). On the course:
@@ -573,7 +573,7 @@ Result: 692 of 696 race frames closer to CoreGS 2.0 (17.85 -> 17.59); every 0x00
 fallback). Four frames (4198, 4296, 4694, 4758) changed over the whole course, two better and two worse by up to 0.5:
 the run built five more course frames (1,447 against 1,442) and nearly every course texture is the previous frame's
 record (`texture_stale`), so their course came from a neighbouring frame. Each build is repeatable on its own (two runs
-identical). B-1 does not use the program (unchanged). Sheet: `private/linux090-evidence/speed/spoiler-ab.png`
+identical). B-1 does not use the program (unchanged). Sheet: `private/evidence/speed/spoiler-ab.png`
 (CoreGS 2.0, before, after). CTest 295 + 1 skipped (`native_coregs3_lighting_families` extended).
 
 Still open: depth committed on a discard (handoff P0, second half), grey Polyphony boards, and the course's choice of
@@ -602,7 +602,7 @@ Result: `texture_stale` 0 and `texture_missing` 0 over the whole race (1,252,732
 build has none stale either). All 696 race frames closer to CoreGS 2.0 (17.59 -> 14.76), none worse; the four
 timing-shifted frames of the spoiler change are gone with the stale records. B-1 closer (14,400: 12.52 -> 12.07;
 14,550: 12.91 -> 12.44). Speed unchanged (82.6 VBlanks/s on B-1). Sheet:
-`private/linux090-evidence/speed/claim-ab.png` (VBlanks 4642, 4858, 4560; CoreGS 2.0, before, after). The ring check
+`private/evidence/speed/claim-ab.png` (VBlanks 4642, 4858, 4560; CoreGS 2.0, before, after). The ring check
 in `native_coregs3` covers `claim_through`; CTest 295 + 1 skipped.
 
 Still open: depth committed on a discard (handoff P0, second half; closed in the section below).
@@ -647,7 +647,7 @@ Cost, single runs on the RX 6600:
   range cost 30-45%; the span rule brought it to 12%, the shared runs to 6%.
 - High Speed Ring 4600-4900: 70.2 against 73.1, about 4%.
 
-Sheet: `private/linux090-evidence/speed/prepass-trees.png` (VBlank 5,064; CoreGS 2.0, before, after). CTest 295 + 1
+Sheet: `private/evidence/speed/prepass-trees.png` (VBlank 5,064; CoreGS 2.0, before, after). CTest 295 + 1
 skipped.
 
 ### C0: blinking guard rails, the back faces the VU1 culls (2026-12-05)
@@ -680,7 +680,7 @@ A no-draw triangle facing the front is the VU1's clipping (the GPU clips by itse
 `back_faces_culled` and `adc_front_kept` on the "live world frames" line. `GT4_COREGS3_BACK_FACES=draw` is the A/B.
 
 Result: the rail is steady (mean grey over 30 VBlanks 88-89 every frame, CoreGS 2.0 101-103; was 23-72). Sheet:
-`private/linux090-evidence/speed/rails-ab.png` (VBlanks 4,205 and 4,224; CoreGS 2.0, before, after). The race scan
+`private/evidence/speed/rails-ab.png` (VBlanks 4,205 and 4,224; CoreGS 2.0, before, after). The race scan
 improved too: 693 of 696 frames closer to CoreGS 2.0 (14.53 -> 14.19), none worse by more than 0.1. B-1 is unchanged
 (12.09, 12.47). B-1 speed is unchanged within run-to-run variation: 75.2-76.8 VBlanks/s against 75.9-77.4 with
 `draw`, three runs each. CTest 295 + 1 skipped.
@@ -752,7 +752,7 @@ numbering now follows `timeline_frame` exactly: every car draw with a valid, fin
 missing from the car table is skipped. Before, the next car of the same model could take a missing car's matrix.
 
 Result: over VBlanks 5,700-5,900 of the lap, 23 frames closer to CoreGS 2.0 and 8 slightly further (mean 20.09 ->
-19.98). The change touches only frames whose build is behind. Sheet: `private/linux090-evidence/speed/opponents-ab.png`
+19.98). The change touches only frames whose build is behind. Sheet: `private/evidence/speed/opponents-ab.png`
 (VBlank 5,854; CoreGS 2.0, before, after).
 
 Still open: the build itself is slower than a 60 Hz frame. Its geometry, lighting and textures still update at about
@@ -764,7 +764,7 @@ On the same lap the cable-stayed bridge (VBlank 6,554), the grandstands and the 
 missing, with the hills behind showing through. Every one of the lap's 67,332 excluded course items had one VU1
 program: dispatch 0x0EA0, which the course rule did not know (`live world excluded programs`).
 
-What 0x0EA0 is (Confirmed from the recompiled program, `L_0EA0` in `private/linux074-vu1-gen`): a point-lit
+What 0x0EA0 is (Confirmed from the recompiled program, `L_0EA0` in `private/linux074-vu1-gen`, now `private/deps/vu1-gen`): a point-lit
 course program. Per vertex it takes the position (TOPS+0x00) minus a point at TOPS+204 and normalises it with RSQRT.
 It dots that with three light rows (TOPS+201..203) and the V3-8 normal at TOPS+0x80, clamps at 0, raises the result
 by repeated squaring and scales by the colour at TOPS+205.
@@ -782,7 +782,7 @@ Result:
   emitted colour (252,679 items, none missing).
 - Whole lap: 2,282 of 3,145 frames closer (16.07 -> 15.49).
 - The older race scan and B-1 do not pass this scenery and are unchanged.
-- Sheet: `private/linux090-evidence/speed/scenery-ab.png` (VBlanks 6,092 and 6,554; CoreGS 2.0, before, after).
+- Sheet: `private/evidence/speed/scenery-ab.png` (VBlanks 6,092 and 6,554; CoreGS 2.0, before, after).
 - CTest 295 + 1 skipped (the track fixture now selects 0x0EA0 and keeps 0x0F00 as its unmeasured program).
 
 Still open:
@@ -863,7 +863,7 @@ Result, mean difference to CoreGS 2.0 by 400-VBlank stretch:
 | 7,000-7,800 | 120-135 | 25-27 |
 
 Other stretches are unchanged. 0 refused frames, 0 shape exclusions; 342,848 items drawn with emitted colour and UV. B-1
-unchanged. Sheet: `private/linux090-evidence/speed/tokyo-ab.png` (VBlanks 3,300, 3,500, 6,300, 7,200; CoreGS 2.0,
+unchanged. Sheet: `private/evidence/speed/tokyo-ab.png` (VBlanks 3,300, 3,500, 6,300, 7,200; CoreGS 2.0,
 before, after).
 
 Still open: at the start some tall buildings show colourful noise textures (VBlanks 3,300-3,500). Fixed below.
@@ -916,7 +916,7 @@ which still overflowed 13,289 jobs):
 
 Speed: 64.5 VBlanks/s headless against 65.7 before (store 187 MB of 384). High Speed Ring (`hsr2-race.rec`, 335 sampled
 frames against `lap2-ref`): 15.70 -> 15.55, worst frame +0.47 (build-timing noise). Sheet:
-`private/linux090-evidence/speed/tokyo-palette-ab.png` (VBlanks 2,900, 3,200, 3,500; CoreGS 2.0, before, after).
+`private/evidence/speed/tokyo-palette-ab.png` (VBlanks 2,900, 3,200, 3,500; CoreGS 2.0, before, after).
 
 ## Next
 
