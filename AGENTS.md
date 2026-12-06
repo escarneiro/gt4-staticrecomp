@@ -108,12 +108,13 @@ docs are maintained separately. Code paths keep upstream's layout so picks apply
 | `private/` | Git-ignored working directory: inputs derived from the disc and the donor, builds, evidence. **Never stage anything under `private/`** |
 
 `private/` holds three kinds of thing:
-- **Inputs** that take effort to recreate: the reconstructed ELF and EE producer output
-  (`linux074-ee-producer`), release and CoreGS 3.0 units (`linux074-release-units`, `linux090-units`), VU0/VU1 AOT
-  output, runtime capsules, the donor (`references/`), the Python venv (`tooling-venv`), `tooling/` (xwin sysroot,
-  SDL3, Tauri CLI). Re-deriving them is documented in `docs/linux/*.md` and `scripts/linux/{v200,spec2}-inputs.sh`.
+- **Inputs**, all derived from the disc and checked against their pins: `deps/` (the EE producer and ELF, VU0/VU1
+  AOT output, runtime capsules, shaders, port, release and CoreGS 3.0 units, CMake initial caches; list in
+  `deps/README`), made by `scripts/linux/bootstrap.sh` with the donor (`references/`, path fixed by the pins), the
+  Python venv (`tooling-venv`) and `fingerprint-check/CORE.GT4`. Delete `deps/` and rerun the script to recreate it.
+  Spec II inputs: `scripts/linux/spec2-inputs.sh`.
 - **Builds** (`*-build`, `*-dist`, `linux074-appimage`): disposable, rebuilt with the recipes below.
-- **Evidence** (`linux090-evidence/`): headless runs and comparison sheets, kept per `private/KEEP`.
+- **Evidence** (`evidence/`): headless runs and comparison sheets, kept per `private/KEEP`.
 
 The owner's memory card (`private/my-card.ps2`) is copied for every run, never written. Input recordings
 (`private/*.rec`) drive headless replays.
@@ -130,15 +131,15 @@ cmake -C private/deps/linux-coregs3.cmake -S . -B private/<build> -G Ninja
 cmake --build private/<build>
 ctest --test-dir private/<build> -j8 --output-on-failure
 # play (window); GT4_LINUX_BUILD picks the build, GT4_COREGS3=present the CoreGS 3.0 layer
-GT4_LINUX_BUILD=private/linux090-coregs3-build GT4_COREGS3=present scripts/linux/play.sh ../GT4.V1.01.SCUS97328.iso private/my-card.ps2
+GT4_COREGS3=present scripts/linux/play.sh ../GT4.V1.01.SCUS97328.iso private/my-card.ps2
 ```
 
-Current builds: `private/linux090-build` (reference, no hooks) and `private/linux090-coregs3-build` (CoreGS 3.0
-hooks); the PGO play builds are `private/linux074-pgo-build` and `linux074-spec2-pgo-build` (`scripts/linux/pgo-build.sh`).
+The build is `private/build` (CoreGS 3.0 hooks; play.sh's default for v2.00). With `GT4_COREGS3` unset it plays as
+CoreGS 2.0.
 
 **Headless measurement** (the usual way to check a renderer change):
 - `CARD=private/my-card.ps2 REPLAY=private/<recording>.rec PERF_VBLANKS=a-b KEEP="<vblanks>" scripts/linux/coregs3-speed.sh
-  <name> [ENV=value ...]` replays an owner recording, dumps the kept frames into `private/linux090-evidence/speed/<name>/`
+  <name> [ENV=value ...]` replays an owner recording, dumps the kept frames into `private/evidence/speed/<name>/`
   and prints VBlanks/s. `GT4_COREGS3=off` gives the CoreGS 2.0 reference of the same frames; compare with the per-pixel
   mean difference and look at a sheet. Without `REPLAY`, the script drives licence test B-1 from the card (frames
   14400 and 14550).

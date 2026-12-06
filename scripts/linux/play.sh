@@ -6,10 +6,10 @@
 #
 # Environment (each optional):
 #   GT4_LINUX_GAME      gt4 (default: GT4 v2.00) or spec2 (Spec II, docs/linux/L2-SPEC2.md)
-#   GT4_LINUX_BUILD     build folder holding gt4_linux_window (default: the game's PGO and ThinLTO build of
-#                       scripts/linux/pgo-build.sh, else its plain build: private/linux074-pgo-build or
-#                       linux074-release-build for gt4, private/linux074-spec2-pgo-build or linux074-spec2-build for spec2)
-#   GT4_LINUX_ELF       the game executable (default: private/linux074-ee-producer/SCUS_973.28.elf for gt4,
+#   GT4_LINUX_BUILD     build folder holding gt4_linux_window (default: private/build for gt4, the build made from
+#                       scripts/linux/bootstrap.sh's private/deps; private/linux074-spec2-pgo-build, else
+#                       linux074-spec2-build, for spec2)
+#   GT4_LINUX_ELF       the game executable (default: private/deps/ee-producer/SCUS_973.28.elf for gt4,
 #                       private/linux074-spec2-elf/SCUS_974.36 for spec2)
 #   GT4_LINUX_RENDERER  coregs2 (default) or coregs1 (the native Vulkan backend)
 #   GT4_HW_SCALE        CoreGS 2.0 internal resolution multiplier, 1..12 (default 3)
@@ -31,8 +31,8 @@ disc=$1
 card=$2
 shift 2
 case ${GT4_LINUX_GAME:-gt4} in
-    gt4)   optimised=linux074-pgo-build; plain=linux074-release-build
-           default_elf=$root/private/linux074-ee-producer/SCUS_973.28.elf ;;
+    gt4)   optimised=build; plain=build
+           default_elf=$root/private/deps/ee-producer/SCUS_973.28.elf ;;
     spec2) optimised=linux074-spec2-pgo-build; plain=linux074-spec2-build
            default_elf=$root/private/linux074-spec2-elf/SCUS_974.36 ;;
     *)     echo "GT4_LINUX_GAME must be gt4 or spec2" >&2; exit 2 ;;

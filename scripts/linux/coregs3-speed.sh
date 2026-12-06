@@ -6,8 +6,8 @@
 # two kept for a look (frame_14400.ppm, frame_14550.ppm).
 #
 # Usage: CARD=<GT Mode card> scripts/linux/coregs3-speed.sh <name> [ENV=VAL ...]
-# env:   BUILD=<GT4_COREGS3=ON build, default private/linux090-coregs3-build>  SCALE=<default 1>
-#        PERF_VBLANKS=<default 14300-14600>  OUT=<parent folder, default private/linux090-evidence/speed>
+# env:   BUILD=<GT4_COREGS3=ON build, default private/build>  SCALE=<default 1>
+#        PERF_VBLANKS=<default 14300-14600>  OUT=<parent folder, default private/evidence/speed>
 #        REPLAY=<input recording> drives the game from a recording instead of the B-1 presses; KEEP="<vblank> ..."
 #        names the dumped frames kept (default 14400 14550)
 #        DISC, ELF as in coregs3-check.sh. The card is copied, never written.
@@ -16,10 +16,10 @@ if [[ $# -lt 1 ]]; then sed -n '2,14p' "$0" >&2; exit 2; fi
 root=$(cd "$(dirname "$0")/../.." && pwd)
 name=$1
 shift
-build=$(cd "${BUILD:-$root/private/linux090-coregs3-build}" && pwd)
+build=$(cd "${BUILD:-$root/private/build}" && pwd)
 card=$(realpath "${CARD:?CARD must name a memory card file (it is copied, never written)}")
 disc=$(realpath "${DISC:-$root/../GT4.V1.01.SCUS97328.iso}")
-elf=$(realpath "${ELF:-$root/private/linux074-ee-producer/SCUS_973.28.elf}")
+elf=$(realpath "${ELF:-$root/private/deps/ee-producer/SCUS_973.28.elf}")
 interval=${PERF_VBLANKS:-14300-14600}
 first=${interval%-*}
 last=${interval#*-}
@@ -33,7 +33,7 @@ else
         args+=(--press "$press")
     done
 fi
-out=${OUT:-$root/private/linux090-evidence/speed}/$name
+out=${OUT:-$root/private/evidence/speed}/$name
 rm -rf "$out"
 mkdir -p "$out/frames"
 cp "$card" "$out/card.ps2"

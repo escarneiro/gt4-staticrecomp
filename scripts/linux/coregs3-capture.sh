@@ -19,7 +19,7 @@ root=$(cd "$(dirname "$0")/../.." && pwd)
 build=$(cd "$1" && pwd)
 card=$(realpath "${CARD:?CARD must name a memory card file (it is copied, never written)}")
 disc=$(realpath "${DISC:-$root/../GT4.V1.01.SCUS97328.iso}")
-elf=$(realpath "${ELF:-$root/private/linux074-ee-producer/SCUS_973.28.elf}")
+elf=$(realpath "${ELF:-$root/private/deps/ee-producer/SCUS_973.28.elf}")
 at=${AT:-14300}
 count=${COUNT:-5}
 scale=${SCALE:-3}
@@ -27,7 +27,7 @@ last=$((at + count - 1))
 frames=${FRAMES:-$((at + count + 12))}
 presses=${PRESSES:-"12700:down:8 12850:cross:10 13100:cross:10 13300:cross:10 13700:cross:10 14250:cross:600"}
 grep -q '^GT4_COREGS3:BOOL=ON' "$build/CMakeCache.txt" || { echo "not a GT4_COREGS3=ON build: $build" >&2; exit 2; }
-out=${OUT:-$root/private/linux090-evidence/capture-$(date +%Y%m%d-%H%M%S)}
+out=${OUT:-$root/private/evidence/capture-$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$out/frames"
 out=$(cd "$out" && pwd)
 cp "$card" "$out/card.ps2"

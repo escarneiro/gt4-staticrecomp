@@ -26,8 +26,8 @@
 # scripts/linux/coregs3-b1.sh drives licence test B-1 from a GT Mode card.
 #
 # Environment: CARD (required; copied), PRESSES, REPLAY, DISC (default ../GT4.V1.01.SCUS97328.iso), ELF (default
-# private/linux074-ee-producer/SCUS_973.28.elf), FRAMES=4000, DUMP_AT=<FRAMES-100>, FROM=<FRAMES/2>, EVERY=250,
-# SCALE=1, CAPTURE_VBLANKS=<a-b, default DUMP_AT-100..DUMP_AT>, OUT=<folder, default private/linux090-evidence/<time>>.
+# private/deps/ee-producer/SCUS_973.28.elf), FRAMES=4000, DUMP_AT=<FRAMES-100>, FROM=<FRAMES/2>, EVERY=250,
+# SCALE=1, CAPTURE_VBLANKS=<a-b, default DUMP_AT-100..DUMP_AT>, OUT=<folder, default private/evidence/<time>>.
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
@@ -40,14 +40,14 @@ cand_build=$(cd "$2" && pwd)
 python=${PYTHON:-$root/private/tooling-venv/bin/python}
 card=${CARD:?CARD must name a memory card file (it is copied, never written)}
 disc=${DISC:-$root/../GT4.V1.01.SCUS97328.iso}
-elf=${ELF:-$root/private/linux074-ee-producer/SCUS_973.28.elf}
+elf=${ELF:-$root/private/deps/ee-producer/SCUS_973.28.elf}
 frames=${FRAMES:-4000}
 dump_at=${DUMP_AT:-$((frames - 100))}
 from=${FROM:-$((frames / 2))}
 every=${EVERY:-250}
 scale=${SCALE:-1}
 capture_vblanks=${CAPTURE_VBLANKS:-$((dump_at - 100))-$dump_at}
-out=${OUT:-$root/private/linux090-evidence/$(date +%Y%m%d-%H%M%S)}
+out=${OUT:-$root/private/evidence/$(date +%Y%m%d-%H%M%S)}
 for file in "$card" "$disc" "$elf" "$ref_build/gt4_linux_window" "$cand_build/gt4_linux_window"; do
     [[ -e $file ]] || { echo "missing: $file" >&2; exit 2; }
 done

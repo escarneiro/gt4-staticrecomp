@@ -21,7 +21,7 @@ cand_build=$(cd "$2" && pwd)
 python=${PYTHON:-$root/private/tooling-venv/bin/python}
 card=$(realpath "${CARD:?CARD must name a memory card file (it is copied, never written)}")
 disc=$(realpath "${DISC:-$root/../GT4.V1.01.SCUS97328.iso}")
-elf=$(realpath "${ELF:-$root/private/linux074-ee-producer/SCUS_973.28.elf}")
+elf=$(realpath "${ELF:-$root/private/deps/ee-producer/SCUS_973.28.elf}")
 interval=${PERF_VBLANKS:-14250-14800}
 last=${interval#*-}
 frames=${FRAMES:-$((last + 50))}
@@ -29,7 +29,7 @@ scale=${SCALE:-3}
 presses=${PRESSES:-"12700:down:8 12850:cross:10 13100:cross:10 13300:cross:10 13700:cross:10 14250:cross:600"}
 grep -q '^GT4_COREGS3:BOOL=ON' "$cand_build/CMakeCache.txt" || { echo "not a GT4_COREGS3=ON build: $cand_build" >&2; exit 2; }
 if grep -q '^GT4_COREGS3:BOOL=ON' "$ref_build/CMakeCache.txt"; then echo "the reference has the hooks" >&2; exit 2; fi
-out=${OUT:-$root/private/linux090-evidence/baseline-$(date +%Y%m%d-%H%M%S)}
+out=${OUT:-$root/private/evidence/baseline-$(date +%Y%m%d-%H%M%S)}
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 args=()

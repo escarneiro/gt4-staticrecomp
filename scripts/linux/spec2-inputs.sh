@@ -12,7 +12,7 @@
 #     <prefix>-iop-runtime     prepare_perf_runtime.py ... --spec2-iop (slice276 profile)  pin slice276-spec2-iop-runtime.json
 #     <prefix>-guard-runtime   prepare_license_guard.py --display-aspect --frame-counters  pin slice408-spec2.json
 #
-# Needs: private/tooling-venv (scripts/requirements.txt), the Linux translator private/linux074-ee-producer/tool-build/eerecomp
+# Needs: private/tooling-venv (scripts/requirements.txt), the Linux translator private/deps/ee-producer/tool-build/eerecomp
 # (tools/ee_producer/build_linux.sh) and gt4_vu_recomp from a configured Linux build (GT4_LINUX_VU_RECOMP, default
 # private/linux074-pgo-build/gt4_vu_recomp). The VU1 table, port, shaders and USB capsule are the v2.00 ones (same pins).
 set -euo pipefail
@@ -23,7 +23,7 @@ cd "$root"
 disc=$1
 prefix=${2:-linux074-spec2}
 py=private/tooling-venv/bin/python
-translator=private/linux074-ee-producer/tool-build/eerecomp
+translator=private/deps/ee-producer/tool-build/eerecomp
 vu_recomp=${GT4_LINUX_VU_RECOMP:-private/linux074-pgo-build/gt4_vu_recomp}
 out=private/$prefix
 for tool in "$py" "$translator" "$vu_recomp"; do [[ -x $tool ]] || { echo "missing $tool" >&2; exit 2; }; done
