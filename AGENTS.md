@@ -17,13 +17,16 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 |---|---|
 | Where the fork stands and what is open | `docs/STATUS.md` (keep it current at the end of each task) |
 | Every docs folder, its lifecycle, and the project's vocabulary (slice, L1-L5, milestones, pins, tap ...) | `docs/README.md` |
-| Linux port: plan and per-step records | `docs/linux/PLAN.md`, `docs/linux/L1-*.md` .. `L4-*.md` |
-| Linux build from a clean checkout | `docs/linux/HOST-BUILD.md`, `docs/linux/L1-GAME-LIBRARY.md` |
+| Linux port: plan and per-step records | `docs/history/linux/` (plan, L1, L4), `docs/linux/L2-*.md`, `L5-COREGS3.md` |
+| Linux build from a clean checkout | `docs/html/build-linux.html` |
 | CoreGS 3.0 on Linux (TASK-090): every fix, measurement and open item | `docs/linux/L5-COREGS3.md` |
 | CoreGS 3.0 design (upstream) and its handoff | `docs/coregs3/COREGS3-PLAN.md`, `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md` (read before editing native graphics or MTVU) |
-| Windows builds made on Linux | `docs/linux/WINDOWS-CROSS.md` |
+| User and developer docs (build, Windows build, releases, architecture, pins) | `docs/index.html`, `docs/html/` |
+| Windows builds made on Linux | `docs/html/build-windows.html` |
+| Topic rules (portability, releases) | `docs/guidelines/*.md` |
+| Superseded records, kept as written | `docs/history/` |
 | What was done each day | `docs/journal/YYYY-MM-DD.md` |
-| Architecture, decisions | `docs/ARCHITECTURE.md`, `docs/decisions/` |
+| Architecture, decisions | `docs/html/architecture.html`, `docs/decisions/` |
 
 `docs/upstream/` holds upstream's `TASKS.md`, `STATUS.md`, `BUILD.md`, `AGENT-BRIEF-COREGS2.md` and `CONTRIBUTING.md`:
 upstream's (Windows) state up to the fork point, kept as history, not kept current. Documents are grouped by subject
@@ -152,7 +155,7 @@ CoreGS 2.0.
   (deterministic); `GT4_COREGS3_WORLD_PROBE=<first>-<last>:<x>,<y>` names the world items over one pixel.
 - `docs/linux/L5-COREGS3.md` documents the CoreGS 3.0 switches next to the fix each one compares.
 
-Windows release builds: `docs/linux/WINDOWS-CROSS.md` (`scripts/windows-cross/*.sh`; run under wine with
+Windows release builds: `docs/html/build-windows.html` (`scripts/windows-cross/*.sh`; run under wine with
 `WINEPREFIX=private/windows-cross-build/wine`, never `~/.wine`).
 
 ## Code and evidence

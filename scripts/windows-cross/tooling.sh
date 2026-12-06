@@ -16,7 +16,7 @@
 #                              WEBVIEW2_BOOTSTRAPPER); its SHA-256 is printed and kept in webview2/SHA256SUMS
 #   docker image gt4recomp-nsis:ubuntu24.04   makensis (Ubuntu's nsis), for the setup program
 #
-# Usage: scripts/windows-cross/tooling.sh            docs/linux/WINDOWS-CROSS.md
+# Usage: scripts/windows-cross/tooling.sh            docs/history/linux/WINDOWS-CROSS.md
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)

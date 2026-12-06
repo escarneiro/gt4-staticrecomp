@@ -74,7 +74,7 @@ run() {  # <name> <build> [ENV=VAL ...]
     rm -rf "$folder"
     mkdir -p "$folder/frames"
     cp "$card" "$folder/card.ps2"
-    # Frame dumps are named "<dir>\frame_N.ppm" on Linux (docs/linux/L4-COMPAT.md), so the run works inside the folder
+    # Frame dumps are named "<dir>\frame_N.ppm" on Linux (docs/history/linux/L4-COMPAT.md), so the run works inside the folder
     # and the dump directory is a bare name; the files are moved into frames/ afterwards.
     (cd "$folder" && env -u GT4_COREGS3 GT4_RENDERER=hw GT4_HW_CORE=2 GT4_FORCE_480P=1 GT4_FORCE_WIDESCREEN=1 \
         GT4_HW_SCALE=$scale GT4_HW_DUMP_SOURCE=upscaled GT4_HW_DUMP_DIR=frames GT4_HW_DUMP_EVERY=$every \

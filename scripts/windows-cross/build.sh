@@ -10,7 +10,7 @@
 #                                                      spec2-build/gt4vulkan-spec2.exe)
 # The inputs come straight from private/deps (checked by prepare-inputs.sh), the port from private/windows-cross-build/port.
 # native/CMakeLists.txt recognises the port, shaders, runtime capsule and guard by their pin names (GT4_*_PIN).
-# Extra arguments after the target go to the game's cmake configure. docs/linux/WINDOWS-CROSS.md.
+# Extra arguments after the target go to the game's cmake configure. docs/history/linux/WINDOWS-CROSS.md.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)

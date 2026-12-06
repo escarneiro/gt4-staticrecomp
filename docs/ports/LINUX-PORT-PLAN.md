@@ -1,6 +1,6 @@
 # Native Linux port: plan (TASK-074, CoreGS 2.0 only)
 
-Status: **plan only** (owner, 2026-11-04). Supersedes `docs/linux/PLAN.md` on branch `linux/main` (2026-10-19), which
+Status: **plan only** (owner, 2026-11-04). Supersedes `docs/history/linux/PLAN.md` on branch `linux/main` (2026-10-19), which
 assumed CoreGS 1.1 and a Linux build of gt4-gs. Now: **CoreGS 2.0 is the only renderer on Linux and Android; GSdx stays a
 Windows-only fallback.** Phase 3 of the roadmap (after 2.0.0); the [Android plan](ANDROID-PORT-PLAN.md) builds on the
 foundation below. Sources: four read-only audits of 2026-11-04 (game code, CoreGS 2.0, launcher, previous plans).

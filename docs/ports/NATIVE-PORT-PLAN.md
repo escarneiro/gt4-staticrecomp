@@ -64,7 +64,7 @@ The speedup from any proposed replacement is **Unknown** until measured.
 
 - Main EE code is AOT C++/x86-64. Current IOP and VU microprogram execution
   remains interpreted; Windows VU JIT is disabled. Native Vulkan currently
-  implements GS-oriented compute rendering. See [ARCHITECTURE](../ARCHITECTURE.md).
+  implements GS-oriented compute rendering. See [ARCHITECTURE](../history/ARCHITECTURE.md).
 - VU0 macro instructions emitted by `recomp/codegen.cpp:389` and the cases
   around lines 670-720 call native C++ helpers. `Vcallms`/`Vcallmsr` enter
   separate microprogram execution. VU0 cannot be treated as one uniformly
@@ -460,7 +460,7 @@ is **P0 plus the bounded P1 research**, followed by one-car native rendering.
 
 ## 8. Primary references and limits
 
-- [Active architecture](../ARCHITECTURE.md), [build](../upstream/BUILD.md),
+- [Active architecture](../history/ARCHITECTURE.md), [build](../upstream/BUILD.md),
   [previous timing roadmap](../project/ROADMAP.md), and
   [external study](../reverse-engineering/external-recomp-acceleration-2026-10-12.md).
   Existing pins/evidence are inherited, not requalified by this planning pass.

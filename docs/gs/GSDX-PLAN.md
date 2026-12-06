@@ -10,7 +10,7 @@ Labels: **[C]** Confirmed (read in code, docs or logs), **[HC]** High confidence
 
 Sources read:
 - Repo `C:\Antigravity\gt4-staticrecomp`, `main` at `6eafc7e`: CLAUDE.md, README.md, docs/upstream/TASKS.md,
-  docs/project/RELEASE-1.0.0-PLAN.md, docs/gs/GS-RENDERER-OPTIONS.md, docs/decisions/0066-0069, docs/ARCHITECTURE.md,
+  docs/project/RELEASE-1.0.0-PLAN.md, docs/gs/GS-RENDERER-OPTIONS.md, docs/decisions/0066-0069, docs/history/ARCHITECTURE.md,
   docs/gs/GS-ASYNC-DESIGN.md, docs/runtime/MTVU-PLAN.md (sections 10-12).
 - Branches: `origin/task/019-launcher` docs/launcher/LAUNCHER-PLAN.md section 15; `origin/task/031-high-fps`
   docs/runtime/HIGH-FPS-STUDY.md and docs/coregs3/NATIVE-RENDERER-STUDY.md; `origin/task/012-parallel-gs` (`54a937e`)

@@ -51,7 +51,7 @@ Notes from the first builds (2026-11-26, openSUSE Tumbleweed):
 
 Built on Tumbleweed, the programs need glibc 2.39 (launcher) and 2.43 (games: the `atan2f` symbol version), so the
 AppImage runs on distributions at least that new. The release build for older distributions (Ubuntu 24.04 and newer,
-glibc 2.39) is made in a container: `docs/linux/L4-COMPAT.md` (`scripts/linux/compat-build.sh`). The games now carry
+glibc 2.39) is made in a container: `docs/history/linux/L4-COMPAT.md` (`scripts/linux/compat-build.sh`). The games now carry
 their own `atan2f`, so they no longer need glibc 2.43 even when built here.
 
 ## Checks

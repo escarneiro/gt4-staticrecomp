@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # From a fresh clone to everything a Linux build of GT4 v2.00 needs, in one command. Each input is derived from the
 # user's own disc and checked against its pin in pins/ (by the scripts below, which stop at the first
-# difference). The steps are the ones docs/linux/L1-GAME-LIBRARY.md, L1-VULKAN.md and scripts/linux/v200-inputs.sh
+# difference). The steps are the ones docs/history/linux/L1-GAME-LIBRARY.md, L1-VULKAN.md and scripts/linux/v200-inputs.sh
 # describe one by one.
 #
 # Usage: scripts/linux/bootstrap.sh <GT4 v2.00 ISO (SCUS-97328)>

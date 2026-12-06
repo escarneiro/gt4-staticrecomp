@@ -43,7 +43,7 @@
 
 ### 1.3 VU1 microprograms
 
-- **Confirmed** (`docs/runtime/VU1-MICROCODE-SOURCE.md`): the whole VU1 microcode is one 16 KiB image, XOR-stream-encrypted in the ELF at file offset 0x525DD0. It is already AOT-compiled (`tools/vu_recomp`, 102 entries, interpreter as counted fallback; `docs/ARCHITECTURE.md` update 2026-10-15). All 86 recorded snapshots were identical.
+- **Confirmed** (`docs/runtime/VU1-MICROCODE-SOURCE.md`): the whole VU1 microcode is one 16 KiB image, XOR-stream-encrypted in the ELF at file offset 0x525DD0. It is already AOT-compiled (`tools/vu_recomp`, 102 entries, interpreter as counted fallback; `docs/history/ARCHITECTURE.md` update 2026-10-15). All 86 recorded snapshots were identical.
 - **Hypothesis:** the program roles (transform, lighting, clipping, environment/effects) follow the usual PS2 GT pattern, but no role mapping exists in the repo. Mapping them is a prerequisite for any mid-level option.
 
 ### 1.4 Models and textures

@@ -18,10 +18,10 @@ wine only.
 GT4 v2.00 and Spec II play natively on Linux with CoreGS 2.0: SDL3 window, sound, pads (DualShock 4 tested), the
 racing wheel (Logitech G29 with force feedback), crash-safe memory cards, the game patches, frame skip, the SPU2 and
 IPU capsules, PGO builds, direct start from `game.ini`, the Tauri launcher and an AppImage. Records:
-[`linux/`](linux/) (L1-L4).
+[`linux/`](linux) (L1-L4).
 
 Open:
-- A build for older distributions (Ubuntu 24.04, [`linux/L4-COMPAT.md`](linux/L4-COMPAT.md)) has a working recipe; it
+- A build for older distributions (Ubuntu 24.04, [`history/linux/L4-COMPAT.md`](history/linux/L4-COMPAT.md)) has a working recipe; it
   was never released and its outputs are no longer kept.
 - The Linux launcher still fails 14 of its tests (platform stubs).
 - The Windows packages have never run on real Windows.

@@ -24,7 +24,7 @@ Owner-facing conversation may remain Portuguese. Read the current `CLAUDE.md`.
 
 ## Read first and establish the baseline
 
-Read `docs/upstream/STATUS.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/upstream/BUILD.md`,
+Read `docs/upstream/STATUS.md`, `README.md`, `docs/history/ARCHITECTURE.md`, `docs/upstream/BUILD.md`,
 `docs/project/ROADMAP.md`, and `docs/reverse-engineering/slice114-native-base-cleanup.md`.
 Start with `git status --short` and record HEAD. Handoff source baseline is
 `cbccf80` (documentation/launcher translation); recheck before modifying anything.

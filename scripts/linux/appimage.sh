@@ -11,7 +11,7 @@
 #     usr/lib/...                  WebKitGTK, GTK, SDL3 and the other libraries both programs need (linuxdeploy)
 #
 # The Vulkan loader, the GPU drivers, the sound server and the C library come from the system. The programs are built
-# on this machine, so the AppImage runs on distributions whose glibc is as new as this one (see docs/linux/L4-APPIMAGE.md).
+# on this machine, so the AppImage runs on distributions whose glibc is as new as this one (see docs/history/linux/L4-APPIMAGE.md).
 #
 # Usage: scripts/linux/appimage.sh
 #

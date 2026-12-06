@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TASK-074: derive every v2.00 input of the Linux build after the L1 producer (tools/ee_producer/build_linux.sh), each
-# checked against its pin, as docs/linux/L2-PERFORMANCE.md, L2-COREGS.md, L2-PATCHES.md and L2-FRAME-SKIP.md describe them
+# checked against its pin, as docs/history/linux/L2-PERFORMANCE.md, L2-COREGS.md, L2-PATCHES.md and L2-FRAME-SKIP.md describe them
 # one by one. The counterpart of spec2-inputs.sh. Nothing is written over: every output folder must be new.
 #
 # Usage: scripts/linux/v200-inputs.sh <prefix>   (scripts/linux/bootstrap.sh runs it and moves the result to private/deps)
@@ -68,7 +68,7 @@ for source in dmac.cpp gif.cpp hw.cpp memory.cpp system.cpp vif.cpp vu_micro.cpp
     same "runtime $source" "$(hash "$out-frame-cost-runtime/$source")" "$(pin slice262-frame-cost-runtime.json source_sha256/$source)"
 done
 $py scripts/prepare_external_vulkan.py "$out-port-hw" --gs-stream-hooks --linux-surfaces > /dev/null
-echo "ok  port (no pin: the Linux surfaces; its Win32 derivation equals the slice262 port, docs/linux/WINDOWS-CROSS.md)"
+echo "ok  port (no pin: the Linux surfaces; its Win32 derivation equals the slice262 port, docs/history/linux/WINDOWS-CROSS.md)"
 $py scripts/prepare_license_guard.py "$out-frameskip-guard-runtime" --display-aspect --frame-counters --frame-skip > /dev/null
 for source in cdvdfsv.cpp dispatch.cpp kernel.cpp; do
     same "guard $source" "$(hash "$out-frameskip-guard-runtime/$source")" \

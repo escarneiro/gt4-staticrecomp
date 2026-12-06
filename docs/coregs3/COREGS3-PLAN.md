@@ -81,7 +81,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
   recorded in prose (`docs/behaviour/`), code comments cite those sections. This is a full re-implementation of game
   logic, which is **out of scope for GT4Recomp** (AGENTS.md: a decompilation-based source port and changes to physics are
   out of scope). Only the rendering lessons transfer.
-- **Assets (C, README, `docs/ARCHITECTURE.md`):** read from the user's disc image at run time, "Nothing is extracted to
+- **Assets (C, README, `docs/history/ARCHITECTURE.md`):** read from the user's disc image at run time, "Nothing is extracted to
   disk or redistributed"; `gt3tool` extracts only on the user's request. Disc tests run only when `GT3R_DISC` points at
   the user's own image and skip otherwise (docs/upstream/CONTRIBUTING.md "Tests").
 
@@ -987,7 +987,7 @@ patterns exist.
 
 ## Appendix: external sources (accessed 2026-11-05)
 
-- GT3 Revisited repository and its files `README.md`, `docs/upstream/CONTRIBUTING.md`, `docs/ARCHITECTURE.md`, `docs/FORMATS.md`,
+- GT3 Revisited repository and its files `README.md`, `docs/upstream/CONTRIBUTING.md`, `docs/history/ARCHITECTURE.md`, `docs/FORMATS.md`,
   `docs/dev/RENDERING.md`, `docs/dev/RACE.md`, `docs/dev/PHYSICS.md`, `docs/formats/car_model.md`:
   https://github.com/matt-pulsipher/GT3-revisited (read through `gh api`, default branch `master`).
 - Android Authority, 2026-10-21, on GT3 Revisited:

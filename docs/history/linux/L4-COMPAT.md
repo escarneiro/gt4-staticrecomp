@@ -1,6 +1,6 @@
 # TASK-074 L4: the Linux release for older distributions (Ubuntu 24.04 and newer)
 
-The AppImage built on Tumbleweed (`docs/linux/L4-APPIMAGE.md`) needs glibc 2.39 (launcher) and 2.43 (games), so it does
+The AppImage built on Tumbleweed (`docs/history/linux/L4-APPIMAGE.md`) needs glibc 2.39 (launcher) and 2.43 (games), so it does
 not run on Ubuntu 24.04 LTS, Debian 13, Linux Mint 22 or Fedora 40-43. `scripts/linux/compat-build.sh` builds the
 launcher and both games in an **Ubuntu 24.04 container** (glibc 2.39) from the same inputs, so the AppImage runs on
 Ubuntu 24.04 and every distribution at least as new. The games give the same frames as the Tumbleweed builds.

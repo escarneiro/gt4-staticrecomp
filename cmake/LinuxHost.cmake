@@ -1,4 +1,4 @@
-# TASK-074 (Linux build, plan step L1: host-only part; docs/linux/PLAN.md on branch linux/main): the Linux host-only build.
+# TASK-074 (Linux build, plan step L1: host-only part; docs/history/linux/PLAN.md on branch linux/main): the Linux host-only build.
 #
 # Builds the platform-neutral host libraries and their CTest fixtures with Clang or GCC on Linux x86-64, so the pure
 # rules (pacing, display aspect, hooks tables, controls, MTVU journal, memory card writer, performance accounting...) are
@@ -448,7 +448,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
     # TASK-074 L2 performance: the release profile's VU path. GT4_LINUX_RUNTIME_CAPSULE is a capsule from
     # scripts/prepare_perf_runtime.py --mtvu (the VU1 worker thread, with the VU0/VU1 AOT registries); its seven sources
     # must equal the slice178 pins. GT4_LINUX_VU1_GENERATED_DIR / GT4_LINUX_VU0_GENERATED_DIR are tools/vu_recomp output
-    # (production command lines in docs/linux/L2-PERFORMANCE.md) whose tables must equal the slice408 (1.3.0-rc14) pins.
+    # (production command lines in docs/history/linux/L2-PERFORMANCE.md) whose tables must equal the slice408 (1.3.0-rc14) pins.
     # All three together or none; without them the runtime is the donor's (VU interpreter, no worker).
     set(GT4_LINUX_RUNTIME_CAPSULE "" CACHE PATH "prepare_perf_runtime.py --mtvu capsule")
     set(GT4_LINUX_VU1_GENERATED_DIR "" CACHE PATH "gt4_vu_recomp VU1 output (vu1_generated.cpp)")
@@ -495,7 +495,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         endforeach()
         if(NOT gt4_capsule_profile)
             message(FATAL_ERROR "GT4_LINUX_RUNTIME_CAPSULE differs from every accepted pin of target ${GT4_TARGET} "
-                                "(${gt4_capsule_candidates}); derive it with prepare_perf_runtime.py (docs/linux/L2-PERFORMANCE.md, "
+                                "(${gt4_capsule_candidates}); derive it with prepare_perf_runtime.py (docs/history/linux/L2-PERFORMANCE.md, "
                                 "docs/linux/L2-SPEC2.md)")
         endif()
         message(STATUS "Linux runtime capsule: ${gt4_capsule_profile} (every source equals its pin)")
@@ -934,7 +934,7 @@ sys.exit(0 if digest == pin else 1)
             add_executable(gt4_linux_window $<TARGET_OBJECTS:gt4_port_donor_main> "${GT4_NATIVE}/linux/linux_main.cpp"
                 "${GT4_NATIVE}/linux/sdl_window.cpp" "${GT4_NATIVE}/linux/sdl_audio.cpp" "${GT4_NATIVE}/sdl_gamepad.cpp"
                 "${GT4_NATIVE}/frame_clock.cpp" "${GT4_NATIVE}/linux/libm_atan2f.cpp")
-            # TASK-074 L4 (docs/linux/L4-COMPAT.md): the game's own correctly rounded atan2f (CORE-MATH, as glibc 2.43),
+            # TASK-074 L4 (docs/history/linux/L4-COMPAT.md): the game's own correctly rounded atan2f (CORE-MATH, as glibc 2.43),
             # so VU EATAN results do not depend on the system's glibc. Exact IEEE arithmetic: no contraction there.
             set_source_files_properties("${GT4_NATIVE}/linux/libm_atan2f.cpp" PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
             target_compile_definitions(gt4_linux_window PRIVATE PS2_WINDOW)

@@ -148,7 +148,7 @@ See [GS renderer options](../gs/GS-RENDERER-OPTIONS.md) and [GSDX-PLAN](../gs/GS
 | TASK‑136 | Simple onboarding: a new install uses CoreGS 2.0 when the PC runs it, GSdx becomes optional and is downloaded only when the card needs it | 🧪 Built, waits for the owner's test (branch `task/136-simple-onboarding`, 2026-11-02) |
 | TASK‑137 | The launcher links the disc image and no longer copies it; an image that moved asks to be chosen again; installs with a copy keep working | 🧪 Built, waits for the owner's test (branch `task/137-link-disc-image`, candidate 381, 2026-11-02) |
 | TASK‑138 | A portable folder carries its disc image (relative link); accented paths on CoreGS 2.0; the GSdx fallback goes to CoreGS 2.0; a release can be started directly | 🧪 Built, waits for the owner's test (branch `task/138-relative-image-link`, candidate 382, 2026-11-02); GSdx in an accented folder not confirmed |
-| TASK‑074 | Native Linux x86-64 build (SDL3 platform layer, Linux gt4-gs owning the window, Linux packaging) | 🔧 L1 in progress (2026-11-20, branch `task/074-linux-host-build`): host-only CMake build 36/36 CTest (clang, GCC); EE sources regenerated on Linux byte-identical to the frozen inventory, Linux candidate `libps2game.a`, headless boot to the name entry; native Vulkan GS backend headless on RADV and lavapipe. 🔧 L2 started: the game runs in an SDL3 window on Wayland and X11 with sound and controls (preview, base game only; owner gameplay test pending); frame pacing from the Windows host (60 Hz grid, resampled audio): every VBlank interval in 16-17 ms; release VU path (VU1/VU0 AOT, MTVU, fast headers) built on Linux identical to the rc14 pins, CTest 48/48 ([plan](../linux/PLAN.md), [host build](../linux/HOST-BUILD.md), [game library](../linux/L1-GAME-LIBRARY.md)) |
+| TASK‑074 | Native Linux x86-64 build (SDL3 platform layer, Linux gt4-gs owning the window, Linux packaging) | 🔧 L1 in progress (2026-11-20, branch `task/074-linux-host-build`): host-only CMake build 36/36 CTest (clang, GCC); EE sources regenerated on Linux byte-identical to the frozen inventory, Linux candidate `libps2game.a`, headless boot to the name entry; native Vulkan GS backend headless on RADV and lavapipe. 🔧 L2 started: the game runs in an SDL3 window on Wayland and X11 with sound and controls (preview, base game only; owner gameplay test pending); frame pacing from the Windows host (60 Hz grid, resampled audio): every VBlank interval in 16-17 ms; release VU path (VU1/VU0 AOT, MTVU, fast headers) built on Linux identical to the rc14 pins, CTest 48/48 ([plan](../history/linux/PLAN.md), [host build](../history/linux/HOST-BUILD.md), [game library](../history/linux/L1-GAME-LIBRARY.md)) |
 | 🧩 | **gt4-gs 1.0.0, the first stable renderer release** (with TASK‑060/061/062; settings allow-list enforced) | ✅ Published 2026-10-16 (`gt4gs-v1.0.0`, zip sha256 `2e878019...`) |
 | 🚀 | **First stable release (1.0.0) on GitHub** (after TASK‑044, TASK‑043 and the owner's end-to-end test) | 📋 Planned |
 
@@ -2498,7 +2498,7 @@ Owner request 2026-10-19: a native Linux x86-64 build, planned on the branch `li
 The game code and donor runtime are already portable C++; only the native adapter (window, input, audio, clock,
 GS stream IPC, paths) and the gt4-gs frontend are Windows-specific. Steps L0-L5 (platform seam, Linux build,
 SDL3 backend, gt4-gs for Linux with gt4-gs owning the window, packaging, owner test; try Proton/Wine first):
-[docs/linux/PLAN.md](../linux/PLAN.md). Acceptance: the Windows build is unchanged (headless 42/42, CTest,
+[docs/history/linux/PLAN.md](../history/linux/PLAN.md). Acceptance: the Windows build is unchanged (headless 42/42, CTest,
 Python); the owner plays the reference scene on real Linux at 60 FPS with the PCSX2 GS and CoreGS 1.1.
 
 Progress (2026-11-20, branch `task/074-linux-host-build`, L1 first part): the root `CMakeLists.txt` includes
@@ -2507,7 +2507,7 @@ libraries and 36 CTest fixtures, with the Windows test names, and needs no priva
 GCC 16.2.1 36/36 (v2.00), clang 36/36 (Spec II). Source changes sit behind `#ifndef _WIN32` (`native/host_compat.hpp`,
 `perf_clock.cpp`, `perf_probe.cpp`); the linked-image fixture checks POSIX paths on Linux. Still to do: a Windows
 CTest/Python run of these changes before a merge; the game library and runtime on Linux (rest of L1). Details:
-[docs/linux/HOST-BUILD.md](../linux/HOST-BUILD.md).
+[docs/history/linux/HOST-BUILD.md](../history/linux/HOST-BUILD.md).
 
 Progress (2026-11-20, same branch, L1 second part): `ee_producer.py` and `tools/ee_producer` run on Linux with a separate
 Linux candidate recipe (the Windows recipe and pins are unchanged). From the verified CORE.GT4 the rebuilt ELF matches its
@@ -2516,7 +2516,7 @@ pin, and the Linux translator's 328 generated files are byte-identical to the fr
 `linux-library.json`, never as production. The optional `gt4_headless_smoke` runner (donor runtime, CPU rasterizer,
 headless host) boots the game: 12,000 frames with scripted input through the memory card dialogs to the name entry, with
 no halt. Not exercised yet: the movie, 3D and races, audio, card writes, VU1 AOT, the Vulkan path. Python: new
-controls in `test_ee_archive.py` and `test_ee_producer.py`. Details: [docs/linux/L1-GAME-LIBRARY.md](../linux/L1-GAME-LIBRARY.md).
+controls in `test_ee_archive.py` and `test_ee_producer.py`. Details: [docs/history/linux/L1-GAME-LIBRARY.md](../history/linux/L1-GAME-LIBRARY.md).
 
 Progress (2026-11-20, same branch, L1 third part): the 9 SPIR-V shaders built on Linux by `tools/wgsl_spirv` (naga
 30.0.0) are byte-identical to the slice114 pins. `native_vulkan.cpp` runs headless on Linux (`dlopen` loader, no surface
@@ -2525,7 +2525,7 @@ lavapipe (full 4 MiB VRAM identical to the CPU rasterizer; presentation skipped)
 through the Vulkan GS backend: lavapipe frames byte-identical to the CPU rasterizer; RADV differs by at most 3 per
 channel in alpha-blended pixels only (deterministic, not a race; Windows AMD behaviour Unknown). A GCC-built game
 library boots with identical cycles and frames. Not checked yet: the Windows build of these changes. Details:
-[docs/linux/L1-VULKAN.md](../linux/L1-VULKAN.md).
+[docs/history/linux/L1-VULKAN.md](../history/linux/L1-VULKAN.md).
 
 Progress (2026-11-20, same branch, L2 first part): `native/linux/sdl_window.cpp` implements `window.hpp` with SDL3 in the
 Windows host's one-thread VBlank shape: X11 or Wayland handles go to new `Context::attach_x11` / `attach_wayland`
@@ -2551,7 +2551,7 @@ VU differential tests (VU0: 28,000 seeded states, 0 failures). AOT output is byt
 frames, same cycles). Intro movie in a window: 21 late frames and 18 underruns before, 0 and 0 after (all 2,499 intervals in
 16-17 ms). The capsule's `vu_micro.cpp` needs two `std::uint64_t` casts on Linux (two types there, one with MSVC), applied
 to a build copy after the pin check; the lasting fix needs new overlay pins (owner decision). Not measured yet: the owner's
-demanding scene. Details: [docs/linux/L2-PERFORMANCE.md](../linux/L2-PERFORMANCE.md).
+demanding scene. Details: [docs/history/linux/L2-PERFORMANCE.md](../history/linux/L2-PERFORMANCE.md).
 
 Progress (2026-11-21, same branch, CoreGS 2.0 part 1): CoreGS (`native/hw_gs`) builds on Linux (`cmake/LinuxCoreGS.cmake`,
 `-DGT4_LINUX_HW_GS=ON`; Windows API spots behind `#ifdef`, HUD and CPU sampler off on Linux) and passes 257 of 258 tests on
@@ -2588,7 +2588,7 @@ Progress (2026-11-23, same branch, Windows test build): the Windows game cross-c
 CRT/SDK, `scripts/windows-cross/`), every configure.cmd input equal to its pin except the slice200 port's hand-edited
 `main.cpp` (`GT4_WINDOWS_CROSS_TEST` accepts the slice191 one). `gt4vulkan.exe` compiles and starts under wine, headless and
 windowed on CoreGS 2.0. Not a release build and not a Windows test. Details:
-[docs/linux/WINDOWS-CROSS.md](../linux/WINDOWS-CROSS.md).
+[docs/history/linux/WINDOWS-CROSS.md](../history/linux/WINDOWS-CROSS.md).
 
 Progress (2026-11-23, same branch, crash-safe saves): the release's memory card capsule (slice200, `prepare_memcard_flush.py`)
 in the Linux game for both games (`GT4_LINUX_MEMCARD_RUNTIME`): atomic card writes (temporary file, fsync, rename, then a

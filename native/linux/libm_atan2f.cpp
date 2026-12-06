@@ -1,4 +1,4 @@
-// TASK-074 L4 (docs/linux/L4-COMPAT.md): the game's own atan2f, so the VU EATANxy/EATANxz results (donor vu_ops.hpp and
+// TASK-074 L4 (docs/history/linux/L4-COMPAT.md): the game's own atan2f, so the VU EATANxy/EATANxz results (donor vu_ops.hpp and
 // vu_micro.cpp call std::atan2 on floats) are the same on every Linux system.
 //
 // glibc 2.43 replaced its atan2f with CORE-MATH's correctly rounded one; older glibc (Ubuntu 24.04: 2.39) returns a

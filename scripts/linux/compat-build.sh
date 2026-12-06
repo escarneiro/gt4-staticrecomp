@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TASK-074 L4: the Linux release for older distributions (docs/linux/L4-COMPAT.md). The launcher and both games are built
+# TASK-074 L4: the Linux release for older distributions (docs/history/linux/L4-COMPAT.md). The launcher and both games are built
 # in an Ubuntu 24.04 container (scripts/linux/compat/Dockerfile, glibc 2.39), so the AppImage runs on Ubuntu 24.04 and
 # every distribution at least as new. The inputs are the host's: private/deps (translated units, capsules, VU tables,
 # shaders, its CMake initial caches) and the PGO profiles in private/release; only the compilers' home changes.

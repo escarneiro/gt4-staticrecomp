@@ -8,7 +8,7 @@
 # prepare_external_vulkan.py as CRLF (its pins were taken on a CRLF checkout), with the slice191 main.cpp
 # (GT4_WINDOWS_CROSS_TEST: the slice200 edit is not in the repository). The runtime capsule receipts are pinned as CRLF
 # too; deps holds them with LF, and both this script and the cross build compare their CRLF form.
-# An existing port folder is checked and never overwritten. docs/linux/WINDOWS-CROSS.md.
+# An existing port folder is checked and never overwritten. docs/history/linux/WINDOWS-CROSS.md.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)

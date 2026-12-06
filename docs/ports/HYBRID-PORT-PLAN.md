@@ -49,7 +49,7 @@ operation and is allowed; cache/precompile shader variants where supported.
 are interpreted. The current Vulkan adapter preserves GS algorithms and uses
 compute shaders. It is Windows-specific and only qualifies scale 1. Current
 60 FPS gameplay stability, root cause of low 3D performance, ARM64 execution and
-mobile performance are not established. See [Architecture](../ARCHITECTURE.md).
+mobile performance are not established. See [Architecture](../history/ARCHITECTURE.md).
 
 **Confirmed source boundaries:**
 

@@ -78,7 +78,7 @@ nothing about real performance: these are 2D menus drawn by the donor's CPU rast
   a Linux receipt; the host picks the recipe and translator name).
 
 `vu_jit.cpp` and `vu_jit_web.cpp` are in the smoke runner's source list, as in the Windows runtime: outside Emscripten
-the VU JIT mode is 0, so no code is generated at run time (`docs/ARCHITECTURE.md`, VU JIT row).
+the VU JIT mode is 0, so no code is generated at run time (`docs/history/ARCHITECTURE.md`, VU JIT row).
 
 ## ISO note
 

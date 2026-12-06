@@ -1,4 +1,4 @@
-# TASK-074 L4: the build machine for the Linux release that runs on older distributions (docs/linux/L4-COMPAT.md).
+# TASK-074 L4: the build machine for the Linux release that runs on older distributions (docs/history/linux/L4-COMPAT.md).
 #
 # Ubuntu 24.04 (glibc 2.39): programs linked here run on 24.04 and on every newer distribution. The compilers and the
 # libraries whose version decides what the game computes or links are the ones of the Tumbleweed builds, built from

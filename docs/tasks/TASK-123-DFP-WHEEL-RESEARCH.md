@@ -54,7 +54,7 @@ page must be exposed in rc7. Broader roadmap/version rules remain the owner's de
    Treat memory as history and verify against the live request and repository. If unavailable,
    record that and continue the static research from canonical files.
 3. `docs/features/MENUS-AND-WHEEL.md`, `docs/runtime/IOP-MAP.md`, `docs/features/WHEEL.md`, `docs/features/INPUT-SDL3.md`,
-   `docs/features/CONTROLS.md`, `docs/project/PR-100-101-INTEGRATION.md`, `docs/ARCHITECTURE.md` and relevant BUILD sections.
+   `docs/features/CONTROLS.md`, `docs/project/PR-100-101-INTEGRATION.md`, `docs/history/ARCHITECTURE.md` and relevant BUILD sections.
 4. Existing implementation: `native/wheel.hpp`, `wheel.cpp`, `wheel_fixture.cpp`, `host_io.*`,
    `pad_mapping.*`, `window.cpp`; launcher wheel model/commands/UI and `sdl_wheels.rs`.
 5. Target comparison: rc6's Spec II mapping and IOP documentation/source via the frozen commit.

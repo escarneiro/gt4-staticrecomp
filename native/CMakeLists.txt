@@ -116,7 +116,7 @@ endif()
 set(GT4_VULKAN_HEADERS "${GT4_ASSETS_ROOT}/private/tooling/pcsx2-slice101-source/3rdparty/vulkan/include" CACHE PATH
     "Khronos Vulkan headers for the donor-derived backend")
 set(VULKAN_HEADERS "${GT4_VULKAN_HEADERS}")
-# TASK-074 side tool (scripts/windows-cross, docs/linux/WINDOWS-CROSS.md): a Windows test build cross-compiled on Linux, for
+# TASK-074 side tool (scripts/windows-cross, docs/history/linux/WINDOWS-CROSS.md): a Windows test build cross-compiled on Linux, for
 # wine. The slice200 port's main.cpp (TASK-059: --portable-check and the windowless exit flush) was edited by hand and
 # cannot be derived from this repository; with this option the port's main.cpp may instead equal the slice191 pin (the
 # prepare_external_vulkan.py derivation it was edited from). Every other input keeps its pin. Never for a release.

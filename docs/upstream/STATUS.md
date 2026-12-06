@@ -3831,7 +3831,7 @@ profiling, build, game run or new qualification result. Existing OpenCode change
 and the owner's session/card are preserved. Input, audio, save and stability work
 continues to require its own authorized package and acceptance controls.
 
-Technical reference: [Architecture](../ARCHITECTURE.md), [Build](BUILD.md),
+Technical reference: [Architecture](../history/ARCHITECTURE.md), [Build](BUILD.md),
 [Slice 114 Report](../reverse-engineering/slice114-native-base-cleanup.md).
 Prior functional evidence: reports 110–113, corresponding manifests, and
 `inputs/slice113-owner-results.json`. Slice 114 does not reclassify these results
