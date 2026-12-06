@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>Settings</h1>
+<p class="lead">The launcher's Settings pages, what each choice does, and what to change when races are slow. Changes
+apply the next time you play. <em>Reset to defaults</em> puts the graphics settings back.</p>
+
+<h2>Screen</h2>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Monitor</td><td>The screen the game opens on (the primary one until you pick another).</td></tr>
+  <tr><td>Resolution</td><td>The picture size, from the sizes your monitor supports. At 16:9 the game is unchanged; wider
+    or taller shapes widen or heighten the race view. A size below the monitor's own is stretched to fill it.</td></tr>
+  <tr><td>Fullscreen</td><td>Starts as a borderless window covering the monitor. <kbd>Alt</kbd>+<kbd>Enter</kbd> or
+    <kbd>F11</kbd> switches while playing.</td></tr>
+  <tr><td>VSync</td><td>On: smooth motion, no tearing. Off: lower latency, may tear.</td></tr>
+</table>
+
+<h2>Picture</h2>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Renderer</td><td><strong>CoreGS 2.0</strong>, the project's own renderer and the recommended one (the only one
+    on Linux). On Windows, GSdx is optional and downloaded when chosen.</td></tr>
+  <tr><td>Render scale</td><td>How sharp the game is drawn, as a percentage of the automatic scale for your resolution.
+    100% draws at least at your resolution; lower is faster and softer, higher is sharper and heavier. The resulting
+    internal resolution is shown next to the slider.</td></tr>
+  <tr><td>Anti-aliasing</td><td>A fast edge-smoothing filter (FXAA). Off by default; it softens fine detail a
+    little.</td></tr>
+  <tr><td>Sharpening (FSR1)</td><td>AMD FidelityFX Super Resolution 1 sharpening of the final picture.</td></tr>
+  <tr><td>Load custom textures</td><td>Loads a texture pack from the Textures folder (put the pack's files straight in
+    it).</td></tr>
+</table>
+
+<h2>Speed</h2>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Frame rate (experimental)</td><td><strong>60 FPS</strong> (default): when the computer cannot keep up in a
+    race, frames are left out instead of the game slowing down; the physics are the same. <strong>30 FPS</strong> is for
+    weaker computers. Menus stay at 60.</td></tr>
+  <tr><td>Sun glare and light flares</td><td>Off is the biggest speed gain: no flare is drawn and the processor never
+    waits for the graphics card to send it back.</td></tr>
+  <tr><td>Road sheen</td><td>Off removes a full-screen pass every race frame; the road looks duller.</td></tr>
+  <tr><td>Small effects</td><td>Full resolution (default) is exact; Lower draws glow and reflections at 1x: faster,
+    softer.</td></tr>
+  <tr><td>Presentation thread</td><td>For the Steam Deck and other graphics cards with a single graphics queue; changes
+    nothing elsewhere.</td></tr>
+  <tr><td>Graphics card</td><td>Automatic picks a dedicated card over integrated graphics, then the one with the most
+    video memory.</td></tr>
+  <tr><td>Performance HUD</td><td>A corner panel while playing: <em>FPS</em> alone, or <em>Full</em> with the graphics
+    card and processor, frame time graph and usage.</td></tr>
+</table>
+
+<div class="note"><strong>Races too slow?</strong> In this order: lower <em>Render scale</em>; turn off <em>Sun glare
+and light flares</em>; turn off <em>Road sheen</em>; set <em>Small effects</em> to Lower; try 30 FPS.</div>
+
+<h2>Controls and wheel</h2>
+<p>The <strong>Controls</strong> page chooses the controller, remaps buttons and sets the deadzones and curves of
+triggers and sticks, and the <em>Full trigger range</em> switch. The <strong>Wheel</strong> page sets up a racing wheel.
+See <a href="controls.html">Controls</a>.</p>
+
+<h2>Windows only</h2>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>API</td><td>Automatic uses Vulkan on a Vulkan 1.2 card, else Direct3D 11.</td></tr>
+  <tr><td>Blending accuracy, Readbacks, Sharpening (CAS)</td><td>GSdx options. Keep the defaults (High, Accurate) unless
+    you know you need speed: lower values can break translucent effects and the car icons beside the gap time.</td></tr>
+  <tr><td>Discord Rich Presence, Achievements</td><td>Discord status and RetroAchievements.</td></tr>
+  <tr><td>Launcher GPU acceleration</td><td>Off if the launcher window fails to draw.</td></tr>
+</table>
+
+<h2>Test builds only</h2>
+<p>Release candidates add <strong>Performance report</strong> (records frame timing for a bug report) and
+<strong>Check compiled VU code</strong> (compares the compiled vector-unit code with the reference while playing;
+slower).</p>
+</main>
+<footer class="site">Sources: the launcher's own texts (<code>launcher/crates/gt4l-tauri/ui/locales/en-US.json</code>)
+and which rows each renderer shows (<code>launcher/crates/gt4l-tauri/src/model.rs</code>).</footer>
+</body>
+</html>
