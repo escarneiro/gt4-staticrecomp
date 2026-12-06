@@ -10,7 +10,8 @@
 #     release-units/   camera360_units.py spec2 output (GT4_LINUX_GAME_UNITS)       pin slice408-spec2.json
 #     vu0-image/, vu0-gen/   the Spec II VU0 image and table                       pin slice408-spec2.json
 #     iop-runtime/     prepare_perf_runtime.py ... --spec2-iop (slice276 profile)  pin slice276-spec2-iop-runtime.json
-#     guard-runtime/   prepare_license_guard.py --display-aspect --frame-counters  pin slice408-spec2.json
+#     guard-runtime/   prepare_license_guard.py --display-aspect --frame-counters  pin slice408-spec2.json (a check
+#                      only: the build uses deps/frameskip-guard-runtime, which has the frame skip hook)
 # Build: cmake -C private/deps/linux-spec2.cmake -S . -B private/build-spec2 -G Ninja && cmake --build private/build-spec2
 #
 # Needs scripts/linux/bootstrap.sh's private/deps (the translator deps/ee-producer/tool-build/eerecomp; the VU1 table,
@@ -132,7 +133,8 @@ set(GT4_TARGET spec2 CACHE STRING "" FORCE)
 set(GT4_LINUX_PRODUCER "" CACHE PATH "" FORCE)
 set(GT4_LINUX_GAME_UNITS "$deps/spec2/release-units" CACHE PATH "" FORCE)
 set(GT4_LINUX_RUNTIME_CAPSULE "$deps/spec2/iop-runtime" CACHE PATH "" FORCE)
-set(GT4_LINUX_LICENSE_GUARD "$deps/spec2/guard-runtime" CACHE PATH "" FORCE)
+# The license guard is linux.cmake's deps/frameskip-guard-runtime (slice376, with the frame skip hook), the one capsule
+# both games use, as on Windows; guard-runtime/ (the slice408-spec2 pin, no hook) is derived only as a check.
 set(GT4_LINUX_VU0_GENERATED_DIR "$deps/spec2/vu0-gen" CACHE PATH "" FORCE)
 set(GT4_LINUX_VU0_IMAGE "$deps/spec2/vu0-image/vu0_image.bin" CACHE FILEPATH "" FORCE)
 EOF
