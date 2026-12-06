@@ -86,7 +86,7 @@ class MtvuMeasureRealFileTests(unittest.TestCase):
         capsule = ASSETS / 'private/slice169-mtvu-measure-runtime'
         if not (capsule / 'runtime.json').exists():
             self.skipTest('slice169 capsule not present')
-        pin = json.loads((ROOT / 'docs/inputs' / RUNTIME_MANIFEST).read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins' / RUNTIME_MANIFEST).read_text(encoding='utf-8'))
         self.assertEqual(hashlib.sha256((capsule / 'runtime.json').read_bytes()).hexdigest(), pin['receipt_sha256'])
         derived = self.derived(split_vu=True, vu1_aot=True, vu0_aot=True, mtvu_measure=True)
         for name, (donor_path, expected) in producer.MTVU_MEASURE_SOURCES.items():
@@ -117,10 +117,10 @@ class MtvuMeasureLauncherTests(unittest.TestCase):
             self.assertEqual((options['force_480p'], options['vu1_verify'], options['vu0_verify']), (True, 50, 50))
 
     def test_pinned_manifest_is_the_qualified_performance_profile(self):
-        evidence = json.loads((ROOT / 'docs/inputs' / MANIFEST).read_text(encoding='utf-8'))
+        evidence = json.loads((ROOT / 'pins' / MANIFEST).read_text(encoding='utf-8'))
         self.assertEqual(evidence['measurement_mode'], 'mtvu-measure')
         self.assertEqual(evidence['runtime']['path'], probe.PERF_PROFILES['mtvu-measure'][1])
-        probe.verify_performance_profile((ROOT / 'docs/inputs' / MANIFEST).resolve(), evidence, ROOT)
+        probe.verify_performance_profile((ROOT / 'pins' / MANIFEST).resolve(), evidence, ROOT)
         executable = ASSETS / evidence['runtime']['path']
         if executable.exists():
             self.assertEqual(executable.stat().st_size, evidence['runtime']['size_bytes'])

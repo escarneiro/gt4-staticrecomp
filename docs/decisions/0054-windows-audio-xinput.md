@@ -48,4 +48,4 @@ Sources: [waveOutOpen](https://learn.microsoft.com/en-us/windows/win32/api/mmeap
 [vkCmdDispatch](https://docs.vulkan.org/refpages/latest/refpages/source/vkCmdDispatch.html).
 
 Evidence: [slice112](../reverse-engineering/slice112-native-input-audio.md),
-[metadata](../inputs/slice112-native-input-audio.json).
+[metadata](../../pins/slice112-native-input-audio.json).

@@ -162,7 +162,7 @@ itself (its TOC lives in the volume, DEFLATE + XOR 0x55 segments; files are kind
   (it is data, not the exe; decision 0070 only covers the exe) [Hy, owner call].
 
 What must change: runtime capsule (`system.cpp` opens the disc through the overlay reader) or a native-side reader
-installed before boot; a new `docs/inputs` pin for the overlay recipe; a launcher step that builds the overlay;
+installed before boot; a new `pins` pin for the overlay recipe; a launcher step that builds the overlay;
 CTest/Python fixtures (TOC round trip, PS2ZIP round trip, sector map). No producer change.
 
 What each file edit can do:

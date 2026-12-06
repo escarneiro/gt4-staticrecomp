@@ -8,7 +8,7 @@
 #   msvc-redist/               vcruntime140.dll, msvcp140.dll, msvcp140_atomic_wait.dll: Microsoft's redistributable CRT
 #                              (package Microsoft.VC.<crt>.CRT.Redist.X64.base of the same VS manifest, its SHA-256
 #                              checked against the manifest), the DLLs the game folder ships (make_distribution.py)
-#   sdl3-3.4.18/               the two SDL packages of docs/inputs/slice210-sdl3.json (devel/, runtime/), pins checked
+#   sdl3-3.4.18/               the two SDL packages of pins/slice210-sdl3.json (devel/, runtime/), pins checked
 #   vulkan-sdk-cross/          Include/ = links to the system Vulkan headers; Lib/vulkan-1.lib = import library
 #   rust/                      rustup with a stable toolchain and the x86_64-pc-windows-msvc standard library
 #                              (RUSTUP_HOME and CARGO_HOME here), for the launcher
@@ -70,8 +70,8 @@ EOF
 fi
 echo "ok  msvc-redist ($(cat msvc-redist/SOURCE | cut -d' ' -f1))"
 
-# SDL3 3.4.18, both packages, checked against docs/inputs/slice210-sdl3.json.
-pins=$root/docs/inputs/slice210-sdl3.json
+# SDL3 3.4.18, both packages, checked against pins/slice210-sdl3.json.
+pins=$root/pins/slice210-sdl3.json
 pin() { python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1]))
 for key in sys.argv[2:]: d=d[key]
 print(d)' "$pins" "$@"; }

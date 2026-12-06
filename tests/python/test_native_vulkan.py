@@ -25,7 +25,7 @@ class NativeVulkanTests(unittest.TestCase):
     def test_first_manual_card_uses_default_seed_and_preserves_existing_card(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            inputs = root / 'docs/inputs'
+            inputs = root / 'pins'
             inputs.mkdir(parents=True)
             (inputs / 'slice114-native-base.json').write_text(json.dumps({
                 'default_card_seed': {'path': 'private/wide.ps2'},
@@ -50,8 +50,8 @@ class NativeVulkanTests(unittest.TestCase):
             seed = root / 'private/wide-seed.ps2'
             seed.write_bytes(b'w' * 8650752)
             seed_pin = dict(probe_tests.file_pin(seed), path='private/wide-seed.ps2')
-            (root / 'docs/inputs/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
-            manifest = root / 'docs/inputs/native.json'
+            (root / 'pins/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
+            manifest = root / 'pins/native.json'
             manifest.write_text(json.dumps({'runtime': dict(probe_tests.file_pin(paths['runner']),
                                            path='private/donor/ps2run.exe'), 'card_seeds': [seed_pin]}))
             def execute(arguments, **options):
@@ -140,7 +140,7 @@ class NativeVulkanTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             paths = probe_tests.ProbeTests().make_workspace(root)
-            manifest = root / 'docs/inputs/native.json'
+            manifest = root / 'pins/native.json'
             manifest.write_text(json.dumps({'runtime': dict(probe_tests.file_pin(paths['runner']),
                                         path='private/donor/ps2run.exe')}))
             def execute(arguments, **options):
@@ -162,7 +162,7 @@ class NativeVulkanTests(unittest.TestCase):
             paths = probe_tests.ProbeTests().make_workspace(root)
             shader = root / 'private/compute.spv'
             shader.write_bytes(b'pinned shader')
-            manifest = root / 'docs/inputs/native.json'
+            manifest = root / 'pins/native.json'
             manifest.write_text(json.dumps({
                 'runtime': dict(probe_tests.file_pin(paths['runner']), path='private/donor/ps2run.exe'),
                 'runtime_dependencies': [dict(probe_tests.file_pin(shader), path='private/compute.spv')]}))

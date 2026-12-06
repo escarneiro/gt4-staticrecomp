@@ -12,7 +12,7 @@ def main():
     parser.add_argument('--profile', choices=('baseline', 'recovered'), default='baseline')
     parser.add_argument('--assets-root', type=Path, required=True)
     options = parser.parse_args()
-    manifest = ROOT / f'docs/inputs/slice118-ee-{options.profile}.json'
+    manifest = ROOT / f'pins/slice118-ee-{options.profile}.json'
     try:
         play(options.assets_root, manifest)
         return 0

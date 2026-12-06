@@ -83,7 +83,7 @@ Sources read:
   records `'G' u8 path, u32 bytes, data`; `'P' u32 guest address, u64 value`; `'R' u32 qwords`;
   `'V' u64 frame`. `GT4_PGS_CAPTURE_FRAMES=first:last`. Gaps for PCSX2: no initial GS state (fine from
   boot: zero VRAM), no field bit in 'V' (derivable: toggles per vsync), no FIFO data (not needed to replay).
-- **Launcher pins**: `scripts/external_runtime_probe.py` verifies every file against `docs/inputs/*.json`
+- **Launcher pins**: `scripts/external_runtime_probe.py` verifies every file against `pins/*.json`
   and scrubs `GT4_*`/`PS2_*` (so `GT4_PGS_*` cannot pass through `play_performance.py`; HIGH-FPS 9.6). [C]
 
 ---
@@ -236,7 +236,7 @@ every live session can be recorded and replayed offline (`gt4-gs.exe --replay-gs
    serial, then creates its device and child window and posts `READY`. Timeout 20 s (first-run shader cache
    may be slow), then a clear error.
 3. Pin: the game refuses a `gt4-gs.exe` whose SHA-256 is not in the pinned manifest (dev launcher pins in
-   `docs/inputs/`, launcher pins in its manifest).
+   `pins/`, launcher pins in its manifest).
 4. Crash: any wait sees the GS process handle signalled -> the game flushes the memory card (W4 flush on
    exit), shows "GS renderer stopped (code X); restart with CoreGS 1.1?" and exits cleanly; the launcher can
    relaunch with the fallback. Live restart of the GS mid-game is not planned (the GS state lives only in

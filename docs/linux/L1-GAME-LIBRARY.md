@@ -11,7 +11,7 @@ All on this machine: openSUSE, Linux 7.3, x86-64, 12 threads, clang 23.1.4, Pyth
 
 | Stage | Result | Label |
 |---|---|---|
-| CORE.GT4 from the local ISO | size 2,020,861, SHA-256 equal to `docs/inputs/usa-v2.00.json` | Confirmed |
+| CORE.GT4 from the local ISO | size 2,020,861, SHA-256 equal to `pins/usa-v2.00.json` | Confirmed |
 | Donor at `1b48087` | all 38 source pins in `external-recomp-references.json` match, once checked out with `core.autocrlf=true` (below) | Confirmed |
 | `ee_producer.py prepare` | rebuilt ELF equal to the pinned native ELF (`usa-v2.00-native.json`) | Confirmed |
 | Translator `eerecomp` built with clang++ | no warnings with `-Wall -Wextra` | Confirmed |

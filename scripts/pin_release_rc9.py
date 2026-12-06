@@ -1,10 +1,10 @@
-"""Pin the 1.3.0-rc9 game builds (TASK-134): docs/inputs/slice<N>-pcsx2.json and slice<N>-spec2.json.
+"""Pin the 1.3.0-rc9 game builds (TASK-134): pins/slice<N>-pcsx2.json and slice<N>-spec2.json.
 
 Each manifest starts from the rc8 pin of its target (slice382) and replaces what rc9 changes: the executable and the EE library, now
 rebuilt from the same translated units with this executable's compiler, SSE4.1 and a profile of the whole game; on Spec II also its own
 VU0 programs. The inputs named by the base pin stay verified by the Python tests against the files on disk.
 
-The output file must not exist: a new slice always gets a new pin file (docs/inputs are history, never edited).
+The output file must not exist: a new slice always gets a new pin file (pins are history, never edited).
 
 usage: pin_release_rc9.py <slice> --target gt4|spec2 --exe <path under assets> --library <path under assets> [--assets-root <folder>]
        [--vu0-dir <path under assets> --vu0-image <path under assets>] [--date 2026-11-02]
@@ -36,17 +36,17 @@ def main():
     options = parser.parse_args()
 
     name = 'pcsx2' if options.target == 'gt4' else 'spec2'
-    output = ROOT / f'docs/inputs/slice{options.slice}-{name}.json'
+    output = ROOT / f'pins/slice{options.slice}-{name}.json'
     if output.exists():
         raise SystemExit(f'{output} exists: a new slice gets a new pin file')
-    pin = json.loads((ROOT / f'docs/inputs/slice382-{name}.json').read_text(encoding='utf-8'))
+    pin = json.loads((ROOT / f'pins/slice382-{name}.json').read_text(encoding='utf-8'))
 
     size, sha = identity(options.assets_root / options.exe)
     pin['runtime'] = {'path': options.exe, 'size_bytes': size, 'sha256': sha}
     size, sha = identity(options.assets_root / options.library)
     library = {'path': options.library, 'size_bytes': size, 'sha256': sha}
     pin['frozen_game_library'] = library
-    base_units = 'slice217 aspect units' if options.target == 'gt4' else 'the units pinned by docs/inputs/spec2-ee-generated.json'
+    base_units = 'slice217 aspect units' if options.target == 'gt4' else 'the units pinned by pins/spec2-ee-generated.json'
     pin['ee_library'] = dict(library, profile='rebuilt',
                              generated_units=base_units,
                              recipe='scripts/coregs2_bench/pgo-all.sh: clang-cl 22.1.3, SSE4.1, the derived headers of '

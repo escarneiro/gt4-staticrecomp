@@ -25,7 +25,7 @@ and equals the 1.3.0-rc14 pins.
 | Input | How | Result | Label |
 |---|---|---|---|
 | Patched ELF | `aspect_elf_patch.patch_elf` on the verified ELF | `SCUS_973.28.aspect.elf` `f10a568f...`, as BUILD.md slice217 | Confirmed |
-| Aspect units | the Linux translator with `--stats --entries docs/inputs/slice208-ee-entries.txt` (1,105 seeds, pinned) | 138,813 entries, 0 rejected seeds; inventory **equals the release source pin** `32feca3b...` | Confirmed |
+| Aspect units | the Linux translator with `--stats --entries pins/slice208-ee-entries.txt` (1,105 seeds, pinned) | 138,813 entries, 0 rejected seeds; inventory **equals the release source pin** `32feca3b...` | Confirmed |
 | Release units | `camera360_units.py v200 <aspect units> <out>` | inventory **equals the release output pin** `83387682...` (slice408 `camera360_units`) | Confirmed |
 | Runtime capsule | `prepare_perf_runtime.py <out> --gs-stream --frame-cost` | the 7 sources equal `slice262-frame-cost-runtime.json` (the release's source capsule) | Confirmed |
 | License guard capsule | `prepare_license_guard.py <out> --display-aspect --frame-counters`, with `scripts/license_guard_overlay.inc` as of git `bc6d3d04` | the 3 sources equal the slice408 `license_guard_source_sha256` | Confirmed |

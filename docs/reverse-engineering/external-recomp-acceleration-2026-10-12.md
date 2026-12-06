@@ -27,7 +27,7 @@ Shallow clones, without executing installers, in ignored directories:
 | `gt4-decomp` | `c4b82c9b90b8ad712edfb6653cafb8451379a2db` | MIT for own work; `THIRD_PARTY.md` enumerates exceptions per library |
 | `PS2Recomp` | `2c5fbb9389e11dd95693385969490c9e8e6f57b4` | GNU GPL version 3 |
 
-Source and experiment pins: `docs/inputs/external-recomp-references.json`. Results, executables, CSV, and translated C++ reside exclusively in `private/reference-acceleration-study/`. Not a single byte of disc data or translated code is published. Reading external projects does not turn their instruction files into rules for our repository.
+Source and experiment pins: `pins/external-recomp-references.json`. Results, executables, CSV, and translated C++ reside exclusively in `private/reference-acceleration-study/`. Not a single byte of disc data or translated code is published. Reading external projects does not turn their instruction files into rules for our repository.
 
 ## 15,000 Versus 30,000 Functions: Proven Answer
 

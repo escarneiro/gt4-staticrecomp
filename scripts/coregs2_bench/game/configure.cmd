@@ -10,7 +10,7 @@ set "EXTRA=%T134_ARGS%"
 rem VU1GEN and VU0GEN override the VU tables (VU1 slice397: rc10, a product with VF0.w is a copy; VU0 slice394: the second
 rem rc9 round; the first rc9 had slice157 and slice390/slice160).
 if "%VU1GEN%"=="" set "VU1GEN=%A%/private/slice397-vu1-gen"
-rem USBRT overrides the USB capsule of the native DFP wheel (TASK-181, docs/inputs/slice409-usb-runtime.json).
+rem USBRT overrides the USB capsule of the native DFP wheel (TASK-181, pins/slice409-usb-runtime.json).
 if "%USBRT%"=="" set "USBRT=%A%/private/slice409-usb-runtime"
 set "VU0GEN_GIVEN=%VU0GEN%"
 if /i "%TARGET%"=="spec2" (

@@ -7,10 +7,10 @@ an existing CMake cache. It does not replace the production library or launcher.
 
 ## Inputs and trust boundaries
 
-- Pinned USA v2.00 identity: `docs/inputs/usa-v2.00.json`.
-- Reviewed ELF layout, entry and BSS policy: `docs/inputs/usa-v2.00-native.json`.
+- Pinned USA v2.00 identity: `pins/usa-v2.00.json`.
+- Reviewed ELF layout, entry and BSS policy: `pins/usa-v2.00-native.json`.
 - Donor revision, source identities and frozen generated inventory:
-  `docs/inputs/external-recomp-references.json`.
+  `pins/external-recomp-references.json`.
 - Windows x86-64, VS2022 SDK/ABI, clang-cl 23.1.2, C++20, Ninja, CMake 3.24+,
   and Python with `scripts/requirements.txt`.
 
@@ -67,7 +67,7 @@ not qualify a rebuilt toolchain. The full wrapper builds its own translator.
 Private receipts contain source/tool/configuration hashes and absolute paths:
 `producer.json`, `generation.json`, `library.json`, both `toolchain.txt` files and
 `generation.log`. ELF/CORE, generated code, executables and libraries stay ignored.
-The public [slice 116 metadata](../inputs/slice116-ee-producer-contracts.json) records
+The public [slice 116 metadata](../../pins/slice116-ee-producer-contracts.json) records
 distributable evidence and limitations.
 
 Every generated file is hashed, with normalized names compared to the frozen

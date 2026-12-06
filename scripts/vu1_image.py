@@ -10,7 +10,7 @@ blob over 0x0000-0x3FEF; a mismatch refuses the build.
 
 Commands:
   build    decrypt the pinned ELF blob, append the snapshot tail and write a fresh image directory
-  check    verify an image file against the pins in docs/inputs/slice155-vu1-image.json
+  check    verify an image file against the pins in pins/slice155-vu1-image.json
   entries  write an explicit entry list for gt4_vu_recomp --entries (one 4-digit hex address per line)
   corpus   write one KEY_ENTRY.bin file per entry (the recorded-file layout of gt4_vu_recomp), so the
            corpus differential test covers the same entries; the keys are the donor program keys
@@ -42,8 +42,8 @@ KEY_STATE = 0x32277070
 KEY_MULTIPLIER = 0x5D588B65
 END_BIT = 0x40000000
 IMMEDIATE_BIT = 0x80000000
-PINS = ROOT / 'docs/inputs/slice155-vu1-image.json'
-ELF_PIN = ROOT / 'docs/inputs/usa-v2.00-native.json'
+PINS = ROOT / 'pins/slice155-vu1-image.json'
+ELF_PIN = ROOT / 'pins/usa-v2.00-native.json'
 
 
 def decrypt_blob(encrypted):
@@ -86,7 +86,7 @@ def build_image(elf_bytes, snapshots):
 
 def build_image_with_pinned_tail(elf_bytes, pins=None):
     """TASK-074: builds the image without recorded snapshots. The 16 tail bytes come from the pinned manifest
-    (docs/inputs/slice155-vu1-image.json tail_hex, itself controlled by 86 snapshots), and both the decrypted blob and the
+    (pins/slice155-vu1-image.json tail_hex, itself controlled by 86 snapshots), and both the decrypted blob and the
     whole image must equal their pins, so the result is the qualified image or nothing."""
     pins = pins if pins is not None else json.loads(PINS.read_text(encoding='utf-8'))
     encrypted = elf_bytes[ELF_OFFSET:ELF_OFFSET + BLOB_BYTES]

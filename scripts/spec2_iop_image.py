@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ISO_PIN = ROOT / "docs/inputs/spec2-iso.json"
+ISO_PIN = ROOT / "pins/spec2-iso.json"
 ENTRY_SIZE = 16
 BOOKKEEPING = ("RESET", "ROMDIR", "EXTINFO")
 
@@ -124,7 +124,7 @@ def build_report(spec2_iso, compare_iso=None):
             module["retail_sha256"] = other["sha256"] if other else None
             module["same_as_retail"] = bool(other and other["sha256"] == module["sha256"])
         report["comparison"] = {
-            "retail_iso": "the owner's v2.00 ISO (identity pinned in docs/inputs/slice118-volume-catalogue.json; "
+            "retail_iso": "the owner's v2.00 ISO (identity pinned in pins/slice118-volume-catalogue.json; "
                           "not re-verified here)",
             "same_module_order": [m["name"] for m in report["image"]["modules"]] ==
                                  [m["name"] for m in report["retail_image"]["modules"]],
@@ -144,7 +144,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--iso", type=Path, required=True, help="the owner's Spec II ISO")
     parser.add_argument("--compare-iso", type=Path, help="the owner's v2.00 ISO, for the IOPRP300 comparison")
-    parser.add_argument("--json", type=Path, help="write the report here (docs/inputs pin)")
+    parser.add_argument("--json", type=Path, help="write the report here (pins pin)")
     options = parser.parse_args(argv)
     report = build_report(options.iso, options.compare_iso)
     text = json.dumps(report, indent=2) + "\n"

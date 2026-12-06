@@ -38,13 +38,13 @@ class AsyncProfileTests(unittest.TestCase):
     def test_manifest_resolves_to_async_runtime_and_mode(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            manifest = root / 'docs/inputs' / ASYNC_MANIFEST
+            manifest = root / 'pins' / ASYNC_MANIFEST
             self.assertEqual(probe.expected_performance_pin(manifest, root), (ASYNC_RUNTIME, 'gs-async'))
 
     def test_verify_accepts_only_the_async_evidence_contract(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            manifest = root / 'docs/inputs' / ASYNC_MANIFEST
+            manifest = root / 'pins' / ASYNC_MANIFEST
             probe.verify_performance_profile(manifest, async_evidence(), root)
             with self.assertRaisesRegex(ValueError, 'qualified'):
                 probe.verify_performance_profile(manifest, async_evidence(measurement_mode='vu1-aot'), root)
@@ -71,7 +71,7 @@ class AsyncManifestTests(unittest.TestCase):
     """The committed pins must describe the files on disk when they exist (checked without starting the game)."""
 
     def test_launcher_manifest_lists_the_async_runtime_and_nine_shaders(self):
-        manifest = json.loads((ROOT / 'docs/inputs' / ASYNC_MANIFEST).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / ASYNC_MANIFEST).read_text(encoding='utf-8'))
         self.assertEqual(manifest['measurement_mode'], 'gs-async')
         self.assertEqual(manifest['runtime']['path'], ASYNC_RUNTIME)
         self.assertEqual(len(manifest['runtime_dependencies']), 9)
@@ -80,7 +80,7 @@ class AsyncManifestTests(unittest.TestCase):
             self.assertTrue(dependency['path'].startswith('private/slice152-gs-async-shaders/'))
 
     def test_runtime_pins_match_files_when_the_build_exists(self):
-        manifest = json.loads((ROOT / 'docs/inputs' / ASYNC_MANIFEST).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / ASYNC_MANIFEST).read_text(encoding='utf-8'))
         for entry in [manifest['runtime']] + manifest['runtime_dependencies']:
             path = ROOT / entry['path']
             if not path.exists():
@@ -90,7 +90,7 @@ class AsyncManifestTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(data).hexdigest(), entry['sha256'], entry['path'])
 
     def test_runtime_source_manifest_pins_the_async_port_and_shaders(self):
-        manifest = json.loads((ROOT / 'docs/inputs/slice152-gs-async-runtime.json').read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins/slice152-gs-async-runtime.json').read_text(encoding='utf-8'))
         self.assertEqual(set(manifest['inputs']['PORT']), {'gpu.cpp', 'gpu.hpp', 'gs.cpp', 'main.cpp'})
         self.assertEqual(len(manifest['inputs']['SHADERS']), 9)
         port = ROOT / 'private/slice152-gs-async-port'
@@ -112,16 +112,16 @@ class AsyncWrapperTests(unittest.TestCase):
             root = Path(folder)
             code, play = self.run_wrapper(['--mode', 'gs-async'], root)
             self.assertEqual(code, 0)
-            play.assert_called_once_with(root, root / 'docs/inputs' / ASYNC_MANIFEST, performance=True)
+            play.assert_called_once_with(root, root / 'pins' / ASYNC_MANIFEST, performance=True)
 
     def test_verify_and_interpret_only_are_forwarded(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             code, play = self.run_wrapper(['--mode', 'gs-async', '--vu1-verify', '50'], root)
             self.assertEqual(code, 0)
-            play.assert_called_once_with(root, root / 'docs/inputs' / ASYNC_MANIFEST, performance=True, vu1_verify=50)
+            play.assert_called_once_with(root, root / 'pins' / ASYNC_MANIFEST, performance=True, vu1_verify=50)
             code, play = self.run_wrapper(['--mode', 'gs-async', '--vu1-interpret-only'], root)
-            play.assert_called_once_with(root, root / 'docs/inputs' / ASYNC_MANIFEST, performance=True, vu1_interpret_only=True)
+            play.assert_called_once_with(root, root / 'pins' / ASYNC_MANIFEST, performance=True, vu1_interpret_only=True)
 
     def test_options_are_rejected_outside_the_aot_modes_and_before_play(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -139,7 +139,7 @@ class AsyncPlayForwardingTests(unittest.TestCase):
     def test_play_passes_verify_period_to_the_probe(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            inputs = root / 'docs/inputs'
+            inputs = root / 'pins'
             inputs.mkdir(parents=True)
             manifest = inputs / ASYNC_MANIFEST
             manifest.write_text(json.dumps(async_evidence()))

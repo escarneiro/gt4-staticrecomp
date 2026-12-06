@@ -50,7 +50,7 @@ def package_dir(relative):
 
 class Slice197PinTests(unittest.TestCase):
     def manifest(self):
-        return json.loads((ROOT / 'docs/inputs' / MANIFEST).read_text(encoding='utf-8'))
+        return json.loads((ROOT / 'pins' / MANIFEST).read_text(encoding='utf-8'))
 
     def test_mode_pcsx2_slice197_stays_selectable_and_keeps_slice196(self):
         # Since slice199 --mode pcsx2 points at slice199; slice197 stays selectable for A/B.
@@ -64,7 +64,7 @@ class Slice197PinTests(unittest.TestCase):
 
     def test_game_runtime_is_the_slice196_build(self):
         manifest = self.manifest()
-        old = json.loads((ROOT / 'docs/inputs/slice196-pcsx2.json').read_text(encoding='utf-8'))
+        old = json.loads((ROOT / 'pins/slice196-pcsx2.json').read_text(encoding='utf-8'))
         self.assertEqual(manifest['runtime'], old['runtime'])
         same = [item for item in manifest['runtime_dependencies'] if item['path'] != GS_PROCESS]
         self.assertEqual(same, [item for item in old['runtime_dependencies'] if 'slice196-gt4gs' not in item['path']])

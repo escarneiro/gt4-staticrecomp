@@ -23,7 +23,7 @@ and swapchain maintenance1. There is no evidence of full Khronos conformance val
 | `private/reference-acceleration-study/generated` | 326 C++ EE compilation units and registry that produced this library |
 | `private/tooling/pcsx2-slice101-source/3rdparty/vulkan/include` | Khronos headers; no PCSX2 implementation code is linked |
 | `private/tooling-venv/Scripts/python.exe` | Python virtual environment |
-| Root ISO, `private/fingerprint-check/CORE.GT4`, `private/reconstructed/SCUS_973.28.elf` | Hash-pinned inputs in `docs/inputs` |
+| Root ISO, `private/fingerprint-check/CORE.GT4`, `private/reconstructed/SCUS_973.28.elf` | Hash-pinned inputs in `pins` |
 | Private slice 110/113 seeds | Memory cards derived from the original interface; never distributed |
 
 The build validates the donor adapter sources and rejects an AOT library with a mismatched hash.
@@ -66,7 +66,7 @@ session holds an exclusive lock on the memory card. Do not terminate the owner's
 
 This slice outputs adapter / shaders / build artifacts to `private/slice114-native-base/`,
 without overwriting producers from slices 111–113. The launcher references
-`docs/inputs/slice114-native-base.json`. Publishing a new slice requires successful builds, passing tests,
+`pins/slice114-native-base.json`. Publishing a new slice requires successful builds, passing tests,
 and verified hashes; compiling modified sources does not authorize repinning the executable.
 Future slices must select fresh directories before building and preserve previously accepted
 producers. Binaries, SPIR-V files, and generated code remain untracked by Git.
@@ -160,7 +160,7 @@ fails closed before emulation. Default production launch remains unchanged.
 See [manual instructions](../coregs3/SCENE-OBSERVATION.md#owner-controlled-capture-slice134).
 
 The current manual launcher selects the separately qualified136 candidate via
-`docs/inputs/slice136-keyboard-input.json`, replacing its active134 selection without
+`pins/slice136-keyboard-input.json`, replacing its active134 selection without
 overwriting that frozen build. It includes the minimal keyboard merge correction:
 arrows emit digital D-pad only; keyboard never forces analog axes. Fresh136 native
 CTest7/7/Python164/164 passes; the unchanged fixture rejects the old merge code.
@@ -173,7 +173,7 @@ three-source runtime overlays with `scripts/prepare_perf_runtime.py` (see its
 cache with `GT4_PERF_RUNTIME_SOURCE` pointing to that immediate private capsule,
 `GT4_EE_PROFILE=production`, empty `GT4_SHAPE_RUNTIME_SOURCE`, and
 `GT4_PORT_DIR`/`GT4_SHADER_DIR` pointing to the qualified143 port/shaders. The
-strict recipe uses `docs/inputs/slice143-performance-runtime.json`; fresh outputs
+strict recipe uses `pins/slice143-performance-runtime.json`; fresh outputs
 must be independently pinned before changing that metadata. Do not overwrite143.
 Default profile still has no linked probe/hooks. Macro-off observation controls
 can separately include shape runtime fixtures; performance and shape profiles
@@ -207,7 +207,7 @@ Owner command, from the repository root:
 
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode vu1-record
 
-The mode pins [slice151-vu1-record.json](../inputs/slice151-vu1-record.json) to
+The mode pins [slice151-vu1-record.json](../../pins/slice151-vu1-record.json) to
 `private/slice149-vu-split-build/build/gt4vulkan.exe`. After the performance
 scrub of inherited `PS2_` options, it sets `PS2_VU_RECORD` to a fresh
 `vu1-corpus` directory in the session directory and `PS2_VU_COUNT=1`. Stderr
@@ -228,8 +228,8 @@ root:
 The build is configured like slice151 with the 152 adapter and shader paths
 (`GT4_PORT_DIR`, `GT4_SHADER_DIR`), the slice151 runtime capsule
 (`GT4_PERF_RUNTIME_SOURCE`) and the generated VU1 table (`GT4_VU1_GENERATED_DIR`).
-Runtime pins are [slice152-gs-async-runtime.json](../inputs/slice152-gs-async-runtime.json)
-(port and shader hashes) and [slice152-gs-async.json](../inputs/slice152-gs-async.json)
+Runtime pins are [slice152-gs-async-runtime.json](../../pins/slice152-gs-async-runtime.json)
+(port and shader hashes) and [slice152-gs-async.json](../../pins/slice152-gs-async.json)
 (launcher). CMake refuses any other port or shader directory on the performance
 profile. Owner command: `python scripts/play_performance.py --assets-root . --mode gs-async`.
 `GT4_GS_SYNC=1` in the environment restores the synchronous GS path for A/B.
@@ -240,8 +240,8 @@ slice152 files, byte-identical), build `private/slice153-pacing-build/build`, ru
 unchanged (`private/slice151-vu1-aot-runtime`). Configure with the slice152 cache values but
 `GT4_PORT_DIR` and `GT4_SHADER_DIR` pointing at the slice153 directories; CMake accepts them only
 with `GT4_PERF_RUNTIME_SOURCE` on the 151 capsule and reads
-[slice153-pacing-runtime.json](../inputs/slice153-pacing-runtime.json). Launcher pins are
-[slice153-pacing.json](../inputs/slice153-pacing.json). Owner command, from the repository root:
+[slice153-pacing-runtime.json](../../pins/slice153-pacing-runtime.json). Launcher pins are
+[slice153-pacing.json](../../pins/slice153-pacing.json). Owner command, from the repository root:
 
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode pacing
 
@@ -266,8 +266,8 @@ pins only: capsule `private/slice154-vu1-flags-runtime` (derived with
 `scripts/prepare_perf_runtime.py --vu1-aot`, overlay sha256 in its `runtime.json`), table
 `private/slice154-vu1-flags-gen` (generated from `private/slice151-vu1-corpus-union`, 100
 programs, 0 refused), build `private/slice154-vu1-flags-build/build`. The adapter and the nine
-shaders are the slice153 directories, unchanged. Pins: [slice154-vu1-flags-runtime.json](../inputs/slice154-vu1-flags-runtime.json),
-[slice154-vu1-flags.json](../inputs/slice154-vu1-flags.json). Configure with the slice153 cache values,
+shaders are the slice153 directories, unchanged. Pins: [slice154-vu1-flags-runtime.json](../../pins/slice154-vu1-flags-runtime.json),
+[slice154-vu1-flags.json](../../pins/slice154-vu1-flags.json). Configure with the slice153 cache values,
 `GT4_PERF_RUNTIME_SOURCE` and `GT4_VU1_GENERATED_DIR` pointing at the slice154 directories, and
 `GT4_VU_CORPUS_DIR` at the corpus. Regenerate the table with
 `gt4_vu_recomp <corpus> <fresh_dir>`; `--no-flag-elision` (and `--namespace NAME`) emit the donor
@@ -323,9 +323,9 @@ repository root:
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode vu1-full
 
 `--vu1-verify N` and `--vu1-interpret-only` apply as in vu1-flags. Pins:
-[slice155-vu1-image.json](../inputs/slice155-vu1-image.json) (static image),
-[slice155-vu1-full-runtime.json](../inputs/slice155-vu1-full-runtime.json) (runtime capsule, receipt
-identical to slice154) and [slice155-vu1-full.json](../inputs/slice155-vu1-full.json) (launcher).
+[slice155-vu1-image.json](../../pins/slice155-vu1-image.json) (static image),
+[slice155-vu1-full-runtime.json](../../pins/slice155-vu1-full-runtime.json) (runtime capsule, receipt
+identical to slice154) and [slice155-vu1-full.json](../../pins/slice155-vu1-full.json) (launcher).
 Build directory `private/slice155-vu1-full-build/build`; table `private/slice155-vu1-full-gen`;
 capsule `private/slice155-vu1-full-runtime`. The adapter and the nine shaders are the slice153
 directories, unchanged.
@@ -413,9 +413,9 @@ fixture); `GT4_FORCE_480P=1` (`--force-480p`, default off) rewrites the guest de
 (SetGsCrt interlace 1, mode 0x2) to 480p progressive (interlace 0, mode 0x50); other modes are
 unchanged (`native/display_override.*`; hook in the donor `hw.cpp` `gs_set_crt`).
 
-Pins: [slice156-quickfix-runtime.json](../inputs/slice156-quickfix-runtime.json) (capsule receipt;
+Pins: [slice156-quickfix-runtime.json](../../pins/slice156-quickfix-runtime.json) (capsule receipt;
 system, vu_micro and vif sources byte-identical to slice155, `hw.cpp` is the only new source) and
-[slice156-quickfix.json](../inputs/slice156-quickfix.json) (launcher). Build directory
+[slice156-quickfix.json](../../pins/slice156-quickfix.json) (launcher). Build directory
 `private/slice156-quickfix-build/build`; capsule `private/slice156-quickfix-runtime`. The VU1
 table `private/slice155-vu1-full-gen`, the adapter and shaders `private/slice153-pacing-port` and
 `private/slice153-pacing-shaders` are reused unchanged.
@@ -459,8 +459,8 @@ command, from the repository root:
     private\tooling-venv\Scripts\python.exe scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode vu1-all
 
 `--vu1-verify N` and `--vu1-interpret-only` apply as in vu1-full. Pins:
-[slice157-vu1-all-runtime.json](../inputs/slice157-vu1-all-runtime.json) (capsule, same overlay and
-donor hashes as slice155) and [slice157-vu1-all.json](../inputs/slice157-vu1-all.json) (launcher,
+[slice157-vu1-all-runtime.json](../../pins/slice157-vu1-all-runtime.json) (capsule, same overlay and
+donor hashes as slice155) and [slice157-vu1-all.json](../../pins/slice157-vu1-all.json) (launcher,
 runtime `private/slice157-vu1-all-build/build/gt4vulkan.exe`, 95,125,504 bytes, sha256 40388a41...2369e).
 Directories: table `private/slice157-vu1-all-gen` (vu1_generated.cpp plus 128 parts
 `vu1_generated_000.cpp` to `vu1_generated_127.cpp`, 16 programs each), entries
@@ -564,9 +564,9 @@ Changes:
 - `late_frames` counts a release only when it is more than 1 ms (frequency / 1000 ticks) after its deadline
   (`native/pacing.*`, fixture `pacing_fixture`). Lateness within the tolerance is not counted.
 
-Pins: [slice158-quickfix2-runtime.json](../inputs/slice158-quickfix2-runtime.json) (capsule; `vu_micro.cpp` and
+Pins: [slice158-quickfix2-runtime.json](../../pins/slice158-quickfix2-runtime.json) (capsule; `vu_micro.cpp` and
 `vif.cpp` byte-identical to slice157, `system.cpp` adds the boot hook) and
-[slice158-quickfix2.json](../inputs/slice158-quickfix2.json) (launcher; runtime
+[slice158-quickfix2.json](../../pins/slice158-quickfix2.json) (launcher; runtime
 `private/slice158-quickfix2-build/build/gt4vulkan.exe`, 95,128,576 bytes, sha256 0f498bfc...b6e3b9).
 Directories: capsule `private/slice158-quickfix2-runtime`, build `private/slice158-quickfix2-build/build`, table
 `private/slice157-vu1-all-gen` (reused), smoke `private/slice158-smoke`.
@@ -638,9 +638,9 @@ Design:
   slice158 capsule no longer compiles from this tree; their pins and executables remain as history.
 - Fixture: `native/race_display_fixture.cpp` (CTest `native_race_display`): environment parsing, address chain
   (including refused edge owners), write decision, one write then none at 480p, 1080i kept, invalid owner ignored.
-- Launcher: `--mode quickfix3` (`docs/inputs/slice164-quickfix3.json`, runtime
+- Launcher: `--mode quickfix3` (`pins/slice164-quickfix3.json`, runtime
   `private/slice164-quickfix3-build/build/gt4vulkan.exe`); `--force-480p` is accepted by `quickfix3`.
-- Pins: [slice164-quickfix3-runtime.json](../inputs/slice164-quickfix3-runtime.json) (capsule receipt and sources).
+- Pins: [slice164-quickfix3-runtime.json](../../pins/slice164-quickfix3-runtime.json) (capsule receipt and sources).
 
 Steps:
 
@@ -764,9 +764,9 @@ Limits:
 The 14 `VCALLMS` entries of the pinned VU0 image (docs/runtime/VU0-MICROCODE-MAP.md) run compiled. The
 VU0 emitter profile is `gt4_vu_recomp --unit 0`; the VU1 profile is unchanged (its table
 `vu1_generated.cpp` and manifest hashes equal slice157: 3eed39d6... and 07ae2077...). Pins:
-[slice160-vu0-image.json](../inputs/slice160-vu0-image.json) (static image),
-[slice160-vu0-runtime.json](../inputs/slice160-vu0-runtime.json) (runtime capsule, VU1 and VU0 overlays)
-and [slice160-vu0-aot.json](../inputs/slice160-vu0-aot.json) (launcher).
+[slice160-vu0-image.json](../../pins/slice160-vu0-image.json) (static image),
+[slice160-vu0-runtime.json](../../pins/slice160-vu0-runtime.json) (runtime capsule, VU1 and VU0 overlays)
+and [slice160-vu0-aot.json](../../pins/slice160-vu0-aot.json) (launcher).
 
 Steps, from the repository root. Outputs go to fresh private directories:
 
@@ -863,7 +863,7 @@ sha256 afeeea67...; executable `gt4vulkan.exe` 95,539,712 bytes, sha256
 72fe2ad32ce76477d181e6bf8883644c84fc16c696563fce0a261eafebfc39e2. The compiler on PATH reported
 clang-cl 22.1.3 at configure time (slice166 records 23.1.2; same executable path).
 
-Launcher: `--mode mtvu-measure` (pin `docs/inputs/slice169-mtvu-measure.json`), same options as `main`.
+Launcher: `--mode mtvu-measure` (pin `pins/slice169-mtvu-measure.json`), same options as `main`.
 `GT4_MTVU_MEASURE` (0 or 1, default on) and `GT4_MTVU_MEASURE_EVERY` are validated before any output,
 forwarded and recorded in `result.json`. A worktree without `private/` takes the pinned binaries from
 `--assets-root` (`binary_workspace_for`); `external_runtime_probe.py` gained `--assets-root` for headless runs.
@@ -875,7 +875,7 @@ Controls:
 - Python unittest discover (GT4_NATIVE_BUILD = this build, GT4_ASSETS_ROOT = main checkout): 264 OK, 12 skipped
   (tests that need `private/` in the source checkout).
 - Headless 4,200 frames, slice157 schedule (`external_runtime_probe.py --assets-root <main> --runtime-manifest
-  docs/inputs/slice169-mtvu-measure.json --card-seed <main>/private/slice113-video/widescreen-seed/card.ps2`
+  pins/slice169-mtvu-measure.json --card-seed <main>/private/slice113-video/widescreen-seed/card.ps2`
   plus the 12 presses): 42 dumps identical to a fresh slice166 run and to
   `private/slice157-smoke/headless-157/frames`, with the counters on and with `GT4_MTVU_MEASURE=0`.
   Outputs: `private/slice169-smoke/headless-{on,off,166}`.
@@ -899,7 +899,7 @@ python scripts\prepare_perf_runtime.py C:/Antigravity/gt4-staticrecomp/private/s
 
 `--mtvu` implies `--vu0-aot`; its hooks are `prepare_perf_runtime.py` `MTVU_PATCHES`. Without `--mtvu` the
 derivation reproduces slice160 (`system.cpp`, `vif.cpp`, `vu_micro.cpp`, `runtime.json`) and slice169 byte for byte.
-Pin: `docs/inputs/slice170-mtvu-runtime.json` (receipt sha256 4e5f1e4dc2c1287dd73572e083794475dbfd2f6726badfbdffb8303ce4645e20).
+Pin: `pins/slice170-mtvu-runtime.json` (receipt sha256 4e5f1e4dc2c1287dd73572e083794475dbfd2f6726badfbdffb8303ce4645e20).
 
 Build (clang-cl 22.1.3, Ninja, Release; same pinned inputs as slice169, new runtime capsule):
 
@@ -919,7 +919,7 @@ cmake --build C:\Antigravity\gt4-staticrecomp\private\slice170-mtvu-build\build
 ```
 
 Executable `gt4vulkan.exe` 95,561,728 bytes, sha256 a0b4968b2c59071bb06945b263e195a939ad2bb2c53513590a05244536cd333e.
-Launcher pin: `docs/inputs/slice170-mtvu.json` (mode `mtvu`). Step 1 fixtures (`native_mtvu_ring`,
+Launcher pin: `pins/slice170-mtvu.json` (mode `mtvu`). Step 1 fixtures (`native_mtvu_ring`,
 `native_mtvu_journal`) are in the same build.
 
 Controls:
@@ -951,7 +951,7 @@ the owner's F8 under MTVU is flagged invalid by the probe until step 3.
 Same runtime capsule as slice170 (`private/slice170-mtvu-runtime`, unchanged). Build `private/slice171-mtvu-build`
 (same CMake recipe as slice170, with `-DGT4_PERF_RUNTIME_SOURCE=.../slice170-mtvu-runtime`). `gt4vulkan.exe`
 95,569,920 bytes, sha256 6e60fe72bc870c25d6252cb79b276fbbd870b857dc10343855854cb0ee37269d. Launcher pin
-`docs/inputs/slice171-mtvu.json`; mode `mtvu` now points to it.
+`pins/slice171-mtvu.json`; mode `mtvu` now points to it.
 
 Owner A/B (PowerShell, from the worktree or the main checkout; `GT4_MTVU` unset means 1):
 
@@ -978,7 +978,7 @@ step 4 `gif.cpp` hook; `runtime.json` profile `step4-runtime-v2`):
 python scripts\prepare_perf_runtime.py C:/Antigravity/gt4-staticrecomp/private/slice172-mtvu-runtime --assets-root C:/Antigravity/gt4-staticrecomp --mtvu
 ```
 
-Pin: `docs/inputs/slice172-mtvu-runtime.json` (receipt sha256 ca565bbcd75214074fc333aed3cafda6b580e1b078ea221ad4519b8028fc0d29).
+Pin: `pins/slice172-mtvu-runtime.json` (receipt sha256 ca565bbcd75214074fc333aed3cafda6b580e1b078ea221ad4519b8028fc0d29).
 Configure and build (fresh dir; the worktree is the source, the build dir is in the main checkout's `private/`):
 
 ```
@@ -995,7 +995,7 @@ cmake --build C:\Antigravity\gt4-staticrecomp\private\slice172-mtvu-build\build
 ```
 
 Result: `gt4vulkan.exe` 95,570,944 bytes, sha256 47df308fbbb3f555ea54749dae94ee249023e93cc315a721491d7a6661c50b0c.
-Launcher pin `docs/inputs/slice172-mtvu.json`; launcher mode `mtvu` now uses it (`mtvu-slice171` keeps slice171).
+Launcher pin `pins/slice172-mtvu.json`; launcher mode `mtvu` now uses it (`mtvu-slice171` keeps slice171).
 Tests: `ctest --test-dir C:\Antigravity\gt4-staticrecomp\private\slice172-mtvu-build\build --output-on-failure` (27 tests);
 Python: `$env:GT4_NATIVE_BUILD="C:\Antigravity\gt4-staticrecomp\private\slice172-mtvu-build\build"` then
 `private\tooling-venv\Scripts\python.exe -m unittest discover -s tests/python`.
@@ -1006,9 +1006,9 @@ Weak-CPU simulation: `play_performance.py --cpu-cores N` (1 to the logical CPU c
 
 ### Slice178 - release 1.0.0 W1: MTVU in `--mode main` (TASK-011)
 
-`--mode main` is the slice172 MTVU runtime with the slice166 main features, pinned as `docs/inputs/slice178-main.json`. The
+`--mode main` is the slice172 MTVU runtime with the slice166 main features, pinned as `pins/slice178-main.json`. The
 runtime capsule is `private/slice178-main-runtime`, derived from the main checkout with the same flags as slice172 (receipt
-ca565bbc... identical, pin `docs/inputs/slice178-main-runtime.json`):
+ca565bbc... identical, pin `pins/slice178-main-runtime.json`):
 
 ```
 python scripts\prepare_perf_runtime.py C:/Antigravity/gt4-staticrecomp/private/slice178-main-runtime ^
@@ -1036,7 +1036,7 @@ accepts the capsule name in `native/CMakeLists.txt` (slice178 added to each allo
 
 Checks: `ctest --test-dir C:\Antigravity\gt4-staticrecomp\private\slice178-main-build\build` 27/27. Python: with
 `GT4_NATIVE_BUILD` on that build and `GT4_ASSETS_ROOT` the main checkout, `unittest discover -s tests/python` 281 OK, 12 skipped.
-Headless: `external_runtime_probe.py` with `--runtime-manifest docs/inputs/slice178-main.json`, 4,200 frames, the 12 slice157
+Headless: `external_runtime_probe.py` with `--runtime-manifest pins/slice178-main.json`, 4,200 frames, the 12 slice157
 presses; 42/42 frames identical to `private/slice157-smoke/headless-157/frames` for `GT4_MTVU=1` (three runs) and `GT4_MTVU=0`
 (one run), and for the default environment (one run).
 
@@ -1065,7 +1065,7 @@ python scripts\prepare_perf_runtime.py <A>/private/slice191-gs-stream-runtime --
 Controls: without `--gs-stream-hooks` the port derivation reproduces `slice153-pacing-port` byte for byte; without
 `--gs-stream` the runtime derivation reproduces `slice178-main-runtime` (checked in `tests/python/test_gs_stream.py`).
 The slice191 runtime changes only `gif.cpp` and `hw.cpp`; the port changes only `gs.cpp`. Pin:
-`docs/inputs/slice191-gs-stream-runtime.json` (receipt sha256 d41d2d689a384efb5b5df116eba9750d43bd67870fb7d162067695ec8eab2326,
+`pins/slice191-gs-stream-runtime.json` (receipt sha256 d41d2d689a384efb5b5df116eba9750d43bd67870fb7d162067695ec8eab2326,
 profile `task035-seam-v1`, port `gs.cpp` 12a989e6...). CMake accepts the slice191 port only with the slice191 runtime and
 links `gt4_gs_stream_client` into the runtime for that pair.
 
@@ -1086,7 +1086,7 @@ cmake --build C:\Antigravity\gt4-staticrecomp\private\slice191-gs-stream-build\b
 
 Result: `gt4vulkan.exe` 95,634,432 bytes, sha256 03173665d6cbb98c5b3a691158d43cbe212a09bdab9eea0bcda612563f4f6490;
 `gs_stream_record.exe` sha256 b5cf7e2b83f93eac6320f45a79071f3cb145d74853de885b611c2480330a4f41. Launcher pin
-`docs/inputs/slice191-pcsx2-stream.json` (mode `pcsx2-stream`; the manifest's `gs_stream` block pins the recorder as the
+`pins/slice191-pcsx2-stream.json` (mode `pcsx2-stream`; the manifest's `gs_stream` block pins the recorder as the
 GS process). Not for owner play: in `pcsx2` mode the window stays black (the consumer is not a renderer).
 
 Checks (2026-10-15, idle machine):
@@ -1095,7 +1095,7 @@ Checks (2026-10-15, idle machine):
   `gs_ipc_*` categories follow the MTVU ones). Python (`GT4_NATIVE_BUILD` on this build, `GT4_ASSETS_ROOT` the main
   checkout): 321 tests OK, 12 skipped.
 - Headless, 4,200 frames, slice157 schedule (12 presses), `external_runtime_probe.py --runtime-manifest
-  docs/inputs/slice191-pcsx2-stream.json`, outputs `private/slice191-smoke/final-*`:
+  pins/slice191-pcsx2-stream.json`, outputs `private/slice191-smoke/final-*`:
   - `GT4_RENDERER` unset: 42/42 frames identical to `private/slice157-smoke/headless-157/frames`.
   - `GT4_RENDERER=donor GT4_GS_CAPTURE=...`: 42/42 identical; capture 2,599,116,800 bytes, sha256 e651bba3....
   - `GT4_RENDERER=pcsx2` with the recorder (`GT4_GS_RECORD_OUTPUT`) and `GT4_GS_CAPTURE`: run completes (frame limit
@@ -1114,7 +1114,7 @@ Headless commands (PowerShell, from the worktree; add the stream variables per c
 $env:GT4_RENDERER="pcsx2"; $env:GT4_GS_RECORD_OUTPUT="C:\...\stream.gscap"; $env:GT4_MTVU_REPORT_EVERY="500"
 python scripts\external_runtime_probe.py C:/Antigravity/gt4-staticrecomp/private/slice191-smoke/<run> --frames 4200 --timeout 2400 `
   --press 600:start:30 ... --card-seed C:/Antigravity/gt4-staticrecomp/private/slice113-video/widescreen-seed/card.ps2 `
-  --runtime-manifest docs/inputs/slice191-pcsx2-stream.json --assets-root C:/Antigravity/gt4-staticrecomp
+  --runtime-manifest pins/slice191-pcsx2-stream.json --assets-root C:/Antigravity/gt4-staticrecomp
 ```
 
 
@@ -1155,7 +1155,7 @@ powershell -File .github\workflows\scripts\windows\package-gt4gs.ps1 -Version 0.
 The zip (`gt4-gs-0.2.0-live-windows-x64.zip`, 13,390,625 bytes, sha256 b32d7f8d...) is extracted to
 `private/slice193-gt4gs-pkg` (140 files). Scripts: `private/slice193-gt4gs-deps/{build-deps,build-gt4gs,build-game}.bat`.
 
-Pins: `docs/inputs/slice193-pcsx2.json` (mode `pcsx2`): `gt4vulkan.exe` sha256 d15913f2..., `gt4-gs.exe` sha256
+Pins: `pins/slice193-pcsx2.json` (mode `pcsx2`): `gt4vulkan.exe` sha256 d15913f2..., `gt4-gs.exe` sha256
 1508c6d9... (runtime dependency), package tree sha256 45da0a68... (140 files) in `gs_stream.gs_package`.
 
 Checks (2026-10-16): CTest 29/29; Python 335 OK, 13 skipped; headless donor 42/42 identical to slice157; headless
@@ -1171,7 +1171,7 @@ $env:GT4_RENDERER="pcsx2"; $env:GT4_GS_SCALE="1"; $env:GT4_GS_ASPECT="auto"; $en
 C:\Antigravity\gt4-staticrecomp\private\tooling-venv\Scripts\python.exe scripts\external_runtime_probe.py `
   C:/Antigravity/gt4-staticrecomp/private/slice193-smoke/<run> --frames 4200 --timeout 2400 --press 600:start:30 ... `
   --card-seed C:/Antigravity/gt4-staticrecomp/private/slice113-video/widescreen-seed/card.ps2 `
-  --runtime-manifest docs/inputs/slice193-pcsx2.json --assets-root C:/Antigravity/gt4-staticrecomp
+  --runtime-manifest pins/slice193-pcsx2.json --assets-root C:/Antigravity/gt4-staticrecomp
 ```
 
 Offline replay and window check:
@@ -1202,7 +1202,7 @@ cmake --build C:\Antigravity\gt4-staticrecomp\private\slice194-gs-window-build\b
 sha256 `3dbacd9b...`) and extracted to `private/slice194-gt4gs-pkg` (140 files). The CI prerelease `gt4gs-v0.3.0` is
 built from the same commit (another compiler, LTO) and is not the pinned binary.
 
-Pins: `docs/inputs/slice194-pcsx2.json` (mode `pcsx2`): `gt4vulkan.exe` 95,655,936 bytes sha256 `e81d7e57...`, package
+Pins: `pins/slice194-pcsx2.json` (mode `pcsx2`): `gt4vulkan.exe` 95,655,936 bytes sha256 `e81d7e57...`, package
 tree sha256 `ec8c12dd...` (140 files). The worktree holds copies (files, not links) of every pinned `private/` file the
 launcher needs, checked by hash.
 
@@ -1225,7 +1225,7 @@ slice194 plus `native/window.cpp` (keyboard focus on activation in pcsx2 mode) a
 `private/slice195-gt4gs-dist` (iteration package, not pinned). The pinned package is the PUBLISHED release
 `gt4gs-v0.3.1`, built by `gt4gs/release-local.ps1` from the tag checkout (`private/slice195-gt4gs-release-build`),
 downloaded back to `private/slice195-gt4gs-download` (sha256 `e24dd2b8...`, checked with SHA256SUMS) and extracted to
-`private/slice195-gt4gs-release-pkg` (140 files, tree sha256 `243fa487...`). Pins `docs/inputs/slice195-pcsx2.json`
+`private/slice195-gt4gs-release-pkg` (140 files, tree sha256 `243fa487...`). Pins `pins/slice195-pcsx2.json`
 (`gt4vulkan.exe` sha256 `afaa1e44...`); `--mode pcsx2` points here, `--mode pcsx2-slice194` keeps slice194. Checks:
 CTest 29/29, Python 350 OK, donor 42/42, pcsx2 1x 41/41, `gs_live_check --click-check` and `--stall-check` pass.
 
@@ -1244,7 +1244,7 @@ slice195 plus `native/gs_stream/gs_stream_client.cpp` (SetGsCrt posts SYNCV for 
   SHA256SUMS OK, byte-identical to the local zip) and extracted with Expand-Archive to
   `private/slice196-gt4gs-release-pkg` (140 files, tree sha256 `4a62262a...`, `gt4-gs.exe` sha256 `95d89607...`).
 
-Pins `docs/inputs/slice196-pcsx2.json` (`gt4vulkan.exe` 95,655,936 bytes, sha256 `f09489df...`); `--mode pcsx2` points
+Pins `pins/slice196-pcsx2.json` (`gt4vulkan.exe` 95,655,936 bytes, sha256 `f09489df...`); `--mode pcsx2` points
 here, `--mode pcsx2-slice195` keeps slice195. Headless: `private/slice196-scripts/headless-196.sh <run> [env]`, outputs
 in `private/slice196-smoke`. Deinterlace evidence: `tools/gs_frame_metrics/gs_frame_metrics.py <dir> --pattern
 NAME_frame{:05d}.png --first N --last M`; work files `private/slice196-deinterlace-work`, samples
@@ -1266,7 +1266,7 @@ Branch `task/041-gs-perf` (from main `a1a06a4`). Same capsules, shaders, VU tabl
 - game: `build-game-198.bat` (source = worktree `C:\Antigravity\gt4-wt-041-perf`, build dir
   `private/slice198-gs-perf-build/build`, assets root the main checkout); `guard.ps1` waits until no ninja, cl,
   clang-cl or link process runs (another task builds in parallel);
-- pin: `make_manifest.py <worktree> <assets root>` writes `docs/inputs/slice198-pcsx2.json` from slice196 with the
+- pin: `make_manifest.py <worktree> <assets root>` writes `pins/slice198-pcsx2.json` from slice196 with the
   new runtime pin;
 - headless: `headless-198.sh <run> [env]` (slice157 menus schedule), `headless-race.sh` / `race-run.sh <run> [env]`
   (race schedule, 16,000 frames, keeps `probe-nosys.log`: the syscall trace makes the full log about 1 GB),
@@ -1275,7 +1275,7 @@ Branch `task/041-gs-perf` (from main `a1a06a4`). Same capsules, shaders, VU tabl
   `timing-set3.sh` (donor vs pcsx2 menus); outputs in `private/slice198-smoke`, race route exploration
   `explore.sh`.
 
-Pins `docs/inputs/slice198-pcsx2.json` (`gt4vulkan.exe` 95,667,712 bytes, sha256 `8658cffa...`); `--mode pcsx2` points
+Pins `pins/slice198-pcsx2.json` (`gt4vulkan.exe` 95,667,712 bytes, sha256 `8658cffa...`); `--mode pcsx2` points
 here, `--mode pcsx2-slice196` keeps slice196. The worktree holds file copies (no links) of every pinned file of both
 modes plus the gt4-gs package, cache and data folders (`private/slice198-gs-perf-build`, `slice196-gs-deinterlace-build`,
 `slice153-pacing-shaders`, `slice196-gt4gs-release-pkg`, `slice193-gt4gs-cache`, `slice193-gt4gs-data`; hashes and the
@@ -1293,7 +1293,7 @@ Details and timings: [GS-LIVE](../gs/GS-LIVE.md) section 9.
 
 Branch `task/042-gs-nojit` (worktree `C:\Antigravity\gt4-wt-042-nojit`, from main `a1a06a4`), fork branch `gt4gs/nojit`
 (worktree `C:\Antigravity\gt4recomp-gs-nojit`, commit `4c8b63a6e`, tag `gt4gs-v0.4.0`). No game change: the pin
-`docs/inputs/slice197-pcsx2.json` keeps the slice196 runtime (`private/slice196-gs-deinterlace-build/build/gt4vulkan.exe`,
+`pins/slice197-pcsx2.json` keeps the slice196 runtime (`private/slice196-gs-deinterlace-build/build/gt4vulkan.exe`,
 sha256 `f09489df...`) and pins the published gt4-gs 0.4.0 package.
 
 - gt4-gs iteration build: fork recipe plus `-DGT4GS_ONLY=ON` into `private/slice197-gt4gs-build` (712 steps cold; removed
@@ -1330,7 +1330,7 @@ bytes, sha256 `8658cffa...`, the same file as slice198), so no new executable an
 published `gt4gs-v0.4.0` of slice197 (`private/slice197-gt4gs-release-pkg`, 140 files, tree `e9402cf2...`, zip sha256
 `5c92ad00...`, `gt4-gs.exe` 8,928,256 bytes, sha256 `1c4c45da...`).
 
-Pins: `docs/inputs/slice199-pcsx2.json` (new; slice198 and slice197 pins are not edited). `--mode pcsx2` = slice199;
+Pins: `pins/slice199-pcsx2.json` (new; slice198 and slice197 pins are not edited). `--mode pcsx2` = slice199;
 `--mode pcsx2-slice198` (gt4-gs 0.3.2) and `--mode pcsx2-slice197` (game build of slice196, gt4-gs 0.4.0) stay for A/B.
 The worktree holds file copies (no links) of every pinned input of slice199, copied from the main checkout and checked by
 size and sha256 (18 files plus the 140-file package tree digest).
@@ -1346,7 +1346,7 @@ outputs outside `private/`):
 ```
 python scripts\external_runtime_probe.py C:/Antigravity/gt4-staticrecomp/private/slice199-smoke/<run> --frames 4200 --timeout 2400 `
   --press 600:start:30 ... --card-seed C:/Antigravity/gt4-staticrecomp/private/slice113-video/widescreen-seed/card.ps2 `
-  --runtime-manifest docs/inputs/slice199-pcsx2.json --assets-root C:/Antigravity/gt4-staticrecomp
+  --runtime-manifest pins/slice199-pcsx2.json --assets-root C:/Antigravity/gt4-staticrecomp
 ```
 
 Add `GT4_RENDERER=pcsx2 GT4_GS_SCALE=1 GT4_GS_ASPECT=auto` for the pcsx2 runs (`GT4_MTVU_REPORT_EVERY=500` for the F8 lines).
@@ -1370,8 +1370,8 @@ build changes: the executable, a new port (`private/slice200-port`, `main.cpp` o
   GS process `GT4_GS_PROCESS`, else `<exe folder>\gs\gt4-gs.exe`), used by `native_vulkan.cpp` and `gs_stream_client.cpp`;
   `--portable-check` and the headless exit flush (`flush_cards_now()` after `emulate()`) in the port `main.cpp`. The TASK-019 branch version of the shader change had a broken `printf`
   string (a literal line break) and was rewritten here.
-- Pins: `docs/inputs/slice200-pcsx2.json` (new; `--mode pcsx2` = slice200; `--mode pcsx2-slice199` keeps the slice199
-  runtime) and `docs/inputs/slice200-gs-stream-runtime.json` (new port manifest: the slice191 manifest with the new
+- Pins: `pins/slice200-pcsx2.json` (new; `--mode pcsx2` = slice200; `--mode pcsx2-slice199` keeps the slice199
+  runtime) and `pins/slice200-gs-stream-runtime.json` (new port manifest: the slice191 manifest with the new
   `main.cpp` hash). slice199 and slice191 pins are not edited.
 - `--mode main` (slice178) is not rebuilt: its build is not shared with slice200, so it keeps the old card flush and no
   `--portable-check`. A slice200 main build would need its own pin.
@@ -1444,7 +1444,7 @@ and VU tables as slice198/199; native changes only. Scripts in `private/slice201
   `overhead.sh <runs>` (hidden-window overlay A/B with `tools/gs_live_check`), `ctest-201.bat`; commit hygiene
   `normalize_eol.py` (each file keeps its blob's line endings) and `check_blobs.py` (no CR CR LF, no mixed blobs).
 
-Pins `docs/inputs/slice201-pcsx2.json` (`gt4vulkan.exe` 95,672,320 bytes, sha256 `f4737af4...`; gt4-gs 1.0.0 package tree
+Pins `pins/slice201-pcsx2.json` (`gt4vulkan.exe` 95,672,320 bytes, sha256 `f4737af4...`; gt4-gs 1.0.0 package tree
 `c95edf1c...`); `--mode pcsx2` points here, `--mode pcsx2-slice199` keeps slice199. Fixtures (`tools/gs_live_check`):
 `--cursor-check` and `--overlay-shot <bmp>` are VISIBLE (about 1-2 s, small window at a screen corner, topmost while they
 run; they stop as inconclusive when another window covers them or the mouse moves); `--osd` posts synthetic OSD_STATS.
@@ -1457,7 +1457,7 @@ Details: [GS-LIVE](../gs/GS-LIVE.md) section 11.
 
 Game executable `private/slice203-build/build/gt4vulkan.exe` (copied from the slice202 build, same hash `d4cb6de6...`,
 95,685,120 bytes). Package: the stable gt4-gs 1.0.1 release (see [GS-FORK](../gs/GS-FORK.md)), extracted to
-`private/slice203-gt4gs-release-pkg` (tree `55939b2b...`). Pin `docs/inputs/slice203-pcsx2.json` (slice202 fields with the
+`private/slice203-gt4gs-release-pkg` (tree `55939b2b...`). Pin `pins/slice203-pcsx2.json` (slice202 fields with the
 1.0.1 `gs_stream` and `runtime_dependencies`, written as a new file); `--mode pcsx2` = slice203, `pcsx2-slice202` kept.
 The test `tests/python/test_gs_slice203_pin.py` checks the pin, the release values and the copied files.
 
@@ -1485,11 +1485,11 @@ capsule `private/slice200-memcard-runtime`, `-DGT4_MEMCARD_RUNTIME_SOURCE`) and 
 build-game-202.bat` into `private/slice202-build/build` (`gt4vulkan.exe` 95,685,120 bytes, sha256 `d4cb6de6...`). The GS
 package is the stable gt4-gs 1.0.0 of slice201 (`private/slice201-gt4gs-release-pkg`, tree `c95edf1c...`).
 
-Pins `docs/inputs/slice202-pcsx2.json` (slice200 fields plus the slice201 `gs_stream` and runtime dependencies, written by
+Pins `pins/slice202-pcsx2.json` (slice200 fields plus the slice201 `gs_stream` and runtime dependencies, written by
 `private/slice202-scripts/make_manifest.py`); `--mode pcsx2` = slice202, `--mode pcsx2-slice201`, `pcsx2-slice200` and
 `pcsx2-slice199` kept. The worktree holds file copies of the slice202 and slice200 pins (`copy_pins.py`, 32 checks).
 Distribution: `scripts/make_distribution.py C:/Antigravity/gt4-staticrecomp/private/slice202-dist ... --exe
-.../slice202-build/build/gt4vulkan.exe --runtime-manifest docs/inputs/slice202-pcsx2.json` (16 files); `--portable-check`
+.../slice202-build/build/gt4vulkan.exe --runtime-manifest pins/slice202-pcsx2.json` (16 files); `--portable-check`
 ok (9 of 9 shaders installed); headless smoke from the folder (`private/slice202-scripts/smoke_dist.py`).
 
 Checks (2026-10-16): CTest 30/30; Python 469 OK, 17 skipped (`GT4_NATIVE_BUILD` = the slice202 build, `GT4_ASSETS_ROOT` =
@@ -1503,9 +1503,9 @@ gt4-gs and `Documents\PCSX2` (TASK-044 note): gt4-gs 1.0.0 writes under `Documen
 ## Slice 208 - TASK-014 stage B candidate (`--mode pcsx2-coverage`)
 
 The slice206 game with an EE library that has 1,105 accepted explicit translator entries (library profile `coverage`).
-Only the library changes. `--mode pcsx2` stays on slice206. Pins: `docs/inputs/slice208-pcsx2.json` (runtime and library
-hashes, measurement mode `pcsx2-coverage`) and `docs/inputs/slice208-ee-libraries.json` (library profile);
-seeds `docs/inputs/slice208-ee-entries.txt` and `.json` (sha256 and expected count).
+Only the library changes. `--mode pcsx2` stays on slice206. Pins: `pins/slice208-pcsx2.json` (runtime and library
+hashes, measurement mode `pcsx2-coverage`) and `pins/slice208-ee-libraries.json` (library profile);
+seeds `pins/slice208-ee-entries.txt` and `.json` (sha256 and expected count).
 
 Steps (serial; fresh directories under the main checkout's `private/`):
 
@@ -1539,7 +1539,7 @@ Owner command (after this branch is merged): `python scripts\play_performance.py
 The slice208 build (coverage EE library) with one native change: the game starts in borderless fullscreen when
 `GT4_FULLSCREEN=1` (the launcher's Display setting, on by default). Unset, empty or `0` start windowed; any other
 value stops the start with a message. The start uses the Alt+Enter path (`set_fullscreen`) after the window exists.
-Pins: `docs/inputs/slice209-pcsx2.json` (measurement mode `pcsx2`). `--mode pcsx2` now selects slice209; `pcsx2-coverage`
+Pins: `pins/slice209-pcsx2.json` (measurement mode `pcsx2`). `--mode pcsx2` now selects slice209; `pcsx2-coverage`
 (slice208) and `pcsx2-slice206` stay as history modes.
 
 Source: `private/slice209-src`, a `git archive` of main 8bd113a (identical to the slice208 source, 801ee94) with four
@@ -1564,7 +1564,7 @@ Checks (2026-10-20):
   against `private/slice208-smoke/cand-208`, per-file sha256). No `no translated code` line.
 - The headless path never calls `open_window`, so the live fullscreen start is not covered by these runs; it is the owner's
   launcher test.
-- Pins: the 23 pinned files of `docs/inputs/slice209-pcsx2.json` were checked by size and sha256 in the main checkout
+- Pins: the 23 pinned files of `pins/slice209-pcsx2.json` were checked by size and sha256 in the main checkout
   (runtime, library, port, shaders, runtime dependencies, memcard and license guard capsules, card seeds, VU0 image,
   gt4-gs package file list not recomputed here: unchanged from slice203).
 
@@ -1579,8 +1579,8 @@ Owner command: `python scripts\play_performance.py --assets-root C:\Antigravity\
 
 The slice209 build with the SDL3 gamepad layer and the TASK-076 keyboard table. Nothing else changes: guest code, EE
 library (coverage), port (slice200), shaders (slice153), runtime capsule (slice191), license guard (slice206) and the
-memory card capsule are the same. Pins: `docs/inputs/slice210-pcsx2.json` (measurement mode `pcsx2`) and
-`docs/inputs/slice210-sdl3.json`. `--mode pcsx2` selects slice210; `pcsx2-slice209` stays as history.
+memory card capsule are the same. Pins: `pins/slice210-pcsx2.json` (measurement mode `pcsx2`) and
+`pins/slice210-sdl3.json`. `--mode pcsx2` selects slice210; `pcsx2-slice209` stays as history.
 
 SDL3 (zlib): the official SDL 3.4.18 Windows packages from the GitHub release `release-3.4.18`, fetched with
 `gh release download`. Their sha256 equals GitHub's asset digest:
@@ -1616,8 +1616,8 @@ Checks (2026-10-20/21):
   `GT4_MTVU_REPORT_EVERY=500`, no `--window`): 42 of 42 frame dumps identical to slice209
   (`private/slice210-smoke/cand-210` against `private/slice209-smoke/cand-209`, per-file sha256). No `no translated code`
   line. The headless path never creates the controller, so SDL is not started there.
-- Pins: all 16 files of `docs/inputs/slice210-pcsx2.json` and the SDL3 library, DLL, licence and 86 headers of
-  `docs/inputs/slice210-sdl3.json` checked by size and sha256 in the main checkout.
+- Pins: all 16 files of `pins/slice210-pcsx2.json` and the SDL3 library, DLL, licence and 86 headers of
+  `pins/slice210-sdl3.json` checked by size and sha256 in the main checkout.
 
 Owner launcher test folder (`private/owner-test-launcher`): `game` is slice210, made by `scripts/make_distribution.py`
 in `game-210` and renamed (18 files, including `SDL3.dll` and `licenses/LICENSE-SDL3.txt`); the slice209 folder is
@@ -1652,7 +1652,7 @@ Pinned ELF facts (checked in `private/reconstructed/SCUS_973.28.elf`): the wide 
 
 Checks (2026-10-21):
 - CTest: the new fixture and all other tests were run; `python_native_contracts` failed on an autocrlf artifact
-  (`docs/inputs/slice208-ee-entries.txt` in the working copy) and on a pin test that was updated (slice 211). The
+  (`pins/slice208-ee-entries.txt` in the working copy) and on a pin test that was updated (slice 211). The
   worktree copy was restored from the committed LF blob.
 - Python `unittest discover` with `GT4_NATIVE_BUILD` = slice211: see `private/slice211-scripts/python-211-final.log`.
 - Headless, 4,200 frames, the slice210 arguments (12 presses, frame dump every 100, `--trace-syscalls`,
@@ -1668,7 +1668,7 @@ Checks (2026-10-21):
   - Limit found: the headless schedule stays on the title screen, so no race, HUD or photo frame is compared. The
     16:9 state of the native seed card includes more than the three words held here; the remaining state is not identified.
     The owner's in-game test is the decision point.
-- Pins: `docs/inputs/slice211-pcsx2.json` (runtime `private/slice211-build/build/gt4vulkan.exe`, 97,186,816 bytes, sha256
+- Pins: `pins/slice211-pcsx2.json` (runtime `private/slice211-build/build/gt4vulkan.exe`, 97,186,816 bytes, sha256
   `2fecda70...`). Every other pin is unchanged.
 
 Owner launcher test folder (`private/owner-test-launcher`): `game` is slice211 (`make_distribution.py`, 18 files including
@@ -1694,7 +1694,7 @@ Changes against slice211:
   else refuses the start) and the hidden `GT4_ASPECT_FOV_EXTRA` (0.5..3.0, default 1.0); 16:9 snap within 0.5%;
   Hor+/Vert+ factors; the matrix scale; the scene policy and the runtime glue.
 - Capsule `private/slice212c-license-guard-runtime` (`scripts/prepare_license_guard.py --display-aspect`, overlay
-  `scripts/display_aspect_overlay.inc` on top of the slice206 guard; pin `docs/inputs/slice212c-license-guard-runtime.json`;
+  `scripts/display_aspect_overlay.inc` on top of the slice206 guard; pin `pins/slice212c-license-guard-runtime.json`;
   kernel.cpp and cdvdfsv.cpp byte-identical to slice206). Two hook lines in `dispatch`:
   - the race camera call of `RaceBase::initMonitor` (return label 0x00388B38, a1 = sp = the 4x4 monitor matrix): Hor+
     for R >= 16:9 scales the x output column (m[0], m[4], m[8], m[12]) by (16/9)/(R f); Vert+ below 16:9 scales the y
@@ -1734,8 +1734,8 @@ Checks (2026-10-21):
   package, same exe as `%LOCALAPPDATA%\GT4Recomp\gs\1.0.1`): no CONTROL display_aspect sent ("needs 1.3" logged once),
   exit 0; gt4-gs 1.1.0 (protocol 1.3, `private/gt4gs-110-release-pkg`, read only): "CONTROL display_aspect 1 (fill) from
   frame 7670", no ERROR, exit 0.
-- Pins: `docs/inputs/slice212b-pcsx2.json` (runtime above; license guard fields = slice212c) and
-  `docs/inputs/slice212c-license-guard-runtime.json`; every other input as slice211.
+- Pins: `pins/slice212b-pcsx2.json` (runtime above; license guard fields = slice212c) and
+  `pins/slice212c-license-guard-runtime.json`; every other input as slice211.
 
 Owner command: `python scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode pcsx2`
 (set `GT4_DISPLAY_ASPECT` / `GT4_ASPECT_FOV_EXTRA` before it to test).
@@ -1774,7 +1774,7 @@ Checks (2026-10-21):
   no build-time fallback` and exits 1; the game start stops at Vulkan start.
 - Distribution folder `private/slice213-dist` (`scripts/make_distribution.py`, 18 files, 97 MB): `--portable-check`
   `result: ok`, `build-time shader fallback: none (release build)`.
-- Pins: `docs/inputs/slice213-pcsx2.json` (mode `pcsx2`; `pcsx2-slice211` kept as history). Every other pin is
+- Pins: `pins/slice213-pcsx2.json` (mode `pcsx2`; `pcsx2-slice211` kept as history). Every other pin is
   unchanged.
 
 Owner command: `python scripts\play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode pcsx2`.
@@ -1808,7 +1808,7 @@ Checks (2026-10-21):
   driver) 42/42 and forced baseline 42/42 frame dumps identical to slice213 (`private/slice214-smoke/h214-default`,
   `h214-baseline`). Headless runs never present, so the baseline difference is limited to presentation, which the
   hidden-window CTest and the owner check.
-- Pins: `docs/inputs/slice214-pcsx2.json` (mode `pcsx2`; `pcsx2-slice213` kept). Distribution `private/slice214-dist`.
+- Pins: `pins/slice214-pcsx2.json` (mode `pcsx2`; `pcsx2-slice213` kept). Distribution `private/slice214-dist`.
 - Launcher (same round): the CPU minimum is SSE4.1 with SSE3/SSSE3 (owner decision), and the Vulkan check requires only
   `VK_KHR_surface` and `VK_KHR_win32_surface`.
 
@@ -1851,7 +1851,7 @@ Checks (2026-10-21):
   cd07f5a2...): "CONTROL display_aspect 1 (fill) from frame 7670", no ERROR, exit 0. Both gt4-gs.ini files say
   `AspectRatio = 16:9`. The 0.9 GB probe logs were reduced to `probe-filtered.log`.
 - Distribution `private/slice215-dist` (`scripts/make_distribution.py`, 18 files): `--portable-check` `result: ok`.
-- Pins: `docs/inputs/slice215-pcsx2.json` (mode `pcsx2`; `pcsx2-slice214`, `pcsx2-slice213`, `pcsx2-slice212b`,
+- Pins: `pins/slice215-pcsx2.json` (mode `pcsx2`; `pcsx2-slice214`, `pcsx2-slice213`, `pcsx2-slice212b`,
   `pcsx2-slice211` kept as history). License guard fields = slice212c; every other input as slice214.
 
 Owner test installer (not a release): `private/release-110-test-out/GT4Recomp-Setup-ultrawide-test.exe`, 28,733,896
@@ -1880,7 +1880,7 @@ EE library `aspect` (decision 0071 P2 table; `scripts/aspect_elf_patch.py`):
    one worker, about 11 minutes).
 3. `python scripts/aspect_elf_patch.py record-library --output <same>`: `ps2game.lib` 70,693,756 bytes, sha256
    `8e671a10667cdb3e20ad70367fe4021763309446cd525fc6c5f8d0dec57c129b`; changed objects against the slice208 library:
-   exactly `unit_008F.cpp.obj` and `unit_00A7.cpp.obj`. Pin `docs/inputs/slice217-ee-libraries.json`; CMake
+   exactly `unit_008F.cpp.obj` and `unit_00A7.cpp.obj`. Pin `pins/slice217-ee-libraries.json`; CMake
    `-DGT4_EE_PROFILE=aspect`.
 
 Game: `private/slice217-scripts/build-game-217.bat <build dir> aspect` (clang-cl 22.1.3, release distribution, the
@@ -1909,8 +1909,8 @@ Checks (2026-10-21):
   logs "CONTROL display_aspect 1 (fill) from frame 7670", no ERROR (it accepts the new `args[1]` and ignores it). The
   0.9 GB probe logs were reduced to `probe-filtered.log`.
 - Distribution `private/slice217-dist` (18 files): `--portable-check` `result: ok`.
-- Pins: `docs/inputs/slice217-pcsx2.json` (mode `pcsx2`; `pcsx2-slice215` kept as history),
-  `docs/inputs/slice217-license-guard-runtime.json`, `docs/inputs/slice217-ee-libraries.json`.
+- Pins: `pins/slice217-pcsx2.json` (mode `pcsx2`; `pcsx2-slice215` kept as history),
+  `pins/slice217-license-guard-runtime.json`, `pins/slice217-ee-libraries.json`.
 
 Owner test build (not a release): `private/release-110-test-out/GT4Recomp-Setup-ultrawide-test.exe`, 28,735,702 bytes,
 sha256 `65965f0199a760a6106f63d4b723df59a9807aef9062e6c949e9629b581a7d7a` (same launcher 744c19dd..., same recipe as
@@ -1951,7 +1951,7 @@ Checks (2026-10-21):
   - 3440x1440 race: auto 21.50:9 (2.3889); hook scaled x 0.744186; parameter block 0x3F0EE23C / 860; HUD canvas
     -253.333..893.333; fill from VBlank 7670.
 - Distribution `private/slice218-dist` (18 files): `--portable-check` `result: ok`.
-- Pins: `docs/inputs/slice218-pcsx2.json` (mode `pcsx2`; `pcsx2-slice217` kept as history); all 18 pinned files
+- Pins: `pins/slice218-pcsx2.json` (mode `pcsx2`; `pcsx2-slice217` kept as history); all 18 pinned files
   verified by size and sha256 in the main checkout.
 
 Launcher (same branch): `gt4l-core::display` (`display_plan`, monitor identifiers and resolving), settings schema 5,
@@ -1977,7 +1977,7 @@ showed white until its first frame). Build: `private/slice240-game-scripts/build
 `private/slice240-game-build/build`. `gt4vulkan.exe` 97,221,120 bytes, sha256
 `1623af1ef2c456457b9e87cd2c7d3d014a0d05761d1e30ae1077216ab4e5d700` (slice218: `e96f3549...`).
 
-- Pin: `docs/inputs/slice240-pcsx2.json` (new file; `slice218-pcsx2.json` kept as history). `PERF_PROFILES['pcsx2']`
+- Pin: `pins/slice240-pcsx2.json` (new file; `slice218-pcsx2.json` kept as history). `PERF_PROFILES['pcsx2']`
   points at slice240; `pcsx2-slice218` keeps the old entry. The gt4-gs package in the pin is still the slice203 1.0.1
   package (the dev run only; the owner's launcher uses its own gt4-gs, see below).
 - CTest 38 of 39 passed on the first run (`python_native_contracts` ran the Python suite and failed on the pin
@@ -2326,7 +2326,7 @@ Checks:
 
 - CTest: 40 of 41 pass. New `native_mtvu_switches` (`mtvu_switch_fixture.cpp`) passes: the 8-row truth table and the
   defaults. The failing test is `python_native_contracts`: `test_make_distribution` and `test_portable_install` check
-  `gt4vulkan.exe` against the pin in `docs/inputs/slice262-pcsx2.json`, which the new executable differs from (pin
+  `gt4vulkan.exe` against the pin in `pins/slice262-pcsx2.json`, which the new executable differs from (pin
   `a0c7b5c0...`, slice264 `b9af2251...`). The same two tests pass on slice262 (Python 640 OK, 42 skipped, with
   `GT4_NATIVE_BUILD` = slice262), so they fail only through the executable change; a new pin set is an owner decision.
 - Python with `GT4_NATIVE_BUILD` = slice264: 638 of 640 pass with the two tests above failing.
@@ -2421,12 +2421,12 @@ cmake -S C:\Antigravity\gt4-wt-084-frame-cost -B <build dir> -G Ninja -DCMAKE_BU
 
 Pins:
 
-- slice260: capsule `private/slice260-instrument-runtime` (`docs/inputs/slice260-instrument-runtime.json`), guard
-  `private/slice260-license-guard-runtime` (`docs/inputs/slice260-license-guard-runtime.json`), launcher profile
-  `docs/inputs/slice260-pcsx2.json`.
-- slice262: capsule `private/slice262-frame-cost-runtime` (`docs/inputs/slice262-frame-cost-runtime.json`), guard
-  `private/slice262-license-guard-runtime` (`docs/inputs/slice262-license-guard-runtime.json`), launcher profile
-  `docs/inputs/slice262-pcsx2.json` (mode `pcsx2` while the owner tests it).
+- slice260: capsule `private/slice260-instrument-runtime` (`pins/slice260-instrument-runtime.json`), guard
+  `private/slice260-license-guard-runtime` (`pins/slice260-license-guard-runtime.json`), launcher profile
+  `pins/slice260-pcsx2.json`.
+- slice262: capsule `private/slice262-frame-cost-runtime` (`pins/slice262-frame-cost-runtime.json`), guard
+  `private/slice262-license-guard-runtime` (`pins/slice262-license-guard-runtime.json`), launcher profile
+  `pins/slice262-pcsx2.json` (mode `pcsx2` while the owner tests it).
 
 ### Checks (slice262)
 
@@ -2441,7 +2441,7 @@ Pins:
   compares both VIF1 states while idle).
 - Headless harness: `scripts/frame_cost_headless.py` (scenes, gt4-gs.ini, hashes, conditions, builder check).
 - Distribution `private/slice262-dist` (18 files) from `scripts/make_distribution.py` with
-  `--runtime-manifest docs/inputs/slice262-pcsx2.json`: `gt4vulkan.exe --portable-check` prints `result: ok`
+  `--runtime-manifest pins/slice262-pcsx2.json`: `gt4vulkan.exe --portable-check` prints `result: ok`
   (9 of 9 shaders, release build without a build-time shader fallback, no GS process in the folder).
 
 ### Headless numbers, before and after each step
@@ -2962,7 +2962,7 @@ cmake -S C:\Antigravity\gt4-wt-100-spec2 -B O:\gt4recomp-scratch\spec2-s3-build\
 The target is a separate build that never replaces v2.00:
 
 - `-DGT4_TARGET=spec2` (compile-time `GT4_TARGET_SPEC2`, empty hook table) and `-DGT4_EE_PROFILE=spec2` (the Spec II
-  library, pinned by `docs/inputs/spec2-ee-libraries.json`). CMake refuses a mismatched pair.
+  library, pinned by `pins/spec2-ee-libraries.json`). CMake refuses a mismatched pair.
 - The output is `gt4vulkan-spec2.exe`; `gt4vulkan.exe` and its pins are untouched.
 - The perf runtime capsule accepts the `spec2` profile (target-independent code); the license guard capsule is the
   slice277 one (S8b).
@@ -3023,7 +3023,7 @@ private/tooling-venv/Scripts/python.exe scripts/pin_frame_cost_runtime.py slice2
   `runtime/src`-relative includes (`iop/sif.hpp`, `hw.hpp`). The first attempt (`private/slice275-spec2-iop-runtime`)
   did not compile: its include block resolved `hw.hpp` to the IOP header; slice276 is the qualified capsule.
 - CMake: `GT4_FRAME_CAPSULE_RE` covers `slice260`..`slice279`; a `slice27x` capsule also carries `sif.cpp`; the pin is
-  `docs/inputs/<capsule name>.json`. A Spec II build also compiles `gt4_quickfix_v200_fixture` (the three hook modules
+  `pins/<capsule name>.json`. A Spec II build also compiles `gt4_quickfix_v200_fixture` (the three hook modules
   with `GT4_TARGET_FIXTURE_V200`) so the v2.00 hook fixtures still run against the v2.00 table.
 - CTest `native_spec2_iop` covers the reboot-image rule; `Spec2RuntimeCapsuleTests` and `IopRebootImageTests` in
   `tests/python/test_spec2.py` cover the overlay derivation and the `inputs/spec2-dnas310.json` pin.
@@ -3141,7 +3141,7 @@ private/tooling-venv/Scripts/python.exe scripts/prepare_license_guard.py ^
 private/tooling-venv/Scripts/python.exe scripts/pin_frame_cost_guard.py slice277-license-guard-runtime --assets-root <assets>
 ```
 
-`native/CMakeLists.txt` accepts a slice26x or slice27x guard capsule (`docs/inputs/<capsule>.json`); the Spec II
+`native/CMakeLists.txt` accepts a slice26x or slice27x guard capsule (`pins/<capsule>.json`); the Spec II
 build uses slice277, v2.00 keeps slice262.
 
 Checks: `native_license_guard` (v2.00 rule), the extended `native_spec2_hooks` (Spec II values, both loader labels
@@ -3158,7 +3158,7 @@ Owner test 1 halted on opening Options at `0x003CA690` (ra `0x0050D1B0`). Root c
 window 64, stack-frame fallthrough, executable-segment literal code entries); 1,299 seeds produced 1,332,727
 instructions / 18,597 functions / 153,474 entries, library `private/slice278-spec2-ee-producer/game-build/ps2game.lib`
 (80,229,124 bytes, `9a94c3ed.`). The seed file stays in the slice (`entry-seeds.txt`, `041c1864.`); pins are
-`docs/inputs/spec2-ee-libraries.json` and `docs/inputs/spec2-ee-generated.json`. CMake accepts only the slice278
+`pins/spec2-ee-libraries.json` and `pins/spec2-ee-generated.json`. CMake accepts only the slice278
 library for the spec2 profile.
 
 Headless: the old exe halts at `0x003CA690` after 11,159 frames on the same schedule; the new exe opens Options (and
@@ -3177,15 +3177,15 @@ Game builds (release distribution ON, fresh slices and pins):
 
 | Game | Exe | Size / sha256 | Pin |
 |---|---|---|---|
-| v2.00 | `private/slice279-build/build/gt4vulkan.exe` | 97,377,792 / `9dccb5a4…` | `docs/inputs/slice279-pcsx2.json` |
-| Spec II | `private/slice280-build/build/gt4vulkan-spec2.exe` | 104,612,352 / `174e7adf…` | `docs/inputs/slice280-spec2.json` |
+| v2.00 | `private/slice279-build/build/gt4vulkan.exe` | 97,377,792 / `9dccb5a4…` | `pins/slice279-pcsx2.json` |
+| Spec II | `private/slice280-build/build/gt4vulkan-spec2.exe` | 104,612,352 / `174e7adf…` | `pins/slice280-spec2.json` |
 
 - v2.00 build: `O:\gt4recomp-scratch\slice278-build` from `task/101-multi-game`, capsules `slice262-frame-cost-runtime`
   and `slice262-license-guard-runtime`, port `slice200`, shaders `slice153`, `GT4_EE_PROFILE=aspect`,
   `GT4_RELEASE_DISTRIBUTION=ON`.
 - Spec II build: `O:\gt4recomp-scratch\spec2-130-build` from `task/101-multi-game`, `-DGT4_TARGET=spec2
   -DGT4_EE_PROFILE=spec2`, perf runtime `slice276-spec2-iop-runtime`, license guard `slice277-license-guard-runtime`,
-  EE library `slice278` (`docs/inputs/spec2-ee-libraries.json`), port/shaders/VU1/VU0 as v2.00,
+  EE library `slice278` (`pins/spec2-ee-libraries.json`), port/shaders/VU1/VU0 as v2.00,
   `GT4_RELEASE_DISTRIBUTION=ON`.
 - Pins: `scripts/pin_release_130.py <slice> --target gt4|spec2 --exe <path>` (new pin file, never edited; gs package
   1.2.1 in `private/slice281-gt4gs-121`). `PERF_PROFILES['pcsx2']` -> slice279; slice268 stays as `pcsx2-slice268`;
@@ -3196,9 +3196,9 @@ Distribution, launcher and installer:
 
 ```
 python scripts/make_distribution.py <assets>/private/slice282-dist-130 --assets-root <assets> ^
-  --exe <assets>/private/slice279-build/build/gt4vulkan.exe --runtime-manifest docs/inputs/slice279-pcsx2.json ^
+  --exe <assets>/private/slice279-build/build/gt4vulkan.exe --runtime-manifest pins/slice279-pcsx2.json ^
   --second-exe <assets>/private/slice280-build/build/gt4vulkan-spec2.exe ^
-  --second-runtime-manifest docs/inputs/slice280-spec2.json
+  --second-runtime-manifest pins/slice280-spec2.json
 
 powershell -ExecutionPolicy Bypass -File launcher\tools\build-release.ps1 -Sdl3Root <assets>/private/tooling/sdl3-3.4.18
 powershell -ExecutionPolicy Bypass -File launcher\tools\build-release.ps1 -Sdl3Root <assets>/private/tooling/sdl3-3.4.18 -Portable
@@ -3229,7 +3229,7 @@ Build recipe: the slice268 / release 1.2.3 recipe (capsules `slice262-frame-cost
 port `slice200`, shaders `slice153-pacing-shaders`, `GT4_EE_PROFILE=aspect`, `GT4_RELEASE_DISTRIBUTION=ON`) with
 `-S C:\Antigravity\gt4-wt-101-multi-game` and `-B O:\gt4recomp-scratch\slice278-build\build` (C: is short of space). No new
 capsule, no new pin file: the executable differs from every pinned one, so `test_make_distribution` (the release-pin check
-of `docs/inputs/slice268-pcsx2.json`) fails with this build, as with any rebuilt executable.
+of `pins/slice268-pcsx2.json`) fails with this build, as with any rebuilt executable.
 
 Game side (`native/`):
 
@@ -3288,14 +3288,14 @@ portable zip (`scripts/make_portable_zip.py`) ship the new names; the installer 
 
 ## 1.3.0-rc9 (TASK-134): the game built with a profile (slice390)
 
-Pins `docs/inputs/slice390-pcsx2.json` (exe `7dff6546...`, library `a15082dc...`) and `slice390-spec2.json` (exe `bf43375a...`, library `8ac2bfbd...`), written by `scripts/pin_release_rc9.py`.
+Pins `pins/slice390-pcsx2.json` (exe `7dff6546...`, library `a15082dc...`) and `slice390-spec2.json` (exe `bf43375a...`, library `8ac2bfbd...`), written by `scripts/pin_release_rc9.py`.
 
 Everything is driven by `scripts/coregs2_bench/pgo-all.sh <spec2|v200> <output dir>` with `EE_GENERATED` set: it builds the EE library and the game instrumented (`GT4_HW_PGO=generate`), trains on full scenes, merges the profile, then builds both again (`GT4_HW_PGO=use`, `GT4_HW_THINLTO=ON`, `GT4_EE_LIBRARY` and `GT4_EE_LIBRARY_SHA256`). The configure lines are in `scripts/coregs2_bench/game/`. About 15 minutes per game.
 
 - **EE units:** v2.00, `private/slice217-ee-aspect-producer/generated`. Spec II, generated again and equal to its pin (`inventory_sha256 2d8c92a4...`): `scripts/spec2_ee_generate.py --elf private/slice272-spec2-elf/SCUS_974.36 --output <fresh> --entries private/slice278-spec2-ee-producer/entry-seeds.txt`.
 - **EE library:** `tools/ee_producer` with clang-cl 22.1.3 (not the qualified 23.1.2, so that one compiler reads one profile), `-DGT4_FAST_HEADERS=ON`, `/clang:-msse4.1`. Kept in `private/slice390-ee-spec2` and `private/slice390-ee-v200` with their profiles.
 - **Derived headers:** `scripts/prepare_fast_headers.py` copies the donor's `runtime/include/ps2` into the build tree with the exact faster forms; `native_vu_fast_ops` compares them with the donor's.
-- **Spec II VU0 programs:** image = the pinned upload of `docs/inputs/spec2-vu.json` padded to 4096 bytes (sha256 `e5ea672f...`), entries 0058 0078 00B8 00F8 0258 0268 0490 05C0 0648 07A0 07B0 0848 0850 08B0 (the VCALLMS and CMSAR0 values of the translated code), then `gt4_vu_recomp --unit 0 --namespace gt4::vugen::vu0 --entry-policy vcallms --image <image> --entries <list> <fresh dir>`. Kept in `private/slice390-spec2-vu0-gen` and `-vu0-image`. The v2.00 table is unchanged.
+- **Spec II VU0 programs:** image = the pinned upload of `pins/spec2-vu.json` padded to 4096 bytes (sha256 `e5ea672f...`), entries 0058 0078 00B8 00F8 0258 0268 0490 05C0 0648 07A0 07B0 0848 0850 08B0 (the VCALLMS and CMSAR0 values of the translated code), then `gt4_vu_recomp --unit 0 --namespace gt4::vugen::vu0 --entry-policy vcallms --image <image> --entries <list> <fresh dir>`. Kept in `private/slice390-spec2-vu0-gen` and `-vu0-image`. The v2.00 table is unchanged.
 - **Distribution:** `private/slice390-dist-130-rc9`; launchers with `-Label rc9`; output `private/release-130-rc9-out`: installer `dee0a271...` (53,750,076 bytes), portable zip `174db683...` (84,649,604 bytes).
 
 Checks: `game_identity.sh` and the gates of the release notes; CTest on both builds with `python_native_contracts` the only failure (its known GS settings cases; `native_performance_probe` failed once under load before its clock test retried); Python 763 tests, the 13 known failures, 56 skipped; focus pages en-US 258 of 258, pt-BR 265 of 265; locale keys and placeholders equal.
@@ -3339,7 +3339,7 @@ file the donor's register stub answers as before, so a build with the capsule ru
 - **Capsule:** `scripts/prepare_usb_runtime.py C:/Antigravity/gt4-staticrecomp/private/slice409-usb-runtime --assets-root
   C:/Antigravity/gt4-staticrecomp`. The script refuses a donor whose SHA-256 is not the pinned `b8b56b21...c836`, a new
   folder outside `private/` or an existing one, and checks that removing its edits gives the donor back. Pin:
-  `docs/inputs/slice409-usb-runtime.json` (`hw.cpp` `7dd95c5b...30ee`, `runtime.json` `7dc8a3ba...4256`).
+  `pins/slice409-usb-runtime.json` (`hw.cpp` `7dd95c5b...30ee`, `runtime.json` `7dc8a3ba...4256`).
 - **Configure:** `-DGT4_USB_RUNTIME_SOURCE=C:/Antigravity/gt4-staticrecomp/private/slice409-usb-runtime` (CMake checks
   `hw.cpp` against `runtime.json`). `scripts/coregs2_bench/game/configure.cmd` passes it for both games by default (`USBRT`
   overrides it), so the rc builds of v2.00 and Spec II include the wheel.
@@ -3361,7 +3361,7 @@ GitHub draft only.
   `GT4_HW_THINLTO=OFF`, plus `GT4_USB_RUNTIME_SOURCE=private/slice409-usb-runtime` (TASK-181).
 - **Pins:** `scripts/pin_task134_build.py 410 --base 407 --target gt4|spec2 --exe private/slice410-game/<exe> --library
   private/slice407-ee-<game>/ps2game.lib --usb-capsule private/slice409-usb-runtime` (the `branch` field then set to
-  `release/1.3.0-rc15`): `docs/inputs/slice410-pcsx2.json` (v2.00, `7060f8bf...`) and `slice410-spec2.json` (Spec II,
+  `release/1.3.0-rc15`): `pins/slice410-pcsx2.json` (v2.00, `7060f8bf...`) and `slice410-spec2.json` (Spec II,
   `a4d84180...`). Distribution `private/slice410-dist-130-rc15` (`scripts/make_distribution.py ... --second-exe`).
 - **Launcher and installer:** `launcher/tools/build-release.ps1 -Label rc15` (and `-Portable`), `CARGO_TARGET_DIR` in the
   worktree's `build/`; copies in `private/slice410-launchers-rc15`; makensis `/DVERSION=1.3.0 /DLABEL=rc15` with SDL3

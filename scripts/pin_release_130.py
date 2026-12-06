@@ -1,4 +1,4 @@
-"""Pin the release 1.3.0 game builds (TASK-100/TASK-101): docs/inputs/slice<N>-pcsx2.json or slice<N>-spec2.json.
+"""Pin the release 1.3.0 game builds (TASK-100/TASK-101): pins/slice<N>-pcsx2.json or slice<N>-spec2.json.
 
 The manifest starts from the release 1.2.3 pin (slice268-pcsx2.json) and replaces what release 1.3.0 changes: the
 executable, the runtime/guard capsules (v2.00: slice262; Spec II: slice276 IOP + slice277 license guard), the
@@ -6,7 +6,7 @@ frozen EE library (v2.00: slice217 aspect; Spec II: slice278 spec2) and the gt4-
 (port, shaders, VU1/VU0 tables, SDL3, card seeds, environment, toolchain) is copied from the base pin and verified by
 the Python tests against the files on disk, so a copy can only be correct if the files really match.
 
-The output file must not exist: a new slice always gets a new pin file (docs/inputs are history, never edited).
+The output file must not exist: a new slice always gets a new pin file (pins are history, never edited).
 """
 
 import argparse
@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import external_runtime_probe as probe  # noqa: E402
 
-BASE = "docs/inputs/slice268-pcsx2.json"
+BASE = "pins/slice268-pcsx2.json"
 GS_121 = {
     "directory": "private/slice281-gt4gs-121",
     "zip_name": "gt4-gs-1.2.1-windows-x64.zip",
@@ -80,7 +80,7 @@ def pin(slice_number, target, executable, date="2026-10-23"):
         "status": "release 1.3.0 candidate; owner test pending",
     })
     if target == "gt4":
-        guard_pin = json.loads((ROOT / "docs/inputs/slice262-license-guard-runtime.json").read_text(encoding="utf-8"))
+        guard_pin = json.loads((ROOT / "pins/slice262-license-guard-runtime.json").read_text(encoding="utf-8"))
         manifest.update({
             "purpose": "Release 1.3.0 Gran Turismo 4 (v2.00) game build: the 1.2.3 recipe plus TASK-097 (standalone "
                        "start, game_main), TASK-101 (target-aware hooks) and the release 1.3.0 source state.",
@@ -99,10 +99,10 @@ def pin(slice_number, target, executable, date="2026-10-23"):
         })
         suffix = "pcsx2"
     elif target == "spec2":
-        guard_pin = json.loads((ROOT / "docs/inputs/slice277-license-guard-runtime.json").read_text(encoding="utf-8"))
-        iop_pin = json.loads((ROOT / "docs/inputs/slice276-spec2-iop-runtime.json").read_text(encoding="utf-8"))
-        elf_pin = json.loads((ROOT / "docs/inputs/spec2-elf.json").read_text(encoding="utf-8"))
-        lib_pin = json.loads((ROOT / "docs/inputs/spec2-ee-libraries.json").read_text(encoding="utf-8"))
+        guard_pin = json.loads((ROOT / "pins/slice277-license-guard-runtime.json").read_text(encoding="utf-8"))
+        iop_pin = json.loads((ROOT / "pins/slice276-spec2-iop-runtime.json").read_text(encoding="utf-8"))
+        elf_pin = json.loads((ROOT / "pins/spec2-elf.json").read_text(encoding="utf-8"))
+        lib_pin = json.loads((ROOT / "pins/spec2-ee-libraries.json").read_text(encoding="utf-8"))
         lib = lib_pin["profiles"]["spec2"]
         manifest.update({
             "target": "spec2",
@@ -128,7 +128,7 @@ def pin(slice_number, target, executable, date="2026-10-23"):
             "spec2_iop_runtime": {"capsule": "private/slice276-spec2-iop-runtime",
                                   "receipt_sha256": iop_pin.get("receipt_sha256"),
                                   "source_sha256": iop_pin.get("source_sha256")},
-            "ee_library": {"manifest": "docs/inputs/spec2-ee-libraries.json", "profile": "spec2",
+            "ee_library": {"manifest": "pins/spec2-ee-libraries.json", "profile": "spec2",
                            "path": lib["path"], "size_bytes": lib["size_bytes"], "sha256": lib["sha256"],
                            "generated_units": lib["generated_units"]},
             "owner_launch": {"default": "the launcher's Spec II Play (gt4vulkan-spec2.exe with the derived ELF and "
@@ -138,7 +138,7 @@ def pin(slice_number, target, executable, date="2026-10-23"):
     else:
         raise ValueError("target must be gt4 or spec2")
 
-    output = ROOT / "docs/inputs" / f"slice{slice_number}-{suffix}.json"
+    output = ROOT / "pins" / f"slice{slice_number}-{suffix}.json"
     if output.exists():
         raise ValueError(f"preserve the existing pin: {output}")
     output.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")

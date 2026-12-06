@@ -160,7 +160,7 @@ T134_ARGS="-DGT4_EE_LIBRARY=<ps2game.lib> -DGT4_EE_LIBRARY_SHA256=<its hash> -DG
 cmd //c scripts\coregs2_bench\game\build.cmd cam360-v200 all
 ```
 
-Spec II: the same with `spec2`, the Spec II units (`docs/inputs/spec2-ee-generated.json`) and `configure.cmd ... spec2`. A
+Spec II: the same with `spec2`, the Spec II units (`pins/spec2-ee-generated.json`) and `configure.cmd ... spec2`. A
 release build adds PGO and ThinLTO as `scripts/coregs2_bench/pgo-all.sh` does, with `EE_GENERATED` set to the hooked units.
 The profile of the changed units then changes slightly (one call more per site), which PGO handles like any source change.
 
@@ -210,7 +210,7 @@ the release say the physics never saw the camera (a changed word would spread th
 ## Spec II
 
 The same mechanism and rules; only the addresses differ (table above; `kSpec2Hooks` in `native/game_target.hpp`). The units are
-the Spec II translation pinned by `docs/inputs/spec2-ee-generated.json`, regenerated for this check with
+the Spec II translation pinned by `pins/spec2-ee-generated.json`, regenerated for this check with
 `scripts/spec2_ee_generate.py` (the derived ELF and the slice278 entry seeds) into the worktree's `private/ee-spec2/generated`:
 inventory `2d8c92a4...`, equal to the pin.
 

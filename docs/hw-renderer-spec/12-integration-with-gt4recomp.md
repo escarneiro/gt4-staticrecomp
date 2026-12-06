@@ -264,7 +264,7 @@ inherited `GT4_*` variables, so they must pass these explicitly).
   a PNG decoder/encoder with a permissive licence (for example `stb_image` /
   `stb_image_write`, public domain/MIT, or libspng BSD-2), a DDS/BC reader
   written by us, VMA (MIT) optional. Pin each in `native/THIRD_PARTY.md` and
-  `docs/inputs/`.
+  `pins/`.
 - Shaders: GLSL 4.50 written by the implementation team, compiled **at build
   time** to SPIR-V by a pinned glslang, embedded in the binary; specialisation
   constants and a small set of compiled variants select features. No runtime

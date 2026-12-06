@@ -51,9 +51,9 @@ class SeedParsing(unittest.TestCase):
     def test_pin_mismatch_is_reported(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / 'docs/inputs').mkdir(parents=True)
-            (root / 'docs/inputs/seeds.txt').write_text('0x00100000\n', encoding='ascii')
-            manifest = {'seed_sets': {'test': {'path': 'docs/inputs/seeds.txt', 'size_bytes': 1,
+            (root / 'pins').mkdir(parents=True)
+            (root / 'pins/seeds.txt').write_text('0x00100000\n', encoding='ascii')
+            manifest = {'seed_sets': {'test': {'path': 'pins/seeds.txt', 'size_bytes': 1,
                                                 'sha256': '0' * 64, 'count': 1,
                                                 'expected_translator_entries': 1}}}
             with patch.object(ee_entries, 'read_seed_manifest', return_value=manifest):

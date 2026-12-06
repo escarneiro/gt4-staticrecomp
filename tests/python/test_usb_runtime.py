@@ -117,9 +117,9 @@ class UsbRuntimeTests(unittest.TestCase):
 
 
 class UsbCapsulePinTests(unittest.TestCase):
-    """docs/inputs/slice409-usb-runtime.json: the capsule the rc builds use (scripts/coregs2_bench/game/configure.cmd)."""
+    """pins/slice409-usb-runtime.json: the capsule the rc builds use (scripts/coregs2_bench/game/configure.cmd)."""
 
-    PIN = json.loads((ROOT / 'docs/inputs/slice409-usb-runtime.json').read_text(encoding='utf-8'))
+    PIN = json.loads((ROOT / 'pins/slice409-usb-runtime.json').read_text(encoding='utf-8'))
     ASSETS = Path(os.environ.get('GT4_ASSETS_ROOT', 'C:/Antigravity/gt4-staticrecomp'))
 
     def test_pin_names_the_pinned_donor_and_a_new_slice_folder(self):

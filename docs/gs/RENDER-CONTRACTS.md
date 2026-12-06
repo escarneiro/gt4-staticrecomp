@@ -39,7 +39,7 @@ No decomp implementation was copied or linked into the active runtime.
 | Matrix copy helper | `0x004A7550` | unit_00E9 / 169 | Confirmed 64-byte copy behavior |
 
 Exact prefix/unit hashes and counts are public metadata in
-[slice 116 evidence](../inputs/slice116-ee-producer-contracts.json).
+[slice 116 evidence](../../pins/slice116-ee-producer-contracts.json).
 
 ## Confirmed omission and unresolved coverage
 

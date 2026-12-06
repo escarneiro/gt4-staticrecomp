@@ -37,7 +37,7 @@ itself); nothing goes through the DualShock 2 axes.
 |---|---|
 | `native/usb_ohci.{hpp,cpp}` | OHCI 1.0a register set, two-port root hub (reset, connect and change bits), 1 ms frames: periodic (interrupt) and control/bulk lists, general TDs, data toggle, done queue write-back, interrupts. Written from the public OpenHCI specification. |
 | `native/usb_dfp.{hpp,cpp}` | The virtual DFP: device, configuration, HID and string descriptors (written fresh), the 8-byte input report, the force command decoder, and `DfpBridge` (host <-> guest state). |
-| `scripts/prepare_usb_runtime.py` | USB capsule: derives the donor's `iop/hw.cpp` (pinned SHA-256 `b8b56b21...c836`) so the OHCI registers reach the model; CMake `GT4_USB_RUNTIME_SOURCE` checks its hash. Without the virtual wheel the donor stub answers. Pinned capsule `private/slice409-usb-runtime` (`docs/inputs/slice409-usb-runtime.json`); recipe in `docs/upstream/BUILD.md`. |
+| `scripts/prepare_usb_runtime.py` | USB capsule: derives the donor's `iop/hw.cpp` (pinned SHA-256 `b8b56b21...c836`) so the OHCI registers reach the model; CMake `GT4_USB_RUNTIME_SOURCE` checks its hash. Without the virtual wheel the donor stub answers. Pinned capsule `private/slice409-usb-runtime` (`pins/slice409-usb-runtime.json`); recipe in `docs/upstream/BUILD.md`. |
 | `native/wheel.{hpp,cpp}` | `wheel.toml`, the SDL3 devices (identity, auxiliary devices, capture sources, pedal calibration), the DFP input for a device snapshot (`map_dfp_input`), and `WheelInput` (every VBlank; the SDL haptic sink). |
 | `native/dfp_haptics.{hpp,cpp}` | The game's forces on the wheel: the effect plan (`plan_dfp_effects`), the effect lifecycle (`DfpHapticPlayer`) and the one owner of the haptic device (`DfpHapticThread`). |
 | `native/usb_dfp_fixture.cpp`, `native/wheel_fixture.cpp`, `tests/python/test_usb_runtime.py` | CTest `native_usb_dfp` (enumeration on fake guest memory, interrupt IN/OUT, report bits, command decoding) and `native_wheel` (the file, pedals, identity, steering on the game's range, button bits, the effect order on a fake haptic sink, the haptics thread, an SDL3 virtual wheel); the capsule on a synthetic donor and its pin. |
@@ -148,7 +148,7 @@ player is Linux-specific.
 - **Build:** derive the USB capsule with `scripts/prepare_usb_runtime.py private/<new folder>` (on Linux the donor file has
   the same pinned bytes, so the derived `hw.cpp` and `runtime.json` are byte-identical to the slice409 pins) and configure
   with `-DGT4_LINUX_USB_RUNTIME=<that folder>`; `cmake/LinuxHost.cmake` checks both files against
-  `docs/inputs/slice409-usb-runtime.json`. `gt4_wheel` (`wheel.cpp`, `dfp_haptics.cpp`) and the `native_wheel` CTest are
+  `pins/slice409-usb-runtime.json`. `gt4_wheel` (`wheel.cpp`, `dfp_haptics.cpp`) and the `native_wheel` CTest are
   built whenever SDL3 is found. Without the capsule the wheel's input reaches nothing (the donor USB stub answers).
 - **Host:** `native/linux/sdl_window.cpp` reads `wheel.toml` at start, creates the wheel before the guest runs, calls
   `prepare(focused)` at every VBlank (focus = the window has the keyboard focus), stops the forces on

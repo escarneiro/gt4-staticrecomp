@@ -58,7 +58,7 @@ fork diff stays small and can follow upstream.
   textures, performance, no-JIT hardening, launcher download, packaging) and TASK-045 (high frame rate, after
   1.0.0). Workstream W8 in [RELEASE-1.0.0-PLAN](../project/RELEASE-1.0.0-PLAN.md).
 - The launcher gains a renderer download, verification and update step; the dev launcher pins
-  `gt4-gs.exe` in `docs/inputs/`.
+  `gt4-gs.exe` in `pins/`.
 - Each night-race readback becomes a cross-process round trip; measured in F8 (`[gs-ipc]`).
 - TASK-019 (launcher) is paused until the GS work is ready to integrate (TASK-043).
 

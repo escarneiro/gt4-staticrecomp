@@ -355,7 +355,7 @@ Total: about 9-13 agent-days plus two owner sessions.
 
 ## 9. Step 0 results (slice 169, 2026-10-15)
 
-Measurement build `--mode mtvu-measure` (pins `docs/inputs/slice169-mtvu-measure*.json`). Counters
+Measurement build `--mode mtvu-measure` (pins `pins/slice169-mtvu-measure*.json`). Counters
 only: `native/mtvu_measure.*` plus hooks added by `scripts/prepare_perf_runtime.py --mtvu-measure` in
 `system.cpp` (VBlank, end-of-run totals), `vif.cpp` (VIF1 transfers, VU calls, VIF1 register reads and
 writes), `gs/gif.cpp` (every GIF transfer: per-path packets, tags, PACKED A+D SIGNAL/FINISH/LABEL/TRXDIR,
@@ -561,8 +561,8 @@ Verification (slice171, headless 4,200 frames, slice157 schedule, dumps every 10
 
 Build `private/slice172-mtvu-build/build`; `gt4vulkan.exe` 95,570,944 bytes, sha256
 47df308fbbb3f555ea54749dae94ee249023e93cc315a721491d7a6661c50b0c. Runtime capsule
-`private/slice172-mtvu-runtime` (pin `docs/inputs/slice172-mtvu-runtime.json`, profile `step4-runtime-v2`, receipt
-sha256 ca565bbcd75214074fc333aed3cafda6b580e1b078ea221ad4519b8028fc0d29). Launcher pin `docs/inputs/slice172-mtvu.json`
+`private/slice172-mtvu-runtime` (pin `pins/slice172-mtvu-runtime.json`, profile `step4-runtime-v2`, receipt
+sha256 ca565bbcd75214074fc333aed3cafda6b580e1b078ea221ad4519b8028fc0d29). Launcher pin `pins/slice172-mtvu.json`
 (mode `mtvu` now points here; slice171 stays as mode `mtvu-slice171`). Slice170 and slice171 pins are unchanged.
 
 ### 12.1 Cause of the night-race "other" wait [H]

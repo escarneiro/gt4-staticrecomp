@@ -80,7 +80,7 @@ relinking cleanly.
 `Jogar-GT4.cmd` → `play_external_runtime.py` (or `play_performance.py --mode main`) →
 `external_runtime_probe.run_probe`, which:
 
-- verifies the runtime exe and dependencies against `docs/inputs/<slice>.json`;
+- verifies the runtime exe and dependencies against `pins/<slice>.json`;
 - verifies `private/fingerprint-check/CORE.GT4` (pin `85d26aa8…`, 2,020,861 bytes),
   `private/reconstructed/SCUS_973.28.elf` (pin `10f82e22…`, 6,123,004 bytes, from
   `usa-v2.00-native.json`) and **the whole ISO** (`67b6c007…`, 5,314,478,080 bytes) on every launch;

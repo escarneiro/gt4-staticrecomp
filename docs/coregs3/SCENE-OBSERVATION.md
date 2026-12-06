@@ -76,7 +76,7 @@ Only after that passes should a fresh two-probe profile link the runtime adapter
 and lifecycle notifications. Preserve frozen producers, default launcher,
 OpenCode branch, active session and saves.
 
-Source identities and review hashes: [slice127 metadata](../inputs/slice127-scene-observation.json).
+Source identities and review hashes: [slice127 metadata](../../pins/slice127-scene-observation.json).
 Prior constraints: [Render Contracts](../gs/RENDER-CONTRACTS.md),
 [VIF State](VIF-STATE-CONTRACT.md), [Reference Coverage](CHANNEL-SELECTION-AUDIT.md).
 
@@ -106,7 +106,7 @@ cursor, checked RAM spans and all three storage caps.
 actual scheduler noninterference and capture overhead. Correct core tests do not
 qualify a runtime adapter. No game instance was launched or rendered by this new
 component; existing playable behavior and launcher are unchanged.
-See [slice128 evidence](../inputs/slice128-shape-observer.json).
+See [slice128 evidence](../../pins/slice128-shape-observer.json).
 
 ## Exact generated profile (slice129)
 
@@ -137,7 +137,7 @@ using frozen128 native fixtures. This does not repeat the full128 native build.
 **Unknown/unimplemented:** full probed library linkage, runtime probe replacement,
 kernel/boot/load notifications, owner-controlled live capture and any overhead.
 Source insertion and object compilation are not a playable observation profile.
-See [slice129 evidence](../inputs/slice129-observation-profile.json).
+See [slice129 evidence](../../pins/slice129-observation-profile.json).
 
 ## Synthetic runtime integration (slice130)
 
@@ -153,7 +153,7 @@ restores every canonical byte. Lifecycle sites cover create/start/exit/delete/
 terminate/main restart, reset/boot and both load overloads before mutation.
 Epochs are monotonic identities: nested boot/reset or path/bytes load may advance
 more than once. Historical preparation receipts remain preparation-only; the
-separate [130 qualification](../inputs/slice130-shape-runtime.json) records later checks.
+separate [130 qualification](../../pins/slice130-shape-runtime.json) records later checks.
 
 The optional `GT4_SHAPE_RUNTIME_SOURCE` points to one fresh private capsule with
 exactly three sources and a receipt. Pinned source hashes, configure dependencies
@@ -212,7 +212,7 @@ replay verifies the completed artifact separately from the production checker.
 capture, real shape/car association and overhead. The next slice integrates the
 qualified library and runtime overlays into an isolated default-off executable;
 activation/export and owner-controlled gameplay are later boundaries.
-See [slice131 evidence](../inputs/slice131-observation-library.json).
+See [slice131 evidence](../../pins/slice131-observation-library.json).
 
 ## Isolated game linkage (slice132)
 
@@ -242,7 +242,7 @@ real car/shape identity and observer cost. Disabled probes still call the adapte
 and suppress known-probe diagnostics; no performance-neutrality claim. No game
 session is launched or controlled. Next boundary: a bounded owner-controlled
 capture interface and metadata export, followed by owner-led scene evidence.
-See [slice132 evidence](../inputs/slice132-observation-runtime.json).
+See [slice132 evidence](../../pins/slice132-observation-runtime.json).
 
 ## Bounded export foundation (slice133)
 
@@ -281,7 +281,7 @@ consume it after message pumping at `on_vblank`, on the EE thread. Audio waits
 also pump messages while nested in synchronous IOP work, so the window handler
 must not mutate/export observation there. Shutdown needs an off-execution final
 boundary. This bounded source finding is a design input, not an implemented or
-tested manual control. See [slice133 evidence](../inputs/slice133-capture-export.json).
+tested manual control. See [slice133 evidence](../../pins/slice133-capture-export.json).
 
 ## Owner-controlled capture (slice134)
 
@@ -340,7 +340,7 @@ and capture overhead. The write/flush runs synchronously at the host boundary
 and may pause a frame; capture is an explicit evidence operation, not a performance
 measurement. Driver/file fault and abrupt termination limits from133 still apply.
 No geometry extraction or renderer substitution is implemented by this control.
-See [slice134 evidence](../inputs/slice134-manual-capture.json).
+See [slice134 evidence](../../pins/slice134-manual-capture.json).
 
 ## Keyboard correction for capture selection (slice136)
 
@@ -364,7 +364,7 @@ The strict manual launcher now selects only the new136 manifest/runtime, keeping
 are retained. **High confidence:** this addresses the menu's doubled direction
 mechanism. **Unknown:** owner confirmation and digital D-pad steering in races;
 keyboard analog steering is no longer synthesized. Physical XInput remains untested.
-See [slice136 evidence](../inputs/slice136-keyboard-input.json).
+See [slice136 evidence](../../pins/slice136-keyboard-input.json).
 
 ## First owner live capture (slice139)
 
@@ -389,7 +389,7 @@ are not30 identified car parts. Sequence order describes this capture; suspended
 recursive observations do not generally require globally ordered completion.
 Real asset/shape crosswalk, channel/geometry/submission ownership and capture
 duration remain Unknown. The agent did not navigate, send input or measure FPS.
-See [slice139 evidence](../inputs/slice139-live-capture.json).
+See [slice139 evidence](../../pins/slice139-live-capture.json).
 
 [Slice140 crosswalk](LIVE-SHAPE-CROSSWALK.md) now establishes a strong partial
 layout candidate:18 menu Ford Ka shape offsets/signatures share one translation,

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # From a fresh clone to everything a Linux build of GT4 v2.00 needs, in one command. Each input is derived from the
-# user's own disc and checked against its pin in docs/inputs/ (by the scripts below, which stop at the first
+# user's own disc and checked against its pin in pins/ (by the scripts below, which stop at the first
 # difference). The steps are the ones docs/linux/L1-GAME-LIBRARY.md, L1-VULKAN.md and scripts/linux/v200-inputs.sh
 # describe one by one.
 #
@@ -71,7 +71,7 @@ step "3/8 CORE.GT4 from the disc (private/fingerprint-check)"
 # Only CORE is taken: prepare --iso would check the whole disc, which refuses images whose SYSTEM.CNF differs.
 if [[ ! -f private/fingerprint-check/CORE.GT4 ]]; then
     mkdir -p private/fingerprint-check
-    "$py" -I - "$iso" docs/inputs/usa-v2.00.json private/fingerprint-check/CORE.GT4 <<'EOF'
+    "$py" -I - "$iso" pins/usa-v2.00.json private/fingerprint-check/CORE.GT4 <<'EOF'
 import json, sys, pycdlib
 iso, manifest, out = sys.argv[1:]
 size = json.load(open(manifest))['files']['/CORE.GT4;1']['size_bytes']
@@ -144,7 +144,7 @@ set(GT4_COREGS3 ON CACHE BOOL "")
 set(GT4_LINUX_GAME_UNITS "$deps/coregs3-units" CACHE PATH "" FORCE)  # FORCE: linux.cmake already set it
 EOF
 cat > "$deps/README" <<'EOF'
-Written by scripts/linux/bootstrap.sh from the user's disc; every input equals its pin in docs/inputs/.
+Written by scripts/linux/bootstrap.sh from the user's disc; every input equals its pin in pins/.
 Recreate: delete this folder and run the script again.
 
 ee-producer/              the game code (EE) translated to C++ and compiled: libps2game.a, the ELF, the translator

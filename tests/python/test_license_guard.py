@@ -23,12 +23,12 @@ import prepare_perf_runtime as perf  # noqa: E402
 CLANG_CL = Path('C:/Program Files/LLVM/bin/clang-cl.exe')
 ASSETS = Path(os.environ.get('GT4_ASSETS_ROOT', 'C:/Antigravity/gt4-staticrecomp'))
 DONOR_SRC = ASSETS / 'private/references/ps2-web-recomp/runtime/src'
-PIN = json.loads((ROOT / 'docs/inputs/slice206-license-guard-runtime.json').read_text(encoding='utf-8'))
-PIN_V1 = json.loads((ROOT / 'docs/inputs/slice205-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN = json.loads((ROOT / 'pins/slice206-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN_V1 = json.loads((ROOT / 'pins/slice205-license-guard-runtime.json').read_text(encoding='utf-8'))
 # TASK-100 S8b: the current guard overlay (per-target Manager add and body shift) is pinned by the slice277 capsule;
 # slice206 and slice262 stay the history of the earlier overlay text.
-PIN_S8B = json.loads((ROOT / 'docs/inputs/slice277-license-guard-runtime.json').read_text(encoding='utf-8'))
-PIN_262 = json.loads((ROOT / 'docs/inputs/slice262-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN_S8B = json.loads((ROOT / 'pins/slice277-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN_262 = json.loads((ROOT / 'pins/slice262-license-guard-runtime.json').read_text(encoding='utf-8'))
 DONOR_EXCERPT = (
     '#include "ps2/generated.hpp"\n'
     '#include "ps2/system.hpp"\n'
@@ -129,7 +129,7 @@ class LicenseGuardLauncherPinTests(unittest.TestCase):
     def test_mode_pin_label_runtime_and_capsule(self):
         import external_runtime_probe as probe
         name, runtime = probe.PERF_PROFILES['license-guard']
-        manifest = json.loads((ROOT / 'docs/inputs' / name).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / name).read_text(encoding='utf-8'))
         self.assertEqual(manifest['measurement_mode'], 'license-guard')
         self.assertEqual(manifest['runtime']['path'], runtime)
         self.assertEqual(manifest['slice'], 205)
@@ -151,13 +151,13 @@ class LicenseGuardLauncherPinTests(unittest.TestCase):
         self.assertEqual(probe.PERF_PROFILES['pcsx2-slice211'], ('slice211-pcsx2.json', 'private/slice211-build/build/gt4vulkan.exe'))
         self.assertEqual(probe.PERF_PROFILES['pcsx2-slice206'],
                          ('slice206-pcsx2.json', 'private/slice206-build/build/gt4vulkan.exe'))
-        manifest = json.loads((ROOT / 'docs/inputs' / name).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / name).read_text(encoding='utf-8'))
         self.assertEqual(manifest['measurement_mode'], 'pcsx2')
         self.assertEqual(manifest['runtime']['path'], runtime)
         self.assertEqual(manifest['slice'], 240)
         self.assertEqual(probe.PERF_PROFILES['pcsx2-slice217'], ('slice217-pcsx2.json', 'private/slice217-build/build/gt4vulkan.exe'))
         # The slice217 capsule is the slice206 guard plus the aspect hooks: kernel.cpp and cdvdfsv.cpp are unchanged.
-        aspect_pin = json.loads((ROOT / 'docs/inputs/slice217-license-guard-runtime.json').read_text(encoding='utf-8'))
+        aspect_pin = json.loads((ROOT / 'pins/slice217-license-guard-runtime.json').read_text(encoding='utf-8'))
         self.assertEqual(manifest['license_guard_capsule'], aspect_pin['capsule'])
         self.assertEqual(manifest['license_guard_source_sha256'], aspect_pin['source_sha256'])
         self.assertEqual(manifest['license_guard_receipt_sha256'], aspect_pin['receipt_sha256'])
@@ -169,9 +169,9 @@ class LicenseGuardLauncherPinTests(unittest.TestCase):
                          ('slice203-pcsx2.json', 'private/slice203-build/build/gt4vulkan.exe'))
 
     def test_pin_keeps_the_slice203_inputs(self):
-        base = json.loads((ROOT / 'docs/inputs/slice203-pcsx2.json').read_text(encoding='utf-8'))
+        base = json.loads((ROOT / 'pins/slice203-pcsx2.json').read_text(encoding='utf-8'))
         for pin_name in ('slice205-license-guard.json', 'slice206-pcsx2.json'):
-            manifest = json.loads((ROOT / 'docs/inputs' / pin_name).read_text(encoding='utf-8'))
+            manifest = json.loads((ROOT / 'pins' / pin_name).read_text(encoding='utf-8'))
             for key in ('frozen_game_library', 'card_seeds', 'runtime_dependencies', 'gs_stream', 'vu1_aot', 'vu0_aot',
                         'source_capsule', 'port_capsule', 'shader_capsule', 'memcard_capsule', 'memcard_capsule_sha256'):
                 self.assertEqual(manifest[key], base[key], (pin_name, key))

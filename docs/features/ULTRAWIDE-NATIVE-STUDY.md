@@ -12,7 +12,7 @@ Labels: **Confirmed** (read in the ELF, the decomp at identical addresses, our c
 
 Inputs used (no file was changed in any repository or worktree; no slice was built):
 
-- ELF `private/reconstructed/SCUS_973.28.elf`, sha256 `10f82e22…7c935c` (matches `docs/inputs`).
+- ELF `private/reconstructed/SCUS_973.28.elf`, sha256 `10f82e22…7c935c` (matches `pins`).
 - Decomp `private/slice151-research/gt4-decomp` at `e0b70c4d6`; `docs/data/ee-names.csv`.
 - Reference pnach `private/references/silentwarrior-gt4-patches/77E61C8A.pnach` (sha256 `a0e7dbec…78fa`, no licence,
   used for facts only; its text and tables are not reproduced here).

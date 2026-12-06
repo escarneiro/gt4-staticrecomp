@@ -6,7 +6,7 @@ never executes those stores, so the words must be in the image the translator re
 
 What it does:
   1. reads SCUS_974.36 from the owner's Spec II ISO (plain ELF, no CORE/ELF reconstruction step) and verifies its pin;
-  2. applies every entry of docs/inputs/spec2-patches.json that has source "injector", checking the old word first;
+  2. applies every entry of pins/spec2-patches.json that has source "injector", checking the old word first;
   3. writes the result to a fresh directory.
 
 Decision (documented in SPEC2-PATCHES.md): the trampoline at 0x001001E8 is **kept**. The plugin's init calls the
@@ -20,7 +20,7 @@ its five jal hooks keep working. No JIT anywhere.
 Usage:
   private/tooling-venv/Scripts/python.exe scripts/spec2_elf_patch.py --iso "<Spec II ISO>" \
       --output C:/Antigravity/gt4-staticrecomp/private/slice272-spec2-elf \
-      --json docs/inputs/spec2-elf.json
+      --json pins/spec2-elf.json
 """
 
 import argparse
@@ -31,8 +31,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ISO_PIN = ROOT / "docs/inputs/spec2-iso.json"
-PATCH_PIN = ROOT / "docs/inputs/spec2-patches.json"
+ISO_PIN = ROOT / "pins/spec2-iso.json"
+PATCH_PIN = ROOT / "pins/spec2-patches.json"
 TEXT_VA, TEXT_SIZE = 0x100000, 0x55FBBC
 DATA_VA, DATA_SIZE = 0x65FC00, 0xD45FC
 PLUGIN_VA, PLUGIN_SIZE = 0x68A480, 0x2CCC

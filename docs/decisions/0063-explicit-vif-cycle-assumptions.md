@@ -20,4 +20,4 @@ native geometry correctness. No GIF special case overrides ordinary payload
 length merely because the immediate resembles Nenkai's marker convention.
 
 See [VIF Framing](../coregs3/VIF-FRAMING.md) and
-[slice 123 metadata](../inputs/slice123-vif-framing.json).
+[slice 123 metadata](../../pins/slice123-vif-framing.json).

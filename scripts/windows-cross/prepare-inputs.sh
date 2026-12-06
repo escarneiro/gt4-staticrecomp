@@ -46,7 +46,7 @@ capsule() {  # <deps folder> <pin file> <sources...>: sources as pinned, the rec
     expect "$private/$stage-receipt" "$(pin "$manifest" receipt_sha256)" "$(basename "$from") receipt (as CRLF)"
 }
 
-inputs=$root/docs/inputs
+inputs=$root/pins
 release=$inputs/slice408-pcsx2.json
 frame=$inputs/slice262-frame-cost-runtime.json
 spec2=$inputs/slice408-spec2.json

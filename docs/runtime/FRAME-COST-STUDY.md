@@ -10,7 +10,7 @@ was opened). Labels: **Confirmed** (measured or read in code), **High confidence
 checklist: `docs/upstream/BUILD.md`, "Slice 260/262".
 
 Build under test: slice211 `private/slice211-build/build/gt4vulkan.exe` (97,186,816 bytes, sha256 `2fecda70...`,
-pin `docs/inputs/slice211-pcsx2.json`), runtime capsule `private/slice191-gs-stream-runtime`, port
+pin `pins/slice211-pcsx2.json`), runtime capsule `private/slice191-gs-stream-runtime`, port
 `private/slice200-port`, gt4-gs 1.0.1 (`private/slice203-gt4gs-release-pkg/gt4-gs.exe`, sha256 `bda98d49...`,
 byte-identical to `%LOCALAPPDATA%\GT4Recomp\gs\1.0.1\gt4-gs.exe`; the pinned copy was used so nothing in the owner's
 folder was touched). Raw runs, scripts and logs: `private/perf-study-01/` (`scripts/run.sh`, `batch.sh`,

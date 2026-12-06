@@ -420,7 +420,7 @@ Never write save data; all writes are race-object runtime fields or host-owned c
 
 ## 5. Phased plan
 
-Each phase: own task branch from `main`, fresh `private/sliceNNN-*` dirs, new `docs/inputs/*.json` pins, single
+Each phase: own task branch from `main`, fresh `private/sliceNNN-*` dirs, new `pins/*.json` pins, single
 writer, owner approval before merge. Switch: `GT4_NATIVE_FPS` (unset = today's behaviour, byte-identical).
 
 ### P0 — Frame-loop probe, no behaviour change (1 runtime slice, 3-5 days)

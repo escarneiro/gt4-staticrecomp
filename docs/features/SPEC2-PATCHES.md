@@ -10,8 +10,8 @@ This page answers one question: **what does Spec II change in the game?** Two so
 2. **Injector**: words the plugin writes into guest RAM at boot. Recovered by executing the plugin's init routine on
    an EE-RAM image and recording every store (no game code runs, no JIT).
 
-Machine-readable table: [`inputs/spec2-patches.json`](../inputs/spec2-patches.json). Beta image pin:
-[`inputs/spec2-beta.json`](../inputs/spec2-beta.json).
+Machine-readable table: [`inputs/spec2-patches.json`](../../pins/spec2-patches.json). Beta image pin:
+[`inputs/spec2-beta.json`](../../pins/spec2-beta.json).
 
 ## Identity [Confirmed]
 
@@ -206,12 +206,12 @@ Counts: 18 text, 17 data, 0 inside the plugin.
 private/tooling-venv/Scripts/python.exe scripts/spec2_beta_elf.py ^
   --iso "C:\Antigravity\gt4-staticrecomp\Gran Turismo 4 (USA) (Beta).iso" ^
   --output C:\Antigravity\gt4-staticrecomp\private\slice271-spec2-beta-elf ^
-  --json docs/inputs/spec2-beta.json --check-spec2 <extracted Spec II SCUS_974.36>
+  --json pins/spec2-beta.json --check-spec2 <extracted Spec II SCUS_974.36>
 
 # injector patch table + static diff
 private/tooling-venv/Scripts/python.exe scripts/spec2_patches.py --iso "<Spec II ISO>" ^
   --beta-payload C:\Antigravity\gt4-staticrecomp\private\slice271-spec2-beta-elf\beta-core-payload.bin ^
-  --perturb --emit-json docs/inputs/spec2-patches.json
+  --perturb --emit-json pins/spec2-patches.json
 ```
 
 Both tools read the owner's discs and write only hashes, addresses and words into the repository.

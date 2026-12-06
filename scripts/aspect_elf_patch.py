@@ -20,7 +20,7 @@ Commands:
                                    (slice208), receipt aspect-generation.json
   record-library --output <same>   after building game-build/ps2game.lib (tools/ee_producer, clang-cl 23.1.2): checks
                                    the object inventory against the slice208 library (only the patched units differ)
-                                   and writes docs/inputs/slice217-ee-libraries.json (profile "aspect")
+                                   and writes pins/slice217-ee-libraries.json (profile "aspect")
 """
 
 import argparse
@@ -36,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 PARAMETER_BLOCK = 0x00007F00  # native/display_aspect.hpp kHudParameterBlock
-LIBRARY_MANIFEST = 'docs/inputs/slice217-ee-libraries.json'
+LIBRARY_MANIFEST = 'pins/slice217-ee-libraries.json'
 PROFILE = 'aspect'
 SEED_SET = 'accepted'
 BASE_PRODUCER = 'private/slice208-ee-entries-producer'  # the slice208 coverage library (same seeds, original ELF)

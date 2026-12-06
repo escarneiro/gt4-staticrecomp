@@ -35,7 +35,7 @@ Options:
 
 Slices 156 and 158 used --gs-crt-override and --display-table-override. Both hooks were removed in slice164
 (the 480p switch is a host-side guest RAM write, native/race_display.*). Their capsules stay pinned in
-docs/inputs and are not re-derivable from this script.
+pins and are not re-derivable from this script.
 """
 import argparse
 import hashlib

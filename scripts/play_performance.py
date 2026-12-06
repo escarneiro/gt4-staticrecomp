@@ -211,7 +211,7 @@ def main():
         if args.play_card is not None and args.mode == 'vu1-record':
             raise ValueError('--play-card is not available with --mode vu1-record')
         if args.mode == 'vu1-record':
-            play(args.assets_root, ROOT / 'docs/inputs' / VU1_RECORD_MANIFEST,
+            play(args.assets_root, ROOT / 'pins' / VU1_RECORD_MANIFEST,
                  performance=True, vu1_record=True, **cpu_options(args),
                  **controls_options(args))
         else:
@@ -229,7 +229,7 @@ def main():
             options.update(controls_options(args))
             if args.play_card is not None:
                 options['play_card'] = args.play_card
-            play(args.assets_root, ROOT / 'docs/inputs' / manifest, performance=True, **options)
+            play(args.assets_root, ROOT / 'pins' / manifest, performance=True, **options)
         return 0
     except (OSError, ValueError, KeyError, StopIteration) as error:
         print(f'FAIL: {error}', file=sys.stderr)

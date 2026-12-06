@@ -2,7 +2,7 @@
 
 Slice 121 identifies the offline Ford Ka '01 asset pair and adds an original,
 bounded Python header inventory. This is P1 groundwork, not a native car renderer.
-Evidence: [slice 121 metadata](../inputs/slice121-model-file-map.json).
+Evidence: [slice 121 metadata](../../pins/slice121-model-file-map.json).
 
 ## Confirmed offline identity
 

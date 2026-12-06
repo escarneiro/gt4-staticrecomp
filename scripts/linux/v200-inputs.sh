@@ -41,7 +41,7 @@ for folder in $folders; do
 done
 pin() { $py -I -c "import json,sys; d=json.load(open(sys.argv[1]))
 for k in sys.argv[2].split('/'): d=d[int(k)] if isinstance(d, list) else d[k]
-print(d)" "docs/inputs/$1" "$2"; }
+print(d)" "pins/$1" "$2"; }
 hash() { sha256sum "$1" | cut -c1-64; }
 same() {  # <what> <actual> <pinned>
     if [[ $2 != "$3" ]]; then echo "FAILED $1: $2, pin $3" >&2; exit 1; fi

@@ -56,7 +56,7 @@ def write_json(path, value):
 def trusted_manifests():
     result = {}
     for name, expected in MANIFEST_PINS.items():
-        value = read_json(ROOT / 'docs/inputs' / name)
+        value = read_json(ROOT / 'pins' / name)
         canonical = json.dumps(value, sort_keys=True, separators=(',', ':')).encode()
         if hashlib.sha256(canonical).hexdigest() != expected:
             raise ValueError(f'Input manifest changed from the reviewed baseline: {name}')
@@ -234,7 +234,7 @@ def existing_producer(output):
         raise ValueError('Producer assets root differs from the checkout that holds this producer')
     manifests = trusted_manifests()
     for name, pin in metadata['input_manifests'].items():
-        verify_identity(ROOT / 'docs/inputs' / name, pin)
+        verify_identity(ROOT / 'pins' / name, pin)
     study = manifests['external-recomp-references.json']
     reference = next(item for item in study['references'] if item['name'] == 'ps2-web-recomp')
     donor = verify_donor(Path(metadata['assets_root']), reference)
@@ -355,7 +355,7 @@ def prepare(assets_root, output, iso=None, core=None):
                 'core_source': core_source, 'core': core_identity,
                 'elf': identity(output / 'SCUS_973.28.elf'),
                 'generation_options': {'entries': None, 'modules': None, 'probes': None},
-                'input_manifests': {name: identity(ROOT / 'docs/inputs' / name)
+                'input_manifests': {name: identity(ROOT / 'pins' / name)
                                     for name in ('usa-v2.00.json', 'usa-v2.00-native.json',
                                                  'external-recomp-references.json')},
                 'qualification': 'Prepared only; no runtime/gameplay qualification'}

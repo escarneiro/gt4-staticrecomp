@@ -16,7 +16,7 @@ the block at every guest VBlank (native/display_aspect.cpp at_guest_vblank) for 
 original constants, so the patched code computes exactly what the original did.
 
 Only the units holding a patched word change; the rest of the translation must be byte-identical to the pinned Spec II
-translation (docs/inputs/spec2-ee-generated.json). The generated C++ is game-derived and stays under private/.
+translation (pins/spec2-ee-generated.json). The generated C++ is game-derived and stays under private/.
 
 Commands:
   check --elf PATH              verify every old word in the pinned derived Spec II ELF and print the table
@@ -39,8 +39,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import aspect_elf_patch as v200  # noqa: E402  (the Patch row, the instruction helpers and the block address)
 
-ELF_PIN = ROOT / 'docs/inputs/spec2-elf.json'
-GENERATED_PIN = ROOT / 'docs/inputs/spec2-ee-generated.json'
+ELF_PIN = ROOT / 'pins/spec2-elf.json'
+GENERATED_PIN = ROOT / 'pins/spec2-ee-generated.json'
 DERIVED_ELF = 'private/slice272-spec2-elf/SCUS_974.36'
 ENTRY_SEEDS = 'private/slice278-spec2-ee-producer/entry-seeds.txt'
 TRANSLATOR = 'private/reference-acceleration-study/eerecomp.exe'
@@ -146,10 +146,10 @@ def produce(assets_root, base_units, output):
     elf_path = assets_root / DERIVED_ELF
     original = elf_path.read_bytes()
     if sha256_bytes(original) != elf_pin['sha256'] or len(original) != elf_pin['size_bytes']:
-        raise ValueError('the derived Spec II ELF differs from docs/inputs/spec2-elf.json')
+        raise ValueError('the derived Spec II ELF differs from pins/spec2-elf.json')
     seeds = assets_root / ENTRY_SEEDS
     if sha256_file(seeds) != generated_pin['entry_seeds']['sha256']:
-        raise ValueError('the entry seeds differ from docs/inputs/spec2-ee-generated.json')
+        raise ValueError('the entry seeds differ from pins/spec2-ee-generated.json')
     translator = assets_root / TRANSLATOR
     if sha256_file(translator) != TRANSLATOR_SHA256:
         raise ValueError('the translator differs from its pin')

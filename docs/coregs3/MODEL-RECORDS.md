@@ -62,7 +62,7 @@ parsing use fresh slice 122 outputs; no extraction or producer pin changes.
 
 Packet byte sums are descriptor sums, not file coverage or GPU traffic measures.
 These raw counts do not demonstrate correct topology, materials, pixels or
-performance. See [slice 122 metadata](../inputs/slice122-shape-records.json) for
+performance. See [slice 122 metadata](../../pins/slice122-shape-records.json) for
 hashes, independent comparisons and limits.
 
 ## Verification and next boundary

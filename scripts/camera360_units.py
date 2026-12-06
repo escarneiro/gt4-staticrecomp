@@ -221,7 +221,7 @@ TARGETS = {
             text_scale_site(0x00490390, 'L_00490374', 36, 0, 'x'),
         )),
     ),
-    # Spec II. Units: the Spec II translation pinned by docs/inputs/spec2-ee-generated.json, or TASK-166's
+    # Spec II. Units: the Spec II translation pinned by pins/spec2-ee-generated.json, or TASK-166's
     # private/slice405-spec2-aspect-producer/generated (it differs only in unit_0031 and unit_003A, which no site uses).
     'spec2': (
         # 0x002063D8 (the same spring, Public Beta lineage): jal 0x00230F00 at 0x00206488, delay slot mov.s $f12,$f3; f13 is loaded

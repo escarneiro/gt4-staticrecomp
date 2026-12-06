@@ -20,7 +20,7 @@ import aspect_elf_patch as table  # noqa: E402
 
 ASSETS = Path(os.environ.get('GT4_ASSETS_ROOT', 'C:/Antigravity/gt4-staticrecomp'))
 ELF = ASSETS / 'private/reconstructed/SCUS_973.28.elf'
-MANIFEST = ROOT / 'docs/inputs/slice217-ee-libraries.json'
+MANIFEST = ROOT / 'pins/slice217-ee-libraries.json'
 
 
 def source(relative):
@@ -110,11 +110,11 @@ class AspectLibraryPinTests(unittest.TestCase):
     def test_cmake_profile(self):
         cmake = source('native/CMakeLists.txt')
         self.assertIn('elseif(GT4_EE_PROFILE STREQUAL "aspect")', cmake)
-        self.assertIn('docs/inputs/slice217-ee-libraries.json', cmake)
+        self.assertIn('pins/slice217-ee-libraries.json', cmake)
         self.assertIn('^private/slice217-ee-aspect-producer/game-build/ps2game', cmake)
 
     def test_mode_pcsx2_uses_the_aspect_library(self):
-        manifest = json.loads((ROOT / 'docs/inputs/slice217-pcsx2.json').read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins/slice217-pcsx2.json').read_text(encoding='utf-8'))
         entry = json.loads(MANIFEST.read_text(encoding='utf-8'))['profiles']['aspect']
         self.assertEqual(manifest['frozen_game_library']['path'], entry['path'])
         self.assertEqual(manifest['frozen_game_library']['sha256'], entry['sha256'])

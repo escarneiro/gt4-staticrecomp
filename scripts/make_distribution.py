@@ -5,7 +5,7 @@ The folder holds what an installed game needs and nothing else:
   shaders/*.spv              the nine compute shaders next to the executable (pinned, checked)
   <runtime DLLs>             the Visual C++ runtime the executable links to, copied from the local Visual Studio
                              redistributable folder (see --crt-dir)
-  SDL3.dll                   SDL 3.4.18 (zlib), the gamepad layer (TASK-075), pinned in docs/inputs/slice210-sdl3.json
+  SDL3.dll                   SDL 3.4.18 (zlib), the gamepad layer (TASK-075), pinned in pins/slice210-sdl3.json
   licenses/LICENSE-SDL3.txt  the SDL licence (zlib)
   licenses/                  the repository MIT license, the donor MIT license and the third-party notes
   MANIFEST.json              every file with its size and SHA-256, the pins used and the excluded items
@@ -17,7 +17,7 @@ The output must stay inside the assets checkout's private/ folder and must not e
 
 Usage:
   python scripts/make_distribution.py private/slice206-dist --assets-root C:/Antigravity/gt4-staticrecomp \
-      --exe private/slice206-build/build/gt4vulkan.exe --runtime-manifest docs/inputs/slice206-pcsx2.json
+      --exe private/slice206-build/build/gt4vulkan.exe --runtime-manifest pins/slice206-pcsx2.json
 """
 
 import argparse
@@ -60,12 +60,12 @@ def find_crt_directory():
     return candidates[-1] if candidates else None
 
 
-SDL3_PIN = 'docs/inputs/slice210-sdl3.json'
+SDL3_PIN = 'pins/slice210-sdl3.json'
 SDL3_FOLDER = 'private/tooling/sdl3-3.4.18'
 
 
 def sdl3_files(assets_root, folder=None):
-    """The SDL3 runtime DLL and its licence, as pinned in docs/inputs/slice210-sdl3.json (checked by size and SHA-256).
+    """The SDL3 runtime DLL and its licence, as pinned in pins/slice210-sdl3.json (checked by size and SHA-256).
     folder: the SDL3 package folder (default <assets root>/private/tooling/sdl3-3.4.18)."""
     pin = json.loads((ROOT / SDL3_PIN).read_text(encoding='utf-8'))
     folder = Path(folder) if folder else assets_root / SDL3_FOLDER

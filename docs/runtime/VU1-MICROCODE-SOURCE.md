@@ -7,7 +7,7 @@
 The whole VU1 microcode of GT4 USA v2.00 is one static image stored
 XOR-encrypted inside the executable.
 
-- Location: `SCUS_973.28` reconstructed ELF (pinned in `docs/inputs`), file
+- Location: `SCUS_973.28` reconstructed ELF (pinned in `pins`), file
   offset `0x525DD0`, length `0x3FF0` bytes (VU1 code address 0 upward).
 - Keystream (from Nenkai's `gt-modding-hub` notes,
   `docs/ps2/reverse_engineering_notes.md`, documented there for GT3 EU and GT4

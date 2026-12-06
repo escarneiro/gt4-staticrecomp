@@ -60,7 +60,7 @@ Low aggregate CPU/GPU utilization does not identify the expensive code or waits.
   `native/gpu_helpers.inc`, `gpu_init.inc`, and `gpu_tail.inc`.
 - Qualified executable: `private/slice114-native-base/build/gt4vulkan.exe`;
   SHA256 `c634a3d32c9b3c32d2b0ab9d769d0682572a2f35761e397669e044117e2dc033`.
-  Accepted manifest: `docs/inputs/slice114-native-base.json`.
+  Accepted manifest: `pins/slice114-native-base.json`.
 - Private inputs: root `Gran Turismo 4 (USA) (v2.00).iso`,
   `private/fingerprint-check/CORE.GT4`, `private/reconstructed/SCUS_973.28.elf`.
   Verify using the existing manifests/launcher; never alter input pins.
@@ -166,7 +166,7 @@ Current suite contains 3 CTest entries, including 32 Python tests. Extend existi
 fixtures for nontrivial changes and do not weaken assertions. Record results of this build, not inherited
 green results. Do not rebuild/link over a running executable.
 
-Create a **new** runtime manifest under `docs/inputs` with exact size/hash pins
+Create a **new** runtime manifest under `pins` with exact size/hash pins
 for the candidate exe/shaders and appropriate unchanged input/card references.
 Label it experimental; do not repin slice114 or bypass verification to launch.
 `external_runtime_probe.py` accepts `--runtime-manifest`, `--window`, and

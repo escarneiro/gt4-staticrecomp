@@ -39,4 +39,4 @@ input fix or production switch follows from this decision.
 
 Evidence: [EE Candidates](../runtime/EE-CANDIDATES.md),
 [Car Asset Research](../coregs3/CAR-ASSET-RESEARCH.md),
-[library metadata](../inputs/slice118-ee-libraries.json).
+[library metadata](../../pins/slice118-ee-libraries.json).

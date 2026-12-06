@@ -23,7 +23,7 @@ Read `AGENTS.md` first; it is canonical. The ones that matter most here:
 - **Branch and worktree:** `task/027-coregs2` in `C:\Antigravity\gt4-wt-027-coregs2`, pushed, clean. Not merged anywhere; PR #142 is closed. A new PR into `task/134-game-code-optimization-study` waits for the owner.
 - **Assets:** the main checkout `C:\Antigravity\gt4-staticrecomp` holds `private/` and the discs. Its own working tree has uncommitted files that belong to others: leave them.
 - **Latest build, candidate 369 (`1.3.0-rc8`):**
-  - pins `docs/inputs/slice369-pcsx2.json` (`1aa79cf0...`) and `docs/inputs/slice369-spec2.json` (`d3380f68...`);
+  - pins `pins/slice369-pcsx2.json` (`1aa79cf0...`) and `pins/slice369-spec2.json` (`d3380f68...`);
   - game files `private/slice369-rc8-game`, distribution `private/slice369-dist-130-rc8`, output `private/release-130-rc8g-out` (installer `59dd9a42...`, zip `372f141d...`);
   - installed in the owner's `C:\Program Files\GT4Recomp` through the installer's update mode. Their saves, replays and renderer data were unchanged.
 - **The laptop** (i5-7200U, HD 620) still has candidate 367: no Spec II on CoreGS 2.0 and no compile window.

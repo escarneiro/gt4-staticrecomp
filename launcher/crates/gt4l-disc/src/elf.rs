@@ -2,7 +2,7 @@
 //!
 //! Nothing is compiled and the game code is not changed: the CORE payload is inflated (raw deflate),
 //! its records are copied to their program-header offsets according to the pinned layout in
-//! `docs/inputs/usa-v2.00-native.json`, and the result must hash to the pinned ELF.
+//! `pins/usa-v2.00-native.json`, and the result must hash to the pinned ELF.
 
 use flate2::{Decompress, FlushDecompress, Status};
 use serde::Deserialize;
@@ -16,7 +16,7 @@ const ELF_HEADER_BYTES: usize = 52;
 const PROGRAM_HEADER_BYTES: usize = 32;
 const MAX_ELF_BYTES: u64 = 16 * 1024 * 1024;
 
-/// The pinned layout (`docs/inputs/usa-v2.00-native.json`). Unknown fields are ignored.
+/// The pinned layout (`pins/usa-v2.00-native.json`). Unknown fields are ignored.
 #[derive(Clone, Debug, Deserialize)]
 pub struct NativePolicy {
     pub entry_address: u32,

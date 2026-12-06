@@ -6,7 +6,7 @@ it also makes the fork's **Windows release packages**, the same files as the ups
 v1.3.0-rc15 beside the Linux AppImages).
 
 Limits, still true: the CRT and SDK come from xwin, not Visual Studio; the executables never equal an upstream release pin
-(they get their own, `docs/inputs/wincross-<version>-*.json`); the games are plain Release (no PGO); the port's `main.cpp`
+(they get their own, `pins/wincross-<version>-*.json`); the games are plain Release (no PGO); the port's `main.cpp`
 is the slice191 one (`GT4_WINDOWS_CROSS_TEST`, below); wine is not Windows (decision 0076's responsiveness timer, XInput,
 WebView2 and driver behaviour are not tested by it).
 
@@ -43,7 +43,7 @@ scripts/windows-cross/release.sh v1.3.0-rc15          # uploads to the fork rele
 | Check | Result | Label |
 |---|---|---|
 | Inputs of both targets | all equal their pins (port main.cpp = slice191) | Confirmed |
-| gt4.exe / gt4-spec2.exe | `67423ee1...` / `5dbed7fd...` (pins `docs/inputs/wincross-1.3.0-rc15-*.json`) | Confirmed |
+| gt4.exe / gt4-spec2.exe | `67423ee1...` / `5dbed7fd...` (pins `pins/wincross-1.3.0-rc15-*.json`) | Confirmed |
 | GT4Recomp.exe | installer and portable builds, no build path; imports no vcruntime (static CRT) | Confirmed |
 | Portable zip | same 27 names as upstream's rc15 zip | Confirmed |
 | v2.00 from the unpacked zip, headless, 60 s under wine | IOPRP300 reboot, 31,800 VBlanks, CoreGS 2.0 draws on the GPU, no halt | Confirmed |
@@ -61,7 +61,7 @@ scripts/windows-cross/release.sh v1.3.0-rc15          # uploads to the fork rele
 - MSVC CRT and Windows SDK 10.0.26100: `xwin` 0.10.0 (`cargo install xwin --locked --root private/tooling/xwin-bin`), then
   `xwin --accept-license --arch x86_64 --cache-dir private/tooling/xwin-cache splat --output private/tooling/msvc-sysroot`
   (the person running it accepts the Microsoft licence; 631 MB).
-- SDL3 3.4.18: the two packages of `docs/inputs/slice210-sdl3.json`, downloaded from the SDL release, unpacked to
+- SDL3 3.4.18: the two packages of `pins/slice210-sdl3.json`, downloaded from the SDL release, unpacked to
   `private/tooling/sdl3-3.4.18` (`devel/`, `runtime/`); the three pinned files match.
 - Vulkan: `private/tooling/vulkan-sdk-cross`, `Include/` = links to the system `vulkan/` and `vk_video/` headers,
   `Lib/vulkan-1.lib` = `llvm-dlltool` import library from the `vk*` exports of the system loader. The donor backend's

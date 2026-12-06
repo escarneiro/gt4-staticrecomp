@@ -37,7 +37,6 @@ Every document has one of three lifecycles, stated here per folder:
 | [`upstream/`](upstream/) | Upstream's `STATUS.md`, `BUILD.md` (per-slice Windows recipes), `TASKS.md`, `AGENT-BRIEF-COREGS2.md` and `CONTRIBUTING.md` | upstream |
 | [`launcher/`](launcher/) | The Tauri launcher: design, audits, screenshots, the GS settings allowlist (read by a test) | upstream |
 | [`release-notes/`](release-notes/) | Full and launcher notes per release, including the fork's Linux and Windows ones | record |
-| [`inputs/`](inputs/) | Pinned input manifests (hashes). Read by CMake, scripts, tests and the launcher: never move or edit one; a new input gets a new pin | record |
 | [`tasks/`](tasks/), [`studies/`](studies/), [`research/`](research/), [`lessons/`](lessons/), [`reverse-engineering/`](reverse-engineering/) | Per-task briefs and evidence, smaller studies, research notes, per-slice lessons | upstream |
 | [`controls/`](controls/), [`data/`](data/), [`images/`](images/) | Control presets, the EE name table, images used by the docs | living / upstream |
 
@@ -46,7 +45,7 @@ Every document has one of three lifecycles, stated here per folder:
 | Word | Meaning |
 |---|---|
 | **TASK-NNN** | Upstream's numbered tasks ([`upstream/TASKS.md`](upstream/TASKS.md)). The fork keeps the numbers of the work it continues: TASK-074 (the Linux port) and TASK-090 (CoreGS 3.0). |
-| **slice NNN** | Upstream's numbered build candidates on Windows. A slice's inputs are pinned as `inputs/sliceNNN-*.json`; its folders (`private/sliceNNN-*`) lived on upstream's Windows machine; on Linux `scripts/windows-cross/prepare-inputs.sh` recreates them only for a Windows build. |
+| **slice NNN** | Upstream's numbered build candidates on Windows. A slice's inputs are pinned as `pins/sliceNNN-*.json`; its folders (`private/sliceNNN-*`) lived on upstream's Windows machine; on Linux `scripts/windows-cross/prepare-inputs.sh` recreates them only for a Windows build. |
 | **L1-L5** | The steps of the fork's Linux port ([`linux/PLAN.md`](linux/PLAN.md)): L1 host build, game library and Vulkan; L2 the game's features on Linux (CoreGS 2.0, patches, Spec II, frame skip, sound, video, cards); L3 the PCSX2 GS process (skipped); L4 packaging (AppImage, older distributions); L5 CoreGS 3.0. |
 | **`private/deps`, `build`, `build-ref`, `build-spec2`, `release`** | Since 2026-12-06: every input derived from the discs (`scripts/linux/bootstrap.sh`, list in `deps/README`; Spec II in `deps/spec2` from `scripts/linux/spec2-inputs.sh`), the CoreGS 3.0 build, the plain v2.00 and Spec II builds, and what a Linux release makes (PGO, AppImage, launcher folder, compat). |
 | **`private/windows-cross-build`** | Since 2026-12-06: the whole Windows cross build (Windows port, tooling, builds, packages); every other input comes from `private/deps`, named by `GT4_*_PIN` ([`linux/WINDOWS-CROSS.md`](linux/WINDOWS-CROSS.md)). |
@@ -54,7 +53,7 @@ Every document has one of three lifecycles, stated here per folder:
 | **Milestones A-F, C0** | TASK-090's small-steps roadmap on Linux: A builds and passes its checks, B see what upstream sees, C native rendering correct (C0: the whole track drawn first), D independent of the VU1 tap, E the real VU1/GS skip, F caches and polish. Recorded in [`linux/L5-COREGS3.md`](linux/L5-COREGS3.md). |
 | **CoreGS 1.1 / 2.0 / 3.0** | Our renderers. 1.1: the first native Vulkan GS backend (fallback). 2.0: the hardware GS renderer, faithful default (TASK-027, clean room). 3.0: the modern pipeline hooked before the VU1, drawing the game's 3D natively (TASK-090, opt-in). |
 | **GSdx, gt4-gs** | The PCSX2 GS in a separate process on Windows (decision 0070); not ported to Linux. |
-| **pin** | A manifest in `inputs/` with the hashes an input must match; CMake and the tests refuse inputs that differ. |
+| **pin** | A manifest in [`pins/`](../pins/) (at the repository root; `docs/inputs/` until 2026-12-06, the name older records and the pins themselves still use) with the hashes an input must match; CMake, the launcher, the derivation scripts and the tests refuse inputs that differ. Written once by `scripts/pin_*.py` when an input is accepted, never edited. |
 | **capsule, units, donor** | A capsule is a generated runtime overlay of the donor runtime (MIT ps2-web-recomp, `private/references/`); units are the translated EE C++ (`unit_XXXX.cpp`). |
 | **tap, job record** | CoreGS 3.0's copy of what the VU1 emitted (GIF records) and of the GS memory each VU1 job sampled; the live layer pairs captured items with them. |
 | **B-1, HSR, Tokyo** | The headless test scenes: licence test B-1 (scripted presses), and the owner's High Speed Ring and Tokyo R246 recordings (`private/*.rec`). |

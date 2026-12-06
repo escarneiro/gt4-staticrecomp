@@ -17,10 +17,10 @@ The table below reconciles all tested and published binaries with their claimed 
 
 | Artifact Path | Purpose | Measured SHA256 | Pin Reference | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| `C:/Antigravity/gt4-staticrecomp/private/slice306-dist-130-rc6b/gt4.exe` | Published rc6 v2.00 distribution binary | `6682777e1a6c141d3f32aa54265d609a4926a55f0c19c45d84c51a2e39970945` | `docs/inputs/slice303-pcsx2.json` | **VERIFIED** (Exact match) |
-| `C:/Antigravity/gt4-staticrecomp/private/slice306-dist-130-rc6b/gt4-spec2.exe` | Published rc6 Spec II distribution binary | `e841615236ec9107e0d0580d877ebc5ffa3afae9644aed1196f12a58f89df173` | `docs/inputs/slice304-spec2.json` | **VERIFIED** (Exact match) |
-| `O:/gt4recomp-scratch/slice301-rc6-spec2/build/gt4vulkan-spec2.exe` | Spec II scratch build output | `e841615236ec9107e0d0580d877ebc5ffa3afae9644aed1196f12a58f89df173` | `docs/inputs/slice304-spec2.json` | **VERIFIED** (Exact match) |
-| `O:/gt4recomp-scratch/slice300-rc6-v200/build/gt4vulkan.exe` | Mutable v2.00 scratch build output tested in baseline | `3e15166ade27309b90f62be91477dcae532b2ffbde2eceb1b0591055f29e1503` | `docs/inputs/slice303-pcsx2.json` (`6682777e...`) | **MISMATCH** (Documented below) |
+| `C:/Antigravity/gt4-staticrecomp/private/slice306-dist-130-rc6b/gt4.exe` | Published rc6 v2.00 distribution binary | `6682777e1a6c141d3f32aa54265d609a4926a55f0c19c45d84c51a2e39970945` | `pins/slice303-pcsx2.json` | **VERIFIED** (Exact match) |
+| `C:/Antigravity/gt4-staticrecomp/private/slice306-dist-130-rc6b/gt4-spec2.exe` | Published rc6 Spec II distribution binary | `e841615236ec9107e0d0580d877ebc5ffa3afae9644aed1196f12a58f89df173` | `pins/slice304-spec2.json` | **VERIFIED** (Exact match) |
+| `O:/gt4recomp-scratch/slice301-rc6-spec2/build/gt4vulkan-spec2.exe` | Spec II scratch build output | `e841615236ec9107e0d0580d877ebc5ffa3afae9644aed1196f12a58f89df173` | `pins/slice304-spec2.json` | **VERIFIED** (Exact match) |
+| `O:/gt4recomp-scratch/slice300-rc6-v200/build/gt4vulkan.exe` | Mutable v2.00 scratch build output tested in baseline | `3e15166ade27309b90f62be91477dcae532b2ffbde2eceb1b0591055f29e1503` | `pins/slice303-pcsx2.json` (`6682777e...`) | **MISMATCH** (Documented below) |
 
 ### Native Build Provenance and Worktree Distinction
 - **Fixture Build Directory:** `O:/gt4recomp-scratch/slice300-rc6-v200/build` was configured from `CMAKE_HOME_DIRECTORY = C:/Antigravity/gt4-wt-116-117-perf` on 2026-10-25. That source worktree was clean on branch `task/116-117-flare-perf` (`5f0d3d6`), whose tracked files outside `docs/` and `docs/upstream/TASKS.md` are identical to published rc6 (`5832222`).

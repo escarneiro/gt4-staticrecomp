@@ -39,7 +39,7 @@ foundation below. Sources: four read-only audits of 2026-11-04 (game code, CoreG
 | Achievements (`achievements*.cpp`) | WinHTTP, GDI+ overlay | move network calls to a portable HTTP layer (or the launcher), draw the overlay through CoreGS's HUD |
 | GSdx stream (`gs_stream_ipc.cpp`, `gs_stream_client.cpp`) | shared memory, events, Job Object | **not built** on Linux |
 | Build (`CMakeLists.txt:4-8`, `tools/ee_producer/CMakeLists.txt:4-9`, `/W4`, `/clang:` flags, `.rc`, Windows SDL3 and Vulkan SDK libs) | refuses non-WIN32/non-clang-cl | a Linux branch with clang++; same warnings and flags in GNU form |
-| Pins (`docs/inputs/*.json`, `native/CMakeLists.txt:89-170`, `scripts/ee_producer.py:21`) | MSVC-ABI `ps2game.lib` paths and hashes | a new Linux pin family (below) |
+| Pins (`pins/*.json`, `native/CMakeLists.txt:89-170`, `scripts/ee_producer.py:21`) | MSVC-ABI `ps2game.lib` paths and hashes | a new Linux pin family (below) |
 
 Already portable: SDL3 gamepads, `memcard_store.cpp` (has a POSIX branch), pacing logic, the MTVU ring, pad mapping,
 input recording, frame skip, race hooks, display aspect, the SPU2 envelope.

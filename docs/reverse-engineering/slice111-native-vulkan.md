@@ -122,7 +122,7 @@ Verify manifest 111 prior to execution:
 ```powershell
 private/tooling-venv/Scripts/python.exe scripts/external_runtime_probe.py `
   private/slice111-vulkan/new-run --frames 1500 --timeout 180 `
-  --runtime-manifest docs/inputs/slice111-native-vulkan.json --window `
+  --runtime-manifest pins/slice111-native-vulkan.json --window `
   --card-seed private/slice110-menu-pilot/name-control4/card.ps2 `
   --press 300:start --press 600:cross --press 900:cross --press 1200:cross
 ```
@@ -135,5 +135,5 @@ audio, XInput, and saves remain subsequent goals.
 Primary references: [semaphore reuse](https://docs.vulkan.org/guide/latest/swapchain_semaphore_reuse.html),
 [present fences](https://docs.vulkan.org/refpages/latest/refpages/source/VkSwapchainPresentFenceInfoKHR.html),
 [presentation errors](https://docs.vulkan.org/refpages/latest/refpages/source/vkQueuePresentKHR.html).
-Hashes/versions/gates/captures in `docs/inputs/slice111-native-vulkan.json`;
+Hashes/versions/gates/captures in `pins/slice111-native-vulkan.json`;
 private payloads, production binary, and original seed preserved.

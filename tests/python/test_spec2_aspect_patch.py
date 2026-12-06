@@ -56,7 +56,7 @@ class Spec2PatchTableTests(unittest.TestCase):
         if not ELF.exists():
             self.skipTest('derived Spec II ELF not present')
         elf = ELF.read_bytes()
-        pin = json.loads((ROOT / 'docs/inputs/spec2-elf.json').read_text(encoding='utf-8'))['derived']
+        pin = json.loads((ROOT / 'pins/spec2-elf.json').read_text(encoding='utf-8'))['derived']
         self.assertEqual(hashlib.sha256(elf).hexdigest(), pin['sha256'])
         self.assertTrue(table.verify_old_words(elf))
         patched = table.patch_elf(elf)

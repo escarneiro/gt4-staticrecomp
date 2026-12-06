@@ -29,7 +29,7 @@ Commands:
                                     receipt flare-generation.json
   record-library --output <same>    after building game-build/ps2game.lib (tools/ee_producer, clang-cl 23.1.2): checks
                                     the object inventory against the slice208 library and writes
-                                    docs/inputs/slice299-ee-libraries.json (profile "flare")
+                                    pins/slice299-ee-libraries.json (profile "flare")
 """
 
 import argparse
@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import aspect_elf_patch  # the TASK-080 P2 rows: the derived ELF keeps them
 
 PARAMETER_BLOCK = 0x00007F10      # native/flare_limits.hpp kFlareParameterBlock
-LIBRARY_MANIFEST = 'docs/inputs/slice299-ee-libraries.json'
+LIBRARY_MANIFEST = 'pins/slice299-ee-libraries.json'
 PROFILE = 'flare'
 SEED_SET = 'accepted'
 BASE_PRODUCER = 'private/slice208-ee-entries-producer'

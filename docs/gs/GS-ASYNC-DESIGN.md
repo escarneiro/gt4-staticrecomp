@@ -81,7 +81,7 @@ is bounded by actual GPU busy time.
 ## Implementation status (slice 152)
 
 Confirmed (slice 152 build, executable pin in
-[slice152-gs-async.json](../inputs/slice152-gs-async.json)): steps 1-3 of this design are
+[slice152-gs-async.json](../../pins/slice152-gs-async.json)): steps 1-3 of this design are
 implemented in the adapter, behind the performance profile `--mode gs-async`.
 Step 4 (render thread) is not implemented.
 

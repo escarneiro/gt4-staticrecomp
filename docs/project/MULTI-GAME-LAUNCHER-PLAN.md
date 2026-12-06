@@ -113,7 +113,7 @@ Pieces 1 to 6 are implemented, 7 is noted below, 8 is text. Nothing is merged, r
    installed, then last played; set when a game starts).
 2. **Identification** (`gt4l_disc::identify`, `spec2`, `spec2_pins`): SCUS-97328 as before; SCUS-97436 by the SHA-256 of its
    `SCUS_974.36` (the pins `spec2-iso.json`, `spec2-elf.json`). Known images are named from the new pin file
-   `docs/inputs/spec2-variants.json` ("Spec II 1.10", "Spec II 1.10 (PT-BR)", the owner's image, same executable). An image
+   `pins/spec2-variants.json` ("Spec II 1.10", "Spec II 1.10 (PT-BR)", the owner's image, same executable). An image
    with the known executable and an unknown hash is accepted as "Spec II 1.10 variant" and logged. Any other SCUS-97436
    executable, the unmodified Public Beta included (named in the message), is refused. `Unsupported::SpecII` is retired.
 3. **Spec II setup**: the ISO is copied to `games\spec2\disc` and the derived ELF to `games\spec2\prepared`; no CORE step.

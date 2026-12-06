@@ -4,7 +4,7 @@ Slice 123 adds original offline `scripts/gt4_vif_framing.py` and hand-authored
 controls before extracting any shape channels. `frame_packet(bytes,
 initial_cycle=(CL, WL))` bounds standard VIF command spans. It does not execute
 VIF/VU, reconstruct geometry, interpret GIF, or replace the existing runtime.
-Evidence: [slice 123 metadata](../inputs/slice123-vif-framing.json).
+Evidence: [slice 123 metadata](../../pins/slice123-vif-framing.json).
 
 ## Contract and explicit assumption
 

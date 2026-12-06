@@ -7,7 +7,7 @@
 # from the game folder private/windows-cross-build/dist/game (scripts/make_distribution.py: gt4.exe, gt4-spec2.exe, shaders, SDL3,
 # the redistributable CRT DLLs of tooling.sh, licences). The same layout as the upstream Windows release.
 #
-# Pins: each game executable is pinned in docs/inputs/wincross-<version>-{v200,spec2}.json (runtime, shaders, the EE
+# Pins: each game executable is pinned in pins/wincross-<version>-{v200,spec2}.json (runtime, shaders, the EE
 # library, the commit). The first packaging of a version writes those files (commit them); later runs check the builds
 # against them and stop when one differs. A different build of the same version needs its pin files removed by hand.
 #
@@ -72,7 +72,7 @@ open(pin, 'a').write('\n')
 EOF
     echo "pinned  $2 in $pin (commit it)"
 }
-pins=$root/docs/inputs
+pins=$root/pins
 pin_build v200 "$gt4_exe" ee-build/ps2game.lib ../deps/shaders "$pins/wincross-$release_version-v200.json"
 pin_build spec2 "$spec2_exe" spec2-ee-build/ps2game.lib ../deps/shaders "$pins/wincross-$release_version-spec2.json"
 

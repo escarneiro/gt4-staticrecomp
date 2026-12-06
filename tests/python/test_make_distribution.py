@@ -1,7 +1,7 @@
 """Distribution folder assembly (TASK-059, scripts/make_distribution.py).
 
-Checks the release 1.3.0 pins directly: docs/inputs/slice279-pcsx2.json (gt4vulkan.exe) and
-docs/inputs/slice280-spec2.json (gt4vulkan-spec2.exe), with GT4_ASSETS_ROOT (the checkout that holds the pinned
+Checks the release 1.3.0 pins directly: pins/slice279-pcsx2.json (gt4vulkan.exe) and
+pins/slice280-spec2.json (gt4vulkan-spec2.exe), with GT4_ASSETS_ROOT (the checkout that holds the pinned
 executables, shaders and the donor licence; default: the main checkout). Skipped when the release slices are absent.
 The distribution is written under the assets checkout's private/ folder, as the script requires, and removed
 afterwards.
@@ -22,8 +22,8 @@ ASSETS = Path(os.environ.get('GT4_ASSETS_ROOT', 'C:/Antigravity/gt4-staticrecomp
 sys.path.insert(0, str(ROOT / 'scripts'))
 import external_runtime_probe as probe  # noqa: E402
 # The distribution test pins the release 1.3.0 executables (v2.00 and Spec II).
-PIN = ROOT / 'docs/inputs' / probe.PERF_PROFILES['pcsx2'][0]
-PIN_SPEC2 = ROOT / 'docs/inputs' / probe.SPEC2_RELEASE[0]
+PIN = ROOT / 'pins' / probe.PERF_PROFILES['pcsx2'][0]
+PIN_SPEC2 = ROOT / 'pins' / probe.SPEC2_RELEASE[0]
 
 spec = importlib.util.spec_from_file_location('make_distribution', ROOT / 'scripts/make_distribution.py')
 dist = importlib.util.module_from_spec(spec)

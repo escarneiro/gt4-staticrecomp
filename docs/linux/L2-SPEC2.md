@@ -2,7 +2,7 @@
 
 The second target ([decision 0072](../decisions/0072-spec2-second-target.md), [SPEC2-PLAN](../features/SPEC2-PLAN.md)) built and
 run on Linux. Every Spec II input is derived on Linux from the player's Spec II 1.10 disc and is **byte-identical to the
-Windows 1.3.0-rc14 pins** (`docs/inputs/slice408-spec2.json` and the pins it names). The executable is a separate build
+Windows 1.3.0-rc14 pins** (`pins/slice408-spec2.json` and the pins it names). The executable is a separate build
 (`GT4_TARGET=spec2`); the v2.00 build, its inputs and its pins are untouched.
 
 ## Inputs (2026-11-22, this machine: clang 23.1.4, the Linux translator of [L1](L1-GAME-LIBRARY.md))

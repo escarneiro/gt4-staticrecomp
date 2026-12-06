@@ -60,7 +60,7 @@ Comparing the 24 files touched in reviewed controller commit `8b73fa0` against t
 | `docs/features/CONTROLS.md` | Ported | Documented the 7 canonical curves and explained standardized SDL3 Gamepad trigger behavior. |
 | `launcher/crates/gt4l-app/src/main.rs` | Ported | Updated legacy Slint curve mapping and `curve_index` for exhaustive match integrity. |
 | `launcher/crates/gt4l-app/ui/controller.slint` | Ported | Added the 4 curves to Slint ComboBox model and path preview command. |
-| `docs/inputs/slice1200-pcsx2.json` | Excluded | Release pin for old stable 1.2.5 branch; inapplicable to rc7 candidate. |
+| `pins/slice1200-pcsx2.json` | Excluded | Release pin for old stable 1.2.5 branch; inapplicable to rc7 candidate. |
 | `scripts/external_runtime_probe.py` | Excluded | Pinned probe profiles belong to historical slices; no pin updates solely to hide mismatches. |
 | `tests/python/test_gs_*.py` | Excluded | Historical probe pin tests testing `slice1200-pcsx2.json`; rc6 baseline preserved. |
 

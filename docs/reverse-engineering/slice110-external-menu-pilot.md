@@ -16,7 +16,7 @@ is used, without service patches, translator changes, or guest code modification
 `4a4f36899738032f44f879de422984951bd3a2e6824552ca344a06d1d1dd0ade`.
 Its source is pinned to ps2-web-recomp
 `1b4808793a12c45125262fd2d5f50a9ec9f7c020`. Full source and build identity:
-`docs/inputs/external-recomp-references.json` and external report.
+`pins/external-recomp-references.json` and external report.
 
 The launcher for controls 2–4 reverifies executable, CORE, ELF, and full ISO
 against existing manifests. The earlier control 1 helper verifies executable, ELF,
@@ -58,7 +58,7 @@ They contain no game bytes and do not execute the donor.
 All runs start from ELF/disc and a non-existent private card, NTSC, CPU/software
 GS, no GPU/SDL, no production checkpoints. Frozen results and helpers reside in
 `private/slice110-menu-pilot/`; distributable metadata is pinned in
-`docs/inputs/slice110-external-menu-pilot.json`.
+`pins/slice110-external-menu-pilot.json`.
 
 1. `name-control1`: 2000 frames, 110s ceiling, normal termination in 52.842666s.
    Cross300 precedes the interactive screen; Left600/Cross630 cancels creation.

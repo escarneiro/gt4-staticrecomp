@@ -33,4 +33,4 @@ Next: qualify the first pixel divergence and real race/loading behavior,
 add validation-layer evidence, then optimize confirmed bottlenecks. Native
 audio, XInput, wider save coverage and production adoption remain subsequent
 work. See [evidence](../reverse-engineering/slice111-native-vulkan.md) and
-[pinned metadata](../inputs/slice111-native-vulkan.json).
+[pinned metadata](../../pins/slice111-native-vulkan.json).

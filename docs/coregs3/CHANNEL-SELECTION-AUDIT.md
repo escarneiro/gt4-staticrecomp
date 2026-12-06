@@ -3,7 +3,7 @@
 Slice 126 audits pinned PDTools channel-selection predicates against the
 qualified [raw lane metadata](RAW-CHANNEL-LANES.md). It adopts no converter,
 geometry selector, coordinate formula or topology. Evidence:
-[slice 126 metadata](../inputs/slice126-channel-selection.json).
+[slice 126 metadata](../../pins/slice126-channel-selection.json).
 
 ## Confirmed conditional predicate coverage
 

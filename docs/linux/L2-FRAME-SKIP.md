@@ -26,7 +26,7 @@ Two pieces, not one:
 ## The guard capsule
 
 `prepare_license_guard.py --display-aspect --frame-counters --frame-skip` at the current overlays gives the slice376
-capsule byte for byte (all three sources equal `docs/inputs/slice376-frame-render-license-guard-runtime.json`):
+capsule byte for byte (all three sources equal `pins/slice376-frame-render-license-guard-runtime.json`):
 
 ```
 cd scripts && ../private/tooling-venv/bin/python prepare_license_guard.py "$(realpath ..)/private/linux074-frameskip-guard-runtime" \

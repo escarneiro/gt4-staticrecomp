@@ -29,7 +29,7 @@ changed objects and 309 unchanged objects after timestamp normalization. The
 copied baseline must match its authoritative qualified producer, not just a
 mutable preparation receipt. Sources are rehashed after compilation.
 
-`docs/inputs/slice118-ee-libraries.json` records separate reviewed library pins.
+`pins/slice118-ee-libraries.json` records separate reviewed library pins.
 Native CMake accepts only `production`, `baseline` or `recovered`; unknown values
 fail. Production still requires
 `c837d13dae027f377aecdb0c39834ede2e9463eabf7f767fda6a3c5a0762de1f`. Candidate profiles require
@@ -88,9 +88,9 @@ end-to-end clean-checkout game build.
 and passed CTest 3/3; Python 59/59 passed without skips, including the actual native
 candidate fixtures. All nine shaders equal production. Baseline CTest took 13.04s;
 recovered CTest took 12.13s. These are check durations, not gameplay benchmarks.
-See [baseline metadata](../inputs/slice118-ee-baseline.json),
-[recovered metadata](../inputs/slice118-ee-recovered.json) and
-[library metadata](../inputs/slice118-ee-libraries.json).
+See [baseline metadata](../../pins/slice118-ee-baseline.json),
+[recovered metadata](../../pins/slice118-ee-recovered.json) and
+[library metadata](../../pins/slice118-ee-libraries.json).
 
 No manual game session was launched during build qualification. The owner had an active OpenCode baseline
 session, which was preserved at that checkpoint. Ready local `launch-baseline.cmd` and

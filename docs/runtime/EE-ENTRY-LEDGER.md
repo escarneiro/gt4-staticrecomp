@@ -84,7 +84,7 @@ that is the open question for Phase 2.
 
 ## Stage A 16 seeds
 
-Stage A's 16 referenced seeds (commit `65f24fb`, `docs/inputs/slice161-ee-entries-referenced.txt`) are all
+Stage A's 16 referenced seeds (commit `65f24fb`, `pins/slice161-ee-entries-referenced.txt`) are all
 untranslated in the case-label set. The strict rules find 14 of the 16 (`luipair`, one of them also
 `dataword`+`decomp`). The other two (0x004D2620, 0x0058E378) are found only by the 40-word window. Note this
 is not an independent check: stage A picked its seeds with the same kind of reference evidence.
@@ -120,7 +120,7 @@ committed table was not overwritten.
 ## Phase 2: accepted seeds and closure (2026-10-20)
 
 Accepted seeds: 1,105 (high 1,076 plus medium with a decomp name, 29). Pinned by
-`docs/inputs/slice208-ee-entries.txt` (sha256 6cf39fb7...) and `docs/inputs/slice208-ee-entries.json`. Dropped 17:
+`pins/slice208-ee-entries.txt` (sha256 6cf39fb7...) and `pins/slice208-ee-entries.json`. Dropped 17:
 10 medium without a name (includes 0x0044EA58, the old callback seed), 6 low, 1 rejected (0x00616F24, word 0xFFFFFFFF).
 The dropped list is in `private/slice207-ee-ledger/slice208-dropped-seeds.json`.
 

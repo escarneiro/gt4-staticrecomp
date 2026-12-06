@@ -247,7 +247,7 @@ def read_catalogue(stream) -> Catalogue:
     size = struct.unpack_from("<I", header, 8)[0]
     require(64 <= size <= CATALOGUE_CAP, "catalogue input cap")
     stored = read_at(stream, VOLUME_OFFSET + TOC_OFFSET, size, VOLUME_OFFSET + VOLUME_SIZE)
-    pin = json.loads((ROOT / "docs/inputs/slice119-nenkai-assets.json").read_text(encoding="utf-8"))
+    pin = json.loads((ROOT / "pins/slice119-nenkai-assets.json").read_text(encoding="utf-8"))
     require(digest(stored) == pin["catalogue"]["catalogue_input_window_sha256"],
             "catalogue differs from reviewed slice119")
     catalogue = parse_catalogue(stored, VOLUME_SIZE)

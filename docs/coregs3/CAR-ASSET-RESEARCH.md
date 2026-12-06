@@ -10,7 +10,7 @@ succeed in a bounded private Luna experiment, independently replayed by the pare
 The slice 118 findings below retain their checkpoint context. Subsequent evidence
 resolves the codec and packed-version interpretation; named-car identity, payloads
 and live instances remain unqualified at slice 119. See [references](../runtime/NENKAI-REFERENCES.md) and
-[slice 119 metadata](../inputs/slice119-nenkai-assets.json).
+[slice 119 metadata](../../pins/slice119-nenkai-assets.json).
 
 **Current slice 120 update:** offline USA SpecDB identity now confirms Ford Ka
 '01 / `ka_01` / code 59. Its actual model filename and live instance remain
@@ -46,7 +46,7 @@ offsets fit inside the declared physical page extent and volume. The parent
 read exactly 67,232 unique bytes: an initial 64 KiB window, 64-byte real header,
 and 1,632-byte offset table. Luna additionally attempted the first eight indexed
 pages using bounded reads well below its 256 KiB additional-read limit.
-Window hashes and methods are in [public metadata](../inputs/slice118-volume-catalogue.json).
+Window hashes and methods are in [public metadata](../../pins/slice118-volume-catalogue.json).
 No game bytes are published.
 
 ## Primary reference and limits
@@ -159,7 +159,7 @@ The whole ISO pin is verified before every extraction/metadata read, then the
 same handle supplies ISO9660/catalogue/payload data. Selected SpecDB payloads
 total **70,560 stored bytes / 159,549 decoded bytes**, all kind 2 PS2ZIP with
 matching complements, bounded raw DEFLATE, EOF, exact sizes and no trailing input.
-Hashes/extents/methods are in [slice 120 metadata](../inputs/slice120-car-identity.json).
+Hashes/extents/methods are in [slice 120 metadata](../../pins/slice120-car-identity.json).
 
 Luna's private IDI/DBT/SDB probe establishes:
 
@@ -207,7 +207,7 @@ performance are unchanged.
 ## Slice 121 — Exact file map and serialized main headers
 
 [Model Asset Probe](MODEL-ASSET-PROBE.md) and
-[safe metadata](../inputs/slice121-model-file-map.json) document the completed
+[safe metadata](../../pins/slice121-model-file-map.json) document the completed
 offline CAR_VARIATION → VARIATION → ModelCode join. All 11 matching physical
 variations identify `fdeu0006`; independent replay matches 12 selected row hashes.
 Five selected database resources and two exact menu/LOD assets are extracted

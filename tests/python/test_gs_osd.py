@@ -34,7 +34,7 @@ def source(relative):
 
 
 def manifest(name=MANIFEST):
-    return json.loads((ROOT / 'docs/inputs' / name).read_text(encoding='utf-8'))
+    return json.loads((ROOT / 'pins' / name).read_text(encoding='utf-8'))
 
 
 class Slice201PinTests(unittest.TestCase):

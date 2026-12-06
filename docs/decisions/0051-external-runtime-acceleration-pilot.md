@@ -47,4 +47,4 @@ used. Racing, saves, and fidelity have separate gates. Review this decision
 once the initial pilot reports either a blocker or concrete progress.
 
 Evidence: `docs/reverse-engineering/external-recomp-acceleration-2026-10-12.md`
-and `docs/inputs/external-recomp-references.json`.
+and `pins/external-recomp-references.json`.

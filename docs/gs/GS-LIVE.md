@@ -64,7 +64,7 @@ hard reset instead (no error). Confirmed for the boot-to-menus schedule.
 
 ## 3. Launcher (`--mode pcsx2`, slice193)
 
-- Manifest [`docs/inputs/slice193-pcsx2.json`](../inputs/slice193-pcsx2.json): runtime
+- Manifest [`pins/slice193-pcsx2.json`](../../pins/slice193-pcsx2.json): runtime
   `private/slice193-gs-live-build/build/gt4vulkan.exe` (same runtime capsule, port and shaders as slice191), and a
   `gs_stream` block naming `private/slice193-gt4gs-pkg/gt4-gs.exe` (pinned as a runtime dependency) and the package
   tree digest (`tree_sha256` over "path, size, sha256" of all 140 files). The package is the **local build** of fork
@@ -155,7 +155,7 @@ the owner test and TASK-041.
 
 Status: **built and checked headless; owner windowed test pending** (2026-10-16). Branch `task/037-038-gs-window`
 (main) and `gt4gs/window` in the fork (commit `10851476b`, tag `gt4gs-v0.3.0`). `--mode pcsx2` now selects
-[`slice194-pcsx2.json`](../inputs/slice194-pcsx2.json); `--mode pcsx2-slice193` keeps the TASK-036 build.
+[`slice194-pcsx2.json`](../../pins/slice194-pcsx2.json); `--mode pcsx2-slice193` keeps the TASK-036 build.
 
 ### 6.1 Night race late frames (owner run 2026-10-16, 3x): cause
 
@@ -340,7 +340,7 @@ only).
 Status: **owner tested on gt4-gs 0.3.2** (slice198, 2026-10-16 night race with 5 AI: 59.97 FPS, 53 late frames, was 69;
 EE critical path 11.81 of 16.68 ms). Branch `task/041-gs-perf` (main repo only; the fork is unchanged). slice198 pins the
 `gt4gs-v0.3.2` package as slice196; **slice199 runs the same changes on the JIT-free gt4-gs 0.4.0** (section 10.5, pin
-[`slice199-pcsx2.json`](../inputs/slice199-pcsx2.json)). `--mode pcsx2` now selects slice199; `--mode pcsx2-slice198` and
+[`slice199-pcsx2.json`](../../pins/slice199-pcsx2.json)). `--mode pcsx2` now selects slice199; `--mode pcsx2-slice198` and
 `--mode pcsx2-slice197` keep the A/B pins; `--mode pcsx2-slice196` keeps TASK-047.
 
 ### 9.1 A headless race
@@ -464,7 +464,7 @@ the menus; both are small next to the 6.4 ms of EE game code). Races are the own
 
 Status: **built, published and checked headless; owner windowed check pending** (2026-10-16). Branch
 `task/042-gs-nojit` (main) and `gt4gs/nojit` in the fork (commit `4c8b63a6e`, prerelease `gt4gs-v0.4.0`). `--mode pcsx2`
-now selects [`slice197-pcsx2.json`](../inputs/slice197-pcsx2.json); `--mode pcsx2-slice196` keeps 0.3.2. The game runtime
+now selects [`slice197-pcsx2.json`](../../pins/slice197-pcsx2.json); `--mode pcsx2-slice196` keeps 0.3.2. The game runtime
 is the slice196 build, unchanged (same file and hash); only the GS package changes. Project rule: no JIT ever
 (GPU driver shader compilation is allowed).
 
@@ -546,7 +546,7 @@ are pending. Checks (2026-10-16, headless, slice157 menus schedule): donor 42/42
 Status: **built, published and checked headless and with short visible fixtures; owner windowed test pending**
 (2026-10-16). Branch `task/060-062-osd` (main, from `3b5334d`) and `gt4gs/osd` in the fork (commit `3b9aae399`, tag
 `gt4gs-v1.0.0`, **the first stable gt4-gs release**, not a prerelease). `--mode pcsx2` selects
-[`slice201-pcsx2.json`](../inputs/slice201-pcsx2.json); `--mode pcsx2-slice199` keeps slice199. Protocol 1.2
+[`slice201-pcsx2.json`](../../pins/slice201-pcsx2.json); `--mode pcsx2-slice199` keeps slice199. Protocol 1.2
 ([GS-STREAM-PROTOCOL](GS-STREAM-PROTOCOL.md) sections 6.1, 6.2, 6.5, 6.6). The fork side is PCSX2-tainted work; no PCSX2
 code is in this repository.
 

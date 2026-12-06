@@ -69,7 +69,7 @@ def generate_observation(baseline, output):
     translator = baseline / 'tool-build/eerecomp.exe'
     reject_link(translator)
     toolchain = verify_toolchain(baseline / 'tool-build/toolchain.txt', metadata)
-    evidence = read_json(ROOT / 'docs/inputs/slice116-ee-producer-contracts.json')
+    evidence = read_json(ROOT / 'pins/slice116-ee-producer-contracts.json')
     translator_pin = verify_identity(translator, evidence['fresh_translator'])
     output = validate_output(output, Path(metadata['assets_root']))
     output.mkdir()

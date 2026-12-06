@@ -63,7 +63,7 @@ RX 9060 XT). Owner baseline on the laptop, same scene and settings: **PCSX2 ~50%
 | Desktop F8, rc6 portable, 6x at 3440x1440 | v2.00 night race and Spec II George V, Accurate and Performance mode | `C:/Users/Alano/Desktop/GT4Recomp-1.3.0-rc6-portable/data/sessions/session-17929565*/game.log` |
 | Desktop F8, slice19x-21x (2026-10-16) | older pcsx2-mode races (5,000 MTVU jobs per frame, before TASK-084) | `private/manual-play/session-20261016-*` |
 | Headless study (TASK-084) | menus, showroom, day and night race per stage, MTVU on/off | `docs/runtime/FRAME-COST-STUDY.md` |
-| Code | runtime capsule `private/slice262-frame-cost-runtime` (the one rc6 links), donor headers and translator `private/references/ps2-web-recomp` (`1b48087`), generated EE source `private/slice217-ee-aspect-producer/generated` (the rc6 v2.00 library, pin `docs/inputs/slice303-pcsx2.json` at tag `v1.3.0-rc6`), `native/` at `v1.3.0-rc6` | read only |
+| Code | runtime capsule `private/slice262-frame-cost-runtime` (the one rc6 links), donor headers and translator `private/references/ps2-web-recomp` (`1b48087`), generated EE source `private/slice217-ee-aspect-producer/generated` (the rc6 v2.00 library, pin `pins/slice303-pcsx2.json` at tag `v1.3.0-rc6`), `native/` at `v1.3.0-rc6` | read only |
 
 The extraction scripts (a small F8 parser and two table printers) stayed in the agent's scratchpad; every number below
 was read from the logs listed in the row, not estimated. Laptop and desktop scenes are **not matched**: the laptop
@@ -486,7 +486,7 @@ rule; `docs/runtime/FRAME-COST-STUDY.md` section 1.1 has the checker that waits 
 **Desktop, per candidate (agent, headless, about 1 hour per variant):**
 
 1. Build the candidate in a fresh `private/sliceNNN-*` directory with its own pin; the baseline is the rc7 build
-   (pins `docs/inputs/slice335-pcsx2.json` for v2.00 and `slice336-spec2.json` for Spec II; same EE library
+   (pins `pins/slice335-pcsx2.json` for v2.00 and `slice336-spec2.json` for Spec II; same EE library
    `private/slice217-ee-aspect-producer` as rc6, so section 3.3 holds), measured with RetroAchievements signed out
    unless the run measures section 3.8.
 2. **Main scene (owner, 2026-10-28): one fixed night race in Arcade Mode**, same car and same track every run; Arcade

@@ -36,7 +36,7 @@ def reviewed_sources(baseline, profile):
     records = generated_inventory(baseline / 'generated')
     if inventory_summary(records) != study['generated']:
         raise ValueError('Baseline source inventory changed')
-    evidence = read_json(ROOT / 'docs/inputs/slice116-ee-producer-contracts.json')
+    evidence = read_json(ROOT / 'pins/slice116-ee-producer-contracts.json')
     library = baseline / 'game-build/ps2game.lib'
     reject_link(library)
     verify_identity(library, evidence['fresh_library'])
@@ -44,7 +44,7 @@ def reviewed_sources(baseline, profile):
     if inventory_digest(object_inventory(library.read_bytes())) != QUALIFIED_OBJECT_INVENTORY:
         raise ValueError('Baseline object inventory changed')
     profile = producer_path(profile)
-    profile_evidence = read_json(ROOT / 'docs/inputs/slice129-observation-profile.json')
+    profile_evidence = read_json(ROOT / 'pins/slice129-observation-profile.json')
     receipt = profile / 'observation-generation.json'
     reject_link(receipt)
     receipt_key = profile_evidence['generation']['path'] + '/observation-generation.json'
@@ -97,7 +97,7 @@ def record_library(output):
     if {row['name'] for row in objects} != expected_members:
         raise ValueError('Probed library membership differs from reviewed sources')
     original = object_inventory((baseline / 'game-build/ps2game.lib').read_bytes())
-    expected_d5 = read_json(ROOT / 'docs/inputs/slice129-observation-profile.json')['unit_compile']['object_sha256_without_timestamp']
+    expected_d5 = read_json(ROOT / 'pins/slice129-observation-profile.json')['unit_compile']['object_sha256_without_timestamp']
     changed = qualify_objects(original, objects, expected_d5)
     result = {'schema_version': 1, 'baseline_library': baseline_pin, 'library': identity(library),
               'generated': inventory_summary(observed), 'compiler_receipt': compiler,

@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from mapping import MAPPING
 
 INVERSE = {new: old for old, new in MAPPING.items()}
-SKIP_PREFIXES = ('docs/journal/', 'docs/release-notes/', 'docs/inputs/', 'private/')
+SKIP_PREFIXES = ('docs/journal/', 'docs/release-notes/', 'pins/', 'private/')
 TEXT_SUFFIXES = ('.md', '.txt', '.cpp', '.hpp', '.h', '.c', '.inc', '.py', '.sh', '.cmake', '.rs', '.toml', '.json',
                  '.nsi', '.cmd', '.ps1', '.comp', '.frag', '.vert', '.glsl', '.yml', '.yaml', '.html', '.js', '.ts', '.css')
 

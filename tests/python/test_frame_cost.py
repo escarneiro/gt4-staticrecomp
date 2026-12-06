@@ -116,7 +116,7 @@ class RuntimePinTests(unittest.TestCase):
             (capsule / source).write_bytes(data)
             receipt['source_sha256'][source] = hashlib.sha256(data).hexdigest()
         (capsule / 'runtime.json').write_text(json.dumps(receipt), encoding='utf-8')
-        base = root / 'docs/inputs/slice200-gs-stream-runtime.json'
+        base = root / 'pins/slice200-gs-stream-runtime.json'
         base.parent.mkdir(parents=True)
         base.write_text(json.dumps({'inputs': {'PORT': {'main.cpp': 'abc'}, 'SHADERS': {}}}), encoding='utf-8')
         return capsule
@@ -152,7 +152,7 @@ class GuardPinTests(unittest.TestCase):
             root = Path(folder).resolve()
             capsule = root / 'private/slice900-license-guard-runtime'
             capsule.mkdir(parents=True)
-            (root / 'docs/inputs').mkdir(parents=True)
+            (root / 'pins').mkdir(parents=True)
             (capsule / 'kernel.cpp').write_bytes(b'// kernel\n')
             receipt = {'source_sha256': {'kernel.cpp': hashlib.sha256(b'// kernel\n').hexdigest()}}
             (capsule / 'runtime.json').write_text(json.dumps(receipt), encoding='utf-8')
@@ -176,11 +176,11 @@ class LauncherPinTests(unittest.TestCase):
             build.mkdir(parents=True)
             exe = build / 'gt4vulkan.exe'
             exe.write_bytes(b'fake executable')
-            (root / 'docs/inputs').mkdir(parents=True)
-            (root / 'docs/inputs/slice240-pcsx2.json').write_text(json.dumps({
+            (root / 'pins').mkdir(parents=True)
+            (root / 'pins/slice240-pcsx2.json').write_text(json.dumps({
                 'slice': 240, 'runtime': {'path': 'old', 'size_bytes': 0, 'sha256': '0'},
                 'card_seeds': [{'path': 'seed'}], 'inputs': {}, 'purpose': 'old'}), encoding='utf-8')
-            (root / 'docs/inputs/slice900-test-license-guard-runtime.json').write_text(json.dumps({
+            (root / 'pins/slice900-test-license-guard-runtime.json').write_text(json.dumps({
                 'receipt_sha256': 'receipt', 'source_sha256': {'kernel.cpp': 'hash'}}), encoding='utf-8')
             with patch.object(launcher_pin, 'ROOT', root):
                 manifest, output = launcher_pin.pin(900, 'slice900-test-runtime',

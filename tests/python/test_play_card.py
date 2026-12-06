@@ -71,7 +71,7 @@ class SeparatePlayCardValidationTests(unittest.TestCase):
 
 class PlayCardLauncherTests(unittest.TestCase):
     def manifest(self, root):
-        inputs = root / 'docs/inputs'
+        inputs = root / 'pins'
         inputs.mkdir(parents=True)
         manifest = inputs / 'slice114-native-base.json'
         manifest.write_text(json.dumps({'default_card_seed': {'path': 'private/seed.ps2'}}))
@@ -141,7 +141,7 @@ class PlayCardProbeResultTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.make_workspace(root)
-            (root / 'docs/inputs/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
+            (root / 'pins/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
             owner, test_card = workspace_with_cards(root)
 
             def execute(arguments, **options):
@@ -165,7 +165,7 @@ class PlayCardProbeResultTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.make_workspace(root)
-            (root / 'docs/inputs/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
+            (root / 'pins/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
             owner, _ = workspace_with_cards(root)
 
             def execute(arguments, **options):

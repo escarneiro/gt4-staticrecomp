@@ -104,7 +104,7 @@ reference.
 | `scripts/dev/` | Repository upkeep (`private_tidy.py`) |
 | `cmake/` | `LinuxHost.cmake`, `LinuxCoreGS3.cmake`; the Windows path came from upstream |
 | `launcher/` | The Tauri launcher (Windows and Linux) |
-| `docs/inputs/` | Pinned input manifests (hashes). Verification never updates a pin; a new input gets a new pin |
+| `pins/` | Pinned input manifests: the reviewed hashes of every game-derived input (moved from `docs/inputs/` on 2026-12-06). The build, the launcher and the tools refuse anything that differs. Never edit, rename or regenerate a pin; a new input gets a new pin (`scripts/pin_*.py`) |
 | `private/` | Git-ignored working directory: inputs derived from the disc and the donor, builds, evidence. **Never stage anything under `private/`** |
 
 `private/` holds three kinds of thing:

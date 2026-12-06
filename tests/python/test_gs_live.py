@@ -163,7 +163,7 @@ class LauncherTests(unittest.TestCase):
 
 class PinTests(unittest.TestCase):
     def manifest(self):
-        return json.loads((ROOT / 'docs/inputs' / MANIFEST).read_text(encoding='utf-8'))
+        return json.loads((ROOT / 'pins' / MANIFEST).read_text(encoding='utf-8'))
 
     def test_launcher_pin_describes_the_live_build(self):
         manifest = self.manifest()

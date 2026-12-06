@@ -98,7 +98,7 @@ old producer and baseline/reference target. Only then provide a new owner-contro
 F7/F8 test build and rank exclusive wall costs alongside available CPU/GPU evidence.
 Do not select VU AOT, rewrite GS or remove fences from the current summary alone.
 See [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md) and
-[slice142 evidence](../inputs/slice142-performance-accounting.json).
+[slice142 evidence](../../pins/slice142-performance-accounting.json).
 
 ## Playable diagnostic candidate (slice143)
 
@@ -169,8 +169,8 @@ distinct rendered scene counts and the dominant subsystem. This slice adds
 diagnostics, not a performance optimization. The separate macro-off build is a
 source/fixture control with an observation EE profile, not a matched live overhead
 benchmark. Owner should collect the corrected interval before selecting any VU/GS
-rewrite or claiming a bottleneck. Public metadata: [candidate](../inputs/slice143-performance-candidate.json),
-[derivation](../inputs/slice143-performance-runtime.json); raw artifacts stay private.
+rewrite or claiming a bottleneck. Public metadata: [candidate](../../pins/slice143-performance-candidate.json),
+[derivation](../../pins/slice143-performance-runtime.json); raw artifacts stay private.
 
 ## Owner report verification (slice144)
 
@@ -194,7 +194,7 @@ The14 exclusive categories sum to41.572ms per sample, within their0.001ms printe
 rounding of40.323s/970. Independent Luna read-only log validation agrees on block
 completeness, boundaries and arithmetic. Runtime hash matches the143 pin. Frozen
 prefix and extracted report have separate private hashes; mutable source log and
-owner card are untouched. See [metadata](../inputs/slice144-owner-performance-report.json).
+owner card are untouched. See [metadata](../../pins/slice144-owner-performance-report.json).
 
 VU interpretation is the leading observed wall category in this instrumented
 interval. **Unknown:** diagnostic overhead, exact car/track/camera and scene
@@ -223,8 +223,8 @@ The report labels mode and makes missing subsystem/host-traffic data explicit.
 **It is not a zero-instrumentation baseline.** This measures incremental detailed
 scope/counter cost relative to the common boundary telemetry, not total overhead.
 
-Public [detailed pins](../inputs/slice145-performance-detailed.json) and
-[frame-only pins](../inputs/slice145-performance-frame-only.json) bind mode, exe and
+Public [detailed pins](../../pins/slice145-performance-detailed.json) and
+[frame-only pins](../../pins/slice145-performance-frame-only.json) bind mode, exe and
 dependencies. Launcher preserves card/backups/byte locks, rejects crossed modes/
 paths and keeps the existing143 profile accepted. It defaults to the145 detailed
 candidate; use tooling Python from this checkout, with the owner's assets root:
@@ -277,7 +277,7 @@ report reset, not another30–60s trial. Both are preserved and classified separ
 Result records detailed mode, pinned runtime, normal window closure, exit0/no
 timeout and identical card before/after. Independent Luna verification agrees.
 Full closed log/result, extracted blocks and owner screenshot are frozen privately;
-[public metadata](../inputs/slice146-owner-detailed-results.json) carries hashes/limits.
+[public metadata](../../pins/slice146-owner-detailed-results.json) carries hashes/limits.
 
 The screenshot shows29FPS/35.3ms, overallCPU14%, highest visible logicalCPU71%
 (CPU3),CPU95C and GPU31%. These are point-in-time overlay readings, not interval
@@ -326,7 +326,7 @@ repeat opened `session-20261014-182403-457646`,PID37664. Startup/backup verified
 owner repeats the same scene, targeting40s to better match the first detailed
 interval. This completes the planned detailed/control/detailed order once F8
 is collected, but may still leave overhead statistically unresolved. No builds,
-runtime/code/clock changes or navigation by agent. [Evidence](../inputs/slice147-owner-control-results.json).
+runtime/code/clock changes or navigation by agent. [Evidence](../../pins/slice147-owner-control-results.json).
 
 Following scope change: replace the existing aggregate `run_fast(unit,pc)` timing
 with mutually exclusive VU0-micro and VU1-interpreter-fallback categories in a fresh
@@ -341,7 +341,7 @@ card hashes unchanged. F7line234/F8lines235–242 contains1191/1191 samples in
 max65.955ms. Measured threadCPU35.094ms/78.6%; exclusive sum44.636ms reconciles
 within rounding, VU28.155ms remains largest category, GS fence9.364ms second.
 No invalid/reset marker; independent Luna review agrees. Artifacts are frozen
-privately; [public sequence](../inputs/slice148-owner-aba-results.json) records pins.
+privately; [public sequence](../../pins/slice148-owner-aba-results.json) records pins.
 
 | Run | Median | p99 | Thread CPU/sample |
 |---|---:|---:|---:|
@@ -400,8 +400,8 @@ missing/crossed scope metadata before output. No acceptance check was weakened.
 
 Unknown: real unit split until owner data, exact probe overhead, actual GPU time,
 distinct scenes and PS2 fidelity. No VU AOT generation, game optimization or FPS
-improvement claim. [Source pins](../inputs/slice149-vu-split-runtime.json),
-[candidate pins](../inputs/slice149-vu-unit-attribution.json).
+improvement claim. [Source pins](../../pins/slice149-vu-split-runtime.json),
+[candidate pins](../../pins/slice149-vu-unit-attribution.json).
 
 ## Owner split result and intermittent menu pacing (slice150)
 
@@ -417,7 +417,7 @@ printed precision. The derived rollup is not added again. No invalid/counter
 reset or periodic reset in manual interval; exact split profile matches pin.
 Session closed normally, exit0/no timeout, card hashes unchanged. Independent
 read-only validation and extraction assertions preserve scope and rounding limits.
-Raw log/result/report and owner image remain private; [metadata](../inputs/slice150-owner-vu-split-results.json).
+Raw log/result/report and owner image remain private; [metadata](../../pins/slice150-owner-vu-split-results.json).
 
 **Confirmed within this instrumented scene:** VU1 interpreter fallback is the
 dominant measured exclusive wall category. **Unknown:** exact telemetry/scheduler

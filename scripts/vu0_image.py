@@ -9,7 +9,7 @@ Commands:
   build    read the upload from the pinned ELF, pad to 4096 bytes and write a fresh image directory
            (vu0_image.bin and vu0_image.json). Also writes the PT_LOAD control and the EE upload
            control (lui/addiu pairs for the vaddr, not a full routine decode)
-  check    verify an image file against the pin in docs/inputs/slice160-vu0-image.json
+  check    verify an image file against the pin in pins/slice160-vu0-image.json
   entries  write the VCALLMS entry list for gt4_vu_recomp --entries (one 4-digit hex address per
            line) and a LIST.json sidecar with the policy label
 
@@ -31,8 +31,8 @@ ELF_VADDR = 0x6D3280
 UPLOAD_BYTES = 0xA80
 IMAGE_BYTES = 4096
 PT_LOAD = 1
-PINS = ROOT / 'docs/inputs/slice160-vu0-image.json'
-ELF_PIN = ROOT / 'docs/inputs/usa-v2.00-native.json'
+PINS = ROOT / 'pins/slice160-vu0-image.json'
+ELF_PIN = ROOT / 'pins/usa-v2.00-native.json'
 VCALLMS_ENTRIES = (0x058, 0x078, 0x0B8, 0x0F8, 0x2E8, 0x308, 0x460, 0x478, 0x548, 0x678, 0x700, 0x858, 0x900, 0x930)
 
 

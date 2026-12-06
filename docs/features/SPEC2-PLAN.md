@@ -37,7 +37,7 @@ boot by the injector), with the plugin's own code and data, so S2 can build a de
 - Optional cross-check: a guest RAM snapshot taken after boot in PCSX2 (allowed for this task; it is not the GS clean
   room of TASK-027) compared with the ELF image, to catch any boot-time write the static map missed.
 - Output: `docs/features/SPEC2-PATCHES.md` (every patch: address, old word, new word, purpose if known, source: static /
-  injector / both, confidence label) and a machine-readable table `docs/inputs/spec2-patches.json`.
+  injector / both, confidence label) and a machine-readable table `pins/spec2-patches.json`.
 
 ### S2 — Derived ELF (after S1)
 Goal: a build-time ELF with every patch applied, as the existing `aspect` EE profile does for v2.00
@@ -46,7 +46,7 @@ Goal: a build-time ELF with every patch applied, as the existing `aspect` EE pro
   `spec2-patches.json`, keeps the plugin segment as translatable code, and writes `private/sliceNNN-spec2-elf/`.
 - The injector call at `0x1001E8` is neutralised in the derived ELF only when S1 shows that its whole effect is
   covered by the applied patches; otherwise its runtime writes are reproduced natively. Either way, documented.
-- Pins: `docs/inputs/spec2-iso.json` (ISO identity), `docs/inputs/spec2-elf.json` (original and derived ELF hashes).
+- Pins: `pins/spec2-iso.json` (ISO identity), `pins/spec2-elf.json` (original and derived ELF hashes).
 - Tests: Python fixtures for the patcher (every patch applied once, the inverse restores the input, refuses an
   unknown ISO).
 
@@ -67,7 +67,7 @@ Goal: no v2.00 address is written or read in another target. Today the VBlank ho
 Goal: `SCUS_974.36` (derived) through the donor translator into its own pinned EE library and its own
 `gt4vulkan` executable.
 - CMake option for the target (for example `-DGT4_TARGET=spec2`), separate build and library dirs, separate
-  manifests in `docs/inputs/` (never edit an existing pin). The generated units use one global symbol set
+  manifests in `pins/` (never edit an existing pin). The generated units use one global symbol set
   (`gen::unit_XXXX`, `gen::kUnits`), so the two targets are two executables (decision 0072).
 - `scripts/ee_producer.py` input for a plain ELF; entry ledger with the generic sources only (`fallthrough`,
   `dataword`, `luipair`); retail decomp names and the seeded entry list do not apply.
@@ -130,7 +130,7 @@ with upscaling and texture packs.
 - **Release rules** (AGENTS.md, 2026-10-23): every release writes both notes files before the build
   (`docs/release-notes/<version>.md` and `docs/release-notes/launcher/<version>.md`, plus the pt-BR launcher note at
   `docs/release-notes/launcher/pt-BR/<version>.md`), bumps the version in the launcher/installer files, pins the new
-  game build in new `docs/inputs` files and is tested by the owner before anything is public.
+  game build in new `pins` files and is tested by the owner before anything is public.
 - **Open:** the launcher's disc identity and prepared layout for a disc without `CORE.GT4`; the second executable's
   name (today `gt4vulkan-spec2.exe`); the save folder layout; the game chooser; the Spec II authors' credit and
   permission; the GS handshake serial decision (S7c: the game still announces `SCUS-97328`, and gt4-gs has no
@@ -149,8 +149,8 @@ with upscaling and texture packs.
 
 ### S1 — patch set and plugin injector map: DONE (2026-10-22)
 
-Report: [SPEC2-PATCHES](SPEC2-PATCHES.md). Pins: [spec2-patches](../inputs/spec2-patches.json),
-[spec2-beta](../inputs/spec2-beta.json). Tools: `scripts/spec2_patches.py`, `scripts/spec2_beta_elf.py`. Tests:
+Report: [SPEC2-PATCHES](SPEC2-PATCHES.md). Pins: [spec2-patches](../../pins/spec2-patches.json),
+[spec2-beta](../../pins/spec2-beta.json). Tools: `scripts/spec2_patches.py`, `scripts/spec2_beta_elf.py`. Tests:
 `tests/python/test_spec2.py` (14 tests).
 
 - The beta is the confirmed base of Spec II 1.10: the community `.xdelta` decodes to the owner's Spec II ISO hash.
@@ -195,9 +195,9 @@ Checks (candidate `gt4vulkan.exe` 97,240,064 bytes, sha256 `ca1eff8d90b6df03…`
 
 - **Library** [done]: 346 units compiled with clang-cl 23.1.2 into
   `private/slice274-spec2-ee-producer/game-build/ps2game.lib` (77,369,746 bytes, sha256 `5e483768…`), pinned in
-  [inputs/spec2-ee-libraries.json](../inputs/spec2-ee-libraries.json) as profile `spec2`. 12 plugin entry seeds were added
+  [inputs/spec2-ee-libraries.json](../../pins/spec2-ee-libraries.json) as profile `spec2`. 12 plugin entry seeds were added
   after the first boot (see S7b): the plugin's pointer tables live inside its executable segment, which the translator
-  does not scan for datawords. Translation pin: [inputs/spec2-ee-generated.json](../inputs/spec2-ee-generated.json)
+  does not scan for datawords. Translation pin: [inputs/spec2-ee-generated.json](../../pins/spec2-ee-generated.json)
   (346 units, inventory `43b02351…`, 1,285,650 instructions, 17,080 functions, 148,756 entries, 2 rejected seeds).
 - **Executable** [done]: `-DGT4_TARGET=spec2 -DGT4_EE_PROFILE=spec2` selects the library and names the output
   `gt4vulkan-spec2.exe`, so v2.00 is untouched. The perf runtime capsule now accepts the `spec2` profile (it is
@@ -415,7 +415,7 @@ evaluates the CRC and the layout at the header's own body start (`buffer + offse
 Manager address the virtual itself will read. A static assert keeps `license_manager_add + license_body_shift ==
 kManagerOffset` on every qualified target. The overlay text changed, so it was re-derived into a **fresh capsule**
 `private/slice277-license-guard-runtime` (the slice262 profile: aspect + frame counters), pinned in
-[inputs/slice277-license-guard-runtime.json](../inputs/slice277-license-guard-runtime.json); `native/CMakeLists.txt`
+[inputs/slice277-license-guard-runtime.json](../../pins/slice277-license-guard-runtime.json); `native/CMakeLists.txt`
 accepts a slice27x guard capsule and the Spec II build now uses it (v2.00 keeps its pinned slice262 capsule).
 
 How many demos the guard protects (the S8b number): with our FPU (`chop/chop`), **0 of the 256 Spec II demos pass the
@@ -478,8 +478,8 @@ delta is deterministic because the translator's own discovery is deterministic f
 93,030,717 bytes): **1,332,727 instructions** (was 1,285,650), **18,597 functions** (was 17,080), **153,474 entries**
 (was 148,756), 33 rejected seeds (data-shaped seeds that the generator now filters). New library
 `private/slice278-spec2-ee-producer/game-build/ps2game.lib`, 80,229,124 bytes, sha256 `9a94c3ed...`; pins updated in
-[inputs/spec2-ee-libraries.json](../inputs/spec2-ee-libraries.json) and
-[inputs/spec2-ee-generated.json](../inputs/spec2-ee-generated.json). `native/CMakeLists.txt` now accepts only the slice278
+[inputs/spec2-ee-libraries.json](../../pins/spec2-ee-libraries.json) and
+[inputs/spec2-ee-generated.json](../../pins/spec2-ee-generated.json). `native/CMakeLists.txt` now accepts only the slice278
 library for the spec2 profile; the old slice274 library stays on disk as history.
 
 **Sweep (after reseed).** 154,193 translated entries; the wide-luipair candidates are 4,726 with **0 real missing**
@@ -523,7 +523,7 @@ All six comparisons are equal (v2.00 build unchanged since S8b).
 
 ### S5 - VU0 and VU1: mapping done (2026-10-22)
 
-Tool: `scripts/spec2_vu.py`. Pin: [inputs/spec2-vu.json](../inputs/spec2-vu.json). Tests: `VuTests` in
+Tool: `scripts/spec2_vu.py`. Pin: [inputs/spec2-vu.json](../../pins/spec2-vu.json). Tests: `VuTests` in
 `tests/python/test_spec2.py`.
 
 - **VU1 carries over, confirmed by content**: the 0x3FF0-byte blob at file `0x59C110` decrypts (v2.00 keystream) to
@@ -537,7 +537,7 @@ Tool: `scripts/spec2_vu.py`. Pin: [inputs/spec2-vu.json](../inputs/spec2-vu.json
 
 ### S6 — IOP modules: map done, offline acceptance open (2026-10-22)
 
-Pin: [inputs/spec2-iop.json](../inputs/spec2-iop.json) (35 files with sizes and hashes). Documentation: the new "Spec II"
+Pin: [inputs/spec2-iop.json](../../pins/spec2-iop.json) (35 files with sizes and hashes). Documentation: the new "Spec II"
 section of [IOP-MAP](../runtime/IOP-MAP.md). Tests: `IopTests`.
 
 - 6 new module files (`LGAUD`, `PPP`, `PPPOE`, `DNAS_MC`, `DNAS_NET`, `NTG_ISCK`), inherited from the Public Beta
@@ -556,7 +556,7 @@ section of [IOP-MAP](../runtime/IOP-MAP.md). Tests: `IopTests`.
   fresh directory. `--revert` removes them again (control run: it reproduces the original hash exactly).
 - Derived image: `private/slice272-spec2-elf/SCUS_974.36`, 6,520,944 bytes, sha256
   `36f60b1a989b343e98ca55b1f07f051aa83a3fa1a4fcb4acb409adb148afc640`; original `db08421b…`; pin
-  [inputs/spec2-elf.json](../inputs/spec2-elf.json). The data PT_LOAD is split around the plugin segment (S7b finding);
+  [inputs/spec2-elf.json](../../pins/spec2-elf.json). The data PT_LOAD is split around the plugin segment (S7b finding);
   the loaded image is byte-identical to the un-split form (0 differing words, checked).
 - **The trampoline at 0x001001E8 is kept**, documented: the plugin's init calls the function it replaced
   (`0x005E3AA8`, the beta's own boot initialiser) and one further game function (`0x004E2940`) whose side effects are

@@ -5,7 +5,7 @@
 # Usage: scripts/linux/spec2-inputs.sh <Spec II 1.10 disc image>
 # Writes private/deps/spec2/ (must not exist yet; DEPS names another deps folder) and the CMake initial cache
 # private/deps/linux-spec2.cmake (the v2.00 linux.cmake with the Spec II inputs):
-#     elf/             derived SCUS_974.36 (spec2_elf_patch.py)                    pin docs/inputs/spec2-elf.json
+#     elf/             derived SCUS_974.36 (spec2_elf_patch.py)                    pin pins/spec2-elf.json
 #     ee-producer/     entry-seeds.txt and generated/ (the S8c translation)         pin spec2-ee-generated.json
 #     release-units/   camera360_units.py spec2 output (GT4_LINUX_GAME_UNITS)       pin slice408-spec2.json
 #     vu0-image/, vu0-gen/   the Spec II VU0 image and table                       pin slice408-spec2.json
@@ -36,7 +36,7 @@ out=private/$stage
 trap 'rm -rf "$root/private/$stage"-*' EXIT
 pin() { $py -I -c "import json,sys; d=json.load(open(sys.argv[1]))
 for k in sys.argv[2].split('/'): d=d[k]
-print(d)" "docs/inputs/$1" "$2"; }
+print(d)" "pins/$1" "$2"; }
 same() {  # <what> <actual> <pinned>
     if [[ $2 != "$3" ]]; then echo "FAILED $1: $2, pin $3" >&2; exit 1; fi
     echo "ok  $1 ${2:0:16}"
@@ -92,13 +92,13 @@ $py -I scripts/camera360_units.py spec2 "$out-aspect/generated" "$out-release-un
 units=$($py -I -c "import json,sys; print(json.load(open(sys.argv[1]))['output_inventory_sha256'])" "$out-release-units.camera360-units.json")
 same "release units" "$units" "$(pin slice408-spec2.json camera360_units/output_inventory_sha256)"
 
-# 6. VU0: the Spec II upload (docs/inputs/spec2-vu.json) padded to 4 KiB, the 14 VCALLMS/CMSAR0 entries, the emitter.
+# 6. VU0: the Spec II upload (pins/spec2-vu.json) padded to 4 KiB, the 14 VCALLMS/CMSAR0 entries, the emitter.
 mkdir -p "$out-vu0-image"
 $py -I - "$elf" "$out-vu0-image" <<'EOF'
 import json, sys
 from pathlib import Path
 elf, folder = Path(sys.argv[1]), Path(sys.argv[2])
-vu0 = json.load(open("docs/inputs/spec2-vu.json"))["vu0"]
+vu0 = json.load(open("pins/spec2-vu.json"))["vu0"]
 upload = elf.read_bytes()[vu0["file_offset"]:vu0["file_offset"] + vu0["upload_bytes"]]
 (folder / "vu0_image.bin").write_bytes(upload + bytes(4096 - len(upload)))
 (folder / "entries.txt").write_text("\n".join("0058 0078 00B8 00F8 0258 0268 0490 05C0 0648 07A0 07B0 0848 0850 08B0".split()) + "\n")

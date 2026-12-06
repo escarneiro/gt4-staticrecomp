@@ -3,7 +3,7 @@
 Single ordered task list. Each task has its own branch, automated checks, an
 in-game test by the owner and an explicit owner approval before its PR is merged
 into `main` (workflow rules in [AGENTS.md](../../AGENTS.md)). Evidence for finished
-tasks lives in `docs/journal/` and `docs/inputs/`; background studies are linked
+tasks lives in `docs/journal/` and `pins/`; background studies are linked
 from [STATUS](STATUS.md).
 
 States: ✅ Done · 🧪 Waiting for owner test · 🔄 In progress · ⏭️ Next · 📋 Planned
@@ -263,7 +263,7 @@ decomp e0b70c4d6 equals the committed one. Open: the generated folder has 135,80
 State (2026-10-20, branch task/014-ee-coverage-b, phase 2 candidate built, not merged): 1,105 accepted seeds
 (scripts/ee_entries.py). Library profile coverage: 139,534 dispatch ids (+3,728), 325 of 326 units change. Built with
 the portable clang-cl 23.1.2; the 8-unit object check is identical to production. CTest 33/33, Python 583 OK,
-headless 42/42 identical to slice206. New mode pcsx2-coverage (docs/inputs/slice208-pcsx2.json). Owner play-through
+headless 42/42 identical to slice206. New mode pcsx2-coverage (pins/slice208-pcsx2.json). Owner play-through
 pending; the 135,806 vs 135,093 gap is the codegen boundary entries (EE-ENTRY-LEDGER).
 State (2026-10-21): ✅ Done. The owner approved the slice208 candidate after the play-through and asked to close the task (PR into main). `--mode pcsx2` stays slice206 until the default is switched to slice208 in a follow-up (new pin labelled pcsx2, distribution and launcher test folder rebuilt).
 Follow-up (2026-10-21, slice209): `--mode pcsx2` runs the slice209 pin (the slice208 coverage library plus the GT4_FULLSCREEN start, for the TASK-019 launcher test). `pcsx2-coverage` and `pcsx2-slice206` stay as history modes.
@@ -288,13 +288,13 @@ chop reference; add/sub truncate the smaller operand (one-ulp, magnitude-larger)
 (Hypothesis). The failing record-size words (0xFF80FF80 / 0x80FF80FF at offset 0x14F8, every file) look like a
 decode or layout error in the triage parser, not FP results (Hypothesis, to verify with the owner trace).
 
-State (2026-10-16, branch task/017-license-crash, slice 204): halt forensic dump built, not yet run by the owner. `GT4_HALT_DUMP=1` adds `[halt-dump]` lines at the halt (every thread's registers; for a thread whose saved pc is in the record copy loop of `Manager::load` (0x346BB8..0x346EB0), its record base and count, and whether the record window overlaps any thread stack, with the stack of thread 17 at 0x008722C0 as the suspect; the halted thread's stack top). Overlay `scripts/halt_dump_overlay.inc`; capsule `private/slice204-halt-runtime`; build `private/slice204-halt-build`; pins `docs/inputs/slice204-halt-runtime.json` and `slice204-halt-trace.json`. Owner command: `play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode license-halt`. The FSV read trace is on in the same run. Next: decide from the dump whether the copy overruns (Hypothesis) or the record count is wrong (Unknown).
+State (2026-10-16, branch task/017-license-crash, slice 204): halt forensic dump built, not yet run by the owner. `GT4_HALT_DUMP=1` adds `[halt-dump]` lines at the halt (every thread's registers; for a thread whose saved pc is in the record copy loop of `Manager::load` (0x346BB8..0x346EB0), its record base and count, and whether the record window overlaps any thread stack, with the stack of thread 17 at 0x008722C0 as the suspect; the halted thread's stack top). Overlay `scripts/halt_dump_overlay.inc`; capsule `private/slice204-halt-runtime`; build `private/slice204-halt-build`; pins `pins/slice204-halt-runtime.json` and `slice204-halt-trace.json`. Owner command: `play_performance.py --assets-root C:\Antigravity\gt4-staticrecomp --mode license-halt`. The FSV read trace is on in the same run. Next: decide from the dump whether the copy overruns (Hypothesis) or the record count is wrong (Unknown).
 
 State (2026-10-16, FPU oracle phase 1): cause Confirmed by the owner test (B1, B2, B5 crash; B3, B4 load, as predicted): the demos are decrypted by GT4's FPU-keyed cipher (func_00579E00), which needs bit-exact R5900 mul.s/div.s. `scripts/license_demo_oracle.py` checks the game CRC on all 592 demos; `tests/python/test_license_demo_oracle.py`. No model passes yet (chop/chop 0/592; every model tried 0/592). A CRC-confirmed, model-free beam search recovered exact chains for 528/592 files (52,469 unique div.s steps): the hardware quotient is always chop or chop + 1 ulp; per-step agreement chop 60.9%, nearest 82.8%, radix-2 carry-save SRT candidate 93.1% (best 94.1%). mul.s is a truncated Booth array (hardware vector 1.0 x 0x3FFFFFFF = 0x3FFFFFFE) that equals chop on this data. Next: identify the divider's digit-selection details (Hypothesis: uncorrected radix-2 SRT), then phase 2 (fpu.hpp overlay, ps2game.lib rebuild, new pins).
 
-State (2026-10-17, done): owner approved guard v1 (slice205: B1 no longer crashes, its background movie fades and the demo does not run, the license is playable, as PCSX2 default; B3's demo plays). B5 then crashed through the second loader 0x00110230 (vtbl[57], target 0x003D5F00; session-20261016-235625-870886), which v1 did not see. Guard v2 (capsule `private/slice206-license-guard-runtime`, build slice206) keys on both loaders' call sites; `--mode pcsx2` = slice206 (`docs/inputs/slice206-pcsx2.json`), `pcsx2-slice203` and `license-guard` (slice205) kept. Consumer map: [LICENSE-DEMO-CIPHER](../runtime/LICENSE-DEMO-CIPHER.md) (memory-card loads check the CRC themselves). PCSX2 with EE clamping Full plays B1's demo but crashes in B3 (owner): another phase coin flip. Follow-up: TASK-063.
+State (2026-10-17, done): owner approved guard v1 (slice205: B1 no longer crashes, its background movie fades and the demo does not run, the license is playable, as PCSX2 default; B3's demo plays). B5 then crashed through the second loader 0x00110230 (vtbl[57], target 0x003D5F00; session-20261016-235625-870886), which v1 did not see. Guard v2 (capsule `private/slice206-license-guard-runtime`, build slice206) keys on both loaders' call sites; `--mode pcsx2` = slice206 (`pins/slice206-pcsx2.json`), `pcsx2-slice203` and `license-guard` (slice205) kept. Consumer map: [LICENSE-DEMO-CIPHER](../runtime/LICENSE-DEMO-CIPHER.md) (memory-card loads check the CRC themselves). PCSX2 with EE clamping Full plays B1's demo but crashes in B3 (owner): another phase coin flip. Follow-up: TASK-063.
 
-State (2026-10-16, round 3, slice205): overflow clamping models (from the public PCSX2 "Full clamping" workaround prose) refuted: every 0x7F7FFFFF profile gives 0 sane layouts and no model passes a CRC; CRC-confirmed chains use exponent-255 states as large normals, as the donor does. Mitigation per owner decision: license demo guard in the runtime's dispatch.cpp (capsule `private/slice205-license-guard-runtime`, ps2game.lib unchanged): when a decrypted demo fails the game CRC and is not the single-Recorder layout, its record count is set to 0xFFFFFFFF so Manager::load copies nothing; one `[license-guard]` line per demo load. Build slice205 on the slice203 recipe (gt4-gs 1.0.1), mode `license-guard`, pins `docs/inputs/slice205-license-guard*.json`. Known issue: those demos and license backgrounds do not play (as in PCSX2). Waiting for the owner license test (B1-B5).
+State (2026-10-16, round 3, slice205): overflow clamping models (from the public PCSX2 "Full clamping" workaround prose) refuted: every 0x7F7FFFFF profile gives 0 sane layouts and no model passes a CRC; CRC-confirmed chains use exponent-255 states as large normals, as the donor does. Mitigation per owner decision: license demo guard in the runtime's dispatch.cpp (capsule `private/slice205-license-guard-runtime`, ps2game.lib unchanged): when a decrypted demo fails the game CRC and is not the single-Recorder layout, its record count is set to 0xFFFFFFFF so Manager::load copies nothing; one `[license-guard]` line per demo load. Build slice205 on the slice203 recipe (gt4-gs 1.0.1), mode `license-guard`, pins `pins/slice205-license-guard*.json`. Known issue: those demos and license backgrounds do not play (as in PCSX2). Waiting for the owner license test (B1-B5).
 
 State (2026-10-16, round 2): oracle reports layout sanity per model. The record payload is past the saturation point, so it is all right or all wrong (one key-stream phase); no FPU model gives a sane layout on all files (best 270/592, US best 50/85, every model near a coin flip), so there is no 1.0 candidate among FPU models. Divider fitting: radix-2 SRT carry-save variants plateau at 94.1% of 52,469 confirmed steps; radix-4 -2..2 ruled out; exact rule still Unknown.
 
@@ -368,7 +368,7 @@ consumer with READY minor >= 3); launcher row "Aspect ratio: Auto / 16:9 / 4:3 /
 Custom ratio slider 1.00-6.00), settings schema 4; TASK-079 hold hardened (writes only after the game-data pointer
 settled). Checks: CTest 37/37, Python 612 OK, headless 16:9 and auto 42/42 identical to slice211, race frames differ
 from frame 7700 at 21:9/32:9 (hook evidence in docs/upstream/BUILD.md slice 212b), gt4-gs 1.0.1 gets no kind 7, gt4-gs 1.1.0
-switches to fill at frame 7670. Pins `docs/inputs/slice212b-pcsx2.json` (`--mode pcsx2`; `pcsx2-slice211` history).
+switches to fill at frame 7670. Pins `pins/slice212b-pcsx2.json` (`--mode pcsx2`; `pcsx2-slice211` history).
 Open: owner tests T1 (roundness, auto vs `GT4_ASPECT_FOV_EXTRA`), T2 (3440x1440, phone-like window), T3 (edge pop-in
 at 32:9), menus pillarboxed, the 100% save still loads; then owner approval. HUD (P2) is still 16:9-stretched.
 State (2026-10-21, after release 1.0.0, branch `task/080-aspect-ratios`, slice215): main db99f9e merged (480p stays
@@ -377,7 +377,7 @@ the GS settings-file aspect stays forced 16:9 and the per-scene fill comes only 
 migrates the 1.0.0 schema 3 file (drops the retired keys, adds Auto). The launcher passes `GT4_ASPECT_FOV_EXTRA`
 through for T1. slice215 = the slice214 release recipe plus the slice212c capsule and the TASK-080 host code: CTest
 39/39, Python 616 OK, cargo 256, headless 16:9/auto 42/42 = slice214, race 21:9/32:9 = slice212b, gt4-gs 1.0.1 no kind 7,
-gt4-gs 1.1.0 fill from frame 7670. Pin `docs/inputs/slice215-pcsx2.json` (`--mode pcsx2`). Owner test installer
+gt4-gs 1.1.0 fill from frame 7670. Pin `pins/slice215-pcsx2.json` (`--mode pcsx2`). Owner test installer
 `private/release-110-test-out/GT4Recomp-Setup-ultrawide-test.exe` (app version 1.0.0; no GitHub release). Planned as
 GT4Recomp 1.1.0 (Auto default). Open: the owner tests above, then approval, PR and the 1.1.0 release.
 State (2026-10-21, P2 race HUD, branch `task/080-aspect-ratios`, slice217): owner test of P1 on 1920x1080 with Custom
@@ -389,7 +389,7 @@ immediates behind direct calls, so they go through the ELF patch table (`scripts
 host-filled block at guest 0x7F00; library profile `aspect` (only `unit_008F` and `unit_00A7` change). Split screen is
 left alone and stays pillarboxed 16:9. Checks: CTest 39/39, Python 627 OK; headless 16:9 menus 42/42 = slice215, 16:9
 race 160/160 = slice212b; tachometer aspect at 21:9, 2.44 and 32:9 equal to 16:9 within 0.5% (P1: +31% at 21:9) and
-centred like 16:9. Pins `docs/inputs/slice217-pcsx2.json` (`--mode pcsx2`; `pcsx2-slice215` history),
+centred like 16:9. Pins `pins/slice217-pcsx2.json` (`--mode pcsx2`; `pcsx2-slice215` history),
 `slice217-license-guard-runtime.json`, `slice217-ee-libraries.json`; decision 0071 lists every hook and word. New owner
 installer `private/release-110-test-out/GT4Recomp-Setup-ultrawide-test.exe` and portable folder
 `private/ultrawide-test-portable`. Open: owner T4 (HUD at 21:9/2.44/32:9: dials, lap times, mini-map, mirror,
@@ -404,7 +404,7 @@ fullscreen stays borderless on the chosen monitor; Graphics has Render scale 50-
 up, clamped 1..12 (gt4-gs takes whole `upscale_multiplier` 1..12). Settings schema 5 (from 3 or 4, backup first). Game
 slice218: `GT4_OUTPUT_SIZE`, `GT4_MONITOR`, per-monitor DPI awareness. Checks: CTest 39/39, Python 629 OK, cargo 270,
 nav-test 150/150, focus-check 100/100; headless 1920x1080 menus 42/42 and race 160/160 = slice217; 2560x1080 and
-3440x1440 hook scaled, HUD widened, fill from VBlank 7670. Pin `docs/inputs/slice218-pcsx2.json` (`--mode pcsx2`;
+3440x1440 hook scaled, HUD widened, fill from VBlank 7670. Pin `pins/slice218-pcsx2.json` (`--mode pcsx2`;
 `pcsx2-slice217` history). New owner installer (sha256 9b039d61...) and portable folder `private/ultrawide-test-portable`.
 Open: owner tests on the 1080p remote screen and the 3440x1440 setup; then approval, PR and the 1.1.0 release.
 State (2026-10-21, ✅ done, release 1.1.0): the owner tested slice218 on ultrawide and approved ("funcionou
@@ -414,7 +414,7 @@ prep on the branch: the launcher's Settings has no Display tab any more (Graphic
 sections; `#/settings/display` falls back to Graphics); version 1.1.0 (Cargo workspace, tauri.conf.json, NSIS default,
 release notes `docs/release-notes/1.1.0.md`); the launcher's gt4-gs minimum is 1.1.0 and an older install is replaced at
 launch (`gs_release::needs_install`, test with an installed 1.0.1); `version.json` is brought in line with the installed
-versions at start. The game executable is unchanged (slice218, `docs/inputs/slice218-pcsx2.json`). Draft GitHub
+versions at start. The game executable is unchanged (slice218, `pins/slice218-pcsx2.json`). Draft GitHub
 release v1.1.0 with `GT4Recomp-Setup-1.1.0.exe`. Follow-ups: P3 progressive menus (with TASK-078) stays open; split
 screen and photo mode in ultrawide are unverified; P4 (optional true-FOV mode) not started.
 
@@ -422,7 +422,7 @@ screen and photo mode in ultrawide are unverified; P4 (optional true-FOV mode) n
 Release audit 2026-10-21. Branch `task/081-release-1-0-0` (from main 26f83b8). Not PCSX2-tainted.
 - Game: CMake `GT4_RELEASE_DISTRIBUTION=ON` drops the build-time shader folder from the executable; shaders load only
   from `<exe folder>\shaders` (the build tree gets its own copy) and a missing folder stops with a clear message.
-  slice213 = the slice211 recipe plus the switch; `--mode pcsx2` = slice213 (`docs/inputs/slice213-pcsx2.json`),
+  slice213 = the slice211 recipe plus the switch; `--mode pcsx2` = slice213 (`pins/slice213-pcsx2.json`),
   slice211 kept as `pcsx2-slice211`. String scan: no absolute path or user name left.
 - Launcher: `launcher/tools/build-release.ps1` builds with `--remap-path-prefix` (Cargo trim-paths is unstable) and
   fails on any user or build path left. The launcher already links the VC runtime statically (Tauri default); it
@@ -508,7 +508,7 @@ wake-ups only when waiting (-1 to -2 ms); (3) no EE wait for the VU1 worker at e
 missing F8 instrumentation first (pacing-sleep scope, fixed summary formula, per-readback records). Each step: its
 own slice, headless frame identity, CTest and Python, owner F8 check. Feeds TASK-082 (a render pass must fit 7.3 ms for
 120 Hz) and weaker PCs. After 1.0.0. **Done 2026-10-22** (branch `task/084-frame-cost-122`, build `slice262`, pin
-`docs/inputs/slice262-pcsx2.json`; PR into main opened the same day). Owner in-game test, session
+`pins/slice262-pcsx2.json`; PR into main opened the same day). Owner in-game test, session
 `private/manual-play/session-20261022-163408-808184`, `--mode pcsx2`, 0 late frames in every scene, picture
 unchanged, approved:
 - Showroom: frame median 16.689 ms, p99 19.056; critical path 6.06 ms/frame; vif jobs/frame 35.8; EE wait 0.000.
@@ -975,7 +975,7 @@ Steps:
    when Performance mode is on (GT4 v2.00 only).
 4. Identity: with the switch off, the headless frame comparison matches today's v2.00 build (Nordschleife TT and a
    night scene); with it on, no new halts or interpreter fallbacks.
-5. New v2.00 game build (with TASK-116 step 1), new `docs/inputs` pins, launcher manifest.
+5. New v2.00 game build (with TASK-116 step 1), new `pins` pins, launcher manifest.
 6. Owner test: George V Paris night race and another night track, F7/F8 with Performance mode on and off; visual check
    (far lights appearing, flicker, car lights).
 Acceptance: Performance mode on holds 60 FPS on George V Paris (late frames clearly below 9%, F8 report), no visible
@@ -1021,7 +1021,7 @@ rc6 scope (fixed values, no player tuning):
    the no-wait READ_FIFO's reply is collected when it completes and copied into the next frame's flare readback
    (one frame late; the first frame of a race waits as today). P0 shows whether the reply is constant (then the
    result is byte-identical to rc5) or varies (then one frame late, judged by the owner on screen).
-4. One new v2.00 game build (both changes) and a Spec II build (step 1 only), new `docs/inputs` pins, launcher
+4. One new v2.00 game build (both changes) and a Spec II build (step 1 only), new `pins` pins, launcher
    manifest, rc6 notes in both languages, language gate, draft upload.
 Identity: Performance mode off renders as rc5 (headless frame dumps, Nordschleife TT and a night race, GS stream hash
 equal, MTVU and VU1 verify clean, hole hash unchanged at the first race frame and at exit, no "no translated code").
@@ -1049,7 +1049,7 @@ The generated code calls the helpers from units 00AD (track fill) and 00AE (car 
 delay slot unchanged; unit_00E5 holds the three helper entries (91-93) and unit_00E6 the flare routine. The accepted
 seed set is unchanged (translator entries 138,815 against 138,813 for the original: the three new entries). Eight
 units differ from the slice208 library: 008E, 008F, 00A6, 00A7 (the TASK-080 rows and the id renumbering), 00AD,
-00AE, 00E5, 00E6. Library pin `docs/inputs/slice299-ee-libraries.json`, profile `flare` (CMake `GT4_EE_PROFILE=flare`).
+00AE, 00E5, 00E6. Library pin `pins/slice299-ee-libraries.json`, profile `flare` (CMake `GT4_EE_PROFILE=flare`).
 Host: `native/flare_limits.*` writes the six-word block at 0x7F10 (flags 7, track depth 60, car depth 40, caps 12/12)
 at every guest VBlank when `GT4_FLARE_LIMITS=1`, a zero block otherwise; CTest `native_flare_limits`. Launcher:
 `launch.rs` sends `GT4_FLARE_LIMITS=1` for GT4 v2.00 (its ELF name) with Performance Mode on, never for Spec II, and
@@ -1203,7 +1203,7 @@ working should be much cheaper. Work to map first:
 - Our own game-side hooks are bound to v2.00 addresses and must be remapped (decomp names where gt4-decomp helps):
   the 16:9 hold (TASK-079), the aspect/race camera and HUD hooks (TASK-080), the 480p race display (GT4_FORCE_480P),
   the license demo guard, the memory card store, the MTVU/VU1 AOT (Spec II VU1 microcode image and its keys), VU0
-  AOT, the IOP IRX set, and every pinned constant in docs/inputs.
+  AOT, the IOP IRX set, and every pinned constant in pins.
 - Adhoc v7 scripts and the natives Spec II registers (menus, GT mode, `projects/%s/%s`), the `GT4_PREMIUM_US2560`
   spec database, `/sound_gt` and `carsound` paths: data the game reads, so they need no translation, but every native
   the scripts call must exist in the translated executable.
@@ -1219,8 +1219,8 @@ recovered (Salsa20/20, key `PolyphonyDigital`, CRC-32C trailer) and rebuilt into
 (`0x001001E8`, the trampoline into the plugin) plus the `.plugin` segment at `0x0068A480` (0x2CCC bytes) over
 zero-filled data; every other byte is identical. The injector is mapped by executing its init on an EE-RAM image:
 35 word stores (18 text, 17 data), unconditional (no variants; identical under stack/return-value perturbation).
-Report [docs/features/SPEC2-PATCHES.md](../features/SPEC2-PATCHES.md), pins `docs/inputs/spec2-patches.json` and
-`docs/inputs/spec2-beta.json`, tools `scripts/spec2_patches.py` and `scripts/spec2_beta_elf.py`,
+Report [docs/features/SPEC2-PATCHES.md](../features/SPEC2-PATCHES.md), pins `pins/spec2-patches.json` and
+`pins/spec2-beta.json`, tools `scripts/spec2_patches.py` and `scripts/spec2_beta_elf.py`,
 `tests/python/test_spec2.py`. Open: S3 build/identity, then S5/S6, S2/S4.
 Progress (2026-10-22, S3 done): `native/game_target.hpp` carries every guest address of the host hooks per target
 (v2.00 keeps the release values; an absent address disables the hook and logs once; `GT4_TARGET=v200|spec2`). The
@@ -1233,16 +1233,16 @@ differs (0x920 vs 0xA80, 1,050 bytes) and runs on the counted interpreter fallba
 (`inputs/spec2-iop.json`), 6 new, inherited from the beta lineage. Open: S7b for both (VU0 profile, offline hangs).
 Progress (2026-10-22, S2 done): `scripts/spec2_elf_patch.py` applies the 35 injector stores to `SCUS_974.36` from the
 ISO and writes `private/slice272-spec2-elf` (`10a794df…`, original `db08421b…`), with `--revert` reproducing the
-original exactly. Pins `docs/inputs/spec2-iso.json` and `docs/inputs/spec2-elf.json`; the trampoline at 0x1001E8 stays
+original exactly. Pins `pins/spec2-iso.json` and `pins/spec2-elf.json`; the trampoline at 0x1001E8 stays
 (documented: the init also calls the beta's boot initialiser and one more game function). Tests 21 in
 `tests/python/test_spec2.py`. Open: S4 (plain-ELF translation, own library and executable) and S7b.
 Progress (2026-10-22, S4 translation): `scripts/spec2_ee_generate.py` runs the pinned translator on the derived ELF:
 346 units, 348 files, inventory `13354c95…`; 1,285,650 instructions, 17,080 functions, 148,756 entries, 2 rejected
-seeds. Pin `docs/inputs/spec2-ee-generated.json`; output stays in scratch. Open: the Spec II library and executable
+seeds. Pin `pins/spec2-ee-generated.json`; output stays in scratch. Open: the Spec II library and executable
 (own CMake profile) and S7b.
 Progress (2026-10-22, S4 build done): profile `spec2` in CMake (`-DGT4_TARGET=spec2 -DGT4_EE_PROFILE=spec2`, output
 `gt4vulkan-spec2.exe`); library `private/slice274-spec2-ee-producer/game-build/ps2game.lib` 77,369,746 bytes
-(`5e483768…`), pin `docs/inputs/spec2-ee-libraries.json`. v2.00 untouched.
+(`5e483768…`), pin `pins/spec2-ee-libraries.json`. v2.00 untouched.
 Progress (2026-10-22, S7b BLOCKED before the menus): the derived image boots headless with **no "no translated code"**
 (600 and 4,200 frames). Two findings fixed on the way: the plugin PT_LOAD sits inside the data PT_LOAD, so the
 translator read zeros for it (the derived ELF now splits the data segment around the plugin, image still identical);
@@ -1255,7 +1255,7 @@ reboots the IOP with `DNAS310.IMG` instead of `IOPRP300.IMG`; the donor selected
 one that answers `devctl`, method 23, with the SIF packet `0x80000011`) only for a path containing `IOPRP`, so the
 game's fileio thread waited forever on its completion semaphore. The image needs no loading: DNAS310.IMG is the same
 romdir as IOPRP300.IMG, with the same 16 Sony system modules in the same order, all served as HLE (pin
-`docs/inputs/spec2-dnas310.json`, section in docs/runtime/IOP-MAP.md). Fix: capsule `private/slice276-spec2-iop-runtime`
+`pins/spec2-dnas310.json`, section in docs/runtime/IOP-MAP.md). Fix: capsule `private/slice276-spec2-iop-runtime`
 (`scripts/prepare_perf_runtime.py --spec2-iop`, `scripts/spec2_iop_overlay.inc` + `native/spec2_iop.hpp`); v2.00
 keeps its capsule. Headless: 4,200 menu frames (1.8 M primitives), the main menu, Arcade Mode, track and car
 selection, and a 21,000-frame race at Costa di Amalfi (169.7 M primitives, HUD, lap timer), no "no translated code".
@@ -1265,7 +1265,7 @@ day and night dump and GS stream hashes all equal. Open: S8 (Spec II hook addres
 credits); the race used a scripted accelerator press, and GT mode still needs game data on the card.
 Progress (2026-10-23, S7c PASS on GSdx): the harness gained target overrides (--exe/--elf/--iso/--press/--textures/--gs-sha256; defaults are the v2.00 gate values and the menus/day/night identity still equals slice268). Spec II runs on the shipping PCSX2 GS process: menus 4,200 frames, Costa di Amalfi race 21,000 frames (12 readbacks), night race at C.S. Route 5 (2,928 readbacks), 3x upscale, and the owner's HD HUD texture pack (with [Folders] Textures + LoadTextureReplacements, needs gt4-gs 1.2.1; the repo pin is 1.0.1). The GT4 display crop is a fixed gt4-gs constant ({0,0,1,2}) and logs for both games; gt4-gs has no SCUS-97436 GameDB entry and the game still announces SCUS-97328 (recorded for S8/S9).
 Progress (2026-10-23, S8 done for the main hooks): `native/game_target.hpp` kSpec2Hooks now carries the Spec II option chain (owner 0x664EDC, option +0x680, flag +0x14, record +0x24 44 bytes at width +0xC/height +0x10, presets 0x664E20/50/80/B0, published wide word 0x6655A0, race display index +0x1718), RaceBase::initMonitor 0x26BDB0 with camera return 0x26BE60, RaceDisplay::render 0x1C5040 and the HUD matrix at +0x70. Found from the v2.00 code shapes in the derived ELF and confirmed with a runtime RAM dump. New fixture native_spec2_hooks asserts every value and the write rules in synthetic RAM; native_game_target asserts the filled table. Headless GSdx race at 21:9 shows the camera matrix scaled, the first RaceDisplay::render, the HUD canvas (left -240 right 880) and the fill policy; the Spec II build now uses the slice262 license guard capsule for the aspect overlay. The 16:9 hold finds the settled owner 0x9BD690 but writes nothing because the game itself boots 16:9; the 480p hold runs in window.cpp's VBlank, so headless runs only cover it through the fixture. Not mapped (rows 0, hook logs once): display request struct (photo mode), license demo guard (feature exists, loaders unmapped), shape observer. CTest 44/44 in the Spec II build; Python 671 tests clean on the Spec II build (51 skipped) and only the expected release-pin failure on v2.00; v2.00 identity against slice268 exact (menus/day/night dumps and stream hashes).
-Progress (2026-10-23, S8b license demo guard mapped): kSpec2Hooks now carries the Spec II license values: loadDemoInputs 0x2012C8 (RaceSolitaire vtable 0x6B3130 +0x510, the same virtual v2.00 has at +0x4D8), loader entries 0x10CA18/0x10CBA8 with return labels 0x10CB54/0x10CCE4 (each loader calls the license/%s helper 0x1A8BE8 and makes one vtable call), Manager::load 0x207AA0, CRC-32 table 0x731DB0, Manager add 0x1A24 and body pointer shift 0x80. The cipher is the same (0x459E90, FT at 0x667048, T8 at 0x731C98); the Spec II volume's 256 replay/license demos are the retail files (171 shared with v2.00, 170 bodies byte-identical) and CRC-confirmed plaintexts keep the single-Recorder stream at body+0x1AA4, so the layout and the CRC rule are unchanged and the code's 0x1A24 add applies to a pointer 0x80 into the body (High confidence; not observed at runtime). Guard: two table fields (license_manager_add, license_body_shift), the overlay evaluates the header body and writes n=0xFFFFFFFF at a1+manager_add, static assert add+shift == 0x1AA4; fresh capsule private/slice277-license-guard-runtime (slice262 profile) and pin docs/inputs/slice277-license-guard-runtime.json, CMake accepts slice27x; v2.00 keeps slice262. Oracle on the Spec II set with our FPU (chop/chop): 0/256 CRC passes, 114 sane layouts, 142 demos guarded (other div models 130-152). Headless license test not reachable (GT mode needs game data; the seed cards have none), owner run remains the gate. CTest 44/44 and Python 675 OK (51 skipped) on the Spec II build, including the overlay harness compiled for GT4_TARGET_SPEC2; v2.00 identity against slice268 exact in menus/day/night (dumps and stream hashes).
+Progress (2026-10-23, S8b license demo guard mapped): kSpec2Hooks now carries the Spec II license values: loadDemoInputs 0x2012C8 (RaceSolitaire vtable 0x6B3130 +0x510, the same virtual v2.00 has at +0x4D8), loader entries 0x10CA18/0x10CBA8 with return labels 0x10CB54/0x10CCE4 (each loader calls the license/%s helper 0x1A8BE8 and makes one vtable call), Manager::load 0x207AA0, CRC-32 table 0x731DB0, Manager add 0x1A24 and body pointer shift 0x80. The cipher is the same (0x459E90, FT at 0x667048, T8 at 0x731C98); the Spec II volume's 256 replay/license demos are the retail files (171 shared with v2.00, 170 bodies byte-identical) and CRC-confirmed plaintexts keep the single-Recorder stream at body+0x1AA4, so the layout and the CRC rule are unchanged and the code's 0x1A24 add applies to a pointer 0x80 into the body (High confidence; not observed at runtime). Guard: two table fields (license_manager_add, license_body_shift), the overlay evaluates the header body and writes n=0xFFFFFFFF at a1+manager_add, static assert add+shift == 0x1AA4; fresh capsule private/slice277-license-guard-runtime (slice262 profile) and pin pins/slice277-license-guard-runtime.json, CMake accepts slice27x; v2.00 keeps slice262. Oracle on the Spec II set with our FPU (chop/chop): 0/256 CRC passes, 114 sane layouts, 142 demos guarded (other div models 130-152). Headless license test not reachable (GT mode needs game data; the seed cards have none), owner run remains the gate. CTest 44/44 and Python 675 OK (51 skipped) on the Spec II build, including the overlay harness compiled for GT4_TARGET_SPEC2; v2.00 identity against slice268 exact in menus/day/night (dumps and stream hashes).
 Progress (2026-10-23, S8c Options-menu halt fixed): the owner test halted twice opening Options at 0x3CA690 (ra 0x50D1B0). The callback is built by the Options page (lui s0,0x003D at 0x3CC8EC + addiu s0,s0,-22896 53 instructions later) and stored in the descriptor; the translator's luipair window is 3 instructions and no dataword points at it. New scripts/spec2_entry_seeds.py seeds the missing classes (wide luipair window 64, stack-frame fallthrough, executable-segment literal code entries): 1,299 seed delta, regenerated 346 units, 1,332,727 instructions, 18,597 functions, 153,474 entries (inventory 2d8c92a4.), new library private/slice278-spec2-ee-producer/game-build/ps2game.lib (80,229,124 bytes, 9a94c3ed.), pins spec2-ee-libraries/generated updated, CMake accepts only slice278 for the spec2 profile. Sweep after the reseed: no real missing entries in the luipair/fallthrough/dataword/executable classes (only plugin strings/zeros). Headless: the old exe reproduces the halt after 11,159 frames; the new exe O:\gt4recomp-scratch\spec2-s7d-build\build\gt4vulkan-spec2.exe (104,475,136 bytes, 301bbb4a.) opens Options plus every submenu (Race, Replay, Screen 16:9, Picture Quality, Sound, Arcade Mode, LAN Connection Settings, Photo Lab), Replay Theater, Save Game, Credits, GT Mode and the Arcade menu with no halt; the harness gained --card. A license demo was not reached headless (the mod's Spec II Settings dialog blocks the GT map), so the [license-guard] confirmation stays with the owner. CTest 44/44, Python 678 OK (51 skipped), v2.00 identity against slice268 unchanged.
 Progress (2026-10-23, 1.3.0 integration candidate, not published): merged origin/main db5c559 and origin/task/100-spec2 9206af5 (S8c) into task/101-multi-game (63c110e, b8a6b5f); resolved TASKS/BUILD/journal conflicts keeping the implemented TASK-102/103 rows and CRLF. Version 1.3.0 in launcher/Cargo.toml, Cargo.lock workspace crates, tauri.conf.json and the installer default. Release notes written: docs/release-notes/1.3.0.md, launcher 1.3.0 en-US and pt-BR, with the Spec II credit list (owner decision: no permission needed) and "GT4Recomp ships no Spec II files". New game builds in fresh slices: v2.00 private/slice279-build/build/gt4vulkan.exe (97,377,792; 9dccb5a4.), pin slice279-pcsx2.json; Spec II private/slice280-build/build/gt4vulkan-spec2.exe (104,612,352; 174e7adf.), pin slice280-spec2.json (slice276 IOP + slice277 guard + slice278 library); gt4-gs 1.2.1 package slice281; PERF_PROFILES pcsx2 -> slice279 (slice268 kept as pcsx2-slice268), SPEC2_RELEASE -> slice280. GAME_DIR slice282-dist-130 (both exes); launcher release 69530dfa. and portable a1a0ed0d.; installer GT4Recomp-Setup-1.3.0.exe 51,373,344 / d1569b35. (7-Zip extraction: 24 files match their sources, 0 differences); portable zip 83,032,500 / bfa3a08a. with SHA256SUMS. Checks: CTest 45/45 both builds, Python 694 OK (42/56 skipped), cargo workspace clean, focus en-US 151/151 + pt-BR 158/158 + nav 150/150, Rust Spec II derivation byte-identical to the script, v2.00 identity vs slice268 exact in menus/day/night. Flaky migration test cause: a scanner/indexer can hold a freshly written file, so the rename failed transiently; the real rename now retries 5 times (20-100 ms apart) and the policy has a test. Not done: owner tests, no PR/merge/tag/release.
 S9 recorded (2026-10-23, not started): Spec II ships before CoreGS 2.0 on GSdx with upscaling and texture packs; the launcher keeps ONE shared settings set and only the game executable, the disc and the save folder differ per game; texture packs use the same Textures folder and settings, no new option; the planned release notes are two files (en-US and pt-BR) per AGENTS.md. GT mode needs game data on the card: the first boot creates it (decline -> 'GT mode is not playable'); plan the fresh Spec II card in normal play and keep its save separate from v2.00's. Open: launcher disc identity/prepared layout without CORE.GT4, second exe name, chooser, the Logo (credits are decided: no permission needed, credit by name) and the GS handshake serial decision (still SCUS-97328; gt4-gs has no SCUS-97436 GameDB entry).
@@ -2648,7 +2648,7 @@ the WebView Gamepad API, so the launcher shows exactly what the game sees. The i
 side). Racing wheels (TASK-018) build on this layer. Acceptance: Xbox and DS4/DualSense pads work in game with no
 third-party tools; launcher remaps apply in game; headless frame dumps unchanged; owner test.
 
-State: ✅ Done (2026-10-21). Game side slice210 (SDL3 3.4.18 pinned in `docs/inputs/slice210-sdl3.json`, `native/pad_mapping.*`, `GT4_INPUT=sdl` default, `xinput` kept as a fallback), launcher side on the Controls page (SDL3 through the Rust `sdl3` crate). Owner tested pads and remapping, and approved.
+State: ✅ Done (2026-10-21). Game side slice210 (SDL3 3.4.18 pinned in `pins/slice210-sdl3.json`, `native/pad_mapping.*`, `GT4_INPUT=sdl` default, `xinput` kept as a fallback), launcher side on the Controls page (SDL3 through the Rust `sdl3` crate). Owner tested pads and remapping, and approved.
 
 ### TASK-076 — Modern fixed keyboard layout
 Owner design 2026-10-21, hard-coded (not remappable for now), several keys per DS2 button: D-pad left/right = A/D and
@@ -2690,14 +2690,14 @@ Limits: the game's menu can show 4:3 for one frame before the next VBlank forces
 made with the force on stores 16:9. The presentation of the 4:3 and 16:9 layouts of the game is otherwise unchanged.
 
 Checks (2026-10-21, slice211): see `docs/upstream/BUILD.md` slice 211 and `docs/journal/2026-10-21.md`.
-State: ✅ Done (2026-10-21). slice211 (`docs/inputs/slice211-pcsx2.json`, `--mode pcsx2`) and the launcher setting
+State: ✅ Done (2026-10-21). slice211 (`pins/slice211-pcsx2.json`, `--mode pcsx2`) and the launcher setting
 "Widescreen 16:9" (default on). Owner tested: a blank card boots in 16:9 and 480p, and the 100% save loads. A "Load
 failed!" seen during the test was the launcher card bug (save folder "." entry), fixed in TASK-019; the force was
 ruled out headless (slice210 and slice211 with the force off failed the same way on the bad card).
 
 ### TASK-019 — Launcher
 State (2026-10-21, TASK-075 launcher side, branch task/019-launcher): the launcher reads pads through SDL3 3.4.18 (`gt4l-platform` `sdl_pads`, the same layer the game uses), in a Rust pad service that emits `pad-status`, `pad-live` (about 60 Hz) and `pad-nav`; the Controls page and nav.js use these events, the Web Gamepad API is only in the dev mock. The Keyboard view shows the fixed modern layout (TASK-076), read only. Checks: `cargo test --workspace` green, nav-test 149 of 149, focus-check 90 of 90 (headless Edge), real exe over WebView2 with 0 ACL denials. Not done: the game side (task/075-sdl3-input) and the owner's pad test; the launcher's controls file still uses XInput-named sources (the game reads them until its SDL layer lands).
-State (2026-10-21, slice209): native game reads `GT4_FULLSCREEN` (strict 0/1; the launcher default is on). Game executable slice209 (build `private/slice209-build`, sha256 a75c58fa..., 97,105,408 bytes), mode `pcsx2` (docs/inputs/slice209-pcsx2.json): the slice208 coverage library and the fullscreen start only. CTest 33 of 33, Python 589 OK (23 skipped), headless 42 of 42 frame dumps identical to slice208. The owner launcher test folder was rebuilt (`private/owner-test-launcher/game`, slice209; the slice206 folder is `game-206-old`). Owner test of the fullscreen start pending; the branch is not in a PR.
+State (2026-10-21, slice209): native game reads `GT4_FULLSCREEN` (strict 0/1; the launcher default is on). Game executable slice209 (build `private/slice209-build`, sha256 a75c58fa..., 97,105,408 bytes), mode `pcsx2` (pins/slice209-pcsx2.json): the slice208 coverage library and the fullscreen start only. CTest 33 of 33, Python 589 OK (23 skipped), headless 42 of 42 frame dumps identical to slice208. The owner launcher test folder was rebuilt (`private/owner-test-launcher/game`, slice209; the slice206 folder is `game-206-old`). Owner test of the fullscreen start pending; the branch is not in a PR.
 State (2026-10-20): in progress on `task/019-launcher`. Main is merged (c4c7304) and the UI branch is merged (4292f7f).
 The settings table is refreshed from main (TASK-049 page/curation, TASK-064 prohibit_dynamic_code always written), and the
 Rust gt4-gs.ini writer equals scripts/gs_settings.py (golden fixtures regenerated by the Python writer). Checks: cargo
@@ -3856,7 +3856,7 @@ GSdx. The owner looked at the R34 frames: fixed.
 Acceptance: CTest (`hw_core2_depth_alias`), the other recordings changed only where a reflection reads that alpha, owner test.
 
 State (2026-11-03, night): 1.3.0-rc11 built on the owner's word and installed on the desktop, not uploaded: games slice400 (PGO
-and ThinLTO; pins `docs/inputs/slice400-*.json`; distribution `private/slice400-dist-130-rc11`), package
+and ThinLTO; pins `pins/slice400-*.json`; distribution `private/slice400-dist-130-rc11`), package
 `private/release-130-rc11-out` (installer `afb176ef...`, zip `fbdd4abb...`). Gates against rc9: race clock and simulation state
 identical on the three laps and the v2.00 night race; v2.00 frames identical (10/10, 14/14); Spec II frames differ only on car
 glass by a few pixels (with `GT4_CORE2_DEPTH_INTO_COLOUR=0` El Capitan is 35/35 identical); VU1 236,448 and 355,388 samples and
@@ -4177,7 +4177,7 @@ Owner (2026-11-04): support the "GT4 Spec II PTBR + CPSP" image: the Spec II 1.1
 Gran Turismo PSP cars, on the same 1.10 base. Checked (Confirmed): its `SCUS_974.36` and `SYSTEM.CNF` are the pinned ones, and
 every file under the root, `IRX`, `NET` and `EPSON` is byte-identical to the PT-BR image; only `GT4.VOL` differs (3,447,201,792
 -> 3,954,532,352 bytes). The launcher already accepts any image with the pinned executable as a "Spec II 1.10 variant"; the
-image is now named `Spec II 1.10 (PT-BR + CPSP)` in `docs/inputs/spec2-variants.json` (sha256 `96557472...`, 4,202,430,464
+image is now named `Spec II 1.10 (PT-BR + CPSP)` in `pins/spec2-variants.json` (sha256 `96557472...`, 4,202,430,464
 bytes; `spec2_pins` test). The George V lap recording replayed on it (rc14a Spec II build) boots, races and finishes the lap
 with frames identical to the PT-BR image at VBlanks 3000-8000. The image itself stays outside git (`*.iso`).
 
@@ -4298,7 +4298,7 @@ the earlier release of TASK-172): only `SCUS_974.36` and `GT4.VOL` differ betwee
 IOP modules are the game's code; an image is Spec II 1.10 exactly when both match the pins, and only its data can differ.
 
 - Rule (`launcher/crates/gt4l-disc/src/spec2.rs`): the precheck keeps the executable check and now also reads every module in
-  `docs/inputs/spec2-variants.json` `iop_modules` (path, size, SHA-256; read from the PT-BR image) and refuses the image when one
+  `pins/spec2-variants.json` `iop_modules` (path, size, SHA-256; read from the PT-BR image) and refuses the image when one
   is missing or differs (the same "different game program than Spec II v1.10" message). An accepted image with a pinned full
   hash keeps its name; any other is a "Spec II 1.10 variant" (log and receipt), shown as "other image" as before.
 - ISO reader: `Iso::find_path` finds files inside a folder (`IRX/PADMAN.IRX;1`); the synthetic test ISO takes one folder level.
@@ -4542,7 +4542,7 @@ asked for are part of this task:
   keeping SDL enumeration, device ownership, sources and calibration. **Owner (2026-11-05): the native DFP path only; no pad
   bridge. Any wheel goes through DFP: auto-mapped if known, mapped by hand if not. Any other mode stays off and is built only
   if players ask.**
-- **High:** the USB capsule (`GT4_USB_RUNTIME_SOURCE`) must be pinned (`private/sliceNNN-usb-runtime` plus a `docs/inputs` pin) and
+- **High:** the USB capsule (`GT4_USB_RUNTIME_SOURCE`) must be pinned (`private/sliceNNN-usb-runtime` plus a `pins` pin) and
   built into both games.
 - **Medium:** update only the force effects that changed (about 400 DirectInput calls per second today, on the emulation
   thread); run `stop()` once on focus loss; add host-side DFP fixtures with a fake haptic sink; pin the donor hash in
@@ -5144,7 +5144,7 @@ draft and pre-release only on the owner's word.
 
 **Integration and test build (2026-11-05, morning; owner: a draft for his G27 test).** All the rows above merged here in
 order (main, 170b, 170c, 174, 174b, 175, 179, 168b, 178 at c73b3be8, 181), every feature kept (STATUS has the conflicts).
-Games slice410, plain (pins `docs/inputs/slice410-*.json`, exe `7060f8bf...` v2.00, `a4d84180...` Spec II, the slice407 EE
+Games slice410, plain (pins `pins/slice410-*.json`, exe `7060f8bf...` v2.00, `a4d84180...` Spec II, the slice407 EE
 libraries plus the USB capsule slice409). Gates against rc14 PGO (`gates6.sh`) wrong=0; CTest 318/318 on both; Python 802;
 launcher 750 tests, focus checks 357/357 and 364/364, nav-test 260/260; locale keys 909 in both. Uploaded as the GitHub
 **draft** `v1.3.0-rc15` (never published; pre-release only on the owner's word). Not done yet: the A-Spec track map
@@ -5413,7 +5413,7 @@ per-side friction coefficients, the damper floor at 0) and the player (created o
 amount, the refusals, the round trip and `set_wheel_setting` in both forms.
 
 **Build.** Games slice412, plain (no PGO, no ThinLTO), the slice407 EE libraries and the slice409 USB capsule, pins
-`docs/inputs/slice412-pcsx2.json` and `slice412-spec2.json`, distribution `private/slice412-dist-130-rc15d`. Launchers
+`pins/slice412-pcsx2.json` and `slice412-spec2.json`, distribution `private/slice412-dist-130-rc15d`. Launchers
 labelled rc15, installer and portable zip in `private/release-130-rc15d-out` with `SHA256SUMS`; contents checked against
 their sources. No gates6 (no physics or game logic changed). CTest 318 of 319 on each game (`hw_replace_q07_pcsx2_dumps`
 skipped, as in rc15), Python 804 (57 skipped), launcher 778 (9 ignored), focus checks 427/427 en-US and 434/434 pt-BR,
@@ -5433,7 +5433,7 @@ orchestrator publishes.
    rc15 test build first), merges the profile, then rebuilds the EE library and the game with `GT4_HW_PGO=use` and
    `GT4_HW_THINLTO=ON`.
 2. **Games slice413** (`private/slice413-game`, `private/slice413-ee-v200`, `private/slice413-ee-spec2`, the two profiles) with
-   new pins `docs/inputs/slice413-pcsx2.json` (`gt4vulkan.exe` `049a8c6e...`, 94,659,072 bytes, library `1e782517...`) and
+   new pins `pins/slice413-pcsx2.json` (`gt4vulkan.exe` `049a8c6e...`, 94,659,072 bytes, library `1e782517...`) and
    `slice413-spec2.json` (`gt4vulkan-spec2.exe` `f3b59ddc...`, 102,409,216 bytes, library `2d21b147...`), the USB capsule
    `private/slice409-usb-runtime` and the rc15 wheel code.
 3. **Gates** against the rc14 PGO builds (`private/task134-tools/gates6.sh`, wrong=0): the three Spec II laps (24, 35 and 35

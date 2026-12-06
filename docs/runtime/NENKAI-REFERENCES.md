@@ -24,7 +24,7 @@ The asset checkout and existing owner-controlled game session were preserved.
 | [GTSpecDB](https://github.com/Nenkai/GTSpecDB/tree/691e49fa6b85773bd4e8bc47e361c0a1cd6716a0) | `691e49fa6b85773bd4e8bc47e361c0a1cd6716a0` | MIT database editor/SQLite bridge. Source supplies schemas, not this ISO's vehicle-name/model-code mapping. GUI was not launched. |
 
 Root license hashes, repository pins and reviewed metadata are recorded in
-[slice 119 evidence](../inputs/slice119-nenkai-assets.json). GTPS2ModelTool's root
+[slice 119 evidence](../../pins/slice119-nenkai-assets.json). GTPS2ModelTool's root
 `LICENSE.txt` retains placeholder copyright text; future redistribution needs
 qualified attribution. PDTools submodule pins differ across these tools:
 GTPS2ModelTool records `23afb2cea05ab83b097feaeadd2ff63460a41c6e`, GTSpecDB

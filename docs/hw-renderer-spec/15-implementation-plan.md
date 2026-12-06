@@ -13,7 +13,7 @@ Rules for every milestone:
 - One writer at a time; all new behaviour gets CTest or Python fixtures named as
   in chapter 14.7; run CTest and the Python suite against the build under test
   (`GT4_NATIVE_BUILD=<dir>`); new candidate builds use fresh `private/sliceNNN-*`
-  directories and new `docs/inputs/*.json` pins.
+  directories and new `pins/*.json` pins.
 - Every commit names the chapter sections it implements and carries the
   provenance line of chapter 12.11.
 - Effort is in implementer-days (one focused agent day, including tests);

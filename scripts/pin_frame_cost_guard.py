@@ -1,8 +1,8 @@
-"""Pin a license guard capsule generated with --frame-counters (TASK-084, slice260) into docs/inputs/.
+"""Pin a license guard capsule generated with --frame-counters (TASK-084, slice260) into pins/.
 
 The capsule's runtime.json already holds every source hash, the donor pins, the overlay hashes and the profile names;
 the pin file is that receipt plus a sha256 of the receipt itself, which native/CMakeLists.txt checks. The output file
-must not exist: a new capsule always gets a new pin file (docs/inputs are history, never edited).
+must not exist: a new capsule always gets a new pin file (pins are history, never edited).
 """
 import argparse
 import hashlib
@@ -30,7 +30,7 @@ def pin(capsule_name, assets_root=None):
     if manifest['source_sha256'] != receipt['source_sha256']:
         raise ValueError('capsule sources changed after the receipt was written')
     manifest['receipt_sha256'] = sha256(receipt_path)
-    output = ROOT / 'docs/inputs' / f'{capsule_name}.json'
+    output = ROOT / 'pins' / f'{capsule_name}.json'
     if output.exists():
         raise ValueError(f'preserve the existing pin: {output}')
     output.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')

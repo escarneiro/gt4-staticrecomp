@@ -132,7 +132,7 @@ failed configure attempt that lacked the Visual Studio environment.
 
 ## Remaining gates
 
-[Public metadata](../inputs/slice117-ee-entry-coverage.json) contains only hashes,
+[Public metadata](../../pins/slice117-ee-entry-coverage.json) contains only hashes,
 addresses, counts and methods. Game bytes, generated source, objects and capsules
 remain private. Stronger final profile gates were also applied to the preserved
 four-profile outputs without regenerating or overwriting them.

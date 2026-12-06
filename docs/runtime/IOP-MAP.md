@@ -35,7 +35,7 @@
 
 ## Spec II (TASK-100 S6)
 
-Source: the owner's Spec II ISO. Pin: [inputs/spec2-iop.json](../inputs/spec2-iop.json) (35 files, 3,747,861 bytes,
+Source: the owner's Spec II ISO. Pin: [inputs/spec2-iop.json](../../pins/spec2-iop.json) (35 files, 3,747,861 bytes,
 every size and SHA-256). Tool contract: `tests/python/test_spec2.py` (IopTests).
 
 **The disc** [Confirmed]. Spec II carries 30 files in `\IRX\` and 5 in `\NET\`. Against v2.00: 6 are new
@@ -65,7 +65,7 @@ one. The S6 acceptance ("offline play without hangs") stays open until S7b runs 
 
 ## Spec II — the IOP reboot image (TASK-100 S7b)
 
-Pin: [inputs/spec2-dnas310.json](../inputs/spec2-dnas310.json) (sizes and hashes only). Tool: `scripts/spec2_iop_image.py`.
+Pin: [inputs/spec2-dnas310.json](../../pins/spec2-dnas310.json) (sizes and hashes only). Tool: `scripts/spec2_iop_image.py`.
 
 **Both games reboot the IOP with a Sony reboot image** [Confirmed]. v2.00 asks for
 `rom0:UDNL cdrom0:\IOPRP300.IMG;1`; Spec II asks for `rom0:UDNL cdrom0:\DNAS310.IMG;1`. The two files are the same

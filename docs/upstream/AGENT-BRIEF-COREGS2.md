@@ -81,7 +81,7 @@ without excluding them.
 
 **Other `AGENTS.md` rules that apply to you:** no JIT ever; our code is MIT; the game executable never contains or
 links GPL code; game data (ISO, BIOS, ELF, cards, captures, frames, binaries) stays under `private/` and is never
-staged; never edit an existing `docs/inputs/*.json` pin or an existing `private/slice*` folder; never touch the
+staged; never edit an existing `pins/*.json` pin or an existing `private/slice*` folder; never touch the
 owner's cards (`private/manual-play/card.ps2` and backups) — headless runs use a **copy** of a seed card; **never
 launch the game windowed** unless the owner asks you to in the session; never launch while an owner session runs;
 human-readable code, no host UB for guest semantics; label claims Confirmed / High confidence / Hypothesis /
@@ -275,7 +275,7 @@ backend, 0 faults, no dumps). CTest 179: 176 pass, `hw_replace_q07_pcsx2_dumps` 
 - **One writer:** you, on `task/027-coregs2`. Commit small, push often (`git push origin task/027-coregs2`).
 - **One variable per candidate:** each candidate build gets new `private/sliceNNN-*` folders (next free number;
   `slice216` is this merge's check build). Never overwrite an existing slice folder.
-- **Pins:** add `docs/inputs/sliceNNN-*.json` pins and a launcher mode **only when a candidate is offered to the
+- **Pins:** add `pins/sliceNNN-*.json` pins and a launcher mode **only when a candidate is offered to the
   owner**; do not change `--mode pcsx2` or any existing pin.
 - **Tests:** every new behaviour gets a CTest fixture or a Python test; spec test vectors become CTest cases; a
   Hypothesis needs its verification test before it is relied on. Never weaken a check to make it pass.

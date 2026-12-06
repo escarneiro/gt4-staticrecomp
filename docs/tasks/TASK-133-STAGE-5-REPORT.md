@@ -52,13 +52,13 @@ Measured directly from the active build environment:
   - Distributed As: `gt4.exe`
   - Size: 97,702,912 bytes
   - SHA-256: `17406ba4bfcd3ded71e68427c45b3528b43c1caccb3c4872fda3ded5634ae917`
-  - Pinned Manifest: `docs/inputs/slice335-pcsx2.json`
+  - Pinned Manifest: `pins/slice335-pcsx2.json`
 - **Gran Turismo 4 Spec II (Mod 1.10):**
   - Source Path: `O:\gt4recomp-scratch\slice336-rc7-controls-spec2\build\gt4vulkan-spec2.exe`
   - Distributed As: `gt4-spec2.exe`
   - Size: 104,719,872 bytes
   - SHA-256: `67951470d1faf767c8d619bac5483bbfd30f9b164e6aaeb04e7ad20858083f1a`
-  - Pinned Manifest: `docs/inputs/slice336-spec2.json`
+  - Pinned Manifest: `pins/slice336-spec2.json`
 
 ### 3.2 Game Distribution Directory
 Staged via `scripts/make_distribution.py`:

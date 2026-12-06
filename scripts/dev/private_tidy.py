@@ -6,7 +6,7 @@ Dry run by default: it prints what it would keep and delete, and why, then the s
 
 What it keeps, by evidence rather than by name:
   * every private/ entry named by a build configuration (private/**/CMakeCache.txt), a pinned input manifest
-    (docs/inputs/*.json) or a tracked script, CMake file or agent guide (their default paths);
+    (pins/*.json) or a tracked script, CMake file or agent guide (their default paths);
   * every top-level file (memory cards, input recordings, configuration) except old *.log files;
   * every entry or evidence run listed in private/KEEP (one name or relative path per line, '#' comments, shell globs);
   * in evidence trees, every file that is not inside a run (the comparison sheets, *.png).

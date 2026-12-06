@@ -86,7 +86,7 @@ code warnings remain; no new warning was introduced by the changed functions.
 
 Run from `launcher/` inside the VS x64 environment, setting `GT4_SDL3_ROOT` to
 the absolute `private/tooling/sdl3-3.4.18` folder. Both official SDL3 packages
-were hash-checked against `docs/inputs/slice210-sdl3.json`. The first build's
+were hash-checked against `pins/slice210-sdl3.json`. The first build's
 default SDL path pointed outside the new clone; explicitly setting the documented
 environment variable fixed it. A sandboxed run refused two existing atomic
 version-file writes; the unrestricted run of the same suite passed.
