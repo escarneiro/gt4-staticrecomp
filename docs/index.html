@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GT4Recomp documentation</title>
+<link rel="stylesheet" href="html/style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="html/build-linux.html">Build on Linux</a>
+    <a href="html/build-windows.html">Windows build</a>
+    <a href="html/release.html">Releases</a>
+    <a href="html/architecture.html">Architecture</a>
+    <a href="html/pins.html">Pins</a>
+  </nav>
+</header>
+<main>
+<h1>GT4Recomp</h1>
+<p class="lead">A native port of Gran Turismo 4 (NTSC-U v2.00, and the Spec II mod) made by static recompilation: the
+game's own code, translated ahead of time to C++ and compiled for the host, with the PlayStation 2 hardware it relies
+on rebuilt around it. Bring your own disc: the project ships no game data.</p>
+
+<p>This repository is a personal fork and refactoring of
+<a href="https://github.com/moesuito/gt4-staticrecomp">moesuito/gt4-staticrecomp</a>. It no longer follows upstream.
+Its focus is the <strong>Linux</strong> build (the native Linux port, the launcher and the AppImage, CoreGS 3.0 on
+Linux); the <strong>Windows</strong> releases are made here too, cross-compiled on Linux.</p>
+
+<div class="cards">
+  <div class="card">
+    <h3>Play</h3>
+    <p>Install, first run, controls and wheels, settings, saves, troubleshooting.</p>
+    <p><em>Being written.</em> Until then, the launcher's setup wizard guides the first run.</p>
+  </div>
+  <div class="card">
+    <h3>Build</h3>
+    <ul>
+      <li><a href="html/build-linux.html">Build and run on Linux</a>: from a fresh clone and your disc</li>
+      <li><a href="html/build-windows.html">Windows build</a>: cross-compiled on Linux, tested with wine</li>
+      <li><a href="html/release.html">Making a release</a>: AppImage, older distributions, PGO, Windows packages</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>Understand</h3>
+    <ul>
+      <li><a href="html/architecture.html">Architecture</a>: how the disc becomes a native program</li>
+      <li><a href="html/pins.html">Pins</a>: how every input is checked</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>History</h3>
+    <ul>
+      <li><a href="journal/">journal/</a>: what was done, day by day</li>
+      <li><a href="history/">history/</a>: the earlier records, studies and plans, kept as written</li>
+      <li><a href="../AGENTS.md">AGENTS.md</a> and <a href="guidelines/">guidelines/</a>: the rules the work follows</li>
+    </ul>
+  </div>
+</div>
+
+<h2>What you need</h2>
+<ul>
+  <li>Your own copy of Gran Turismo 4, NTSC-U (SCUS-97328), as a disc image. Spec II also needs its own image.</li>
+  <li>A 64-bit x86 computer with a Vulkan 1.2 GPU. The project is developed on Linux with an AMD RX 6600 (Mesa RADV).</li>
+  <li>To build from source: Linux, clang, CMake, Ninja, Python 3, Rust (cargo) and glslang; see
+    <a href="html/build-linux.html">Build on Linux</a>.</li>
+</ul>
+
+<div class="note">The documentation is being rewritten from the project's working notes (December 2026). Pages listed
+above are current; anything not yet here is still in <code>docs/</code> as Markdown.</div>
+</main>
+<footer class="site">GT4Recomp is not affiliated with Sony Interactive Entertainment or Polyphony Digital. Gran Turismo is
+their trademark.</footer>
+</body>
+</html>

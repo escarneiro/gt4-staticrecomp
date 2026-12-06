@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pins · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+  </nav>
+</header>
+<main>
+<h1>Pins</h1>
+<p class="lead">The repository cannot contain the game, so every game-derived file is made on your machine. A
+<em>pin</em> is the reviewed fingerprint of one such file: the build, the launcher and the tools refuse anything that
+does not match it.</p>
+
+<h2>Why</h2>
+<p>A small mistake while deriving an input (another donor commit, a changed script, another disc revision, different
+line endings) would give a game that builds and runs but behaves differently, and nobody would notice. Pins turn that
+into an immediate refusal. They are also the evidence behind the Linux port: its inputs are derived independently on
+Linux and match the pins written when the Windows builds were tested, so the Linux build uses exactly what was
+tested.</p>
+
+<h2>What a pin holds</h2>
+<p>A pin is a JSON file in <code>pins/</code> at the repository root: hashes (SHA-256), sizes, and the settings the
+input was made with. For example, <code>slice262-frame-cost-runtime.json</code> holds the donor's commit, the hash of
+each capsule source and of its receipt, the port and shader file hashes, and which features the capsule carries.</p>
+<table>
+  <tr><th>Pins</th><th>What they fingerprint</th></tr>
+  <tr><td><code>usa-v2.00.json</code>, <code>usa-v2.00-native.json</code></td><td>The GT4 v2.00 disc, file by file,
+    and the ELF rebuilt from it. The launcher compiles these in to check a player's disc.</td></tr>
+  <tr><td><code>spec2-*.json</code></td><td>Spec II: the disc, the derived ELF, its patches, translation, VU and I/O
+    processor pieces.</td></tr>
+  <tr><td><code>sliceNNN-*.json</code></td><td>Upstream's numbered build candidates (<em>slices</em>), each with the
+    inputs it was qualified with. The current builds use a handful: 153, 191, 200, 262, 276, 376, 408, 409. The
+    <code>slice408-*</code> pins are the 1.3.0 release.</td></tr>
+  <tr><td><code>external-recomp-references.json</code></td><td>The donor runtime: repository, commit, its path under
+    <code>private/references/</code>, and each source file's hash.</td></tr>
+  <tr><td><code>wincross-&lt;version&gt;-*.json</code></td><td>This fork's Windows release executables
+    (<a href="release.html">Releases</a>).</td></tr>
+</table>
+
+<h2>Who checks them</h2>
+<ul>
+  <li><strong>CMake</strong>, when it configures: every capsule, shader, port file, VU table and unit inventory. A
+    difference stops the configure.</li>
+  <li><strong>The derivation scripts</strong> (<code>bootstrap.sh</code>, <code>spec2-inputs.sh</code>,
+    <code>prepare-inputs.sh</code>): an output that differs is never kept.</li>
+  <li><strong>The launcher</strong>: the player's disc and the ELF it derives from it.</li>
+  <li><strong>The tests</strong>.</li>
+</ul>
+
+<h2>Rules</h2>
+<ul>
+  <li><strong>A pin is never edited.</strong> It is the definition of correct, not a description of it. When an
+    input legitimately changes, it gets a new pin.</li>
+  <li><strong>Pins are written once</strong>, by a script, at the moment an input is reviewed and accepted:
+    <code>scripts/pin_*.py</code> (capsules, VU tables, release manifests) and
+    <code>scripts/windows-cross/package.sh</code> (Windows executables). They are never regenerated from whatever the
+    build currently produces: a pin that always agrees could not catch anything.</li>
+  <li><strong>Pins are never renamed or moved</strong> without rewriting every reference; their contents stay
+    byte-identical. (They lived in <code>docs/inputs/</code> until December 2026, and some still name that
+    path inside.)</li>
+  <li><strong>Line endings count.</strong> Many pins were taken on a Windows checkout, so the donor is checked out
+    with Windows line endings, and the Windows build compares Linux-made receipts in their Windows form. The pinned
+    text files in <code>pins/</code> are never converted (<code>.gitattributes</code>).</li>
+</ul>
+
+<h2>When a check fails</h2>
+<p>The message names the file and both hashes. Usually the disc is another version, the donor checkout was changed
+(<code>git -C private/references/ps2-web-recomp status</code>), or <code>private/deps</code> is from an older run:
+delete it and run <code>scripts/linux/bootstrap.sh</code> again. Never weaken a check to make a build pass.</p>
+</main>
+<footer class="site">Sources: <code>pins/</code>, <code>scripts/pin_*.py</code>, <code>native/CMakeLists.txt</code>,
+<code>cmake/LinuxHost.cmake</code>, <code>launcher/crates/gt4l-disc</code>.</footer>
+</body>
+</html>

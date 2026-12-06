@@ -1,0 +1,83 @@
+/* GT4Recomp documentation: one stylesheet for docs/index.html and docs/html/*.html. No scripts, no build step. */
+:root {
+  --text: #1d2125;
+  --muted: #5b636b;
+  --line: #d9dde1;
+  --panel: #f5f7f9;
+  --accent: #b3261e;
+  --link: #1a5fb4;
+  --code-bg: #eef1f4;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e3e6e9;
+    --muted: #9aa3ab;
+    --line: #353b41;
+    --panel: #1f2428;
+    --accent: #ff8a80;
+    --link: #8ab4f8;
+    --code-bg: #262c31;
+    background: #16191c;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  color: var(--text);
+}
+header.site {
+  border-bottom: 1px solid var(--line);
+  padding: 0.8rem 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  align-items: baseline;
+}
+header.site .brand { font-weight: 700; color: var(--text); text-decoration: none; }
+header.site .brand span { color: var(--accent); }
+header.site nav { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; font-size: 0.95rem; }
+main { max-width: 62rem; margin: 0 auto; padding: 1.5rem 1.5rem 4rem; }
+h1 { font-size: 2rem; line-height: 1.25; margin: 0.5rem 0 0.4rem; }
+h2 { font-size: 1.35rem; margin: 2.2rem 0 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.1rem; margin: 1.6rem 0 0.4rem; }
+p.lead { font-size: 1.1rem; color: var(--muted); margin-top: 0; }
+a { color: var(--link); }
+code, pre { font-family: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 0.9em; }
+code { background: var(--code-bg); padding: 0.05em 0.3em; border-radius: 3px; }
+pre { background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.45; }
+pre code { background: none; padding: 0; }
+table { border-collapse: collapse; width: 100%; margin: 0.8rem 0 1.2rem; font-size: 0.95rem; }
+th, td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+th { background: var(--panel); }
+.note {
+  background: var(--panel);
+  border-left: 4px solid var(--link);
+  padding: 0.7rem 1rem;
+  margin: 1rem 0;
+  border-radius: 0 6px 6px 0;
+}
+.warn { border-left-color: var(--accent); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; margin: 1rem 0; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; background: var(--panel); }
+.card h3 { margin-top: 0; }
+.card ul { margin: 0; padding-left: 1.1rem; }
+.pipeline { list-style: none; padding: 0; counter-reset: step; }
+.pipeline li {
+  counter-increment: step;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.6rem 1rem 0.6rem 3rem;
+  margin: 0 0 0.6rem;
+  position: relative;
+}
+.pipeline li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0.9rem;
+  top: 0.6rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+footer.site { border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; padding: 1rem 1.5rem; }

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build and run on Linux · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+  </nav>
+</header>
+<main>
+<h1>Build and run on Linux</h1>
+<p class="lead">From a fresh clone and your own disc to a running game, in four commands. Every game-derived file is
+made on your machine from your disc and checked against the project's <a href="pins.html">pins</a>.</p>
+
+<h2>What you need</h2>
+<table>
+  <tr><th>Item</th><th>Notes</th></tr>
+  <tr><td>Gran Turismo 4, NTSC-U v2.00 (SCUS-97328)</td><td>A disc image (<code>.iso</code>). Only its game code
+    (<code>CORE.GT4</code>) is checked when building, so an image whose <code>SYSTEM.CNF</code> says 1.01 but whose
+    game files are the v2.00 ones works too.</td></tr>
+  <tr><td>Tools</td><td><code>git</code>, <code>cmake</code>, <code>ninja</code>, <code>clang++</code> (GCC also
+    builds), <code>cargo</code> (Rust), <code>python3</code>, <code>glslangValidator</code>, and the SDL3 and Vulkan
+    development files.</td></tr>
+  <tr><td>Network</td><td>Once, for the Python packages, the donor runtime and the Rust crates.</td></tr>
+  <tr><td>GPU</td><td>Vulkan 1.2 or newer. Developed on an AMD RX 6600 with Mesa RADV.</td></tr>
+  <tr><td>Disk</td><td>About 1.6 GB under <code>private/</code> for the inputs and one build; about 700 MB more for each further build.</td></tr>
+</table>
+
+<h2>The four commands</h2>
+<pre><code># 1. every input, derived from your disc and checked against its pin, into private/deps (a few minutes)
+scripts/linux/bootstrap.sh /path/to/GT4.iso
+
+# 2. configure and 3. build (CoreGS 3.0 hooks included; with GT4_COREGS3 unset it plays as CoreGS 2.0)
+cmake -C private/deps/linux-coregs3.cmake -S . -B private/build -G Ninja
+cmake --build private/build
+
+# 4. play, in a window
+scripts/linux/play.sh /path/to/GT4.iso /path/to/memory-card.ps2</code></pre>
+<p>Run the tests with <code>ctest --test-dir private/build -j8 --output-on-failure</code> (296 tests; one is skipped
+because it needs private texture dumps).</p>
+
+<div class="note">The memory card is a PS2 memory card image (an 8 MB card: 8,650,752 bytes with its error-correction data). The game
+writes to it: pass a copy while you experiment.</div>
+
+<h2>What the bootstrap does</h2>
+<p><code>scripts/linux/bootstrap.sh</code> runs eight steps and stops at the first check that fails. It refuses to run
+when <code>private/deps</code> already exists: delete that folder to derive everything again.</p>
+<ol class="pipeline">
+  <li><strong>Python environment</strong> in <code>private/tooling-venv</code>, from
+    <code>scripts/requirements.txt</code>.</li>
+  <li><strong>The donor runtime</strong> (<a href="https://github.com/snuri00/ps2-web-recomp">ps2-web-recomp</a>, MIT) at
+    its pinned commit in <code>private/references/ps2-web-recomp</code>, checked out with Windows line endings because
+    its source pins were taken that way.</li>
+  <li><strong>CORE.GT4</strong>, the game code file, read from your disc into
+    <code>private/fingerprint-check/</code>.</li>
+  <li><strong>The producer</strong>: the game's ELF rebuilt from CORE.GT4, the translator built, the game code
+    translated to C++ (328 files) and compiled into <code>libps2game.a</code>.</li>
+  <li><strong>Shaders</strong>: the donor's GS shaders compiled to SPIR-V by <code>tools/wgsl_spirv</code>.</li>
+  <li><strong>The VU recompiler</strong> <code>gt4_vu_recomp</code>, built on its own.</li>
+  <li><strong>The other inputs</strong>: the VU0 and VU1 microcode and their ahead-of-time tables, the runtime capsules
+    (frame cost, frame skip guard, wheel, memory card, sound, video), the port, the release game units and the
+    CoreGS 3.0 units.</li>
+  <li><strong>Into <code>private/deps</code></strong>, with two CMake initial caches: <code>linux.cmake</code> (the
+    plain build) and <code>linux-coregs3.cmake</code> (the same with the CoreGS 3.0 hooks). <code>deps/README</code>
+    lists every folder.</li>
+</ol>
+
+<h2>Which build</h2>
+<table>
+  <tr><th>Build</th><th>Command</th><th>Use</th></tr>
+  <tr><td><code>private/build</code></td><td><code>cmake -C private/deps/linux-coregs3.cmake ...</code></td>
+    <td>Day to day. Plays as CoreGS 2.0, or with the CoreGS 3.0 layer when <code>GT4_COREGS3=present</code>.</td></tr>
+  <tr><td><code>private/build-ref</code></td><td><code>cmake -C private/deps/linux.cmake ...</code></td>
+    <td>The plain build without hooks: the reference of the CoreGS 3.0 identity gate, and what a release packs when
+    there is no PGO build.</td></tr>
+  <tr><td><code>private/build-spec2</code></td><td><code>cmake -C private/deps/linux-spec2.cmake ...</code></td>
+    <td>Spec II (below).</td></tr>
+</table>
+
+<h2>Spec II</h2>
+<p>Spec II needs its own disc image. One more command derives its inputs into <code>private/deps/spec2</code> and
+writes <code>private/deps/linux-spec2.cmake</code>:</p>
+<pre><code>scripts/linux/spec2-inputs.sh /path/to/Spec-II.iso
+cmake -C private/deps/linux-spec2.cmake -S . -B private/build-spec2 -G Ninja
+cmake --build private/build-spec2
+GT4_LINUX_GAME=spec2 scripts/linux/play.sh /path/to/Spec-II.iso /path/to/memory-card.ps2</code></pre>
+
+<h2>Playing: <code>play.sh</code></h2>
+<p><code>scripts/linux/play.sh &lt;disc&gt; &lt;card&gt; [game arguments]</code> starts the game with the settings the
+launcher uses by default (races at 480p, the game's own 16:9, the display aspect from the window). Set any of these
+first to change them:</p>
+<table>
+  <tr><th>Variable</th><th>Values</th></tr>
+  <tr><td><code>GT4_LINUX_GAME</code></td><td><code>gt4</code> (default) or <code>spec2</code></td></tr>
+  <tr><td><code>GT4_LINUX_BUILD</code></td><td>the build folder (default <code>private/build</code>)</td></tr>
+  <tr><td><code>GT4_COREGS3</code></td><td><code>present</code> draws the game's 3D with CoreGS 3.0; unset plays as
+    CoreGS 2.0</td></tr>
+  <tr><td><code>GT4_LINUX_RENDERER</code></td><td><code>coregs2</code> (default) or <code>coregs1</code></td></tr>
+  <tr><td><code>GT4_HW_SCALE</code></td><td>CoreGS 2.0 internal resolution, 1 to 12 (default 3)</td></tr>
+  <tr><td><code>GT4_LINUX_FRAME_RATE</code></td><td>races: <code>60</code> (default), <code>30</code> or
+    <code>off</code></td></tr>
+  <tr><td><code>GT4_LINUX_FXAA</code></td><td><code>1</code> (default) or <code>0</code></td></tr>
+  <tr><td><code>GT4_WHEEL_FILE</code></td><td>a <code>wheel.toml</code> for a racing wheel</td></tr>
+</table>
+<p>Other <code>GT4_*</code> settings are passed on unchanged, for example <code>GT4_FULLSCREEN=1</code>,
+<code>GT4_OUTPUT_SIZE=2560x1080</code> or <code>GT4_PRESENT_MODE=mailbox</code>.</p>
+
+<h2>Checking a change</h2>
+<ul>
+  <li><strong>Tests</strong>: <code>ctest --test-dir private/build -j8 --output-on-failure</code>.</li>
+  <li><strong>CoreGS 3.0 identity gate</strong>: the reference and the candidate build play licence test B-1 from a
+    GT Mode card, headless, and must reach the same state and frames:
+    <code>CARD=&lt;card&gt; scripts/linux/coregs3-b1.sh private/build-ref private/build</code>.</li>
+  <li><strong>Speed and pictures</strong>: <code>scripts/linux/coregs3-speed.sh</code> replays a recording headless,
+    saves chosen frames and prints VBlanks per second.</li>
+</ul>
+
+<h2>The <code>private/</code> folder</h2>
+<p>Everything derived from the disc lives in <code>private/</code>, which git ignores. Never commit anything from
+it.</p>
+<table>
+  <tr><th>Folder</th><th>What</th></tr>
+  <tr><td><code>deps/</code></td><td>every build input, made by the bootstrap; <code>deps/spec2/</code> for Spec II</td></tr>
+  <tr><td><code>build/</code>, <code>build-ref/</code>, <code>build-spec2/</code></td><td>the builds above</td></tr>
+  <tr><td><code>references/</code></td><td>the donor runtime at its pinned commit (its path is part of the pins)</td></tr>
+  <tr><td><code>tooling-venv/</code>, <code>tooling/</code></td><td>Python, and tools the release scripts download</td></tr>
+  <tr><td><code>release/</code></td><td>what a Linux release makes (<a href="release.html">Releases</a>)</td></tr>
+  <tr><td><code>windows-cross-build/</code></td><td>the Windows build (<a href="build-windows.html">Windows build</a>)</td></tr>
+  <tr><td><code>evidence/</code></td><td>headless runs and comparison sheets</td></tr>
+</table>
+
+<h2>When something fails</h2>
+<table>
+  <tr><th>Message</th><th>Meaning</th></tr>
+  <tr><td><code>private/deps exists</code></td><td>The inputs are already there. Delete <code>private/deps</code> to
+    derive them again.</td></tr>
+  <tr><td><code>... differs from its pin</code>, <code>FAILED ...</code></td><td>A derived file is not the reviewed
+    one. Usually the disc is a different version, or the donor checkout was changed. The build refuses on purpose:
+    see <a href="pins.html">Pins</a>.</td></tr>
+  <tr><td><code>missing tool: ...</code></td><td>Install that program and run the bootstrap again.</td></tr>
+</table>
+</main>
+<footer class="site">Sources: <code>scripts/linux/bootstrap.sh</code>, <code>scripts/linux/play.sh</code>,
+<code>scripts/linux/spec2-inputs.sh</code>. Earlier step-by-step records: <code>docs/history/</code>.</footer>
+</body>
+</html>
