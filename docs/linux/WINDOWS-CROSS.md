@@ -13,20 +13,20 @@ WebView2 and driver behaviour are not tested by it).
 ## Release recipe (2026-12-02)
 
 ```
-scripts/windows-cross/tooling.sh                      # once: every tool under private/tooling (xwin licence accepted here)
-scripts/windows-cross/prepare-inputs.sh               # game inputs of both targets, each checked against its pin
+scripts/windows-cross/tooling.sh                      # once: every tool under private/windows-cross-build/tooling (xwin licence)
+scripts/windows-cross/prepare-inputs.sh               # the Windows port; every private/deps input checked against its pin
 scripts/windows-cross/build.sh ee v200   && scripts/windows-cross/build.sh game v200
 scripts/windows-cross/build.sh ee spec2  && scripts/windows-cross/build.sh game spec2
 GT4_RELEASE_LABEL=rc15 scripts/windows-cross/launcher.sh installer
 GT4_RELEASE_LABEL=rc15 scripts/windows-cross/launcher.sh portable
-scripts/windows-cross/package.sh 1.3.0-rc15           # private/wincross-dist; writes or checks the wincross pins
+scripts/windows-cross/package.sh 1.3.0-rc15           # private/windows-cross-build/dist; writes or checks the wincross pins
 scripts/windows-cross/release.sh v1.3.0-rc15          # uploads to the fork release (+ docs/release-notes/windows/)
 ```
 
 - **Tools** (`tooling.sh`): xwin 0.10.0 splat (MSVC CRT 14.44, SDK 10.0.26100); `msvc-redist/` = vcruntime140.dll,
   msvcp140.dll, msvcp140_atomic_wait.dll from Microsoft's `Microsoft.VC.14.44.17.14.CRT.Redist.X64.base` package of the
   same VS manifest (SHA-256 checked against the manifest), the DLLs `make_distribution.py` ships beside the games; SDL3
-  3.4.18 (pins of slice210); Vulkan import library; rustup (stable, `x86_64-pc-windows-msvc`) in `private/tooling/rust`;
+  3.4.18 (pins of slice210); Vulkan import library; rustup (stable, `x86_64-pc-windows-msvc`) in `private/windows-cross-build/tooling/rust`;
   the WebView2 Evergreen bootstrapper; makensis 3.09 in the docker image `gt4recomp-nsis:ubuntu24.04`.
 - **Launcher** (`launcher.sh`): `cargo tauri build --no-bundle --target x86_64-pc-windows-msvc`, with lld-link, clang-cl
   and llvm-rc against the xwin sysroot, the path remapping of `build-release.ps1` and its scan for build paths. Cargo
@@ -92,21 +92,39 @@ does, in `window.cpp`).
 
 The VU1 corpus (`slice155-vu1-full-corpus`) only feeds an optional CTest differential and is left out.
 
-## Build and run
+## Build and run (paths since 2026-12-06)
+
+Needs `private/deps` with its Spec II inputs (`scripts/linux/bootstrap.sh`, `scripts/linux/spec2-inputs.sh`) and
+`tooling.sh` once.
 
 ```
 scripts/windows-cross/prepare-inputs.sh
-scripts/windows-cross/build.sh ee        # ps2game.lib from private/linux074-release-units, ~1 min
-scripts/windows-cross/build.sh game      # private/wincross-build/gt4vulkan.exe
-cp private/tooling/sdl3-3.4.18/runtime/SDL3.dll private/wincross-build/
-mkdir -p private/wincross-build/shaders && cp private/slice153-pacing-shaders/*.spv private/wincross-build/shaders/
+scripts/windows-cross/build.sh ee v200   && scripts/windows-cross/build.sh game v200    # build/gt4vulkan.exe
+scripts/windows-cross/build.sh ee spec2  && scripts/windows-cross/build.sh game spec2   # spec2-build/gt4vulkan-spec2.exe
 
-export WINEPREFIX=$PWD/private/wine-gt4      # its own prefix, not ~/.wine
+# The game loads SDL3.dll and shaders/ from its own folder: links, not copies.
+W=private/windows-cross-build
+for b in build spec2-build; do
+    ln -sfn ../tooling/sdl3-3.4.18/runtime/SDL3.dll $W/$b/SDL3.dll
+    ln -sfn ../../deps/shaders $W/$b/shaders
+done
+
+export WINEPREFIX=$PWD/$W/wine      # its own prefix, never ~/.wine (made by the first wine run)
 w() { winepath -w "$1"; }
-GT4_FORCE_480P=1 GT4_FORCE_WIDESCREEN=1 GT4_DISPLAY_ASPECT=auto GT4_PRESENT_MODE=fifo GT4_RENDERER=hw GT4_HW_CORE=2 \
-GT4_HW_SCALE=3 GT4_FRAME_SKIP=1 wine private/wincross-build/gt4vulkan.exe "$(w private/linux074-ee-producer/SCUS_973.28.elf)" \
-    --window --ntsc --disc "$(w <disc image>)" --memcard "$(w <memory card>)"
+cp private/my-card.ps2 /tmp/wine-card.ps2      # optional: the game writes to the card it is given
+
+GT4_FORCE_480P=1 GT4_FORCE_WIDESCREEN=1 GT4_DISPLAY_ASPECT=auto GT4_PRESENT_MODE=fifo \
+GT4_RENDERER=hw GT4_HW_CORE=2 GT4_HW_SCALE=3 GT4_FRAME_SKIP=1 \
+wine $W/build/gt4vulkan.exe "$(w private/deps/ee-producer/SCUS_973.28.elf)" \
+    --window --ntsc --disc "$(w <GT4 v2.00 disc>)" --memcard "$(w /tmp/wine-card.ps2)"
 ```
+
+Spec II: `$W/spec2-build/gt4vulkan-spec2.exe`, the ELF `private/deps/spec2/elf/SCUS_974.36` and the Spec II disc.
+Without `--window` and with `--frames <n>` the game runs headless and stops after n frames; frame dumps
+(`GT4_HW_DUMP_DIR=frames`, `GT4_HW_DUMP_EVERY`, `GT4_HW_DUMP_FROM`) need the `frames` folder to exist (Windows paths).
+
+Checked 2026-12-06 (commit aa11cb39, wine 11.21 Staging, RX 6600 RADV through winevulkan): both games headless for 3,600
+frames, no halt; v2.00 plays the intro movie, Spec II reaches the language menu.
 
 ## Results (2026-11-23, wine 11.21 Staging, RX 6600 RADV through winevulkan)
 
