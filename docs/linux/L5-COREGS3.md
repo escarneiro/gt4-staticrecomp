@@ -981,6 +981,42 @@ Left on the drawing thread per tick: the CPU geometry (1.8-2.1 ms) and the uploa
 for each new build: F1). Left off it: the background build, 18.5 ms wall at the start (above a 60 Hz frame, so the
 layer then draws builds a frame old).
 
+### Speed: the GS worker at race starts (2026-12-06)
+
+The owner's window logs at the Tokyo start (scale 2, HUD; F7 on the grid, F8 five seconds after the start): CoreGS 2.0
+alone left 0 frames out (worst frame 17.7 ms); with the layer 125 were left out (p99 25.5 ms, worst 32.6 ms), the game
+thread's own work 2.7 -> 5.7 ms. `GT4_HW_SCALE` 1, 2 and 3 made no difference, so the start is not pixel-bound.
+
+**Profile.** `eu-stack` samples of every thread over the start (`tokyo-lap.rec` VBlanks 3,000-3,600, headless, a
+preload library calling `prctl(PR_SET_PTRACER_ANY)`; `private/evidence/prof/`). The game thread waited for the GS
+worker's queue (`GsWorker::push` at the VBlank) in 63-69 of about 100 samples and for the live world store's lock
+(`note_job_source`) in 8-11. The GS worker was busy in 90-94 of 95-104: CoreGS 2.0 waiting for a GPU slot 20-26,
+`live_world::note_job_textures` (copy and hash of every VU1 job's texture windows) 21, of which the content hash 13-20,
+the layer's tick 8-13, and a copy of the whole claimed frame snapshot for the builder (`request_build`) 4-7.
+
+**Hidden 3D (measured, not a fix).** `GT4_CORE2_SKIP_HIDDEN_3D=1` (diagnostic, not identity-safe, off by default)
+drops CoreGS 2.0's batches into the hidden 3D target, learned per frame (`=trace` prints the 3D phase's FRAME views:
+base block 6,720, width 10, CT32, about 908 batches a frame; the display buffer is CT16S at 0 / 4,480). Dropping all of
+them (865,826 over the start) moved the headless start from 42.8 to 44.6 VBlanks/s: CoreGS 2.0's hidden 3D is not what
+slows the start, so milestone E is not the lever for it.
+
+**Fixes:**
+- The record content hash (the builder's decode-cache key, session-local) is no longer computed on the GS worker: the
+  builder lane that indexes a record computes it (`std::atomic_ref`, both lanes may), and the table fills any still
+  missing at its read. `GT4_COREGS3_LAZY_HASH=0` hashes on the worker as before. The hash itself is a four-lane
+  variant (`content_hash64_wide`), used for this key only.
+- `request_build` swaps the claimed snapshot into the build instead of copying it when car textures are on (the draw
+  then reads only its VBlank and draw count; the non-textured A/B still copies).
+
+Result, headless start (scale 2, HUD): 40.3 (before the wide hash) -> 42.8 (wide hash) -> 53.8 VBlanks/s; GS worker
+frames over the spike threshold 90 -> 62 (mean 25.5 -> 21.3 ms). The build moved the hashing in: about 22 ms wall per
+frame at the start (it was 18), so the layer then draws a frame-old scene more often. Pictures, synchronous builds,
+VBlanks 3,300-3,311 against `GT4_COREGS3_LAZY_HASH=0`: at most 13 pixels in the spots that differ between two runs of
+one setting. CTest 295 + 1 skipped.
+
+Left: CoreGS 2.0's GPU-slot waits (the GPU work the layer adds: its pass about 4.8 ms at the start, the depth pre-pass
+1.1 of it), the per-job window copy on the GS worker under the store lock, the tick (3.8 ms), and the build's wall time.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

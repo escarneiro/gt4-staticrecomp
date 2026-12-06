@@ -1,6 +1,7 @@
 // TASK-090 CoreGS 3.0: the per-frame texture table. See coregs3_texture_frame.hpp.
 #include "coregs3_texture_frame.hpp"
 
+#include <atomic>
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -832,8 +833,16 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     if (target.image_id == image_id && (target.image != nullptr || target.deferred == record)) return;
     counters.stream_job_images += 1;
     target.image_id = image_id;
-    if (decode_cache != nullptr && record->content_hash != 0) {
-      const std::uint64_t parts[2] = {base_hash, record->content_hash};
+    // The live records' hash is filled lazily by the builder lanes (atomic_ref there and here).
+    std::atomic_ref<std::uint64_t> stored_hash(const_cast<std::uint64_t &>(record->content_hash));
+    std::uint64_t record_hash = stored_hash.load(std::memory_order_relaxed);
+    if (record_hash == 0 && decode_cache != nullptr && !record->windows.empty() && !record->bytes.empty()) {
+      // A live record no lane indexed yet: hash it here (the same value any other thread would store).
+      record_hash = vram_record_hash(*record);
+      stored_hash.store(record_hash, std::memory_order_relaxed);
+    }
+    if (decode_cache != nullptr && record_hash != 0) {
+      const std::uint64_t parts[2] = {base_hash, record_hash};
       target.image = nullptr;
       target.deferred = record;
       target.hash = content_hash64(parts, sizeof parts, 0x4F56);

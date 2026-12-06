@@ -105,9 +105,35 @@ std::uint64_t content_hash64(const void *data, std::size_t size, std::uint64_t s
   return hash == 0 ? 1 : hash;
 }
 
+// TASK-090 speed work: the job texture records are hashed on the GS worker for every VU1 job (megabytes per frame at a
+// race start). content_hash64 is one serial multiply chain; this hashes four independent 8-byte lanes per 32 bytes, so
+// the CPU runs the chains side by side, and folds them at the end. Only for the record content hash, a session-local
+// decode-cache key (never stored or compared with a pin), so its values may differ from content_hash64's.
+std::uint64_t content_hash64_wide(const void *data, std::size_t size, std::uint64_t seed) noexcept {
+  const auto mix = [](std::uint64_t value) {
+    value ^= value >> 30;
+    value *= 0xBF58476D1CE4E5B9ull;
+    value ^= value >> 27;
+    value *= 0x94D049BB133111EBull;
+    value ^= value >> 31;
+    return value;
+  };
+  const auto *bytes = static_cast<const std::uint8_t *>(data);
+  std::uint64_t lane[4] = {mix(seed ^ 0x9E3779B97F4A7C15ull), mix(seed ^ 0x3C6EF372FE94F82Aull),
+                           mix(seed ^ 0xDAA66D2C7DDF743Full), mix(seed ^ 0x78DDE6E5FD29F054ull)};
+  std::size_t index = 0;
+  for (; index + 32 <= size; index += 32) {
+    std::uint64_t word[4];
+    std::memcpy(word, bytes + index, 32);
+    for (int k = 0; k < 4; ++k) lane[k] = mix(lane[k] ^ word[k]) + 0x9E3779B97F4A7C15ull;
+  }
+  std::uint64_t hash = mix(lane[0] ^ mix(lane[1] ^ mix(lane[2] ^ mix(lane[3]))));
+  return content_hash64(bytes + index, size - index, hash ^ static_cast<std::uint64_t>(size));
+}
+
 std::uint64_t vram_record_hash(const VramRecord &record) noexcept {
   std::uint64_t hash = content_hash64(record.windows.data(), record.windows.size() * sizeof(vram::Window), 0x5652);
-  return content_hash64(record.bytes.data(), record.bytes.size(), hash);
+  return content_hash64_wide(record.bytes.data(), record.bytes.size(), hash);
 }
 
 }  // namespace gt4::coregs3

@@ -548,8 +548,16 @@ struct PresentLayer::Impl {
     PhaseTimes *timing = nullptr;
     const std::map<std::uint64_t, const gt4::coregs3::VramRecord *> *index_records_by_job() {
       records_by_job.clear();
-      for (const auto &record : tap_keep_alive)
-        if (record != nullptr && !record->texture.windows.empty()) records_by_job.emplace(record->job, &record->texture);
+      for (const auto &record : tap_keep_alive) {
+        if (record == nullptr || record->texture.windows.empty()) continue;
+        // TASK-090 speed work: the content hash the capture leaves at 0 (GT4_COREGS3_LAZY_HASH), computed by the first
+        // lane that indexes the record. The record is immutable once stored, so both lanes compute the same value;
+        // atomic_ref makes their concurrent writes, and the table's read, well defined.
+        std::atomic_ref<std::uint64_t> hash(const_cast<std::uint64_t &>(record->texture.content_hash));
+        if (hash.load(std::memory_order_relaxed) == 0)
+          hash.store(gt4::coregs3::vram_record_hash(record->texture), std::memory_order_relaxed);
+        records_by_job.emplace(record->job, &record->texture);
+      }
       return &records_by_job;
     }
   };
@@ -3605,7 +3613,18 @@ struct PresentLayer::Impl {
       ++builds_skipped;
       return;
     }
-    back->frame = frame;
+    // TASK-090 speed work: with car textures (the default) the draw reads only the claimed frame's VBlank and draw count
+    // after this hand-off (the geometry comes from the build), so the snapshot is swapped into the build instead of
+    // copied (megabytes of packets at a race start, on the GS worker). The non-textured A/B draws from `frame` itself.
+    if (car_textures) {
+      const std::uint64_t vblank = frame.vblank;
+      const std::uint32_t draw_count = frame.draw_count;
+      std::swap(back->frame, frame);
+      frame.vblank = vblank;
+      frame.draw_count = draw_count;
+    } else {
+      back->frame = frame;
+    }
     build_requested = true;
     build_cv.notify_one();
   }

@@ -213,7 +213,12 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
   record->texture.kind = vram::kRecordJobTexture;
   record->texture.label = static_cast<std::uint32_t>(job);
   record->texture.vblank = vblank;
-  record->texture.content_hash = vram_record_hash(record->texture);
+  // TASK-090 speed work: the content hash is the builder's decode-cache key, so the builder computes it when it first
+  // indexes the record (hw_coregs3_present.cpp, BuildLane::index_records_by_job): hashing every job's windows here cost
+  // the GS worker about a fifth of its time at a race start. GT4_COREGS3_LAZY_HASH=0 hashes here as before (A/B).
+  static const bool lazy_hash = std::getenv("GT4_COREGS3_LAZY_HASH") == nullptr ||
+                                std::strcmp(std::getenv("GT4_COREGS3_LAZY_HASH"), "0") != 0;
+  record->texture.content_hash = lazy_hash ? 0 : vram_record_hash(record->texture);
   if (vblank > s.newest_vblank) {
     s.newest_vblank = vblank;
     prune(s);

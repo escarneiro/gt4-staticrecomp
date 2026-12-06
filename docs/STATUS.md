@@ -45,8 +45,9 @@ Where it stands (headless, against CoreGS 2.0 on the owner's recordings):
 - Opponent cars follow the current frame's positions.
 
 Open, roughly by visibility:
-- at race starts with every car in view the layer is still heavy: the background build takes about 18.5 ms wall per
-  frame, the tick 3.7-3.9 ms (was 8.9, 2026-12-06); the flicker when the 60 FPS mode leaves frames out is fixed;
+- at race starts with every car in view the layer is still heavy: the GS worker is the bottleneck (headless start
+  53.8 VBlanks/s, was 40.3 on 2026-12-06; CoreGS 2.0 alone about 158); the background build about 22 ms wall per frame
+  there; the flicker when the 60 FPS mode leaves frames out is fixed;
 - the player's rear window: black glass and a bright reflection wedge (our lighting is correct; cause open);
 - wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);
 - after the finish, the 3D layer is drawn over the result screens;
