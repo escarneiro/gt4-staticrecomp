@@ -12,8 +12,8 @@ What it keeps, by evidence rather than by name:
   * in evidence trees, every file that is not inside a run (the comparison sheets, *.png).
 
 What it removes:
-  * evidence runs (a directory under a private/*-evidence tree holding log.txt or dumped frame_*.ppm) older than
-    --evidence-days, unless kept;
+  * evidence runs (a directory under private/evidence or a private/*-evidence tree holding log.txt or dumped
+    frame_*.ppm) older than --evidence-days, unless kept;
   * top-level *.log files older than --log-days.
 
 Build directories (holding CMakeCache.txt) are never removed unless --builds is given, and then only the ones no other
@@ -179,7 +179,7 @@ def main() -> int:
         if name in by_text:
             item.reasons.append(f"named by {len(by_text[name])} tracked file(s)")
 
-        if name.endswith("-evidence") and is_dir:
+        if (name == "evidence" or name.endswith("-evidence")) and is_dir:
             # An evidence tree: decide run by run; everything else in it (sheets, notes) stays.
             items.append(Item(entry, 0, item.age_days, "keep", ["evidence tree (decided per run below)"]))
             for run in evidence_runs(entry):
