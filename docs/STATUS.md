@@ -13,6 +13,12 @@ Last updated: 2026-12-06.
 [`release-notes/windows/1.3.0-rc15.md`](release-notes/windows/1.3.0-rc15.md)). The Windows packages were tested under
 wine only.
 
+**GT4Recomp 1.3.1-rc1**, built locally on 2026-12-06 and **not published**: the `linux` and `compat` AppImages (PGO,
+trained by the owner) and the Windows `win64` setup program and portable zip, in `private/release/` and
+`private/release/windows/`. Notes: [`release-notes/linux/1.3.1-rc1.md`](release-notes/linux/1.3.1-rc1.md),
+[`release-notes/windows/1.3.1-rc1.md`](release-notes/windows/1.3.1-rc1.md). Checked against the rc15 games: identical
+B-1 race and Spec II boot.
+
 ## TASK-074: Linux port (done for 1.3.0-rc15)
 
 GT4 v2.00 and Spec II play natively on Linux with CoreGS 2.0: SDL3 window, sound, pads (DualShock 4 tested), the
