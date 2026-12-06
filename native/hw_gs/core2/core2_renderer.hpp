@@ -135,7 +135,8 @@ struct Core2Counters {
     // TASK-090 3D replace: split checkpoints composed as the display clear colour alone (the base 3D is not shown;
     // the guest's 3D still runs). GT4_COREGS3_REPLACE_3D=0 keeps the old checkpoint (A/B).
     std::uint64_t splitReplace3dFrames = 0;
-    std::uint64_t splitHeldFrames = 0;  // TASK-090 frame skip: VBlanks that re-delivered the last split frame (no draws)
+    std::uint64_t splitHeldFrames = 0;
+    std::uint64_t splitHidden3dSkipped = 0;  // TASK-090 E0 diagnostic: hidden main-target 3D batches not executed  // TASK-090 frame skip: VBlanks that re-delivered the last split frame (no draws)
     std::uint64_t splitReplace3dWithheld = 0;  // TASK-090 C0: frames that kept the base 3D (the native world incomplete)
     std::uint64_t splitRefusedSamples = 0;
     std::uint64_t splitLayoutChanges = 0;

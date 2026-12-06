@@ -939,6 +939,18 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     // (a frame the frame skip left out) re-delivers that frame, held, instead of composing GS memory under the split.
     // GT4_COREGS3_HOLD_SKIPPED=0 composes such a VBlank from GS memory as before (A/B).
     std::uint64_t splitDeliveredDraws_ = ~0ull;
+    // TASK-090 E0 diagnostic (measurement only, never a release mode): GT4_CORE2_SKIP_HIDDEN_3D=1 does not execute the
+    // batches that draw into the split's main target during the 3D phase of a frame the present layer replaces. That
+    // 3D is never shown, so the run measures what rendering it costs. Not identity-safe: a GS readback of that target
+    // would return what was not drawn.
+    const bool skipHidden3d_ = std::getenv("GT4_CORE2_SKIP_HIDDEN_3D") != nullptr &&
+                               std::strcmp(std::getenv("GT4_CORE2_SKIP_HIDDEN_3D"), "1") == 0;
+    // GT4_CORE2_SKIP_HIDDEN_3D=trace: per checkpoint, the batches of the frame's 3D phase by FRAME view (measurement).
+    const bool traceHidden3d_ = std::getenv("GT4_CORE2_SKIP_HIDDEN_3D") != nullptr &&
+                                std::strcmp(std::getenv("GT4_CORE2_SKIP_HIDDEN_3D"), "trace") == 0;
+    std::map<std::uint64_t, std::uint64_t> hidden3dViews_;
+    std::uint64_t hidden3dInactive_ = 0;
+    std::uint64_t hidden3dMainView_ = 0;  // (fbp << 32) | (fbw << 16) | psm of the hidden 3D target; 0: not known yet
     const bool holdSkipped_ = std::getenv("GT4_COREGS3_HOLD_SKIPPED") == nullptr ||
                               std::strcmp(std::getenv("GT4_COREGS3_HOLD_SKIPPED"), "0") != 0;
     std::size_t splitOverlayIndex_ = kNoTargetSlot;   // the overlay target slot
@@ -4688,6 +4700,20 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         ScopedUs batchTimer(clock_, &PhaseTimes::batch);
         if (failed_) return;
         counters.batches++;
+        if ((traceHidden3d_ || skipHidden3d_) && replace3d_) {
+            // The frame's 3D phase is before the split rule activates (its present blit); the batches there are counted
+            // per FRAME view, and the busiest view as wide as the display buffer is the hidden 3D target of the next frame.
+            const std::uint64_t frameReg = batch.state.ctx.frame;
+            const std::uint64_t key = (std::uint64_t{frame::Fbp(frameReg)} << 32) |
+                                      (std::uint64_t{frame::Fbw(frameReg)} << 16) | frame::Psm(frameReg);
+            const bool phase2d = splitRule_.active();
+            if (!phase2d) hidden3dInactive_++;
+            hidden3dViews_[(std::uint64_t{phase2d ? 1u : 0u} << 63) | key]++;
+            if (skipHidden3d_ && replace3dNow_ && !phase2d && hidden3dMainView_ != 0 && key == hidden3dMainView_) {
+                stats.splitHidden3dSkipped++;
+                return;
+            }
+        }
         if (!RewriteDepthClear(batch) && frame::Fbmsk(batch.state.ctx.frame) != 0xFFFFFFFFu) lastSceneFrame_ = batch.state.ctx.frame;
         if (toneHook) {
             ScopedUs timer(clock_, &PhaseTimes::hook);
@@ -5875,6 +5901,29 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
             return false;
         }
         if (replace3d) stats.splitReplace3dFrames++;
+        if ((traceHidden3d_ || skipHidden3d_) && !hidden3dViews_.empty()) {
+            std::uint64_t best = 0, bestCount = 0;
+            for (const auto &entry : hidden3dViews_) {
+                if (entry.first >> 63) continue;  // 2D phase
+                const std::uint32_t fbw = static_cast<std::uint32_t>((entry.first >> 16) & 0xFFFFu);
+                if (fbw != splitRule_.view().bufferWidth || entry.second <= bestCount) continue;
+                best = entry.first;
+                bestCount = entry.second;
+            }
+            if (best != 0) hidden3dMainView_ = best;
+        }
+        if (traceHidden3d_ && !hidden3dViews_.empty()) {
+            std::fprintf(stderr, "[core2] hidden3d vblank=%llu split view bp=%u bw=%u psm=%02x:", static_cast<unsigned long long>(vblanks_),
+                         splitRule_.view().baseBlock, splitRule_.view().bufferWidth, splitRule_.view().psm);
+            for (const auto &entry : hidden3dViews_)
+                std::fprintf(stderr, " %s fbp=%u(bp=%u) fbw=%u psm=%02x:%llu", (entry.first >> 63) ? "2D" : "3D",
+                             static_cast<unsigned>((entry.first >> 32) & 0x1FFu),
+                             static_cast<unsigned>((entry.first >> 32) & 0x1FFu) * 32u, static_cast<unsigned>((entry.first >> 16) & 0xFFFFu),
+                             static_cast<unsigned>(entry.first & 0xFFFFu), static_cast<unsigned long long>(entry.second));
+            std::fprintf(stderr, " | batches while the split rule was inactive %llu\n", static_cast<unsigned long long>(hidden3dInactive_));
+        }
+        hidden3dViews_.clear();
+        hidden3dInactive_ = 0;
         splitReplaced3d_ = replace3d;
         std::uint32_t presentWidth = presentWidth_, presentHeight = presentHeight_;
         if (const char *forced = std::getenv("GT4_CORE2_PRESENT_SIZE")) {
@@ -6332,7 +6381,7 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
     if (c.splitFrames == 0 && c.splitRefusedFrames == 0 && c.splitUnavailableDraws == 0) return;
     std::fprintf(stderr,
                  "[coregs3] 2d split frames=%llu batches=%llu checkpoints=%llu replace3d=%llu refused_frames=%llu dropped_frames=%llu "
-                 "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu held_frames=%llu | overlay "
+                 "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu held_frames=%llu hidden3d_skipped=%llu | overlay "
                  "composes=%llu merges=%llu merge_px=%.2fM refusals=%llu | fbmsk_masked=%llu alpha_only_skipped=%llu | "
                  "approximated date=%llu dst_alpha=%llu\n",
                  (unsigned long long)c.splitFrames, (unsigned long long)c.splitBatches,
@@ -6340,6 +6389,7 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
                  (unsigned long long)c.splitRefusedFrames, (unsigned long long)c.splitDroppedFrames, (unsigned long long)c.splitRefusedSamples,
                  (unsigned long long)c.splitLayoutChanges, (unsigned long long)c.splitUnavailableDraws,
                  (unsigned long long)c.splitReplace3dWithheld, (unsigned long long)c.splitHeldFrames,
+                 (unsigned long long)c.splitHidden3dSkipped,
                  (unsigned long long)g.overlayComposes, (unsigned long long)g.overlayMerges,
                  static_cast<double>(g.overlayMergePixels) / 1.0e6, (unsigned long long)g.overlayRefusals,
                  (unsigned long long)c.splitFbmskDraws, (unsigned long long)c.splitAlphaOnlyDraws,
