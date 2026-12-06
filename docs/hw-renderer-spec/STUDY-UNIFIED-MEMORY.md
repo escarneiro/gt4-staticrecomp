@@ -10,7 +10,7 @@ Code read (line numbers are of these trees):
   (`native/hw_gs/core2/*`, `writeback/*`, `hw_gs_backend.cpp`, `hw_gs_stream_sink.cpp`, `hw_device_profile.hpp`,
   `hw_gs_vulkan_loader.cpp`, `frontend/hw_transfers.cpp`, `native_vulkan.cpp`).
 - **Android:** worktree `C:\Antigravity\gt4-wt-180-android`, branch `task/180-android-emulator` at `9113a9e7`.
-  - Read: `hw_gs_backend.cpp` (present path, swapchain), `docs/ports/ANDROID-PORT-PLAN.md` and `docs/ANDROID-PERFORMANCE-PLAN.md`.
+  - Read: `hw_gs_backend.cpp` (present path, swapchain), `docs/history/ports/ANDROID-PORT-PLAN.md` and `docs/ANDROID-PERFORMANCE-PLAN.md`.
   - Where a line number is from this tree it says "(android)".
 
 Labels: **C** Confirmed (file:line, or a number from a named log or study), **H** High confidence, **Hyp** Hypothesis,

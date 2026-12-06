@@ -67,7 +67,7 @@ identify one car, then that model's bounded resources. The experimental private
 reader has not been adopted as production tooling. No P2/P3 renderer, live hook,
 timing change, deferred rendering or graphical remaster is implemented here.
 
-The reusable worker scope is [P1-119](../tasks/P1-NENKAI-ASSET-RESEARCH.md). Keep
+The reusable worker scope is [P1-119](../history/tasks/P1-NENKAI-ASSET-RESEARCH.md). Keep
 frozen capsule/source pins; a new extraction attempt uses a new output identity.
 
 ## Slice 120 — Reusable reader and file-payload framing

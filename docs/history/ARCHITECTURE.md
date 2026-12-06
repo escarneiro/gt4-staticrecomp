@@ -60,7 +60,7 @@ The 16:9 viewport matches the original GT4 option for camera/HUD. This does not 
 
 Full EE/IOP/VU/GS/SPU2 fidelity, long-term stability, root cause of sluggishness,
 input double-triggering, audio continuity, and physical XInput validation.
-Performance work since slice 151 is tracked in `docs/upstream/TASKS.md`.
+Performance work since slice 151 is tracked in `docs/history/upstream/TASKS.md`.
 The owner separately authorized slice136's keyboard correction: arrows had been
 sent as both D-pad and left-stick axes. Host merge now sends digital buttons/
 pressures only, retaining XInput axes. Source/native regression controls qualify
@@ -69,7 +69,7 @@ This architecture analysis is neither a performance profile nor a fix.
 
 ## Proposed Native Scene Renderer
 
-[Native Port Plan](../ports/NATIVE-PORT-PLAN.md) describes game-level geometry/material/camera
+[Native Port Plan](ports/NATIVE-PORT-PLAN.md) describes game-level geometry/material/camera
 extraction before PS2 packet generation, a first live-car forward renderer, then
 race coverage and retirement of graphics/service models. It is a proposal, not
 the current implementation. Initial performance goal: entry-level dedicated

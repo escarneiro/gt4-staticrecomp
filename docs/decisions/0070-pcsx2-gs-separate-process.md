@@ -56,7 +56,7 @@ fork diff stays small and can follow upstream.
 **Consequences.**
 - New tasks TASK-032..044 (decision docs, fork, PoC replay, protocol, live MVP, readbacks, window, settings,
   textures, performance, no-JIT hardening, launcher download, packaging) and TASK-045 (high frame rate, after
-  1.0.0). Workstream W8 in [RELEASE-1.0.0-PLAN](../project/RELEASE-1.0.0-PLAN.md).
+  1.0.0). Workstream W8 in [RELEASE-1.0.0-PLAN](../history/project/RELEASE-1.0.0-PLAN.md).
 - The launcher gains a renderer download, verification and update step; the dev launcher pins
   `gt4-gs.exe` in `pins/`.
 - Each night-race readback becomes a cross-process round trip; measured in F8 (`[gs-ipc]`).

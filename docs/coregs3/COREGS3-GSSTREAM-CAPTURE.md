@@ -450,7 +450,7 @@ therefore belongs to the milestone that proves the EE shadow is not enough — n
   `.gt4gs` has the authoritative upload bytes, `.gt4vram` has whatever is resident without an upload in the window.
 - **The HUD's assets are small and known:** `display.gpb` is 267,168 B with 72 Tex1 entries (62 T4 + 10 T8, CT16 and
   CT32 palettes, MODULATE, linear, no mips, region clamp) and `race.fnt` is 184,960 B with 8 T4 atlases
-  (`build/analysis-hud/display-gpb-us-tex1.txt`, `build/analysis-hud/`; docs/upstream/TASKS.md TASK-090 HUD bullet). If GT4
+  (`build/analysis-hud/display-gpb-us-tex1.txt`, `build/analysis-hud/`; docs/history/upstream/TASKS.md TASK-090 HUD bullet). If GT4
   re-uploads them per frame that is a visible share of PATH3 and must be measured (§6, question 3).
 
 ### 2.4 Correlation with the VU1 tap and the `.gt4scene` passes
@@ -603,7 +603,7 @@ Three capabilities the 2D/post replay needs beyond the current renderer:
 
 1. **The frame as a texture.** The measured main-frame target is FBP210/FBW10 CT32, the wet reflection FBP210/FBW2,
    the car env map FBP350/FBW4 256 px and the display buffers FBP0/140 CT16 (night race; `build/analysis-effects/`,
-   docs/upstream/TASKS.md TASK-090 effects bullet). A post packet whose `TEX0.TBP0` names the main frame must sample **the offline
+   docs/history/upstream/TASKS.md TASK-090 effects bullet). A post packet whose `TEX0.TBP0` names the main frame must sample **the offline
    world image**; the rule is a small table of measured (FBP, PSM) → image, everything else is a counted refusal. This
    is how the GS itself works (the frame is just VRAM); the offline renderer needs only the mapping, not a full VRAM.
 2. **The previous frame.** Crossfade/motion blur (`render_post_effect`, `func_0033F890`, blends the other display
@@ -718,7 +718,7 @@ both depend on S1.
 > `build/evidence-gsstream/`: the capture, the tool stats, the run logs and the gate log.
 >
 > Do not: change guest behavior; write the file during the frame; capture PATH1 (the tap owns it); open PCSX2
-> sources; merge or push. Update `docs/coregs3/COREGS3-HOOKS.md` (new section), `docs/upstream/STATUS.md`, the journal and docs/upstream/TASKS.md.
+> sources; merge or push. Update `docs/coregs3/COREGS3-HOOKS.md` (new section), `docs/history/upstream/STATUS.md`, the journal and docs/history/upstream/TASKS.md.
 
 Effort: 4-6 agent-days. Risk: medium (the pass attribution may need the S0 measurement first; the brief assumes S0
 ran).
@@ -793,5 +793,5 @@ and the exact register set a pass record must carry.
 | Scene capture size (car block) | 4,477,368 B | `docs/coregs3/COREGS3-HOOKS.md` §17.6 |
 | GS journal exactness vs the tap | FOGCOL 220/253, FRAME 277/277, XYOFFSET 162/277, ZBUF 26/277, SCISSOR 251/253, ALPHA 244/277, TEST 176/277 | `docs/coregs3/COREGS3-HOOKS.md` §17.4 |
 | HUD frame / ortho | 640x448 frame, 640x480 (4:3) or 853.33x480 (16:9) ortho | journal 2026-11-10, HUD study |
-| HUD textures | `display.gpb` 267,168 B, 72 Tex1 (62 T4 + 10 T8); `race.fnt` 184,960 B | `build/analysis-hud/`; docs/upstream/TASKS.md TASK-090 HUD bullet |
-| Measured GS targets (night race) | main FBP210/FBW10 CT32; wet reflection FBP210/FBW2; env map FBP350/FBW4 256 px; sphere mapper FBP394/FBW2 128 px; display FBP0/140 CT16 | `build/analysis-effects/`; docs/upstream/TASKS.md TASK-090 effects bullet |
+| HUD textures | `display.gpb` 267,168 B, 72 Tex1 (62 T4 + 10 T8); `race.fnt` 184,960 B | `build/analysis-hud/`; docs/history/upstream/TASKS.md TASK-090 HUD bullet |
+| Measured GS targets (night race) | main FBP210/FBW10 CT32; wet reflection FBP210/FBW2; env map FBP350/FBW4 256 px; sphere mapper FBP394/FBW2 128 px; display FBP0/140 CT16 | `build/analysis-effects/`; docs/history/upstream/TASKS.md TASK-090 effects bullet |

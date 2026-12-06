@@ -58,7 +58,7 @@ def main():
         vu0['image_sha256'] = identity(options.assets_root / options.vu0_image)[1]
         vu0['table_sha256'] = identity(options.assets_root / options.vu0_dir / 'vu0_generated.cpp')[1]
         vu0['manifest_sha256'] = identity(options.assets_root / options.vu0_dir / 'manifest.json')[1]
-        vu0['entry_policy'] = 'vcallms: 14 entries of the Spec II EE code (docs/upstream/BUILD.md, TASK-134)'
+        vu0['entry_policy'] = 'vcallms: 14 entries of the Spec II EE code (docs/history/upstream/BUILD.md, TASK-134)'
         vu0.pop('entry_list_sha256', None)
         pin['vu0_aot'] = vu0
     pin['slice'] = options.slice

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Headless Spec II 1.10 run on CoreGS 2.0, Arcade from a card without game data (the boot order of docs/upstream/BUILD.md, S7b).
+# Headless Spec II 1.10 run on CoreGS 2.0, Arcade from a card without game data (the boot order of docs/history/upstream/BUILD.md, S7b).
 # usage: spec2-run.sh <night|day|george> <name> <exe> [ENV=VAL ...]   (env SCALE=3 EVERY=1000 FROM=1000 FRAMES=22000 WINDOW=1)
 # WINDOW=1 opens the game's window and paces it at 60 VBlanks/s, so 21400 VBlanks take 6 min. Never over an owner session.
 # Writes $GT4_BENCH_OUT/spec2-<scene>-<name>/. Needs the derived private/slice272-spec2-elf/SCUS_974.36 and a Spec II disc

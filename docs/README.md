@@ -24,8 +24,8 @@ Every document has one of three lifecycles, stated here per folder:
 | Folder | What | Lifecycle |
 |---|---|---|
 | [`index.html`](index.html), [`html/`](html) | The user and developer documentation, hand-written HTML with one stylesheet | living |
-| [`history/`](history) | Records whose useful content has moved to `html/` and `AGENTS.md`/`guidelines/`, kept as written (same sub-paths: `history/linux/` was `linux/`) | record |
-| [`guidelines/`](guidelines) | Topic rules that are too detailed for `AGENTS.md` | living |
+| [`history/`](history) | Superseded records, kept as written under their old sub-paths: the first Linux records (`history/linux/`), the 2026-10 `ARCHITECTURE.md`, and upstream's `upstream/` (STATUS, BUILD, TASKS), `project/` (roadmap, release and agent process), `ports/` (platform plans), `tasks/` (task briefs, reviews and evidence), `studies/`, `lessons/`, `reverse-engineering/`. Their rules are in `AGENTS.md` and `guidelines/` | record |
+| [`guidelines/`](guidelines) | Topic rules too detailed for `AGENTS.md`: `portability.md`, `releases.md`, `evidence.md` | living |
 | [`linux/`](linux) | The fork's Linux work: one record per step (L1-L5, below); the plan and the first steps are in `history/linux/` | record |
 | [`journal/`](journal) | One file per working day | record |
 | [`decisions/`](decisions) | Numbered decisions with their reasons | record |
@@ -34,19 +34,16 @@ Every document has one of three lifecycles, stated here per folder:
 | [`hw-renderer-spec/`](hw-renderer-spec) | The clean-room CoreGS 2.0 specification (TASK-026) | upstream |
 | [`runtime/`](runtime) | Recompilation and runtime: EE producer and entry ledgers, VU0/VU1 microcode, IOP map, MTVU, optimisation and frame-cost studies, decomp integration, asset readers | upstream |
 | [`features/`](features) | Player-facing features: controls, chase camera, FoV, racing wheel, ultrawide, Spec II, settings studies | upstream |
-| [`ports/`](ports) | Platform plans: Linux (upstream's), Android, iOS/macOS, native and hybrid port plans | upstream |
-| [`project/`](project) | Roadmap, releases and distribution, launcher plans, triage and agent process notes | upstream |
-| [`upstream/`](upstream) | Upstream's `STATUS.md`, `BUILD.md` (per-slice Windows recipes), `TASKS.md`, `AGENT-BRIEF-COREGS2.md` and `CONTRIBUTING.md` | upstream |
 | [`launcher/`](launcher) | The Tauri launcher: design, audits, screenshots, the GS settings allowlist (read by a test) | upstream |
 | [`release-notes/`](release-notes) | Full and launcher notes per release, including the fork's Linux and Windows ones | record |
-| [`tasks/`](tasks), [`studies/`](studies), [`research/`](research), [`lessons/`](lessons), [`reverse-engineering/`](reverse-engineering) | Per-task briefs and evidence, smaller studies, research notes, per-slice lessons | upstream |
+| [`research/`](research) | Studies that the features and the wheel pages cite (trigger sensitivity, DFP facts, wheel map table) | upstream |
 | [`controls/`](controls), [`data/`](data), [`images/`](images) | Control presets, the EE name table, images used by the docs | living / upstream |
 
 ## Glossary
 
 | Word | Meaning |
 |---|---|
-| **TASK-NNN** | Upstream's numbered tasks ([`upstream/TASKS.md`](upstream/TASKS.md)). The fork keeps the numbers of the work it continues: TASK-074 (the Linux port) and TASK-090 (CoreGS 3.0). |
+| **TASK-NNN** | Upstream's numbered tasks ([`history/upstream/TASKS.md`](history/upstream/TASKS.md)). The fork keeps the numbers of the work it continues: TASK-074 (the Linux port) and TASK-090 (CoreGS 3.0). |
 | **slice NNN** | Upstream's numbered build candidates on Windows. A slice's inputs are pinned as `pins/sliceNNN-*.json`; its folders (`private/sliceNNN-*`) lived on upstream's Windows machine; on Linux `scripts/windows-cross/prepare-inputs.sh` recreates them only for a Windows build. |
 | **L1-L5** | The steps of the fork's Linux port ([`history/linux/PLAN.md`](history/linux/PLAN.md)): L1 host build, game library and Vulkan; L2 the game's features on Linux (CoreGS 2.0, patches, Spec II, frame skip, sound, video, cards); L3 the PCSX2 GS process (skipped); L4 packaging (AppImage, older distributions); L5 CoreGS 3.0. |
 | **`private/deps`, `build`, `build-ref`, `build-spec2`, `release`** | Since 2026-12-06: every input derived from the discs (`scripts/linux/bootstrap.sh`, list in `deps/README`; Spec II in `deps/spec2` from `scripts/linux/spec2-inputs.sh`), the CoreGS 3.0 build, the plain v2.00 and Spec II builds, and what a Linux release makes (PGO, AppImage, launcher folder, compat). |

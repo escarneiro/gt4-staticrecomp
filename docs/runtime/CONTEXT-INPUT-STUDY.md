@@ -7,8 +7,8 @@ Labels: **Confirmed** (read in code, ELF or repo docs), **High confidence** (dec
 ## 0. Sources and caveats
 
 - Decomp: `private/slice151-research/gt4-decomp`, checked out at `e0b70c4d6`. The native-renderer study cites `80b81d10`; treat its addresses as the same ELF but re-check any cited file names.
-- Repo docs read: `AGENTS.md`, `docs/upstream/TASKS.md` (TASK-018, 075, 076, 077, 029), ai-memory page `decisions/input-layer-sdl3.md` (pinned, accepted 2026-10-21), `docs/native-renderer/STUDY.md` (branch `native-renderer/main`), `docs/runtime/LICENSE-DEMO-CIPHER.md`, `docs/data/ee-names.csv`, `docs/coregs3/SCENE-OBSERVATION.md`, `native/race_display.hpp/.cpp`, `native/license_guard.cpp`, `native/host_io.cpp`.
-- **Repo state:** the controls file schema (`docs/features/CONTROLS.md`, `native/controls.cpp`) is **not on `main`**. It is on `task/029-input-mapping`, merged into `task/019-launcher` (docs/upstream/TASKS.md line 67). Any TASK-077 work starts after that merges.
+- Repo docs read: `AGENTS.md`, `docs/history/upstream/TASKS.md` (TASK-018, 075, 076, 077, 029), ai-memory page `decisions/input-layer-sdl3.md` (pinned, accepted 2026-10-21), `docs/native-renderer/STUDY.md` (branch `native-renderer/main`), `docs/runtime/LICENSE-DEMO-CIPHER.md`, `docs/data/ee-names.csv`, `docs/coregs3/SCENE-OBSERVATION.md`, `native/race_display.hpp/.cpp`, `native/license_guard.cpp`, `native/host_io.cpp`.
+- **Repo state:** the controls file schema (`docs/features/CONTROLS.md`, `native/controls.cpp`) is **not on `main`**. It is on `task/029-input-mapping`, merged into `task/019-launcher` (docs/history/upstream/TASKS.md line 67). Any TASK-077 work starts after that merges.
 - `task/075-sdl3-input` exists locally but its history is stacked on launcher commits (253 files differ from `main`). Do not treat it as a finished TASK-075 layer without checking.
 - The ELF pin is `private/reconstructed/SCUS_973.28.elf`. Every address below is in that ELF's space.
 

@@ -1,7 +1,7 @@
 # TASK-019 — Launcher, installer and branding: plan
 
 Status: planning study, 2026-10-15; implementation status in section 14 (branch `task/019-launcher`). Inputs read: CLAUDE.md,
-docs/upstream/TASKS.md, README.md, docs/upstream/BUILD.md, docs/history/ARCHITECTURE.md, docs/runtime/EE-PRODUCER.md,
+docs/history/upstream/TASKS.md, README.md, docs/history/upstream/BUILD.md, docs/history/ARCHITECTURE.md, docs/runtime/EE-PRODUCER.md,
 docs/runtime/VOLUME-READER.md, native/THIRD_PARTY.md (main and the TASK-012 worktree),
 docs/PARALLEL-GS-PLAN.md (TASK-012 worktree), scripts/play_performance.py,
 scripts/play_external_runtime.py, scripts/external_runtime_probe.py, scripts/gt4_volume.py,
@@ -55,7 +55,7 @@ Labels: **Confirmed** (read in code/data or measured), **High confidence**, **Hy
    `gt4l_core::display::display_plan`. Settings schema 5 (docs/launcher/MIGRATIONS.md).
 
 Consequences to record when TASK-019 starts (documentation changes, not done here):
-`docs/upstream/TASKS.md` "First stable release" currently says *"no game assets or binaries derived from the
+`docs/history/upstream/TASKS.md` "First stable release" currently says *"no game assets or binaries derived from the
 game"*; it must be rewritten to match decision 1, and a numbered decision (`docs/decisions/0067-…`)
 should record decisions 1 and 2 with the risk acceptance. Release binaries still never enter git
 (CLAUDE.md data rules stay valid): they are built from `private/` and uploaded as release assets.
@@ -621,7 +621,7 @@ Components make no platform calls. The Windows shell (title bar, file dialog, pr
 
 ## 13. Save manager (separate task; the launcher depends on it)
 
-Proposed as **TASK-025: Save manager** (appended after the phase 2/3 numbers, per the docs/upstream/TASKS.md rule).
+Proposed as **TASK-025: Save manager** (appended after the phase 2/3 numbers, per the docs/history/upstream/TASKS.md rule).
 - **Dependency:** the TASK-019 Saves and Replays pages and the folder-card launch need its core. The launcher can ship v1 with one slot only if TASK-025 slips.
 - **Effort:** about 14.5–17.5 agent-days for v1 (table in 13.6).
 
@@ -821,7 +821,7 @@ Done (Confirmed by tests or by the screenshots in `docs/launcher/shots/`):
   Scaling filter (`GT4_PRESENT_FILTER` automatic|nearest|linear|fsr; automatic sends nothing),
   FSR sharpness (`GT4_FSR_SHARPNESS`, only with FSR, default 0.2), Deinterlacing (`GT4_DEINTERLACE`,
   default auto), Anti-aliasing (`GT4_AA`, default off). Names and values come from task/028
-  `docs/upstream/BUILD.md` slice 182 and `native/gpu_init.inc`; they exist only on that branch until it merges.
+  `docs/history/upstream/BUILD.md` slice 182 and `native/gpu_init.inc`; they exist only on that branch until it merges.
   paraLLEl-GS: super-sampling and high-resolution output only. CoreGS 2.0: one greyed entry. Display
   shows fullscreen and VSync only; the unwired overscan and offset rows were removed.
 - Release blockers: the shader folder is `<game folder>\shaders` when present, else the build-time path

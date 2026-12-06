@@ -180,7 +180,7 @@ desktop mode. Choosing another monitor resets `resolution` to `desktop`.
 
 ## Schema 7 to 8 and the 1.3.0 folders (TASK-101, owner 2026-10-23)
 
-Release 1.3.0 runs two games (`gt4`, `spec2`; `docs/project/MULTI-GAME-LAUNCHER-PLAN.md`).
+Release 1.3.0 runs two games (`gt4`, `spec2`; `docs/history/project/MULTI-GAME-LAUNCHER-PLAN.md`).
 
 - **Settings, schema 8.** `[game] selected = "<id>"` records the game the home screen shows: the first game installed,
   then the game played last. The step adds `selected = "gt4"` to a file of schema 7 or older (every such file belongs to a

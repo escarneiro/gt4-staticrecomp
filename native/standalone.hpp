@@ -6,7 +6,7 @@
 // ELF argument (a double click, or only `--` options) is a *standalone* start: this module works out what the launcher would
 // have passed, from the executable's own folder, the launcher's config file and built-in defaults. A start with an ELF
 // argument is the *explicit* mode of the launcher, the harnesses and the pins; it never reaches this code, so it runs
-// exactly as before (decisions in docs/upstream/TASKS.md, TASK-097).
+// exactly as before (decisions in docs/history/upstream/TASKS.md, TASK-097).
 //
 // Everything here is pure logic over injected file and environment access (the fixture `native_standalone` fakes both).
 // `game_main.cpp` supplies the real ones and the Windows parts (message box, lock, session folder, log redirect).

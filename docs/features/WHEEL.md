@@ -3,7 +3,7 @@
 > Historical TASK-121 implementation reference. Owner-requested TASK-131 restores main's
 > program sources to v1.2.4; the wheel page and pad-based bridge described below are no longer
 > active code on main. Their implementations remain in cbfd8b8 and the original PR branches.
-> Native DFP remains TASK-018, with research brief docs/tasks/TASK-123-DFP-WHEEL-RESEARCH.md.
+> Native DFP remains TASK-018, with research brief docs/history/tasks/TASK-123-DFP-WHEEL-RESEARCH.md.
 
 The launcher offers **Controls > Racing Wheel** for SDL3 joystick devices: steering, throttle,
 brake, handbrake, paddles and existing gamepad-button actions. Input is disabled on a fresh
@@ -108,4 +108,4 @@ Native DFP recognition, 900-degree steering and game-generated force feedback br
 are planned for **1.3.1**, after research in TASK-123. 1.3.0 remains focused on Spec II/performance.
 The owner holds the 1.2.5 draft from publication. The earlier forward-port wording above is not
 a requirement to expose adapted wheel input in rc7; reusable components need the native plan's review.
-See [research brief](../tasks/TASK-123-DFP-WHEEL-RESEARCH.md).
+See [research brief](../history/tasks/TASK-123-DFP-WHEEL-RESEARCH.md).

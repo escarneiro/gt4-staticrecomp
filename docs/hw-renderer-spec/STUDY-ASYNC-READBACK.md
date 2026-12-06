@@ -34,7 +34,7 @@ Numbers are per VBlank unless stated.
 4. **Lazy completion (block at first touch) is exact by construction only if every reader of the destination is
    hooked.** For an EE-RAM destination the readers are the inline `ld*/st*` (donor `runtime/include/ps2/memory.hpp:28-93`),
    the DMA source path (`dmac.cpp:37-40`), VIF/GIF uploads, SIF/SPU2/IPU and the recompiled code's `ld128`. Hooking the
-   inline path means rebuilding the **pinned** `ps2game.lib` (C: `docs/upstream/BUILD.md:22`, `scripts/ee_producer.py` pins the
+   inline path means rebuilding the **pinned** `ps2game.lib` (C: `docs/history/upstream/BUILD.md:22`, `scripts/ee_producer.py` pins the
    object inventory); a **guard page** catches all of them with no rebuild, at the price of Windows VEH vs Android
    SIGSEGV. **How far the EE can run ahead: zero guest cycles — but in host time, the whole gap between the request and
    the first read, which for GT4's EE-visible downloads is short (the EEG reads them at once); the long gaps are all
@@ -226,7 +226,7 @@ miss (the bytes are plausible). That "iff" is the whole risk.
 ### 5.3 Two implementation routes
 
 **Route A — checked load path.** Add a one-page/multi-range watch to `ld*/st*`. **Cost:** `ps2game.lib` is the pinned
-prebuilt library (`docs/upstream/BUILD.md:22`, pin `c837d13d…`), and every unit inlines `ld32`; changing the header changes every
+prebuilt library (`docs/history/upstream/BUILD.md:22`, pin `c837d13d…`), and every unit inlines `ld32`; changing the header changes every
 object and the `QUALIFIED_OBJECT_INVENTORY` (`scripts/ee_producer.py:19`). It is a legitimate but heavy producer
 re-run, and it charges one extra compare/branch to *every* EE memory access. **Verdict: not for a first step.**
 
@@ -478,7 +478,7 @@ at 2x, with `GT4_HW_PROFILE_EVERY=600`, and read `downloads/vblank`, `with_readb
 | 9 | K is exact and halves the post-drain GPU idle | **C** | TASK-178 §9.2-9.3 |
 | 10 | O3 is inexact and has no consistent gain | **C** | TASK-178 §9.8 |
 | 11 | Every EE load/store is inline `ld*`/`st*` over a raw `g_ram`/`g_spr` pointer | **C** | donor `memory.hpp:28-93`; `codegen.cpp:508-520` |
-| 12 | Rebuilding `ps2game.lib` is a pin-affecting producer run | **C** | `docs/upstream/BUILD.md:22`; `scripts/ee_producer.py:19` |
+| 12 | Rebuilding `ps2game.lib` is a pin-affecting producer run | **C** | `docs/history/upstream/BUILD.md:22`; `scripts/ee_producer.py:19` |
 | 13 | A guard page catches every reader without a rebuild | **C** for Windows VEH; **Hyp** for Android SIGSEGV here | platform APIs |
 | 14 | The flare reply hash is computed over the reply bytes at the FIFO read | **C** | `hw_gs_stream_sink.cpp:205-215` |
 | 15 | `wait_copy` relies on stream order of reads | **C** | `hw_flare_table.hpp:63-66` |

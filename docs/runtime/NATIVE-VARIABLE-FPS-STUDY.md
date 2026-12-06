@@ -1,7 +1,7 @@
 # Native variable frame rate study (N1 fixed-step render interpolation vs N2 variable dt)
 
 Date: 2026-10-21. Research only (no build). This is the study for TASK-082, planned after 1.0.0; the owner accepted its
-recommendations on 2026-10-21 (see docs/upstream/TASKS.md).
+recommendations on 2026-10-21 (see docs/history/upstream/TASKS.md).
 Agent status: **not PCSX2-tainted** (no PCSX2 source, no `gt4recomp-gs` fork, no `private/tooling/pcsx2-*`, no
 `private/slice189-pcsx2-ref` opened). The BLACK-XBERecomp repository was **not** cloned or read; only the owner's
 prose notes (`private/references/black-xberecomp-notes/BLACK-XBERecomp-FPS-Desbloqueado.md`) were used, for ideas only.

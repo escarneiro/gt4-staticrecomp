@@ -3,7 +3,7 @@
 // TASK-079: GT4_FORCE_WIDESCREEN=1 holds the game's own 16:9 setting ("Wide" on the Screen page) at guest VBlank.
 //
 // Guest chain (Confirmed from the decompiled source at identical addresses, gt4-decomp commit e0b70c4d6; see
-// docs/upstream/BUILD.md slice211 for the sources of each address):
+// docs/history/upstream/BUILD.md slice211 for the sources of each address):
 //   word at 0x622F4C          owner pointer (the game-data object; the race option is inside it)
 //   owner + 0x38CB0           option object (MOption; setDefault = func_004363A0)
 //   option + 0x14             wide flag, 0 = 4:3, 1 = 16:9 (= owner + 0x38CC4; set by func_00437110, read by

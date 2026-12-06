@@ -5,7 +5,7 @@ Windows, compile ahead of time every guest processor that can be compiled, keep
 no JIT, and stay portable to Android/iOS later. A dedicated renderer is out of
 scope; a PCSX2-class GS renderer (upscaling, dithering control, texture
 replacement) is a later goal. This document supersedes the ordering of
-[HYBRID-PORT-PLAN](../ports/HYBRID-PORT-PLAN.md) H1/H2 where they conflict; its safety
+[HYBRID-PORT-PLAN](../history/ports/HYBRID-PORT-PLAN.md) H1/H2 where they conflict; its safety
 gates and no-JIT definition still apply. Planning only: no build, run or code
 change in this slice.
 

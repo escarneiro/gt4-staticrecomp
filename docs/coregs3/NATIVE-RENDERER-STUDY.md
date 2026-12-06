@@ -39,7 +39,7 @@
 
 - The decomp does not name the GS/VU1 packet builder. `knowledge/architecture.md` section 8 says "drawing is spread over `mRenderContextPS2`, model/image objects, `PGLXshapeBuilder` (0x494500) and unnamed code (unit_0046A050 and GS/VU-side helpers). The low-level graphics path is unknown." `knowledge/architecture.md` section 13 lists "GS/VU1 packet building and the display-list code are not named."
 - `knowledge/hwmap.md`: 622 of 31,164 functions touch hardware directly. The biggest cluster is `unit_00494578` (196 scratchpad, 99 register, 77 VU0, 64 sync functions), described there as "the rendering back end". Note the decomp places this unit in its `network` folder, which suggests the label is a heuristic. **Unknown** whether it is really render code.
-- Matrix and light state flow through VU0 (`docs/runtime/VU0-MICROCODE-MAP.md`, `recomp` VU0 macro helpers in `docs/ports/NATIVE-PORT-PLAN.md` section 2). **Unknown:** where light parameters are set and the matrix convention (row/column, handedness, clip range).
+- Matrix and light state flow through VU0 (`docs/runtime/VU0-MICROCODE-MAP.md`, `recomp` VU0 macro helpers in `docs/history/ports/NATIVE-PORT-PLAN.md` section 2). **Unknown:** where light parameters are set and the matrix convention (row/column, handedness, clip range).
 
 ### 1.3 VU1 microprograms
 
@@ -71,7 +71,7 @@
   - What breaks: missing geometry at the new edges (original culling and LOD tuned for 4:3 or 16:9), projected shadows and reflections sized to the old viewport, mirror and HUD anchoring, and any 2D overlay positioned by pixel. NATIVE-PORT-PLAN.md P5 already lists these risks.
   - HUD: `RaceDisplay` and its 32 display elements (`knowledge/classes.md`) need an explicit anchor policy. Stretching the HUD is the known failure mode.
 - **Modern lighting, shadows, LOD:** possible only in a native path, and each one changes the look. The game's own light parameters and projection shadows are the starting points. This is a creative change, not fidelity, and it conflicts with the repo's "as faithful as possible" mission unless the owner opts in.
-- **Frame rate:** physics stays on the original cadence. **Unknown:** the race update cadence. NATIVE-PORT-PLAN.md P6 requires separating simulation from presentation first, and the repo has no measurement of it. The current VBlank-driven callback is the source of pacing (`docs/project/ROADMAP.md`, `runtime/src/system.cpp:85` cited there).
+- **Frame rate:** physics stays on the original cadence. **Unknown:** the race update cadence. NATIVE-PORT-PLAN.md P6 requires separating simulation from presentation first, and the repo has no measurement of it. The current VBlank-driven callback is the source of pacing (`docs/history/project/ROADMAP.md`, `runtime/src/system.cpp:85` cited there).
 
 ## 4. Effort and staging
 

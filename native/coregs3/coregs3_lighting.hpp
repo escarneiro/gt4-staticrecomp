@@ -88,7 +88,7 @@
 // the capture did not keep it, so a carried block is validated by its qword count and, when present, its command. The
 // passthrough program reads no block, so its item's light_source does not gate it.
 //
-// Evidence (round 11/12/14, docs/upstream/TASKS.md TASK-090): the body formula reproduces the tapped RGBAQ on 3,822 unambiguous body
+// Evidence (round 11/12/14, docs/history/upstream/TASKS.md TASK-090): the body formula reproduces the tapped RGBAQ on 3,822 unambiguous body
 // vertices with max 1 level and alpha exact; round 14's validator reproduces every family with max 1 level and alpha
 // exact where the item's own block is captured. The rms/max of the implementation against the v4 capture and tap are in
 // docs/coregs3/COREGS3-HOOKS.md section 14.

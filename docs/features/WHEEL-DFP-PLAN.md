@@ -2,7 +2,7 @@
 
 Status: **plan only** (owner, 2026-11-04). Not part of 1.3.0. Nothing here is implemented. Owner hardware for acceptance:
 Logitech G27. Evidence base: [DFP-PCSX2-FACTS](../research/DFP-PCSX2-FACTS.md) (secondary, PCSX2-derived prose),
-[TASK-123 brief](../tasks/TASK-123-DFP-WHEEL-RESEARCH.md), [WHEEL.md](WHEEL.md) (the withdrawn 1.2.x pad bridge),
+[TASK-123 brief](../history/tasks/TASK-123-DFP-WHEEL-RESEARCH.md), [WHEEL.md](WHEEL.md) (the withdrawn 1.2.x pad bridge),
 [MENUS-AND-WHEEL.md](MENUS-AND-WHEEL.md), [IOP-MAP.md](../runtime/IOP-MAP.md), [INPUT-SDL3.md](INPUT-SDL3.md), PR #151 (external study).
 
 ## Goal

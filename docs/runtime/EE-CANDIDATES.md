@@ -45,7 +45,7 @@ mock processes only. No game navigation or simulated gameplay is performed.
 ## Build recipe
 
 From the managed checkout, with the assets checkout and qualified environment
-described in [BUILD](../upstream/BUILD.md), first prepare a fresh capsule:
+described in [BUILD](../history/upstream/BUILD.md), first prepare a fresh capsule:
 
 ```powershell
 & C:\Antigravity\gt4-staticrecomp\private\tooling-venv\Scripts\python.exe scripts/ee_candidate.py prepare --assets-root C:\Antigravity\gt4-staticrecomp --output private/slice118-ee-candidates

@@ -897,7 +897,7 @@ the 3x off/shadow identity gate with the main worktree reference exe (`COREGS3-N
 ## 16. Round 20 (2026-11-10, branch `task/090-textured-render`): the first textured offline car frame
 
 The offline reference renderer now samples the decoded car textures (§15). The work is the first milestone of the
-texture direction in docs/upstream/TASKS.md TASK-090; it does not touch the E1/EE hooks, the capture format or the lighting and
+texture direction in docs/history/upstream/TASKS.md TASK-090; it does not touch the E1/EE hooks, the capture format or the lighting and
 vertex conventions.
 
 ### 16.1 The sampler (`native/coregs3/coregs3_sampler.{hpp,cpp}`, always built)

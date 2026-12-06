@@ -23,12 +23,12 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 | CoreGS 3.0 design (upstream) and its handoff | `docs/coregs3/COREGS3-PLAN.md`, `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md` (read before editing native graphics or MTVU) |
 | User and developer docs (build, Windows build, releases, architecture, pins) | `docs/index.html`, `docs/html/` |
 | Windows builds made on Linux | `docs/html/build-windows.html` |
-| Topic rules (portability, releases) | `docs/guidelines/*.md` |
+| Topic rules (portability, releases, evidence and claims) | `docs/guidelines/*.md` |
 | Superseded records, kept as written | `docs/history/` |
 | What was done each day | `docs/journal/YYYY-MM-DD.md` |
 | Architecture, decisions | `docs/html/architecture.html`, `docs/decisions/` |
 
-`docs/upstream/` holds upstream's `TASKS.md`, `STATUS.md`, `BUILD.md`, `AGENT-BRIEF-COREGS2.md` and `CONTRIBUTING.md`:
+`docs/history/upstream/` holds upstream's `TASKS.md`, `STATUS.md`, `BUILD.md`, `AGENT-BRIEF-COREGS2.md` and `CONTRIBUTING.md`:
 upstream's (Windows) state up to the fork point, kept as history, not kept current. Documents are grouped by subject
 (`docs/coregs3`, `gs`, `runtime`, `features`, `ports`, `project`); a new document goes into the folder of its subject and
 gets a line in `docs/README.md`.
@@ -170,7 +170,7 @@ Windows pin.
 
 ## Gotchas
 
-- `docs/upstream/TASKS.md`, `native/hw_gs/shaders/CMakeLists.txt` and `native/hw_gs/shaders/hw_shader_blobs.hpp` mix CRLF and LF
+- `docs/history/upstream/TASKS.md`, `native/hw_gs/shaders/CMakeLists.txt` and `native/hw_gs/shaders/hw_shader_blobs.hpp` mix CRLF and LF
   line endings: edit them bytes-exact, never with a text-mode rewrite.
 - Headless frame dumps on Linux are written as `<dir>\frame_N.ppm` (a backslash in the name;
   `hw_gs_stream_sink.cpp`); `coregs3-speed.sh` renames them.

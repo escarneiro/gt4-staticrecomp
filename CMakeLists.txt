@@ -52,7 +52,7 @@ add_subdirectory(tools/gs_live_check)
 set(GT4_PYTHON "${CMAKE_SOURCE_DIR}/private/tooling-venv/Scripts/python.exe"
     CACHE FILEPATH "Python environment with scripts/requirements.txt installed")
 if(NOT EXISTS "${GT4_PYTHON}")
-    message(FATAL_ERROR "Missing GT4_PYTHON environment; see docs/upstream/BUILD.md")
+    message(FATAL_ERROR "Missing GT4_PYTHON environment; see docs/history/upstream/BUILD.md")
 endif()
 add_test(NAME native_vulkan_pixels COMMAND $<TARGET_FILE:vulkan_fixture>)
 add_test(NAME native_vulkan_pixels_sync COMMAND $<TARGET_FILE:vulkan_fixture>)

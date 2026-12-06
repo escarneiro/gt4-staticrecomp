@@ -46,5 +46,5 @@ first guest screen, navigable menu, and identification of services actually
 used. Racing, saves, and fidelity have separate gates. Review this decision
 once the initial pilot reports either a blocker or concrete progress.
 
-Evidence: `docs/reverse-engineering/external-recomp-acceleration-2026-10-12.md`
+Evidence: `docs/history/reverse-engineering/external-recomp-acceleration-2026-10-12.md`
 and `pins/external-recomp-references.json`.

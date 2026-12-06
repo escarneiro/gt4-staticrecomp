@@ -2,7 +2,7 @@
 //!
 //! [`Version`] is the plain `MAJOR.MINOR.PATCH` (pre-release tags and build metadata are refused). Comparison is
 //! numeric, so `1.10.0` is newer than `1.9.0`. [`ReleaseVersion`] (TASK-109) adds the optional release candidate part
-//! `-rcN` of the GT4Recomp test builds: `1.3.0-rc4 < 1.3.0-rc5 < 1.3.0 < 1.3.1-rc1 < 1.3.1` (see `docs/project/RELEASES.md`).
+//! `-rcN` of the GT4Recomp test builds: `1.3.0-rc4 < 1.3.0-rc5 < 1.3.0 < 1.3.1-rc1 < 1.3.1` (see `docs/history/project/RELEASES.md`).
 
 use std::fmt;
 

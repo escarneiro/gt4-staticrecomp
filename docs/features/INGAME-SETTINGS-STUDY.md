@@ -23,8 +23,8 @@ Sources used:
   `option.mproject`) and `option_strings.txt` (string scan of the retail `option.adc`).
 - Generated EE code of slice208: `private/slice208-ee-entries-producer/generated/unit_*.cpp`.
 - Donor runtime `private/references/ps2-web-recomp/runtime/src/dispatch.cpp`, `disc.cpp`, `iop/cdvd.cpp`.
-- Repo: `native/race_display.*`, `native/window.cpp`, `native/gpu_init.inc`, `docs/upstream/BUILD.md` (slice158, slice164),
-  `docs/upstream/STATUS.md`, `docs/gs/GS-SETTINGS.md`, `docs/gs/GS-STREAM-PROTOCOL.md`, `docs/gs/GS-LIVE.md`, `docs/features/MENUS-AND-WHEEL.md`,
+- Repo: `native/race_display.*`, `native/window.cpp`, `native/gpu_init.inc`, `docs/history/upstream/BUILD.md` (slice158, slice164),
+  `docs/history/upstream/STATUS.md`, `docs/gs/GS-SETTINGS.md`, `docs/gs/GS-STREAM-PROTOCOL.md`, `docs/gs/GS-LIVE.md`, `docs/features/MENUS-AND-WHEEL.md`,
   `docs/runtime/DECOMP-INTEGRATION.md`, `docs/runtime/VOLUME-READER.md`, `docs/journal/2026-10-13.md`.
 - Launcher branch `origin/task/019-launcher`: `launcher/crates/gt4l-core/src/settings.rs`, `launch.rs`, `config.rs`,
   `paths.rs`, `docs/launcher/LAUNCHER-PLAN.md`.

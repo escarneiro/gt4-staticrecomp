@@ -353,7 +353,7 @@ library's PDB to source lines, each `L_XXXXXXXX:` label mapped to its gt4-decomp
   `scripts/ee_producer.py:261-262` (Confirmed in the slice217 `build.ninja`). Runtime and `native/`: clang-cl 22.1.3,
   same flags plus `/W4`, linked with `lld-link`, no LTO (Confirmed in the slice268 `build.ninja`).
 - **The game executable is built for baseline x86-64 (SSE2 only), while the launcher already refuses any CPU without
-  SSE4.1** (`launcher/crates/gt4l-core/src/system_check.rs:6-8`, `docs/upstream/BUILD.md:1757-1759`, Confirmed). Compiling
+  SSE4.1** (`launcher/crates/gt4l-core/src/system_check.rs:6-8`, `docs/history/upstream/BUILD.md:1757-1759`, Confirmed). Compiling
   the runtime, the VU1/VU0 AOT code and the EE library with `-msse4.1` (exactly the launcher's minimum: SSSE3 +
   SSE4.1, not `x86-64-v2`, which would also require SSE4.2 and POPCNT that a 45 nm Core 2 lacks) costs no
   compatibility. SSE4.1 adds 32-bit signed min/max, blends and zero/sign-extending loads that the VU float clamping,
@@ -365,7 +365,7 @@ library's PDB to source lines, each `L_XXXXXXXX:` label mapped to its gt4-decomp
   a compare and three logic operations; SSE4.1 has one instruction (`pminsd`) (Confirmed ISA fact; the worker-time
   gain is a Hypothesis, plausibly 5-15% of `vu1_program`, which is 8.8 ms per frame on the laptop).
 - `GT4_X86_64_V3` (AVX2, FMA, with `-ffp-contract=off`) exists for the runtime only (TASK-010) and was never
-  measured on an idle machine (`docs/upstream/BUILD.md:700-760`). The i5-7200U has AVX2; a second executable chosen by CPUID
+  measured on an idle machine (`docs/history/upstream/BUILD.md:700-760`). The i5-7200U has AVX2; a second executable chosen by CPUID
   in the launcher would keep the SSE4.1 floor; owner decision of 2026-10-28: no second executable unless M9 shows a
   large gain (section 7).
 - ThinLTO and PGO were never tried (TASK-010). They need one compiler version for the library and the executable.

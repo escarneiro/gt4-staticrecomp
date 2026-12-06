@@ -2,7 +2,7 @@
 
 Running log of the TASK-027 implementation on `task/027-coregs2`. The implementer updates it with every pushed
 step; the same state goes to the ai-memory page `decisions/coregs2-implementation`. Clean room: written from
-`docs/hw-renderer-spec` only. Brief: [docs/upstream/AGENT-BRIEF-COREGS2.md](../upstream/AGENT-BRIEF-COREGS2.md).
+`docs/hw-renderer-spec` only. Brief: [docs/history/upstream/AGENT-BRIEF-COREGS2.md](../history/upstream/AGENT-BRIEF-COREGS2.md).
 
 ## Milestones
 
@@ -97,7 +97,7 @@ Item 2 of `PARITY-PLAN.md`, first step (the strip executor), implemented and gat
 - 2026-10-21: branch `task/027-coregs2` from `main` (db99f9e) merging `task/027-hw-renderer` (80c87a2) and the
   cpuref docs checkpoint (03bdd0d). paraLLEl-GS and its pins dropped (decision 0070). `GT4_RENDERER=hw` now rides
   `main`'s GS stream seam through `native/gs_stream/gs_stream_sink.hpp`. Check build slice216 (see
-  `docs/upstream/BUILD.md`). Handed to the external implementation agent.
+  `docs/history/upstream/BUILD.md`). Handed to the external implementation agent.
 
 ## Open questions
 
@@ -209,7 +209,7 @@ drawn opaque, IN-500) and M6 (HWR frame dumps from the sink, first owner look at
 ## Handover 2026-10-21 (local227) - continue in Claude
 
 Branch `task/027-coregs2`, worktree `C:\Antigravity\gt4-wt-027-coregs2`, last commit **04daf64**, tree
-clean, nothing merged. Read before working: `AGENTS.md`, `docs/upstream/AGENT-BRIEF-COREGS2.md`, this file,
+clean, nothing merged. Read before working: `AGENTS.md`, `docs/history/upstream/AGENT-BRIEF-COREGS2.md`, this file,
 `IMPLEMENTATION-NOTES.md` (IN-331..IN-334), and the ai-memory page `decisions/coregs2-implementation`.
 
 ### Where the work stands

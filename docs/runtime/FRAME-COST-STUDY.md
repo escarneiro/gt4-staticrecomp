@@ -7,7 +7,7 @@ was opened). Labels: **Confirmed** (measured or read in code), **High confidence
 
 **Implementation status (2026-10-22):** section 6 and items 2-4 are implemented on `task/084-frame-cost-122`
 (build `slice262`); item 1 is out by owner decision. Build, switches, before/after numbers and the owner F7/F8
-checklist: `docs/upstream/BUILD.md`, "Slice 260/262".
+checklist: `docs/history/upstream/BUILD.md`, "Slice 260/262".
 
 Build under test: slice211 `private/slice211-build/build/gt4vulkan.exe` (97,186,816 bytes, sha256 `2fecda70...`,
 pin `pins/slice211-pcsx2.json`), runtime capsule `private/slice191-gs-stream-runtime`, port

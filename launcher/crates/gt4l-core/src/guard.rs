@@ -1,4 +1,4 @@
-//! The data-path guard: installs and updates must never write to the user's data (see `docs/project/RELEASES.md` and the
+//! The data-path guard: installs and updates must never write to the user's data (see `docs/history/project/RELEASES.md` and the
 //! owner rule "user data is sacred"). Every write the install and update code makes under the data folder is
 //! checked here first. A refused path is an error, never a silent skip.
 //!

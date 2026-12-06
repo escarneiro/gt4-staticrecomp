@@ -164,6 +164,6 @@ rectangles, aspect rectangles, Format P `bits` values).
 - Research report `blending-date-shuffles-dither.md` section 11.
 - Research report `texture-cache-v2.md` section 8.
 - Research report `draw-translation-ubershader.md` addendum A8.
-- Project documents: `docs/upstream/STATUS.md`, `docs/upstream/BUILD.md` (slices 157, 158, 164),
+- Project documents: `docs/history/upstream/STATUS.md`, `docs/history/upstream/BUILD.md` (slices 157, 158, 164),
   `PARALLEL-GS-PLAN.md` on `task/012-parallel-gs` (sections 7-11, comparison
   procedure).

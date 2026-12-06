@@ -32,5 +32,5 @@ These limits are explicit rather than changes to production semantics.
 Next: qualify the first pixel divergence and real race/loading behavior,
 add validation-layer evidence, then optimize confirmed bottlenecks. Native
 audio, XInput, wider save coverage and production adoption remain subsequent
-work. See [evidence](../reverse-engineering/slice111-native-vulkan.md) and
+work. See [evidence](../history/reverse-engineering/slice111-native-vulkan.md) and
 [pinned metadata](../../pins/slice111-native-vulkan.json).

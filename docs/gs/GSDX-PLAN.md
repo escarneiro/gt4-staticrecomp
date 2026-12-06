@@ -9,12 +9,12 @@ Labels: **[C]** Confirmed (read in code, docs or logs), **[HC]** High confidence
 **[U]** Unknown.
 
 Sources read:
-- Repo `C:\Antigravity\gt4-staticrecomp`, `main` at `6eafc7e`: CLAUDE.md, README.md, docs/upstream/TASKS.md,
-  docs/project/RELEASE-1.0.0-PLAN.md, docs/gs/GS-RENDERER-OPTIONS.md, docs/decisions/0066-0069, docs/history/ARCHITECTURE.md,
+- Repo `C:\Antigravity\gt4-staticrecomp`, `main` at `6eafc7e`: CLAUDE.md, README.md, docs/history/upstream/TASKS.md,
+  docs/history/project/RELEASE-1.0.0-PLAN.md, docs/gs/GS-RENDERER-OPTIONS.md, docs/decisions/0066-0069, docs/history/ARCHITECTURE.md,
   docs/gs/GS-ASYNC-DESIGN.md, docs/runtime/MTVU-PLAN.md (sections 10-12).
 - Branches: `origin/task/019-launcher` docs/launcher/LAUNCHER-PLAN.md section 15; `origin/task/031-high-fps`
   docs/runtime/HIGH-FPS-STUDY.md and docs/coregs3/NATIVE-RENDERER-STUDY.md; `origin/task/012-parallel-gs` (`54a937e`)
-  docs/GSDX-STUDY.md, native/parallel_gs_backend.{hpp,cpp}; `origin/task/030-night-readback` docs/upstream/BUILD.md.
+  docs/GSDX-STUDY.md, native/parallel_gs_backend.{hpp,cpp}; `origin/task/030-night-readback` docs/history/upstream/BUILD.md.
 - Donor runtime `private/references/ps2-web-recomp/runtime/src/gs/gs.cpp` (entry points only).
 - PCSX2: pinned copy `private/tooling/pcsx2-slice101-source` at `aa7ab4306e269075784c7ac3eb4b45e6e6c53445`,
   and a fresh read-only shallow clone `private/slice189-pcsx2-ref` at

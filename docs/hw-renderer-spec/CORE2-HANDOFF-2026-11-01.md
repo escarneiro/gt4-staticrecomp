@@ -27,7 +27,7 @@ Read `AGENTS.md` first; it is canonical. The ones that matter most here:
   - game files `private/slice369-rc8-game`, distribution `private/slice369-dist-130-rc8`, output `private/release-130-rc8g-out` (installer `59dd9a42...`, zip `372f141d...`);
   - installed in the owner's `C:\Program Files\GT4Recomp` through the installer's update mode. Their saves, replays and renderer data were unchanged.
 - **The laptop** (i5-7200U, HD 620) still has candidate 367: no Spec II on CoreGS 2.0 and no compile window.
-- **State pages:** `docs/upstream/STATUS.md` (top), `docs/journal/2026-11-01.md`, `docs/hw-renderer-spec/IMPLEMENTATION-NOTES.md` (IN-506, IN-507), `docs/hw-renderer-spec/CORE2-PERF-LEDGER.md`, ai-memory `concepts/coregs2-rc8-state`.
+- **State pages:** `docs/history/upstream/STATUS.md` (top), `docs/journal/2026-11-01.md`, `docs/hw-renderer-spec/IMPLEMENTATION-NOTES.md` (IN-506, IN-507), `docs/hw-renderer-spec/CORE2-PERF-LEDGER.md`, ai-memory `concepts/coregs2-rc8-state`.
 
 ## Done in the last session
 
@@ -48,7 +48,7 @@ The GS thread figures are different measures, and the stretches of track differ 
 
 ## Next step: the readback before a write on George V Paris (done: IN-508, candidate 370; the owner's F8 is pending)
 
-Kept as written for the record. The results are in `docs/upstream/STATUS.md` and the perf ledger. "Latest build" above is now candidate 372, which also removes the frametime wave the owner found on 370 (IN-509), the race start drop and the showroom wave (IN-510 to IN-513). The page-aligned test proposed below was not enough: small textures at a base inside page 382 needed block cells too.
+Kept as written for the record. The results are in `docs/history/upstream/STATUS.md` and the perf ledger. "Latest build" above is now candidate 372, which also removes the frametime wave the owner found on 370 (IN-509), the race start drop and the showroom wave (IN-510 to IN-513). The page-aligned test proposed below was not enough: small textures at a base inside page 382 needed block cells too.
 
 No code was changed for this. `scripts/coregs2_bench/readback_trace.py` summarises a trace run:
 

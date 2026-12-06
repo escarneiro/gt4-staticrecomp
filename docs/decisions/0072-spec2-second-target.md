@@ -72,6 +72,6 @@ only in v2.00 (1,422 MB).
 **Consequences.**
 - The launcher keeps refusing SCUS-97436 with "This disc is not supported yet" until a target
   exists. The message stays accurate; no user-facing promise is added.
-- `docs/upstream/TASKS.md` records the decision under Ideas (not scheduled); `AGENTS.md` no longer calls Spec
+- `docs/history/upstream/TASKS.md` records the decision under Ideas (not scheduled); `AGENTS.md` no longer calls Spec
   II a mere recorded idea.
 - The asset-merge variant is closed by measurement, not by preference.

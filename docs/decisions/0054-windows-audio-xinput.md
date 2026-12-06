@@ -47,5 +47,5 @@ Sources: [waveOutOpen](https://learn.microsoft.com/en-us/windows/win32/api/mmeap
 [XInput](https://learn.microsoft.com/en-us/windows/win32/xinput/getting-started-with-xinput),
 [vkCmdDispatch](https://docs.vulkan.org/refpages/latest/refpages/source/vkCmdDispatch.html).
 
-Evidence: [slice112](../reverse-engineering/slice112-native-input-audio.md),
+Evidence: [slice112](../history/reverse-engineering/slice112-native-input-audio.md),
 [metadata](../../pins/slice112-native-input-audio.json).

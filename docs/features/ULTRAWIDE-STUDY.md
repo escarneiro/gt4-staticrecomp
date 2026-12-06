@@ -77,7 +77,7 @@ Source caveat: the decomp at `private/slice151-research/gt4-decomp` is named fro
 
 ### Tests
 
-- **Default identical:** headless frame check, `GT4_ASPECT` unset, same frame hashes as the pinned baseline (the 480p check in `docs/upstream/BUILD.md` slice156 is the template: 42 frame dumps identical). Also `16:9` with the game's own flag set should match the native 16:9 output.
+- **Default identical:** headless frame check, `GT4_ASPECT` unset, same frame hashes as the pinned baseline (the 480p check in `docs/history/upstream/BUILD.md` slice156 is the template: 42 frame dumps identical). Also `16:9` with the game's own flag set should match the native 16:9 output.
 - **CTest:** pure functions for parse and factor math (like `race_display` fixtures), plus a presentation_rect test for 21:9 and 32:9 (the tests in `native/fixture.cpp:75-83` are the pattern).
 - **Owner checks:** Time Trial, Nordschleife, Supra Wood One, 480p (per CLAUDE.md scene): HUD anchoring at the edges, objects popping at new edges, menus, and one replay.
 
@@ -113,4 +113,4 @@ Source caveat: the decomp at `private/slice151-research/gt4-decomp` is named fro
 - [PCSX2 forum: Important Patching Notes 1.7.4546](https://forums.pcsx2.net/Thread-Important-Patching-Notes-1-7-4546-Pnach-2-0)
 - [PCSX2 forum: How PNACH files work 2.0](https://forums.pcsx2.net/Thread-How-PNACH-files-work-2-0?page=1)
 
-Local files read (no changes): `docs/coregs3/NATIVE-RENDERER-STUDY.md`, `docs/ports/NATIVE-PORT-PLAN.md` (P5, lines 266-282), `docs/gs/RENDER-CONTRACTS.md` (lines 95-125), `docs/upstream/BUILD.md` (slice156 check, lines 430-450), `native/race_display.hpp`, `native/window.cpp`, `native/native_vulkan.cpp`, `native/gpu_tail.inc`, `native/fixture.cpp`, and the decomp files cited above.
+Local files read (no changes): `docs/coregs3/NATIVE-RENDERER-STUDY.md`, `docs/history/ports/NATIVE-PORT-PLAN.md` (P5, lines 266-282), `docs/gs/RENDER-CONTRACTS.md` (lines 95-125), `docs/history/upstream/BUILD.md` (slice156 check, lines 430-450), `native/race_display.hpp`, `native/window.cpp`, `native/native_vulkan.cpp`, `native/gpu_tail.inc`, `native/fixture.cpp`, and the decomp files cited above.

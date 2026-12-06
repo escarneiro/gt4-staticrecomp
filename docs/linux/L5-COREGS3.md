@@ -51,7 +51,7 @@ may start elsewhere: the frames in the evidence folder show where the presses we
 
 | Check | Result | Label |
 |---|---|---|
-| Merge | conflicts in `core2_renderer.cpp` (an include), `docs/upstream/TASKS.md` (upstream's side was LF; kept CRLF), STATUS and two journals (both sides kept) | Confirmed |
+| Merge | conflicts in `core2_renderer.cpp` (an include), `docs/history/upstream/TASKS.md` (upstream's side was LF; kept CRLF), STATUS and two journals (both sides kept) | Confirmed |
 | Build, reference (`GT4_COREGS3` off) and candidate (on) | both build with no error; `gt4_linux_window` sha256 `46b89cdf…` (reference), `6623522e…` (candidate) | Confirmed |
 | Units check | the hook units give the slice408 release inventory `833876822d81…` once the insertions are removed; the hook units without the switch and the release units with the switch are both refused | Confirmed |
 | CTest | 294/294 in both builds, 1 skipped (`hw_replace_q07_pcsx2_dumps`), including the 21 `native_coregs3*` tests | Confirmed |

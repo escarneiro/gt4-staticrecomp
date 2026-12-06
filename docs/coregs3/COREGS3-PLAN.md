@@ -7,7 +7,7 @@ faithful 3D at presentation; it does not skip its execution.
 
 Date: 2026-11-05. Planning and research document for the owner's request of 2026-11-05 (TASK-090). Nothing in the
 repository was edited, built or run, and the game was not launched. This plan is meant to be copied into the repository
-(for example `docs/coregs3/PLAN.md`, plus a `docs/tasks/` brief per phase) when the owner adopts it.
+(for example `docs/coregs3/PLAN.md`, plus a `docs/history/tasks/` brief per phase) when the owner adopts it.
 
 **Agent status: not PCSX2-tainted.** I opened no PCSX2 or GSdx source, no `gt4recomp-gs` fork, no `private/tooling/pcsx2-*`,
 no `private/slice189-pcsx2-ref`, no `C:\Antigravity\armsx2`, and no celosia source (only our prose study of it). I read the
@@ -72,7 +72,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
   Platforms: Windows, macOS, Linux, Android, iOS, Meta Quest (README).
 - **"No original code remains" (C in substance):** `docs/FORMATS.md` says of `CORE.GT3` that "The engine **never
   executes this code**"; it reads it only to identify the release and to check its built-in tables against the disc.
-  `docs/upstream/CONTRIBUTING.md` rule 1: "Never commit the game program ... including listings of its code". The README calls it "an
+  `docs/history/upstream/CONTRIBUTING.md` rule 1: "Never commit the game program ... including listings of its code". The README calls it "an
   independent reimplementation". The press (Android Authority, 2026-10-21) called it a "recompilation" built "with Claude
   AI assistance"; the repository's own wording is reimplementation. Whether private pre-release work started as a
   recompilation: **U**.
@@ -83,7 +83,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
   out of scope). Only the rendering lessons transfer.
 - **Assets (C, README, `docs/history/ARCHITECTURE.md`):** read from the user's disc image at run time, "Nothing is extracted to
   disk or redistributed"; `gt3tool` extracts only on the user's request. Disc tests run only when `GT3R_DISC` points at
-  the user's own image and skip otherwise (docs/upstream/CONTRIBUTING.md "Tests").
+  the user's own image and skip otherwise (docs/history/upstream/CONTRIBUTING.md "Tests").
 
 ### 1.2 GT3 Revisited: how it renders (C, `docs/dev/RENDERING.md`, `docs/formats/car_model.md`)
 
@@ -202,7 +202,7 @@ CoreGS 2.0 drawing everything not yet native in the same frame; (B) only where (
 | **Effort** | High total (each effect and mode), but each step is visible and testable | B-exact 8-14 weeks just for the strip families, then still a GS raster; B-relaxed 6-12 months and still GS-shaped | (A) plus a thin coexistence seam |
 | **Risk to game logic** | Zero with observe-only host calls (Phase 1); "replace" skips VU1 work only on the VU1 worker (guest-invisible, H); gated per VBlank | Zero (VU1 output is not guest-visible, H; `vu1-direct-gpu-study.md` §3.2) | Zero, same gates |
 | **PC performance** | Removes, for covered draws, the VU1 worker work (3.5-8.5 ms per race frame, C) and the CoreGS 2.0 front end per kick (85k kicks per 480p race frame, ~80% ADC no-draw, C) once "replace" is on; GPU work becomes a forward pass with hardware blending (Hyp: well under CoreGS 2.0's interlocked uber-shader cost at 6x-12x). EE render code still runs (no gain on EE-bound PCs) | Removes VU1 CPU work; GS raster cost remains (interlock path) | Same as (A) in covered scenes |
-| **Android (Adreno 740)** | Best fit: standard attachments and fixed-function blending, no per-primitive barriers (CoreGS 2.0 needs ~750 fragment barriers per VBlank there, C: `docs/ports/IOS-MACOS-PORT-NOTES.md`), MSAA in tile memory, dynamic resolution | Still pays the GS-emulation raster on a tiler | As (A) |
+| **Android (Adreno 740)** | Best fit: standard attachments and fixed-function blending, no per-primitive barriers (CoreGS 2.0 needs ~750 fragment barriers per VBlank there, C: `docs/history/ports/IOS-MACOS-PORT-NOTES.md`), MSAA in tile memory, dynamic resolution | Still pays the GS-emulation raster on a tiler | As (A) |
 | **Apple (MoltenVK)** | Standard pipeline, nothing depends on raster-order or interlock exposure (U on MoltenVK) | Depends on CoreGS 2.0's ordered-blend path for exactness | As (A) |
 
 ### 3.3 Recommendation
@@ -987,7 +987,7 @@ patterns exist.
 
 ## Appendix: external sources (accessed 2026-11-05)
 
-- GT3 Revisited repository and its files `README.md`, `docs/upstream/CONTRIBUTING.md`, `docs/history/ARCHITECTURE.md`, `docs/FORMATS.md`,
+- GT3 Revisited repository and its files `README.md`, `docs/history/upstream/CONTRIBUTING.md`, `docs/history/ARCHITECTURE.md`, `docs/FORMATS.md`,
   `docs/dev/RENDERING.md`, `docs/dev/RACE.md`, `docs/dev/PHYSICS.md`, `docs/formats/car_model.md`:
   https://github.com/matt-pulsipher/GT3-revisited (read through `gh api`, default branch `master`).
 - Android Authority, 2026-10-21, on GT3 Revisited:
@@ -998,6 +998,6 @@ patterns exist.
   facts only): local clones under `private/slice151-research/nenkai/`.
 - gt4-decomp (MIT, local clone `e0b70c4d6`; README progress paragraph: 29,551 of 30,962 functions matched, 95.4%):
   `private/slice151-research/gt4-decomp/README.md`.
-- celosia (GPL-3.0, prose only): https://github.com/HenryKun55/celosia, `README.md` and `docs/upstream/STATUS.md`,
+- celosia (GPL-3.0, prose only): https://github.com/HenryKun55/celosia, `README.md` and `docs/history/upstream/STATUS.md`,
   `docs/native_port_plan.md`, `docs/native_port_log.md`, `docs/native_renderer_map.md`, `docs/known_issues.md`
   (accessed 2026-11-09; no source read; see `docs/coregs3/COREGS3-CELOSIA.md`).

@@ -18,7 +18,7 @@ Commands:
   compare  check that the targeted table rows (key, digest, flag elision, sites) equal the full table
            rows, and print the full table's flag-elision counts (slice 157)
 
-Entry policies (see docs/upstream/BUILD.md, slices 155 and 157). `entries` also writes LIST.json with the policy label:
+Entry policies (see docs/history/upstream/BUILD.md, slices 155 and 157). `entries` also writes LIST.json with the policy label:
 
   all       every 8-byte aligned address of the image (2048 entries)
   targeted  address 0, the 8-byte address after each E-bit delay slot, every branch and jump-link
@@ -358,7 +358,7 @@ def cmd_entries(arguments):
                'image_sha256': hashlib.sha256(image).hexdigest(),
                'table_manifest': arguments.table_manifest or None,
                'rules': 'every 8-byte aligned address (2048)' if arguments.policy == 'all' else
-               'slice155 targeted rules (docs/upstream/BUILD.md slice155) plus the entries of --table-manifest'}
+               'slice155 targeted rules (docs/history/upstream/BUILD.md slice155) plus the entries of --table-manifest'}
     Path(str(arguments.out) + '.json').write_text(json.dumps(sidecar, indent=2) + '\n', encoding='utf-8')
     print(f'vu1-entries: {len(entries)} {arguments.policy} entries, sha256={list_sha}')
     return 0

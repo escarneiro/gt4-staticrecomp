@@ -41,7 +41,7 @@ Changes from upstream are kept to `gt4gs/` (README, BUILD, NOTICE), the trimmed 
     success, dependency cache hit, release published.
 - Tool versions in the runs: CMake 4.4.4, Ninja 1.13.2, MSVC 14.51.36231 from Visual Studio 18 Enterprise
   (`windows-2025` image; the exact image version is in the job log).
-- Upstream workflows were set to `workflow_dispatch` only (see the TASK-033 section of [docs/upstream/TASKS.md](../upstream/TASKS.md)).
+- Upstream workflows were set to `workflow_dispatch` only (see the TASK-033 section of [docs/history/upstream/TASKS.md](../history/upstream/TASKS.md)).
 - Upstream workflows were set to `workflow_dispatch` only, so PCSX2's own Linux, macOS, Qt, flatpak and cron
   jobs do not consume Actions minutes. Nothing was deleted.
 

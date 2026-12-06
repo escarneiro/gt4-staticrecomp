@@ -1,7 +1,7 @@
 # Status of the fork
 
 Living document: where the fork stands and what is open. Updated at the end of each task; the detail of each item is in
-the linked record. Upstream's own status (Windows, up to the fork point) is [`upstream/STATUS.md`](upstream/STATUS.md).
+the linked record. Upstream's own status (Windows, up to the fork point) is [`history/upstream/STATUS.md`](history/upstream/STATUS.md).
 
 Last updated: 2026-12-05.
 

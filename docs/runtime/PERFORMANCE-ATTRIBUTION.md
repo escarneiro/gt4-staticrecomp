@@ -97,7 +97,7 @@ safe, and VU/GS worker configurations cannot share it implicitly. Preserve the
 old producer and baseline/reference target. Only then provide a new owner-controlled
 F7/F8 test build and rank exclusive wall costs alongside available CPU/GPU evidence.
 Do not select VU AOT, rewrite GS or remove fences from the current summary alone.
-See [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md) and
+See [Hybrid Port Plan](../history/ports/HYBRID-PORT-PLAN.md) and
 [slice142 evidence](../../pins/slice142-performance-accounting.json).
 
 ## Playable diagnostic candidate (slice143)

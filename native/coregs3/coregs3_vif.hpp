@@ -30,7 +30,7 @@ namespace gt4::coregs3 {
 // carry bit 14 = 0 and the tap only fits them when the 16-bit/8-bit deltas are sign-extended before the STMOD 2 (MODE 2,
 // 16.16 accumulation) addition; bit 14 = 1 keeps the zero-widened value (the sky's and reflection's V3-32 channels
 // carry it, and 32-bit formats are never widened anyway). This is the measured behavior, not an assumption about the
-// hardware name: docs/upstream/STATUS.md (2026-11-10, course transform recovered) records the fit (470 items, 99.99% within
+// hardware name: docs/history/upstream/STATUS.md (2026-11-10, course transform recovered) records the fit (470 items, 99.99% within
 // 1 px) that pinned it. A 32-bit element is stored as it stands regardless of the flag.
 //
 // The VIF register state (STCYCL/STMOD/STMASK/STROW/STCOL) is command state inside each captured packet: every course

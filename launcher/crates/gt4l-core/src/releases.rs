@@ -1,4 +1,4 @@
-//! Release lists of the two streams the launcher follows (see `docs/project/RELEASES.md`):
+//! Release lists of the two streams the launcher follows (see `docs/history/project/RELEASES.md`):
 //!
 //! - [`Stream::Launcher`]: GT4Recomp (launcher, game executable and installer), repository
 //!   `moesuito/gt4-staticrecomp`, tags `vX.Y.Z`, asset `GT4Recomp-Setup-X.Y.Z.exe` and `SHA256SUMS`.

@@ -139,7 +139,7 @@ with upscaling and texture packs.
 ## Rules for every subtask
 - AGENTS.md applies: one variable per build, fresh `private/sliceNNN-*` dirs, new pins only, CTest and Python
   fixtures for new behaviour, Confirmed / High confidence / Hypothesis / Unknown labels, STATUS and the journal kept
-  current, docs/upstream/TASKS.md updated.
+  current, docs/history/upstream/TASKS.md updated.
 - Never distribute or commit game data (ISOs, ELFs, extracted files, RAM dumps).
 - No JIT: injected code is translated ahead of time like the rest of the ELF.
 - C: is short of space: big build trees and run outputs go to `O:\gt4recomp-scratch\spec2-*`.

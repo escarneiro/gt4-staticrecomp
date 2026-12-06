@@ -47,6 +47,6 @@
   Spec II and performance. The 1.2.5 adapted-input draft stays private, without publication.
 - Reuse the existing SDL3 enumeration, capture, calibration, UI and safe output lifecycle where
   suitable. Replace the gamepad-state bridge and rumble-derived output for native wheel mode.
-- Research-only contract: [TASK-123](../tasks/TASK-123-DFP-WHEEL-RESEARCH.md). Identify the actual
+- Research-only contract: [TASK-123](../history/tasks/TASK-123-DFP-WHEEL-RESEARCH.md). Identify the actual
   USBD/PDIUSB/LGDEV and EE/IOP paths before choosing a hook. Do not assume HLE is sufficient.
 - Both game targets need independent evidence. No new wheel implementation is part of this update.
