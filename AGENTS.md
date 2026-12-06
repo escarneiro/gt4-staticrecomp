@@ -123,9 +123,10 @@ The owner's memory card (`private/my-card.ps2`) is copied for every run, never w
 Toolchain: clang++, Ninja, CMake, glslangValidator; the machine is a Ryzen 5 9600X with an RX 6600 (RADV).
 
 ```
-# configure (see docs/linux/L1-GAME-LIBRARY.md for the GT4_* inputs; copy them from an existing build's CMakeCache.txt)
-cmake -S . -B private/<build> -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=clang++ -D<GT4_* inputs>
-#   CoreGS 3.0 hooks: -DGT4_COREGS3=ON -DGT4_LINUX_GAME_UNITS=$PWD/private/linux090-units
+# from a fresh clone: venv, donor, CORE.GT4 and every derived input (checked against its pin) into private/deps/,
+# plus the CMake initial caches linux.cmake (plain) and linux-coregs3.cmake (CoreGS 3.0); ~2 minutes, the build ~3.5
+scripts/linux/bootstrap.sh <GT4 v2.00 ISO>
+cmake -C private/deps/linux-coregs3.cmake -S . -B private/<build> -G Ninja
 cmake --build private/<build>
 ctest --test-dir private/<build> -j8 --output-on-failure
 # play (window); GT4_LINUX_BUILD picks the build, GT4_COREGS3=present the CoreGS 3.0 layer
