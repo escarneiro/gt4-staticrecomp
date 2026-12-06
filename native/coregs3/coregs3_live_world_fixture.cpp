@@ -103,8 +103,8 @@ int main() {
   gt4::coregs3::vram::Window malformed[1] = {{gt4::coregs3::vram::kBlocksTotal, 1u}};
   note_job_textures(200, 20, malformed, 1, slm.data());
   check(counters().jobs_refused.load() == 2, "a window outside the 4 MiB image is refused");
-  gt4::coregs3::vram::Window too_many[gt4::coregs3::vram::kMaxCaptureWindows + 1] = {};
-  note_job_textures(200, 20, too_many, gt4::coregs3::vram::kMaxCaptureWindows + 1, slm.data());
+  gt4::coregs3::vram::Window too_many[gt4::coregs3::vram::kMaxJobWindows + 1] = {};
+  note_job_textures(200, 20, too_many, gt4::coregs3::vram::kMaxJobWindows + 1, slm.data());
   check(counters().jobs_refused.load() == 3, "a job over the window bound is refused");
   check(find(0x5000) == nullptr, "a refused job publishes no record");
   note_job_textures(201, 21, window2, 1, slm.data());

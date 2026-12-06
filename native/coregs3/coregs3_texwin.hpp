@@ -30,8 +30,11 @@ inline TexturePageGeometry page_geometry_from_psm(std::uint32_t psm) noexcept {
   return {64u, 32u};                      // CT32 (and the formats the decoder refuses)
 }
 
-inline void add_texture_window(vram::Window *windows, std::uint32_t &count, std::uint32_t first,
-                               std::uint32_t blocks) noexcept {
+// `capacity` is the size of `windows` (kMaxCaptureWindows for the EE draw markers, kMaxJobWindows for the per-job
+// snapshot). A window that does not fit is never added silently: `dropped`, when given, counts it.
+inline void add_texture_window(vram::Window *windows, std::uint32_t &count, std::uint32_t first, std::uint32_t blocks,
+                               std::uint32_t capacity = vram::kMaxCaptureWindows,
+                               std::uint32_t *dropped = nullptr) noexcept {
   if (first >= vram::kBlocksTotal || blocks == 0) return;
   if (blocks > vram::kBlocksTotal - first) blocks = vram::kBlocksTotal - first;
   if (blocks > kMaxTextureWindowBlocks) blocks = kMaxTextureWindowBlocks;
@@ -41,7 +44,10 @@ inline void add_texture_window(vram::Window *windows, std::uint32_t &count, std:
       return;
     }
   }
-  if (count >= vram::kMaxCaptureWindows) return;
+  if (count >= capacity) {
+    if (dropped != nullptr) ++*dropped;
+    return;
+  }
   windows[count].first_block = first;
   windows[count].block_count = blocks;
   ++count;
@@ -49,7 +55,9 @@ inline void add_texture_window(vram::Window *windows, std::uint32_t &count, std:
 
 // Appends the windows a TEX0 word binds. Only the three decoded formats are covered; anything else binds nothing (the
 // decoder refuses it).
-inline void texture_windows_from_tex0(std::uint64_t tex0, vram::Window *windows, std::uint32_t &count) noexcept {
+inline void texture_windows_from_tex0(std::uint64_t tex0, vram::Window *windows, std::uint32_t &count,
+                                      std::uint32_t capacity = vram::kMaxCaptureWindows,
+                                      std::uint32_t *dropped = nullptr) noexcept {
   const std::uint32_t tbp0 = static_cast<std::uint32_t>(tex0 & 0x3FFFu);
   const std::uint32_t tbw = static_cast<std::uint32_t>((tex0 >> 14) & 0x3Fu);  // TBW is 6 bits (bits 14-19)
   const std::uint32_t psm = static_cast<std::uint32_t>((tex0 >> 20) & 0x3Fu);
@@ -62,8 +70,18 @@ inline void texture_windows_from_tex0(std::uint64_t tex0, vram::Window *windows,
   const std::uint32_t height = 1u << th;
   const std::uint32_t pagesPerRow = tbw * 64u / geometry.width > 0u ? tbw * 64u / geometry.width : 1u;
   const std::uint32_t pagesY = (height + geometry.height - 1u) / geometry.height;
-  add_texture_window(windows, count, tbp0, 32u * pagesPerRow * pagesY);
-  if (psm == 0x13u || psm == 0x14u) add_texture_window(windows, count, cbp, 4u);  // CSM1 palette bank
+  add_texture_window(windows, count, tbp0, 32u * pagesPerRow * pagesY, capacity, dropped);
+  if (psm == 0x13u || psm == 0x14u) add_texture_window(windows, count, cbp, 4u, capacity, dropped);  // CSM1 palette bank
+}
+
+// TASK-090 C0: the palette bank a TEX2 write loads (TEX2 has TEX0's PSM and CBP fields). The world stream loads the
+// palette through TEX2 and then draws with TEX0.CLD = 0, so the bank the GS reads is TEX2's CBP.
+inline void palette_window_from_tex2(std::uint64_t tex2, vram::Window *windows, std::uint32_t &count,
+                                     std::uint32_t capacity = vram::kMaxCaptureWindows,
+                                     std::uint32_t *dropped = nullptr) noexcept {
+  const std::uint32_t psm = static_cast<std::uint32_t>((tex2 >> 20) & 0x3Fu);
+  const std::uint32_t cbp = static_cast<std::uint32_t>((tex2 >> 37) & 0x3FFFu);
+  if (psm == 0x13u || psm == 0x14u) add_texture_window(windows, count, cbp, 4u, capacity, dropped);
 }
 
 // TASK-090 texture mip: the TEX1 fields the mip level addresses come from (chapter 01.5): MXL bits 2-4 and MTBA bit 9.
@@ -118,7 +136,9 @@ inline void mip_level_address(std::uint32_t level, std::uint64_t tex0, std::uint
 // page, and the job snapshot's frame-end fallback is a later upload. Including the levels is what makes a future
 // `.gt4vram` carry the chain the decoder samples.
 inline void texture_mip_windows(std::uint64_t tex0, std::uint64_t tex1, std::uint64_t miptbp1, std::uint64_t miptbp2,
-                                vram::Window *windows, std::uint32_t &count) noexcept {
+                                vram::Window *windows, std::uint32_t &count,
+                                std::uint32_t capacity = vram::kMaxCaptureWindows,
+                                std::uint32_t *dropped = nullptr) noexcept {
   const std::uint32_t psm = static_cast<std::uint32_t>((tex0 >> 20) & 0x3Fu);
   const std::uint32_t mxl = tex1_mxl(tex1);
   if (mxl == 0u || mxl > 6u || psm_bits_per_pixel(psm) == 0u) return;
@@ -132,16 +152,17 @@ inline void texture_mip_windows(std::uint64_t tex0, std::uint64_t tex1, std::uin
     const std::uint32_t height = std::max<std::uint32_t>(1u, (1u << th) >> level);
     const std::uint32_t pagesPerRow = tbw * 64u / geometry.width > 0u ? tbw * 64u / geometry.width : 1u;
     const std::uint32_t pagesY = (height + geometry.height - 1u) / geometry.height;
-    add_texture_window(windows, count, tbp, 32u * pagesPerRow * pagesY);
+    add_texture_window(windows, count, tbp, 32u * pagesPerRow * pagesY, capacity, dropped);
   }
 }
 
 // TASK-090 texture mip: the TEX0 run, the palette bank and every mip level the TEX1.MXL asks for.
 inline void texture_windows_from_state(std::uint64_t tex0, std::uint64_t tex1, std::uint64_t miptbp1,
-                                       std::uint64_t miptbp2, vram::Window *windows,
-                                       std::uint32_t &count) noexcept {
-  texture_windows_from_tex0(tex0, windows, count);
-  texture_mip_windows(tex0, tex1, miptbp1, miptbp2, windows, count);
+                                       std::uint64_t miptbp2, vram::Window *windows, std::uint32_t &count,
+                                       std::uint32_t capacity = vram::kMaxCaptureWindows,
+                                       std::uint32_t *dropped = nullptr) noexcept {
+  texture_windows_from_tex0(tex0, windows, count, capacity, dropped);
+  texture_mip_windows(tex0, tex1, miptbp1, miptbp2, windows, count, capacity, dropped);
 }
 
 }  // namespace gt4::coregs3

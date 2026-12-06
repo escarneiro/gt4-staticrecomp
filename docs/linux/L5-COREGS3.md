@@ -866,7 +866,57 @@ Other stretches are unchanged. 0 refused frames, 0 shape exclusions; 342,848 ite
 unchanged. Sheet: `private/linux090-evidence/speed/tokyo-ab.png` (VBlanks 3,300, 3,500, 6,300, 7,200; CoreGS 2.0,
 before, after).
 
-Still open: at the start some tall buildings show colourful noise textures (VBlanks 3,300-3,500).
+Still open: at the start some tall buildings show colourful noise textures (VBlanks 3,300-3,500). Fixed below.
+
+### Tokyo building palettes (2026-12-05)
+
+The owner re-recorded a full Tokyo R246 lap (`private/tokyo-lap.rec`, VBlanks to 12,380; the old
+`hsr-tokyo-race.rec` was overwritten by a short run and no longer replays the race, so `tk-ref`/`tk-fix` are retired).
+New references: CoreGS 2.0 `tl-ref`, CoreGS 3.0 before the fix `tl-base`, after `tl-win2` (one kept frame every 100
+VBlanks from 2,000 to 12,300).
+
+**Fault.** At the start, the tall buildings, the trees right of the track, the grandstand boards and the Polyphony
+banner drew with coloured noise; the texel structure was right and the colours were not.
+
+**Cause (Confirmed).** The probed items (`GT4_COREGS3_WORLD_PROBE`) are T4 textures with a CT32 CSM1 palette, drawn with
+TEX0.CLD = 0 after a TEX2 load of the full 256-entry bank (TEX2 `200775059930BC8E`: T8 class, CBP 0x3BA8, CLD 1) and
+sampled at CSA 2/4/6; the decoder's model of that is right. But the decoded bank held packed 4-bit texels, not colours,
+while the GS memory at 0x3BA8 at the job's start held a real palette (`801B1D21 801D2023 ...`). The job's texture
+windows (the per-VU1-job snapshot, `SnapshotJobTextures`) stopped at `kMaxCaptureWindows` (16) without a word, and the
+Tokyo course jobs bind far more: the bank at 0x3BA8 was not among the 16, so the decoder read those blocks from the
+frame-end image, where the game had already uploaded other texels.
+
+**Fix.**
+- The live per-job snapshot names up to `kMaxJobWindows` (512) windows; the busiest Tokyo job needs 193. The EE draw
+  markers keep 16; the `.gt4vram` job record keeps the format's 64 and counts a larger job as refused.
+- The window helpers (`coregs3_texwin.hpp`) take a capacity and count what does not fit instead of stopping silently;
+  the live world store line reports `job_windows_max`, `jobs_windows_overflow` and `job_windows_dropped` (0 on the lap).
+- A TEX2 write adds the bank it loads as a window (`palette_window_from_tex2`), so a palette loaded from a CBP no TEX0
+  names is still captured.
+- A/B: `GT4_COREGS3_JOB_WINDOWS=16` restores the old bound (its drops are now counted).
+- Fixture: `coregs3_sampler_fixture` (18 T4 textures with their own banks: 16 windows drop 20 and count them, the job
+  bound holds all 36; the TEX2 bank window).
+
+**Result** (mean difference to CoreGS 2.0 per 1,000-VBlank stretch; `tl-win` is the intermediate 64-window bound,
+which still overflowed 13,289 jobs):
+
+| VBlanks | before | 64 windows | 512 windows |
+|---|---|---|---|
+| 2,000-2,900 | 14.6 | 12.3 | 12.0 |
+| 3,000-3,900 | 23.2 | 17.9 | 17.8 |
+| 4,000-4,900 | 20.5 | 19.7 | 19.7 |
+| 5,000-5,900 | 20.6 | 19.1 | 19.1 |
+| 6,000-6,900 | 22.9 | 22.1 | 22.1 |
+| 7,000-7,900 | 21.4 | 21.3 | 21.3 |
+| 8,000-8,900 | 24.8 | 24.4 | 24.4 |
+| 9,000-9,900 | 23.3 | 20.8 | 20.7 |
+| 10,000-10,900 | 20.5 | 17.1 | 16.9 |
+| 11,000-11,900 | 28.8 | 25.8 | 25.8 |
+| 12,000-12,300 | 23.7 | 15.7 | 15.5 |
+
+Speed: 64.5 VBlanks/s headless against 65.7 before (store 187 MB of 384). High Speed Ring (`hsr2-race.rec`, 335 sampled
+frames against `lap2-ref`): 15.70 -> 15.55, worst frame +0.47 (build-timing noise). Sheet:
+`private/linux090-evidence/speed/tokyo-palette-ab.png` (VBlanks 2,900, 3,200, 3,500; CoreGS 2.0, before, after).
 
 ## Next
 

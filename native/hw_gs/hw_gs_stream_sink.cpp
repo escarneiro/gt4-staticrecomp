@@ -1092,8 +1092,17 @@ private:
     std::size_t bytes = 0;
   };
   void SnapshotJobTextures(std::uint64_t job) {
-    gt4::coregs3::vram::Window windows[gt4::coregs3::vram::kMaxCaptureWindows] = {};
+    // TASK-090 C0: up to kMaxJobWindows; GT4_COREGS3_JOB_WINDOWS=16 restores the earlier bound (A/B). Windows that do
+    // not fit are counted (live_world::note_job_windows), never dropped silently.
+    static const std::uint32_t capacity = [] {
+      const char *text = std::getenv("GT4_COREGS3_JOB_WINDOWS");
+      const unsigned long value = text != nullptr ? std::strtoul(text, nullptr, 10) : 0ul;
+      return value >= 1ul && value <= gt4::coregs3::vram::kMaxJobWindows ? static_cast<std::uint32_t>(value)
+                                                                         : gt4::coregs3::vram::kMaxJobWindows;
+    }();
+    gt4::coregs3::vram::Window windows[gt4::coregs3::vram::kMaxJobWindows] = {};
     std::uint32_t windowCount = 0;
+    std::uint32_t windowsDropped = 0;
     std::uint64_t tex1 = 0, miptbp1 = 0, miptbp2 = 0;
     for (const BufferedRecord &buffered : jobRecords_) {
       const gt4::coregs3::GifPacket packet =
@@ -1103,7 +1112,12 @@ private:
         switch (write.address) {
           case 0x06u:
           case 0x07u:
-            gt4::coregs3::texture_windows_from_state(write.data, tex1, miptbp1, miptbp2, windows, windowCount);
+            gt4::coregs3::texture_windows_from_state(write.data, tex1, miptbp1, miptbp2, windows, windowCount, capacity,
+                                                     &windowsDropped);
+            break;
+          case 0x16u:
+          case 0x17u:
+            gt4::coregs3::palette_window_from_tex2(write.data, windows, windowCount, capacity, &windowsDropped);
             break;
           case 0x14u:
           case 0x15u: tex1 = write.data; break;
@@ -1120,6 +1134,7 @@ private:
     // has records, so its fog and state reach the world build.
     const bool live_world = gt4::coregs3::live_world::active();
     if (live_world) {
+      gt4::coregs3::live_world::note_job_windows(windowCount, windowsDropped);
       std::vector<std::uint32_t> offsets;
       std::vector<std::uint32_t> sizes;
       for (const BufferedRecord &buffered : jobRecords_) {

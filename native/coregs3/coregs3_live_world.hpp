@@ -92,6 +92,9 @@ void note_job_source(std::uint64_t job, std::uint32_t guest_address) noexcept;
 void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Window *windows,
                        std::uint32_t window_count, const std::uint8_t *slm) noexcept;
 
+// TASK-090 C0: counts one job's texture windows on the GS worker: `used` were captured, `dropped` did not fit.
+void note_job_windows(std::uint32_t used, std::uint32_t dropped) noexcept;
+
 // Records the job's emitted PATH1 GIF records (the bytes the GS worker is about to execute), for the live tap snapshot.
 // `data` holds the records' payloads concatenated; `offsets`/`sizes` name each record. Runs on the GS worker before
 // `note_job_textures` for the same job.
@@ -175,6 +178,11 @@ struct Counters {
   std::atomic<std::uint64_t> snapshot_refused{0};  // snapshots refused by the byte bound
   std::atomic<std::uint64_t> snapshot_jobs{0};     // distinct jobs in the last snapshot
   std::atomic<std::uint64_t> snapshot_vertices{0}; // GIF records in the last snapshot
+  // TASK-090 C0: the per-job texture windows (note_job_windows): the most one job needed, and the jobs/windows that did
+  // not fit kMaxJobWindows (their blocks fall back to the frame-end image, so a nonzero value is a known fault).
+  std::atomic<std::uint64_t> job_windows_max{0};
+  std::atomic<std::uint64_t> jobs_windows_overflow{0};
+  std::atomic<std::uint64_t> job_windows_dropped{0};
 };
 const Counters &counters() noexcept;
 void reset() noexcept;  // tests: clears the store and the counters

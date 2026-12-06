@@ -160,7 +160,7 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
   const auto stream = s.pending_streams.find(job);
   const bool has_stream = stream != s.pending_streams.end() && !stream->second.empty();
   const bool has_windows = windows != nullptr && window_count != 0;
-  if ((!has_windows && !has_stream) || window_count > vram::kMaxCaptureWindows ||
+  if ((!has_windows && !has_stream) || window_count > vram::kMaxJobWindows ||
       (has_windows && slm == nullptr)) {
     s.counters.jobs_refused.fetch_add(1, std::memory_order_relaxed);
     s.counters.refused_empty.fetch_add(1, std::memory_order_relaxed);
@@ -228,6 +228,18 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
   while (!s.pending_order.empty() && s.job_addresses.find(s.pending_order.front()) == s.job_addresses.end())
     s.pending_order.pop_front();
   s.counters.job_records.fetch_add(1, std::memory_order_relaxed);
+}
+
+void note_job_windows(std::uint32_t used, std::uint32_t dropped) noexcept {
+  Counters &c = store().counters;
+  const std::uint64_t needed = static_cast<std::uint64_t>(used) + dropped;
+  std::uint64_t seen = c.job_windows_max.load(std::memory_order_relaxed);
+  while (needed > seen && !c.job_windows_max.compare_exchange_weak(seen, needed, std::memory_order_relaxed)) {
+  }
+  if (dropped != 0) {
+    c.jobs_windows_overflow.fetch_add(1, std::memory_order_relaxed);
+    c.job_windows_dropped.fetch_add(dropped, std::memory_order_relaxed);
+  }
 }
 
 void note_job_stream(std::uint64_t job, std::uint64_t vblank, const std::uint8_t *data,

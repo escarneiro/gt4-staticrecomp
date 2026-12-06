@@ -191,7 +191,7 @@ public:
             ++jobsOutsideRange_;
             return;
         }
-        if (window_count == 0 || window_count > gt4::coregs3::vram::kMaxCaptureWindows) {
+        if (window_count == 0 || window_count > gt4::coregs3::vram::kMaxWindows) {
             ++jobsRefused_;
             return;
         }

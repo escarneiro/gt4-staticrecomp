@@ -565,6 +565,35 @@ void check_mip_sampling_and_windows() {
   require(windows[0].first_block == packed[0].tbp && windows[1].first_block == packed[1].tbp,
           "MTBA addresses agree with hw_gs_lod");
 
+  // TASK-090 C0 (Tokyo building palettes): a window that does not fit is counted, never dropped silently, and the job
+  // bound holds what the 16-window bound could not. Eighteen T4 textures with their own palettes need 36 windows.
+  {
+    gt4::coregs3::vram::Window small[gt4::coregs3::vram::kMaxCaptureWindows] = {};
+    gt4::coregs3::vram::Window large[gt4::coregs3::vram::kMaxJobWindows] = {};
+    std::uint32_t small_count = 0, small_dropped = 0, large_count = 0, large_dropped = 0;
+    for (std::uint64_t texture = 0; texture < 18u; ++texture) {
+      const std::uint64_t t4 = (0x2000ull + texture * 0x40ull) | (2ull << 14) | (0x14ull << 20) | (6ull << 26) |
+                               (6ull << 30) | ((0x3000ull + texture * 4ull) << 37);
+      texture_windows_from_tex0(t4, small, small_count, gt4::coregs3::vram::kMaxCaptureWindows, &small_dropped);
+      texture_windows_from_tex0(t4, large, large_count, gt4::coregs3::vram::kMaxJobWindows, &large_dropped);
+    }
+    require(small_count == 16u && small_dropped == 20u, "the 16-window bound counts the 20 windows it cannot hold");
+    require(large_count == 36u && large_dropped == 0u, "the job bound holds all 36 windows");
+    // The last texture's palette bank (CBP 0x3044) is the window the earlier bound lost.
+    bool last_palette = false;
+    for (std::uint32_t index = 0; index < large_count; ++index)
+      last_palette = last_palette || (large[index].first_block == 0x3044u && large[index].block_count == 4u);
+    require(last_palette, "the job bound keeps the last palette bank");
+    // TEX2 (the world stream's palette load) names its own bank; a direct format names none.
+    std::uint32_t tex2_count = 0;
+    gt4::coregs3::vram::Window tex2_windows[gt4::coregs3::vram::kMaxCaptureWindows] = {};
+    palette_window_from_tex2((0x13ull << 20) | (0x3BA8ull << 37) | (1ull << 61), tex2_windows, tex2_count);
+    require(tex2_count == 1u && tex2_windows[0].first_block == 0x3BA8u && tex2_windows[0].block_count == 4u,
+            "a T8 TEX2 load names its 4-block CSM1 bank");
+    palette_window_from_tex2((0x00ull << 20) | (0x3000ull << 37), tex2_windows, tex2_count);
+    require(tex2_count == 1u, "a CT32 TEX2 write names no palette");
+  }
+
   // The GS STQ coordinate (chapter 01.5): S, T and Q interpolate linearly and the pixel divides. With Q varying, this
   // differs from the equal-weight mean, which is what the captured road stream needs.
   const float q[3] = {0.02f, 0.05f, 0.1f};

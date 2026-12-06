@@ -33,12 +33,11 @@ upstream sees) are done; C0 (the whole track drawn natively) is in progress.
 
 Where it stands (headless, against CoreGS 2.0 on the owner's recordings):
 - High Speed Ring and Tokyo R246 races draw the whole course and the cars natively, mean difference to CoreGS 2.0
-  about 14-25 per frame (identical frames score 0).
+  about 12-25 per frame (identical frames score 0).
 - The background build takes about 13 ms per frame, so every displayed frame gets a fresh build.
 - Opponent cars follow the current frame's positions.
 
 Open, roughly by visibility:
-- noisy textures on some tall buildings at the Tokyo start;
 - wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);
 - after the finish, the 3D layer is drawn over the result screens;
 - two frames of the previous shot after each pre-race camera cut;
@@ -47,7 +46,7 @@ Open, roughly by visibility:
 - depth-written blended layers that overlap themselves (not measured);
 - milestones D-F: independence from the VU1 tap, the real VU1/GS skip, caches.
 
-The branch is 33 commits ahead of the fork's copy (`fork/task/090-linux`); it is pushed when the owner asks.
+The branch is pushed to the fork (`fork/task/090-linux`) when the owner asks.
 
 ## Repository upkeep
 

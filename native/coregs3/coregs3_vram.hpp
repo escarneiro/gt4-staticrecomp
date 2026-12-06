@@ -72,6 +72,11 @@ inline constexpr std::size_t kWindowBytes = 8u;
 // A record can name at most 64 windows; a captured draw uses at most kMaxCaptureWindows (16).
 inline constexpr std::uint32_t kMaxWindows = 64u;
 inline constexpr std::uint32_t kMaxCaptureWindows = 16u;
+// TASK-090 C0 (docs/linux/L5-COREGS3.md, "Tokyo building palettes"): the live per-VU1-job snapshot names up to 512
+// windows. A Tokyo course job binds up to 361 (measured over the owner's lap); at 16 the later palette banks were dropped
+// and decoded from the frame-end image, which by then holds other texels at those blocks (coloured noise on the
+// buildings). The `.gt4vram` job record keeps the format's kMaxWindows and refuses (counts) a larger job.
+inline constexpr std::uint32_t kMaxJobWindows = 512u;
 
 // Record kinds. A version 1 record is a vblank record.
 enum RecordKind : std::uint32_t {
