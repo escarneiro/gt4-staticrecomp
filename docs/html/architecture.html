@@ -23,7 +23,8 @@
 </header>
 <main>
 <h1>Architecture</h1>
-<p class="lead">How the game on your disc becomes a native program: the game's main processor code is translated ahead
+<p class="lead">How the game on your disc becomes a native program (one level down: <a href="runtime.html">Runtime
+and recompilation</a>): the game's main processor code is translated ahead
 of time to C++ and compiled for the host; the rest of the PlayStation 2 it talks to is rebuilt around it, partly as
 native code and partly as faithful models.</p>
 
@@ -64,15 +65,17 @@ game runs.</p>
   <tr><td><strong>CoreGS 1.1</strong></td><td>the port (<code>gpu.cpp</code>, <code>gs.cpp</code>) and the donor's
     <code>gs.wgsl</code> compiled to SPIR-V by <code>tools/wgsl_spirv</code></td><td>The first native Vulkan GS
     backend: the GS algorithms in compute shaders. Kept as the fallback (<code>GT4_LINUX_RENDERER=coregs1</code>).</td></tr>
-  <tr><td><strong>CoreGS 2.0</strong></td><td><code>native/hw_gs/</code></td><td>The hardware GS renderer and the
+  <tr><td><strong><a href="coregs2.html">CoreGS 2.0</a></strong></td><td><code>native/hw_gs/</code></td><td>The hardware GS renderer and the
     default: faithful to the GS, with upscaling (<code>GT4_HW_SCALE</code>, 1 to 12), FXAA and frame skip. Written
     clean-room: no PCSX2 source was read by its authors.</td></tr>
-  <tr><td><strong>CoreGS 3.0</strong></td><td><code>native/coregs3/</code> and the present layer in
+  <tr><td><strong><a href="coregs3.html">CoreGS 3.0</a></strong></td><td><code>native/coregs3/</code> and the present layer in
     <code>native/hw_gs/</code></td><td>A modern pipeline hooked before the VU1: it captures what the game is about to
     draw (cars, world, lights) and draws the game's 3D natively. Opt-in and in progress: built with
     <code>GT4_COREGS3=ON</code>, chosen at run time by <code>GT4_COREGS3</code> (<code>off</code>, <code>shadow</code>
     to capture only, <code>present</code> for the live layer).</td></tr>
 </table>
+<p>On Windows the player can also choose GSdx, PCSX2's renderer, which runs as its own program:
+<a href="gsdx.html">GSdx and the GS stream</a>.</p>
 
 <h2>The code</h2>
 <table>

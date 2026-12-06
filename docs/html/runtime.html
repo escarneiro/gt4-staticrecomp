@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runtime and recompilation · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>Runtime and recompilation</h1>
+<p class="lead">How the game's code is translated, what runs it, and how the vector units and the I/O processor are
+handled. The overview is on <a href="architecture.html">Architecture</a>; this page goes one level down.</p>
+
+<h2>The Emotion Engine code</h2>
+<ol class="pipeline">
+  <li><strong>The ELF.</strong> <code>scripts/ee_producer.py prepare</code> rebuilds <code>SCUS_973.28</code> from
+    <code>CORE.GT4</code> and checks it against <code>pins/usa-v2.00-native.json</code>.</li>
+  <li><strong>Translation.</strong> The translator <code>eerecomp</code> (the donor's offline recompiler, built by
+    <code>tools/ee_producer</code>) turns each function into C++: 328 generated files, about 86 MB, byte-identical on
+    Linux and Windows. Function entries are numbered labels in the units, reached through a dispatch table (<code>table.cpp</code>).</li>
+  <li><strong>The game library.</strong> The units are compiled into <code>libps2game.a</code> (Linux) or
+    <code>ps2game.lib</code> (Windows). The object inventory is recorded so a library can be checked.</li>
+  <li><strong>Release units.</strong> The game patches are inserted into the generated C++ as calls to host functions
+    (<code>scripts/camera360_units.py</code>): the widescreen and aspect patch, the 360° camera, the field of view.
+    No game byte is patched.</li>
+</ol>
+<p>If execution reaches an address with no translated entry, the program halts with "no translated code"; it never
+falls back to interpreting EE code. <code>scripts/ee_entry_ledger.py</code> lists candidate function starts without an
+entry. Function names come from <a href="https://github.com/gustavocanepa/gt4-decomp">gt4-decomp</a> through <code>docs/data/ee-names.csv</code>
+(research only; its code is not in the program).</p>
+
+<h2>The donor runtime and the capsules</h2>
+<p>The units run on the runtime of <a href="https://github.com/snuri00/ps2-web-recomp">ps2-web-recomp</a> (MIT) at
+a pinned commit: memory, the EE kernel, DMA, VIF, timers and interrupts, the SIF link, the IOP, disc, IPU, SPU2 and the
+memory card. The donor checkout stays clean (the producer refuses a modified one). The
+project's changes are <em>capsules</em>: Python scripts derive a
+changed copy of a few donor files, and CMake checks each copy against its pin.</p>
+<table>
+  <tr><th>Capsule (<code>private/deps/</code>)</th><th>What it changes</th></tr>
+  <tr><td><code>frame-cost-runtime/</code></td><td>The main runtime capsule: frame cost cuts, the GS stream, the MTVU
+    hooks (derived by <code>prepare_perf_runtime.py</code>).</td></tr>
+  <tr><td><code>frameskip-guard-runtime/</code></td><td>The license and frame render guard, with the frame skip hook.</td></tr>
+  <tr><td><code>memcard-runtime/</code></td><td>Writes the memory card back safely after each session.</td></tr>
+  <tr><td><code>spu2-runtime/</code></td><td>Sound.</td></tr>
+  <tr><td><code>ipu-fast-runtime/</code></td><td>A faster video (IPU) decoder.</td></tr>
+  <tr><td><code>usb-runtime/</code></td><td>The USB controller and the virtual Driving Force Pro wheel.</td></tr>
+</table>
+<p>Spec II has its own capsule for its I/O processor reboot (<code>deps/spec2/</code>).</p>
+
+<h2>The vector units</h2>
+<ul>
+  <li><strong>Where the microcode is.</strong> GT4 keeps its whole VU1 microcode as one 16 KB image, XOR-encrypted in
+    the ELF; the VU0 image (2,688 bytes) is stored plainly. <code>scripts/vu1_image.py</code> and
+    <code>vu0_image.py</code> extract them and list the entry points.</li>
+  <li><strong>Ahead of time.</strong> <code>tools/vu_recomp</code> (<code>gt4_vu_recomp</code>) compiles every VU1 entry
+    (2,048 programs) and the 14 VU0 entries the game calls with <code>VCALLMS</code> to C++, registered in tables
+    at start. The interpreter stays as a counted fallback; <code>GT4_VU1_VERIFY=N</code> re-runs every Nth call in it and
+    counts mismatches.</li>
+  <li><strong>MTVU.</strong> VU1 runs on its own worker thread. The main thread keeps a shadow VIF1 parser and an
+    ordered journal of GS operations, so everything the game can observe stays exact; it waits for the worker only at
+    hard sync points (VBlank before present, GS downloads, access to VU1 memory). <code>GT4_MTVU=0</code> runs VU1 on
+    the main thread.</li>
+</ul>
+
+<h2>The I/O processor</h2>
+<p>The IOP boots Sony's <code>IOPRP300.IMG</code> modules, which the donor serves as native functions, then GT4 loads
+23 modules from the disc (sound, disc, memory card, USB, network); these run in the donor's IOP interpreter. Pads go
+through the native SIO2 model. <code>docs/runtime/IOP-MAP.md</code> lists every module.</p>
+
+<h2>Where the time goes</h2>
+<p>Measured on Windows in October 2026 (headless day race, 1x): translated game code was about 2.9 ms of an 8.2 ms
+frame on the main thread; the rest was emulation plumbing (VIF1 packets, the GS front end and journal, the IOP, waits
+for the VU1 worker). At night the flare visibility readback dominated. The frame cost and frame skip work answered
+those; details in <code>docs/runtime/FRAME-COST-STUDY.md</code>.</p>
+
+<h2>Where to read more</h2>
+<table>
+  <tr><th>Document</th><th>What</th></tr>
+  <tr><td><a href="../runtime/EE-PRODUCER.md"><code>runtime/EE-PRODUCER.md</code></a></td><td>The reproducible producer
+    and its trust boundaries.</td></tr>
+  <tr><td><a href="../runtime/MTVU-PLAN.md"><code>MTVU-PLAN.md</code></a></td><td>The VU1 worker design and its sync
+    points.</td></tr>
+  <tr><td><a href="../runtime/VU1-MICROCODE-SOURCE.md"><code>VU1-MICROCODE-SOURCE.md</code></a>,
+    <a href="../runtime/VU0-MICROCODE-MAP.md"><code>VU0-MICROCODE-MAP.md</code></a>,
+    <a href="../runtime/IOP-MAP.md"><code>IOP-MAP.md</code></a></td><td>Maps of the game's microcode and modules.</td></tr>
+  <tr><td><a href="../runtime/FRAME-COST-STUDY.md"><code>FRAME-COST-STUDY.md</code></a>,
+    <a href="../runtime/GAME-CODE-OPTIMIZATION-STUDY.md"><code>GAME-CODE-OPTIMIZATION-STUDY.md</code></a></td><td>Where
+    each frame's time goes, and what was cut.</td></tr>
+  <tr><td><a href="../runtime/DECOMP-INTEGRATION.md"><code>DECOMP-INTEGRATION.md</code></a>,
+    <a href="../runtime/EE-NAMES.md"><code>EE-NAMES.md</code></a></td><td>How gt4-decomp is used: names and research,
+    never code.</td></tr>
+  <tr><td><a href="../runtime/"><code>runtime/</code></a></td><td>The other maps and findings (entry ledger, callbacks,
+    the volume reader, the license demo cipher, Nenkai's references).</td></tr>
+</table>
+</main>
+<footer class="site">Sources: <code>scripts/</code>, <code>tools/</code>, <code>private/deps/README</code> (written by the
+bootstrap), <code>docs/runtime/</code>. Plans and feasibility studies are in <code>docs/history/runtime/</code>.</footer>
+</body>
+</html>

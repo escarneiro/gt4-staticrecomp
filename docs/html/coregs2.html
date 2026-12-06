@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoreGS 2.0 · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>CoreGS 2.0</h1>
+<p class="lead">The project's own hardware GS renderer and the default: it turns what GT4 sends to the PlayStation 2's
+Graphics Synthesizer into Vulkan work, inside the game program, faithful to the GS at any internal resolution.</p>
+
+<div class="note warn"><strong>Clean room.</strong> CoreGS 2.0 was written from a behavioural specification, never from
+another renderer's code. Anyone who has read PCSX2 or GSdx GS sources (or any GPL GS renderer) must not edit
+<code>native/hw_gs/</code>. Allowed inputs: the specification, public hardware documentation, the MIT donor renderer,
+and the Vulkan and GLSL specifications (decision 0069; AGENTS.md, "Licensing and clean room").</div>
+
+<h2>The idea</h2>
+<p>The GS draws into 4 MB of its own memory, which the game can read back, reinterpret in another pixel format, or use
+as a texture. A faithful renderer must keep all of that exact. CoreGS 2.0 keeps one GPU image per <em>target</em> (a
+region of GS memory being drawn into) at the internal scale, and goes back to GS memory only when the game reads it
+or uses it in a way the image cannot serve. GT4's knowledge is used where it pays: the flare visibility readback, the
+tone-sequence strips, the brightness passes.</p>
+
+<h2>How a frame flows</h2>
+<ol class="pipeline">
+  <li><strong>Front end</strong> (<code>frontend/</code>): parses GIF packets and register writes into batches of
+    primitives with their GS state.</li>
+  <li><strong>Decide</strong> (<code>decide/</code>): the per-draw decisions, the part of the draw translation that needs
+    no GPU (early-outs, simplification, what each draw reads and writes).</li>
+  <li><strong>Targets and textures</strong> (<code>core2/</code>, <code>cache/</code>, <code>clut/</code>): finds or
+    creates the target, looks up the texture source and its palette, and reconciles GS memory and the GPU images.</li>
+  <li><strong>Draw</strong> (<code>shaders/</code>, <code>pixel/</code>): Vulkan draws with the GS pixel pipeline
+    (blending, alpha and destination alpha tests, frame buffer masks, dithering) in shaders.</li>
+  <li><strong>Readback</strong> (<code>writeback/</code>): when the game reads GS memory, the needed rectangles come
+    back from the GPU, exact.</li>
+  <li><strong>Display</strong> (<code>display/</code>, <code>hud/</code>): the CRT merge, deinterlace, FXAA or FSR1
+    sharpening, the performance HUD, and presentation.</li>
+</ol>
+<p><code>memory/</code> holds the GS memory model and swizzles, <code>lod/</code> mipmapping, <code>replace/</code>
+texture dumping and replacement, <code>cpuref/</code> a CPU reference rasterizer (the specification's
+coverage and pixel rules, used by the tests), and <code>coregs3/</code> the
+CoreGS 3.0 layer that draws over CoreGS 2.0's picture (<a href="coregs3.html">CoreGS 3.0</a>).</p>
+
+<h2>Settings</h2>
+<p>The player settings (<code>GT4_HW_SCALE</code>, the effect switches, FXAA, FSR1, the HUD) are in the
+<a href="reference.html">reference</a>. The many <code>GT4_CORE2_*</code> and <code>GT4_HW_*</code> variables beyond
+those are developer switches and traces, described where <code>native/hw_gs/</code> reads them. Every enhancement is
+optional; the faithful picture is the default.</p>
+
+<h2>Testing</h2>
+<ul>
+  <li>CTest fixtures beside the code (<code>hw_*</code>): exact pixel and memory checks on the GPU against the CPU
+    reference, readback and cache invariants. About half of the Linux build's 296 tests (140) are CoreGS 2.0's.</li>
+  <li>Headless frame comparisons of the same recording; at 1x frames are deterministic, at 3x they are not on
+    Linux.</li>
+  <li>One known driver bug is worked around: Mesa RADV mis-reads a push-constant array indexed per invocation
+    (<code>shaders/hw_tone_strips.comp</code>).</li>
+</ul>
+
+<h2>Where to read more</h2>
+<table>
+  <tr><th>Document</th><th>What</th></tr>
+  <tr><td><a href="../hw-renderer-spec/README.md"><code>hw-renderer-spec/</code></a> chapters 00-15</td><td>The
+    behavioural specification CoreGS 2.0 was written from (TASK-026): GS hardware model, front end, draw translation,
+    texture cache, targets, upscaling, CLUT, blending, GT4 effects, readbacks, output.</td></tr>
+  <tr><td><a href="../hw-renderer-spec/CORE2-SPEC.md"><code>CORE2-SPEC.md</code></a>,
+    <a href="../hw-renderer-spec/CORE2-DESIGN.md"><code>CORE2-DESIGN.md</code></a></td><td>The target-cache core the
+    renderer uses today.</td></tr>
+  <tr><td><a href="../hw-renderer-spec/IMPLEMENTATION-NOTES.md"><code>IMPLEMENTATION-NOTES.md</code></a></td><td>Where
+    the code departs from or adds to the specification, and why.</td></tr>
+  <tr><td><a href="../hw-renderer-spec/CORE2-PERF-LEDGER.md"><code>CORE2-PERF-LEDGER.md</code></a></td><td>Every
+    measured speed change.</td></tr>
+  <tr><td><a href="../gs/COREGS2-ROADMAP.md"><code>gs/COREGS2-ROADMAP.md</code></a></td><td>What CoreGS 2.0 can do
+    beyond parity, and the design rules for variable frame rates.</td></tr>
+  <tr><td><a href="../gs/GS-READBACK-STUDY.md"><code>gs/GS-READBACK-STUDY.md</code></a>,
+    <a href="../gs/PRESENTATION-ONE-QUEUE.md"><code>PRESENTATION-ONE-QUEUE.md</code></a></td><td>What GT4 reads back
+    and why; presentation on single-queue GPUs.</td></tr>
+</table>
+</main>
+<footer class="site">Sources: <code>native/hw_gs/</code>, <code>docs/hw-renderer-spec/</code>, decision 0069. The
+plans, studies, handoffs and progress logs of its development are in <code>docs/history/hw-renderer-spec/</code>.</footer>
+</body>
+</html>

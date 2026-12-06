@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoreGS 3.0 · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>CoreGS 3.0</h1>
+<p class="lead">A native renderer for GT4's 3D, in progress (TASK-090). Instead of imitating the GS, it takes each
+draw from the game before the vector unit turns it into GS commands, and draws the models with a modern Vulkan
+pipeline. CoreGS 2.0 keeps drawing everything CoreGS 3.0 does not cover yet.</p>
+
+<div class="note">Opt-in and experimental. A normal build has none of it: the hooks exist only in builds configured
+with <code>GT4_COREGS3=ON</code> and the CoreGS 3.0 game units, and the mode is chosen at run time by
+<code>GT4_COREGS3</code> (unset = off). Release builds do not include it.</div>
+
+<h2>Where it hooks</h2>
+<p>Every 3D model in GT4 is drawn through one function of the game's own graphics library, <code>pgluCallShape</code>
+(<code>0x0049D308</code>). At that call the whole draw is described by game state: the model's own packets (the asset
+data), the matrices, the material and texture records, and the pass the game is in. CoreGS 3.0 reads that state
+there, on the main processor's side, before VU1.</p>
+<ul>
+  <li><strong>The hooks only observe.</strong> <code>scripts/coregs3_units.py</code> inserts the calls into the
+    translated game units; they add or remove no guest cycle, so the game runs exactly as without them. CMake checks
+    that removing the insertions gives the original units back byte for byte.</li>
+  <li><strong>The VU1 output is never ported as a render path.</strong> A <em>VU1 tap</em> records it so the native
+    result can be checked against it. Today some live state still comes from the tap; removing that dependency is a
+    milestone of its own.</li>
+</ul>
+
+<h2>Modes</h2>
+<table>
+  <tr><th><code>GT4_COREGS3</code></th><th>What happens</th></tr>
+  <tr><td><code>off</code> (default)</td><td>Every hook is one predictable branch; nothing else runs.</td></tr>
+  <tr><td><code>shadow</code></td><td>Captures scenes (<code>GT4_COREGS3_CAPTURE</code>, a <code>.gt4scene</code> file)
+    and renders offscreen; nothing is shown. Offline tools draw the captures.</td></tr>
+  <tr><td><code>present</code></td><td>The live layer: the game's 3D drawn natively, composed with CoreGS 2.0's picture,
+    with the HUD and 2D kept from CoreGS 2.0 (the 2D split). A debug mode.</td></tr>
+  <tr><td><code>overlay</code></td><td>Refuses to start: reserved for a later in-process mode.</td></tr>
+</table>
+
+<h2>Where it stands</h2>
+<p>The fork's roadmap, in small steps that can each be checked and undone:</p>
+<table>
+  <tr><th>Milestone</th><th>Goal</th><th>State</th></tr>
+  <tr><td>A</td><td>Upstream's CoreGS 3.0 builds and passes its checks on Linux, no gameplay change</td><td>done (2026-12-03)</td></tr>
+  <tr><td>B</td><td>See on Linux what upstream saw: capture, offline pictures, the live layer, a baseline per subsystem</td><td>done (2026-12-04)</td></tr>
+  <tr><td>C0</td><td>The whole track and the cars drawn natively in a race</td><td>in progress</td></tr>
+  <tr><td>C</td><td>Correct native rendering: real colour and depth attachments, exact depth, alpha and blend rules</td><td>next</td></tr>
+  <tr><td>D</td><td>No dependence on the VU1 tap, one draw family at a time</td><td>planned</td></tr>
+  <tr><td>E</td><td>The first real speed gain: VU1 and GS work actually skipped for covered draws</td><td>planned</td></tr>
+  <tr><td>F</td><td>Caches instead of the fixed texture atlas, a display clock for 120/144 Hz, ultrawide</td><td>planned</td></tr>
+</table>
+<p>Today (headless, against CoreGS 2.0 on recorded races): High Speed Ring and Tokyo R246 draw the whole course and
+the cars natively; a background build of about 13 ms per frame keeps every shown frame fresh. Open items, the most
+visible first, are listed in <a href="../STATUS.md"><code>docs/STATUS.md</code></a>.</p>
+
+<h2>Building and checking</h2>
+<pre><code>cmake -C private/deps/linux-coregs3.cmake -S . -B private/build -G Ninja && cmake --build private/build
+GT4_COREGS3=present scripts/linux/play.sh /path/to/GT4.iso card.ps2       # the live layer, in a window
+CARD=&lt;GT Mode card&gt; scripts/linux/coregs3-b1.sh private/build-ref private/build   # identity gate
+scripts/linux/coregs3-speed.sh ...                                        # replay, frames, VBlanks per second</code></pre>
+<p>The <strong>identity gate</strong> plays licence test B-1 headless on the plain build and on the hooked build: the
+game state and CoreGS 2.0's frames must stay identical, which proves the hooks change nothing in the game.</p>
+
+<h2>The code</h2>
+<table>
+  <tr><th>Where</th><th>What</th></tr>
+  <tr><td><code>native/coregs3/</code></td><td>Hooks, scene capture, VIF and shape decoding, lighting, the live world
+    build, the HUD split, the GS-stream capture, offline tools.</td></tr>
+  <tr><td><code>native/hw_gs/coregs3/</code></td><td>The present layer inside CoreGS 2.0's backend (clean-room area:
+    the CoreGS 2.0 rules apply).</td></tr>
+  <tr><td><code>scripts/coregs3_units.py</code></td><td>Inserts the hook calls into the game units, and proves they can
+    be removed.</td></tr>
+  <tr><td><code>cmake/LinuxCoreGS3.cmake</code></td><td>The library, its fixtures and the offline tools on Linux.</td></tr>
+</table>
+
+<h2>Where to read more</h2>
+<table>
+  <tr><th>Document</th><th>What</th></tr>
+  <tr><td><a href="../linux/L5-COREGS3.md"><code>linux/L5-COREGS3.md</code></a></td><td>Every fix and measurement on
+    Linux, day by day.</td></tr>
+  <tr><td><a href="../coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md"><code>COREGS3-NATIVE-PIPELINE-HANDOFF.md</code></a></td>
+    <td>The required invariants and the P0-P3 work order. Read before editing native graphics code.</td></tr>
+  <tr><td><a href="../coregs3/COREGS3-HOOKS.md"><code>COREGS3-HOOKS.md</code></a></td><td>The hooks, the
+    <code>.gt4scene</code> format and the live present (the reference the code cites).</td></tr>
+  <tr><td><a href="../coregs3/COREGS3-PLAN.md"><code>COREGS3-PLAN.md</code></a></td><td>Upstream's original plan:
+    why the game's draw call, the coexistence levels, the phases.</td></tr>
+  <tr><td><a href="../coregs3/COREGS3-2D-SPLIT.md"><code>COREGS3-2D-SPLIT.md</code></a>,
+    <a href="../coregs3/COREGS3-GSSTREAM-CAPTURE.md"><code>COREGS3-GSSTREAM-CAPTURE.md</code></a></td><td>The HUD split
+    and the bounded GS-stream capture.</td></tr>
+  <tr><td><a href="../coregs3/"><code>coregs3/</code></a></td><td>Studies of materials, car passes, model records and
+    VIF framing, used by the current work.</td></tr>
+</table>
+</main>
+<footer class="site">Sources: <code>native/coregs3/</code>, <code>docs/coregs3/</code>, <code>docs/linux/L5-COREGS3.md</code>,
+<code>docs/STATUS.md</code>.</footer>
+</body>
+</html>
