@@ -7,17 +7,18 @@ Last updated: 2026-12-06.
 
 ## Released
 
-**GT4Recomp 1.3.0-rc15 (Linux and Windows)**, a pre-release on the fork (`v1.3.0-rc15`, 2026-11-27): the Linux AppImage
+**GT4Recomp 1.3.0-rc15 (Linux and Windows)**, the previous pre-release on the fork (`v1.3.0-rc15`, 2026-11-27): the Linux AppImage
 (both games, CoreGS 2.0) and Windows setup and portable packages cross-compiled on Linux
 ([`release-notes/linux/1.3.0-rc15.md`](release-notes/linux/1.3.0-rc15.md),
 [`release-notes/windows/1.3.0-rc15.md`](release-notes/windows/1.3.0-rc15.md)). The Windows packages were tested under
 wine only.
 
-**GT4Recomp 1.3.1-rc1**, built locally on 2026-12-06 and **not published**: the `linux` and `compat` AppImages (PGO,
-trained by the owner) and the Windows `win64` setup program and portable zip, in `private/release/` and
-`private/release/windows/`. Notes: [`release-notes/linux/1.3.1-rc1.md`](release-notes/linux/1.3.1-rc1.md),
-[`release-notes/windows/1.3.1-rc1.md`](release-notes/windows/1.3.1-rc1.md). Checked against the rc15 games: identical
-B-1 race and Spec II boot.
+**GT4Recomp 1.3.1-rc1 (Linux and Windows)**, the newest pre-release on the fork (`v1.3.1-rc1`, 2026-12-06, branch
+`release/1.3.1`): the `linux` AppImage (up-to-date distributions) and the `compat` AppImage (less up-to-date systems),
+both games PGO-built on sessions the owner played, and the Windows `win64` setup program and portable zip
+([`release-notes/linux/1.3.1-rc1.md`](release-notes/linux/1.3.1-rc1.md),
+[`release-notes/windows/1.3.1-rc1.md`](release-notes/windows/1.3.1-rc1.md)). Checked against the rc15 games: identical
+B-1 race and Spec II boot. The Windows packages were tested under wine only.
 
 ## TASK-074: Linux port (done for 1.3.0-rc15)
 
