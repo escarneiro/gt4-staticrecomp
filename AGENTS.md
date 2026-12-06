@@ -1,7 +1,7 @@
 # AGENTS.md
 
 This file guides every AI coding agent (Claude Code, Codex, OpenCode and others) working in this repository.
-`CLAUDE.md` only points here.
+Claude Code reads this file directly (v2.1.277 or later); do not add a `CLAUDE.md` or `CLAUDE.local.md`, which would stop it loading.
 
 **This is a personal fork** (`escarneiro/gt4-staticrecomp`, remote `fork`) of `moesuito/gt4-staticrecomp` (remote
 `origin`, upstream). The fork develops on and for **Linux**: the native Linux port (TASK-074), Windows builds
