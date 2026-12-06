@@ -957,6 +957,30 @@ Not addressed here: the speed that makes the frame skip start. At the Tokyo star
 18.5 ms wall per frame (28.5 ms over its two threads: world table 10.5-10.8, car table 6.8-7.4, world mesh 3.9-4.1) and
 the drawing thread 10-11 ms per tick for the layer (draw 8-9, geometry 2), on top of CoreGS 2.0.
 
+### Speed: the tick no longer waits for the GPU (2026-12-06)
+
+The frame skip above starts because the host falls behind at race starts. On the GS worker, the layer's tick (Tokyo
+start, `tokyo-lap.rec` VBlanks 2,900-3,600, scale 2, HUD) cost 8.9 ms, timed by four new phases inside `draw_tick`
+(`GT4_COREGS3_PRESENT_TIMING=1`): waiting for the previous submission 0.0, uploads 1.6, recording and submission 0.3,
+and **waiting for this submission 4.9-5.1**, besides the CPU geometry 1.8-2.1. The tick waited for its own pass only to
+read the fragment counters, so the GS worker held for the pass's whole GPU time every frame.
+
+Fix: the tick no longer waits. A full memory barrier at the end of the pass (all commands, memory writes -> all
+commands, reads and writes) orders its writes before every later command on the queue: the 2D composite, the present
+copy (`record_frame`, same queue, then a semaphore to the present queue) and the next frame; CoreGS 2.0 submits on the
+same queue. The next tick's fence wait, which already came before any buffer, descriptor or staging rewrite, now also
+reads the fragment counters (one tick late in the F8 report) and destroys the previous tick's target view; shutdown
+waits for a pending submission first. A/B: `GT4_COREGS3_TICK_WAIT=1`.
+
+Result: the tick 8.9 -> 3.7-3.9 ms per frame; headless over the same start 25.9 -> 40.3 VBlanks/s (headless dumps every
+frame, so this is not the window's rate). Pictures, synchronous builds, VBlanks 3,300-3,311 against the A/B: 1 to 11
+pixels differ in two spots, (311, 221) and (288, 125-143), which differ by up to 17 pixels between three runs of the
+A/B itself: run-to-run variation. CTest 295 + 1 skipped.
+
+Left on the drawing thread per tick: the CPU geometry (1.8-2.1 ms) and the uploads (1.5 ms, the atlas copied whole
+for each new build: F1). Left off it: the background build, 18.5 ms wall at the start (above a 60 Hz frame, so the
+layer then draws builds a frame old).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

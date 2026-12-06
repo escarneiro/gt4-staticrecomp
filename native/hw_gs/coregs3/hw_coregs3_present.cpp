@@ -271,11 +271,12 @@ struct PhaseTimes {
   enum Phase : std::size_t {
     car_base, car_records, car_tap, car_table, car_items,
     world_records, world_base, world_tap, world_table, world_mesh,
-    tick_geometry, tick_draw, count
+    tick_geometry, tick_draw, tick_wait_previous, tick_upload, tick_record, tick_gpu_wait, count
   };
   static constexpr const char *kNames[count] = {
       "car_base", "car_records", "car_tap", "car_table", "car_items", "world_records", "world_base", "world_tap",
-      "world_table", "world_mesh", "tick_geometry", "tick_draw"};
+      "world_table", "world_mesh", "tick_geometry", "tick_draw", "tick_wait_previous", "tick_upload", "tick_record",
+      "tick_gpu_wait"};
   static constexpr std::uint64_t kReportFrames = 300;
   const char *label = "build";
   bool on = false;
@@ -653,6 +654,14 @@ struct PresentLayer::Impl {
   // TASK-090 car round diagnostics: GT4_COREGS3_CAR_DEBUG=<captured draw sequence> prints one draw's per-item binding
   // state at build time and dumps its ranges' projected coverage after the build. GT4_COREGS3_CAR_DEBUG_DUMP=<path>
   // writes the projected pixel masks (the `<path>` all-ranges mask and `<path>.refl.pgm` reflection-only mask).
+  // TASK-090 speed work: the tick no longer waits for its own submission (GT4_COREGS3_TICK_WAIT=1 restores the wait, the
+  // A/B). A barrier at the end of the pass orders its writes before every later command on the queue (the 2D composite,
+  // the present copy, the next frame); the next tick's fence wait protects what it rewrites. What needed the finished
+  // submission is deferred to that wait: the fragment counters and the temporary target view.
+  const bool tick_wait = std::getenv("GT4_COREGS3_TICK_WAIT") != nullptr &&
+                         std::strcmp(std::getenv("GT4_COREGS3_TICK_WAIT"), "0") != 0;
+  bool submission_pending = false;            // a submission whose fence has not been waited for
+  VkImageView pending_target_view = VK_NULL_HANDLE;  // the view that submission uses, destroyed after its wait
   std::int64_t car_debug_sequence = -1;
   std::string car_debug_dump;
   std::atomic<bool> car_debug_reported{false};  // set by the build, read by the draw
@@ -929,6 +938,7 @@ struct PresentLayer::Impl {
     stop_builder();
     const VkDevice device = config.device;
     if (device == VK_NULL_HANDLE) return;
+    finish_pending_submission();
     destroy_depth();
     destroy_base();
     destroy_world();
@@ -3682,6 +3692,35 @@ struct PresentLayer::Impl {
 
   // One presentation tick: uploads the vertices build_frame produced and draws them over `target` (after saving or
   // restoring the composed base). Waits for the submission before returning.
+  // TASK-090 speed work: waits for the last submission of the pass when one is pending, then does what needed it
+  // finished: the fragment counters (the exact written-fragment counts of that tick, for the F8 report, zeroed for the
+  // next recording; the host-visible coherent buffer needs no flush) and the target view it used. With the tick wait off
+  // the counters are therefore one tick late.
+  bool finish_pending_submission() {
+    const VkDevice device = config.device;
+    if (submission_pending) {
+      if (gt4_hw_vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) return false;
+      submission_pending = false;
+      if (fragment_count_mapped != nullptr) {
+        const std::uint32_t *counts = static_cast<const std::uint32_t *>(fragment_count_mapped);
+        last_reflection_written = counts[0];
+        last_world_written = counts[1];
+        last_reflection_date_failed = counts[2];
+        last_reflection_entered = counts[3];
+        last_reflection_samples = last_reflection_written;
+        last_world_samples = last_world_written;
+        gt4::coregs3::present::mutable_counters().car_reflection_fragments.store(last_reflection_written,
+                                                                                 std::memory_order_relaxed);
+        std::memset(fragment_count_mapped, 0, 16);
+      }
+    }
+    if (pending_target_view != VK_NULL_HANDLE) {
+      gt4_hwd_vkDestroyImageView(device, pending_target_view, nullptr);
+      pending_target_view = VK_NULL_HANDLE;
+    }
+    return true;
+  }
+
   bool draw_tick(std::uint64_t target, std::uint32_t width, std::uint32_t height, const SubmitOverlay &submit,
                  bool first_tick, std::string &error) {
     const FrameBuild &fb = *front;  // the newest finished build (read under world_mutex)
@@ -3691,7 +3730,7 @@ struct PresentLayer::Impl {
 
     // The previous submission is always waited for before returning, but keep the rule explicit: nothing may still use
     // the vertex buffer, the descriptor set or the temporary view when they are rewritten.
-    if (gt4_hw_vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
+    if (!finish_pending_submission()) {
       error = "vkWaitForFences failed before the CoreGS 3.0 present pass";
       return false;
     }
@@ -3699,6 +3738,7 @@ struct PresentLayer::Impl {
       error = "vkResetFences failed for the CoreGS 3.0 present pass";
       return false;
     }
+    tick_timing.lap(PhaseTimes::tick_wait_previous);
     std::memcpy(vertex_mapped, vertices.data(), static_cast<std::size_t>(vertex_bytes));  // coherent: no flush
 
     // TASK-090 live world: a new frame's world data is uploaded once, before its first tick. The claim thread built it
@@ -3733,6 +3773,7 @@ struct PresentLayer::Impl {
       world_uploaded_vblank = fb.world_built_vblank;
       car_uploaded_vblank = fb.car_built_vblank;
     }
+    tick_timing.lap(PhaseTimes::tick_upload);
 
     VkImageView target_view = VK_NULL_HANDLE;
     VkImageViewCreateInfo view_info{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
@@ -3964,6 +4005,15 @@ struct PresentLayer::Impl {
                                   VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0,
                                   nullptr, 1, &after);
     }
+    {
+      // Every write of this pass (fragment storage-image stores, compute, transfers) before any later command on the
+      // queue: the first scope of a barrier covers everything earlier in submission order, the second everything later.
+      VkMemoryBarrier all{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+      all.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+      all.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1,
+                                  &all, 0, nullptr, 0, nullptr);
+    }
     if (gt4_hw_vkEndCommandBuffer(command) != VK_SUCCESS) {
       destroy_target_view();
       error = "vkEndCommandBuffer failed for the CoreGS 3.0 present pass";
@@ -3973,25 +4023,15 @@ struct PresentLayer::Impl {
       destroy_target_view();
       return false;
     }
-    if (gt4_hw_vkWaitForFences(device, 1, &fence, VK_TRUE, UINT64_MAX) != VK_SUCCESS) {
-      destroy_target_view();
+    submission_pending = true;
+    pending_target_view = target_view;  // destroyed after this submission's fence wait
+    target_view = VK_NULL_HANDLE;
+    tick_timing.lap(PhaseTimes::tick_record);
+    if (tick_wait && !finish_pending_submission()) {
       error = "vkWaitForFences failed after the CoreGS 3.0 present pass";
       return false;
     }
-    // The submission is complete: the fragment counters hold this tick's exact written-fragment counts. Read them for
-    // the F8 report and zero the words for the next recording; the host-visible coherent buffer needs no flush.
-    if (fragment_count_mapped != nullptr) {
-      const std::uint32_t *counts = static_cast<const std::uint32_t *>(fragment_count_mapped);
-      last_reflection_written = counts[0];
-      last_world_written = counts[1];
-      last_reflection_date_failed = counts[2];
-      last_reflection_entered = counts[3];
-      last_reflection_samples = last_reflection_written;
-      last_world_samples = last_world_written;
-      gt4::coregs3::present::mutable_counters().car_reflection_fragments.store(last_reflection_written,
-                                                                               std::memory_order_relaxed);
-      std::memset(fragment_count_mapped, 0, 16);
-    }
+    tick_timing.lap(PhaseTimes::tick_gpu_wait);
     if (present_debug && fb.car_textures_frame) {
       std::size_t reflection_ranges = 0;
       std::uint64_t reflection_vertices = 0;
