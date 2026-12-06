@@ -14,7 +14,8 @@
 #   off     the candidate with GT4_COREGS3=off: clock, digest, state and frames must equal the reference;
 #   shadow  the candidate with GT4_COREGS3=shadow (capturing, drawing nothing): the same identity, and a capture file.
 # SELF=1 is the determinism control instead: the reference build twice (ref and ref2), no candidate run; give the same
-# folder twice.
+# folder twice. With two different folders, both without the hooks, SELF=1 compares two builds the same way (ref2 is the
+# second folder): for example a new release build against the game program of a published AppImage.
 # Exit code 1 on any clock, digest or state difference. Frame differences are reported and counted only with
 # STRICT_FRAMES=1: on Linux (RADV, 2026-12-03) the reference build is not frame-deterministic against itself even at 3x
 # (B-1 at 3x: 5 of 18 frames had one odd run among 13, the reference build being the odd one 3 times; up to 5,076
@@ -53,11 +54,11 @@ for file in "$card" "$disc" "$elf" "$ref_build/gt4_linux_window" "$cand_build/gt
 done
 if [[ -n ${REPLAY:-} && ! -f $REPLAY ]]; then echo "missing: $REPLAY" >&2; exit 2; fi
 if [[ ${SELF:-0} == 1 ]]; then
-    [[ $ref_build == "$cand_build" ]] || { echo "SELF=1 takes the reference folder twice" >&2; exit 2; }
+    if grep -qs '^GT4_COREGS3:BOOL=ON' "$cand_build/CMakeCache.txt"; then echo "SELF=1: the second build has the hooks" >&2; exit 2; fi
 else
     grep -q '^GT4_COREGS3:BOOL=ON' "$cand_build/CMakeCache.txt" || { echo "the candidate is not a GT4_COREGS3=ON build" >&2; exit 2; }
 fi
-if grep -q '^GT4_COREGS3:BOOL=ON' "$ref_build/CMakeCache.txt"; then echo "the reference has the hooks" >&2; exit 2; fi
+if grep -qs '^GT4_COREGS3:BOOL=ON' "$ref_build/CMakeCache.txt"; then echo "the reference has the hooks" >&2; exit 2; fi
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 card=$(realpath "$card")
@@ -91,7 +92,7 @@ run() {  # <name> <build> [ENV=VAL ...]
 }
 run ref "$ref_build"
 if [[ ${SELF:-0} == 1 ]]; then
-    run ref2 "$ref_build"
+    run ref2 "$cand_build"
 else
     run off "$cand_build" GT4_COREGS3=off
     run shadow "$cand_build" GT4_COREGS3=shadow GT4_COREGS3_CAPTURE="$out/shadow/capture.gt4scene" \
