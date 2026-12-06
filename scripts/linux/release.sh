@@ -22,6 +22,8 @@
 #   GT4_RELEASE_REMOTE   the git remote of the repository the release goes to (default: fork)
 #   GT4_RELEASE_REPO     owner/repo on GitHub (default: read from the remote's URL)
 #   GT4_RELEASE_NO_BUILD=1  upload the AppImage already in private/release/appimage instead of building it again
+#   GT4_RELEASE_COMPAT_OUT  where the compat AppImage is (default private/release/compat/appimage); when
+#                        GT4Recomp-<version>-compat-x86-64.AppImage is there, it is uploaded too (scripts/linux/compat-build.sh)
 #   and every variable of scripts/linux/appimage.sh (game builds, output folder).
 #
 # The AppImage contains game programs built from translated game code (the Windows installer ships the same kind of
@@ -62,12 +64,16 @@ state=$(gh release view "$tag" --repo "$repo" --json isDraft -q .isDraft 2>/dev/
 [[ $state != false ]] || die "$tag is already published on $repo; it is not changed (make a new rc)"
 
 out=${GT4_LINUX_APPIMAGE_OUT:-$root/private/release/appimage}
-appimage=$out/GT4Recomp-$release_version-x86_64.AppImage
+appimage=$out/GT4Recomp-$release_version-linux-x86-64.AppImage
+compat=${GT4_RELEASE_COMPAT_OUT:-$root/private/release/compat/appimage}/GT4Recomp-$release_version-compat-x86-64.AppImage
 if [[ ${GT4_RELEASE_NO_BUILD:-} != 1 ]]; then
     GT4_RELEASE_LABEL=$label GT4_LINUX_APPIMAGE_OUT=$out scripts/linux/appimage.sh
 fi
 [[ -x $appimage ]] || die "no AppImage at $appimage"
-(cd "$out" && sha256sum "$(basename "$appimage")" > SHA256SUMS)
+assets=("$appimage")
+[[ -x $compat ]] && assets+=("$compat") || echo "note: no compat AppImage at $compat; only the linux one is uploaded"
+: > "$out/SHA256SUMS"
+for a in "${assets[@]}"; do (cd "$(dirname "$a")" && sha256sum "$(basename "$a")") >> "$out/SHA256SUMS"; done
 
 git push "$remote" "refs/tags/$tag"
 if [[ $state == none ]]; then
@@ -75,10 +81,10 @@ if [[ $state == none ]]; then
     [[ -n $label ]] && prerelease=(--prerelease)
     gh release create "$tag" --repo "$repo" --draft "${prerelease[@]}" --verify-tag \
         --title "GT4Recomp $release_version (Linux AppImage)" --notes-file "$notes" \
-        "$appimage" "$out/SHA256SUMS"
+        "${assets[@]}" "$out/SHA256SUMS"
 else
     gh release edit "$tag" --repo "$repo" --notes-file "$notes"
-    gh release upload "$tag" --repo "$repo" --clobber "$appimage" "$out/SHA256SUMS"
+    gh release upload "$tag" --repo "$repo" --clobber "${assets[@]}" "$out/SHA256SUMS"
 fi
 echo
 echo "draft release $tag on $repo: $(gh release view "$tag" --repo "$repo" --json url -q .url)"

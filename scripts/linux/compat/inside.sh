@@ -45,7 +45,7 @@ appimage)
     tauri=$HOME/tauri-cli/bin/cargo-tauri
     GT4_LINUX_GT4_BUILD=$root/private/release/compat/gt4-build GT4_LINUX_SPEC2_BUILD=$root/private/release/compat/spec2-build \
     GT4_LINUX_APPIMAGE_OUT=$root/private/release/compat/appimage CARGO_TARGET_DIR=$root/private/release/compat/target \
-    GT4_TAURI_CLI=$tauri GT4_APPIMAGE_RUNTIME=$root/private/tooling/appimage/runtime-x86_64 \
+    GT4_TAURI_CLI=$tauri GT4_APPIMAGE_RUNTIME=$root/private/tooling/appimage/runtime-x86_64 GT4_APPIMAGE_FLAVOUR=compat \
         bash "$root/scripts/linux/appimage.sh"
     ;;
 *)

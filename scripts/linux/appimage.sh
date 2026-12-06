@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # TASK-074 L4: the Linux AppImage of the launcher and both games, the Linux counterpart of the Windows installer.
 #
-#   GT4Recomp-<version>-x86_64.AppImage
+#   GT4Recomp-<version>-linux-x86-64.AppImage    (GT4_APPIMAGE_FLAVOUR=compat: GT4Recomp-<version>-compat-x86-64.AppImage)
 #     usr/bin/GT4Recomp            the launcher (Cargo feature `appimage`: settings, saves and prepared game files in
 #                                  $XDG_DATA_HOME/GT4Recomp, else ~/.local/share/GT4Recomp; no self-update)
 #     usr/bin/game/gt4             GT4 v2.00   (gt4_linux_window of GT4_LINUX_GT4_BUILD)
@@ -21,7 +21,9 @@
 #   GT4_LINUX_SPEC2_BUILD    Spec II game build (default private/release/spec2-pgo-build, else private/build-spec2)
 #   CARGO_TARGET_DIR         the launcher's cargo build folder (default private/release/appimage-target)
 #   GT4_RELEASE_LABEL        release label, rc<N> (for example rc15): the launcher reports <version>-rc<N> and the file is
-#                            GT4Recomp-<version>-rc<N>-x86_64.AppImage (as build-release.ps1 -Label on Windows); empty = final
+#                            GT4Recomp-<version>-rc<N>-linux-x86-64.AppImage; empty = final
+#   GT4_APPIMAGE_FLAVOUR     linux (default: built on this machine, for up-to-date distributions) or compat (the build for
+#                            older distributions, set by scripts/linux/compat-build.sh); it names the file
 #   GT4_APPIMAGE_RUNTIME     the AppImage type 2 runtime (default private/tooling/appimage/runtime-x86_64; downloaded when missing)
 #   GT4_TAURI_CLI            cargo-tauri 2.x (default private/tooling/tauri-cli/bin/cargo-tauri; installed there when missing)
 #
@@ -121,7 +123,9 @@ EOF
 
 built=$(ls -t "$CARGO_TARGET_DIR"/release/bundle/appimage/*.AppImage | head -n1)
 mkdir -p "$out"
-target=$out/GT4Recomp-$release_version-x86_64.AppImage
+flavour=${GT4_APPIMAGE_FLAVOUR:-linux}
+[[ $flavour == linux || $flavour == compat ]] || { echo "GT4_APPIMAGE_FLAVOUR must be linux or compat, got '$flavour'" >&2; exit 2; }
+target=$out/GT4Recomp-$release_version-$flavour-x86-64.AppImage
 cp "$built" "$target"
 chmod 755 "$target"
 echo "  v2.00 from $gt4_build"

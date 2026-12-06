@@ -1,4 +1,4 @@
-r"""Make the portable zip of a GT4Recomp release (TASK-098): GT4Recomp-<version>-portable.zip.
+r"""Make the portable zip of a GT4Recomp release (TASK-098): GT4Recomp-<version>-win64.portable.zip.
 
 The zip holds the same program files as the installer (installer/gt4recomp.nsi stages exactly these):
   GT4Recomp.exe     the portable build of the launcher (cargo feature `portable`, launcher/tools/build-release.ps1 -Portable)
@@ -17,7 +17,7 @@ or a memory card in the game folder fails the build. The output is deterministic
 With --sums-file the zip's line, `<sha256>  <name>`, is appended to that SHA256SUMS file (created when missing), so the release
 lists the portable zip next to the setup program.
 
---version carries the label of a test build: --version 1.3.0-rc5 makes GT4Recomp-1.3.0-rc5-portable.zip.
+--version carries the label of a test build: --version 1.3.0-rc5 makes GT4Recomp-1.3.0-rc5-win64.portable.zip.
 
 Usage:
   python scripts/make_portable_zip.py <out dir> --version 1.3.0 --launcher-exe <GT4Recomp.exe> --sdl3-dll <SDL3.dll> \
@@ -103,7 +103,7 @@ def make_zip(out_dir, version, launcher_exe, sdl3_dll, game_dir, notice=None, li
         raise ValueError('the output folder must not be inside the game folder')
     game_files = check_game_dir(game_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    name = f'GT4Recomp-{version}-portable.zip'
+    name = f'GT4Recomp-{version}-win64.portable.zip'
     target = out_dir / name
     if target.exists():
         raise ValueError(f'{target} exists; choose a fresh output folder')

@@ -27,6 +27,10 @@ from: [`history/linux/L4-APPIMAGE.md`](../history/linux/L4-APPIMAGE.md),
 
 ## Reach
 
+- **File names say the system**: `GT4Recomp-<version>-linux-x86-64.AppImage` (up-to-date distributions),
+  `-compat-x86-64.AppImage` (less up-to-date systems), `-win64.setup.exe` and `-win64.portable.zip`. Release notes
+  say which Linux file is for which systems.
+
 - An AppImage runs only on systems at least as new as the glibc it was built against. `appimage.sh` on Tumbleweed
   gives a rolling-distribution build; `compat-build.sh` builds in Ubuntu 24.04 (glibc 2.39), for Ubuntu 24.04, Debian
   13, Linux Mint 22, Fedora 40 and newer. Say in the release notes which one a release ships.

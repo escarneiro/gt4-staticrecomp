@@ -42,18 +42,26 @@ the game code. This is a personal fork; for the official GT4Recomp releases see
 
 <h2>Install</h2>
 <h3>Linux: the AppImage</h3>
-<pre><code>sha256sum -c SHA256SUMS                       # check the download
-chmod +x GT4Recomp-&lt;version&gt;-x86_64.AppImage
-./GT4Recomp-&lt;version&gt;-x86_64.AppImage</code></pre>
+<p>Each release has two, with the same launcher and games. Pick one by how up to date your system is:</p>
+<table>
+  <tr><th>File</th><th>For</th></tr>
+  <tr><td><code>GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage</code></td><td>Up-to-date distributions (rolling ones
+    such as openSUSE Tumbleweed or Arch). Built with the newest compilers and libraries.</td></tr>
+  <tr><td><code>GT4Recomp-&lt;version&gt;-compat-x86-64.AppImage</code></td><td>Less up-to-date systems: Ubuntu 24.04,
+    Debian 13, Linux Mint 22, Fedora 40 or newer. Use it when the other one refuses to start.</td></tr>
+</table>
+<pre><code>sha256sum -c --ignore-missing SHA256SUMS      # check the download
+chmod +x GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage
+./GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage</code></pre>
 <p>One file holds the launcher and both games. It never changes itself and can be moved or replaced freely: your files
 live in <code>~/.local/share/GT4Recomp</code> (or <code>$XDG_DATA_HOME/GT4Recomp</code>).</p>
 
 <h3>Windows: setup program or portable zip</h3>
 <ul>
-  <li><strong><code>GT4Recomp-Setup-&lt;version&gt;.exe</code></strong> installs to <code>C:\Program Files\GT4Recomp</code>
+  <li><strong><code>GT4Recomp-&lt;version&gt;-win64.setup.exe</code></strong> installs to <code>C:\Program Files\GT4Recomp</code>
     with your files in <code>%APPDATA%\GT4Recomp</code>. These are the same folders as the official GT4Recomp:
     installing over it replaces that launcher.</li>
-  <li><strong><code>GT4Recomp-&lt;version&gt;-portable.zip</code></strong>: extract it anywhere and start
+  <li><strong><code>GT4Recomp-&lt;version&gt;-win64.portable.zip</code></strong>: extract it anywhere and start
     <code>GT4Recomp.exe</code>; settings and saves stay in its own <code>user</code> and <code>data</code> folders. Use
     this to keep an official install untouched.</li>
 </ul>
@@ -107,7 +115,7 @@ Your saves and settings stay.</p>
   <tr><td>The disc image is refused</td><td>It is not a known GT4 USA v2.00 or Spec II image, or it is damaged. Use an
     image of your own disc, made in full.</td></tr>
   <tr><td>The AppImage does not start</td><td>Start it from a terminal to see the message. A glibc version error means the
-    distribution is older than that build supports; FUSE errors: install FUSE or use
+    distribution is older than that build supports: use the compat AppImage; FUSE errors: install FUSE or use
     <code>--appimage-extract-and-run</code>.</td></tr>
   <tr><td>Slow races</td><td>Lower <em>Render scale</em>, turn off <em>Sun glare and light flares</em> and <em>Road
     sheen</em>, or try the 30 FPS frame rate (<a href="settings.html">Settings</a>).</td></tr>

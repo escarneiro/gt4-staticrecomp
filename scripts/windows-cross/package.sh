@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # TASK-074 Windows cross build: the Windows release packages, made on Linux from the cross builds.
 #
-#   private/windows-cross-build/dist/GT4Recomp-Setup-<version>.exe       installer/gt4recomp.nsi (makensis in a container)
-#   private/windows-cross-build/dist/GT4Recomp-<version>-portable.zip    scripts/make_portable_zip.py
-#   private/windows-cross-build/dist/SHA256SUMS
-# from the game folder private/windows-cross-build/dist/game (scripts/make_distribution.py: gt4.exe, gt4-spec2.exe, shaders, SDL3,
+#   private/release/windows/GT4Recomp-<version>-win64.setup.exe      installer/gt4recomp.nsi (makensis in a container)
+#   private/release/windows/GT4Recomp-<version>-win64.portable.zip   scripts/make_portable_zip.py
+#   private/release/windows/SHA256SUMS
+# from the game folder private/release/windows/game (scripts/make_distribution.py: gt4.exe, gt4-spec2.exe, shaders, SDL3,
 # the redistributable CRT DLLs of tooling.sh, licences). The same layout as the upstream Windows release.
 #
 # Pins: each game executable is pinned in pins/wincross-<version>-{v200,spec2}.json (runtime, shaders, the EE
@@ -76,7 +76,8 @@ pins=$root/pins
 pin_build v200 "$gt4_exe" ee-build/ps2game.lib ../deps/shaders "$pins/wincross-$release_version-v200.json"
 pin_build spec2 "$spec2_exe" spec2-ee-build/ps2game.lib ../deps/shaders "$pins/wincross-$release_version-spec2.json"
 
-out=$wx/dist
+# Beside the Linux release files (private/release/appimage, private/release/compat/appimage).
+out=$root/private/release/windows
 rm -rf "$out"
 mkdir -p "$out"
 # The game folder (relative CRT path: MANIFEST.json records it as given).
@@ -94,7 +95,7 @@ done
     --sdl3-dll "$tooling/sdl3-3.4.18/runtime/SDL3.dll" --game-dir "$out/game" --sums-file "$out/SHA256SUMS"
 
 # The setup program: makensis of Ubuntu 24.04 in a container, the checkout mounted read-only at /src.
-setup=GT4Recomp-Setup-$release_version.exe
+setup=GT4Recomp-$release_version-win64.setup.exe
 docker run --rm --user "$(id -u):$(id -g)" -v "$root:/src:ro" -v "$out:/out" gt4recomp-nsis:ubuntu24.04 \
     makensis -V2 "-DVERSION=$version" ${label:+"-DLABEL=$label"} \
     "-DLAUNCHER_EXE=/src/private/windows-cross-build/$launcher" "-DGAME_DIR=/out/game" \

@@ -23,8 +23,8 @@
 </header>
 <main>
 <h1>Making a release</h1>
-<p class="lead">A release is a git tag with its files on the fork's GitHub release page: the Linux AppImage, and the
-Windows setup program and portable zip. Everything is built locally (the game inputs come from the disc, so no hosted
+<p class="lead">A release is a git tag with its files on the fork's GitHub release page: the two Linux AppImages
+(<code>linux</code> and <code>compat</code>), and the Windows setup program and portable zip (<code>win64</code>). Everything is built locally (the game inputs come from the disc, so no hosted
 CI can build them), and every upload starts as a private draft.</p>
 
 <div class="note warn">The release files contain game programs built from translated game code. Whoever publishes them
@@ -52,7 +52,7 @@ GT4_LINUX_GAME=spec2 scripts/linux/pgo-build.sh ...   # the same for Spec II</co
 <code>llvm-profdata</code>, <code>llvm-ar</code> and <code>llvm-ranlib</code> of the clang in use.</p>
 
 <h3>2. The AppImage</h3>
-<pre><code>GT4_RELEASE_LABEL=rcN scripts/linux/appimage.sh       # private/release/appimage/GT4Recomp-&lt;version&gt;-x86_64.AppImage</code></pre>
+<pre><code>GT4_RELEASE_LABEL=rcN scripts/linux/appimage.sh       # private/release/appimage/GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage</code></pre>
 <p>One file holds the launcher and both games (<code>usr/bin/game/gt4</code>, <code>gt4-spec2</code>), their shaders
 and SDL3. The games come from <code>private/release/{gt4,spec2}-pgo-build</code>, else <code>private/build-ref</code>
 and <code>private/build-spec2</code> (<code>GT4_LINUX_GT4_BUILD</code> and <code>GT4_LINUX_SPEC2_BUILD</code> choose
@@ -62,21 +62,22 @@ user data in <code>~/.local/share/GT4Recomp</code> and never updates itself.</p>
 (<code>private/release/launcher-dist</code>), handy for testing.</p>
 
 <h3>3. Older distributions</h3>
-<p>Built on a rolling distribution, the AppImage needs that system's glibc. The release build for Ubuntu 24.04 and
+<p>Built on a rolling distribution, the <code>linux</code> AppImage needs that system's glibc. The <code>compat</code>
+AppImage, for less up-to-date systems: Ubuntu 24.04 and
 newer (glibc 2.39: also Debian 13, Linux Mint 22, Fedora 40 and later) is made in an Ubuntu 24.04 container with the
 same inputs, compilers and shader compiler versions:</p>
 <pre><code>scripts/linux/compat-build.sh image        # once: the docker image gt4recomp-compat:ubuntu24.04
 scripts/linux/compat-build.sh games        # both games; GT4_COMPAT_PLAIN=1 without PGO
-GT4_RELEASE_LABEL=rcN scripts/linux/compat-build.sh appimage   # private/release/compat/appimage/</code></pre>
+GT4_RELEASE_LABEL=rcN scripts/linux/compat-build.sh appimage   # private/release/compat/appimage/GT4Recomp-&lt;version&gt;-compat-x86-64.AppImage</code></pre>
 <p>The games carry their own <code>atan2f</code>, so they do not depend on the newest glibc symbol version.</p>
 
 <h3>4. Upload</h3>
 <pre><code>scripts/linux/release.sh vX.Y.Z-rcN</code></pre>
 <p>It checks the tag and the notes, refuses uncommitted changes, tags <code>HEAD</code>, builds the AppImage with the
-label, pushes the tag and uploads the AppImage and <code>SHA256SUMS</code> to a <strong>draft</strong> release. Running
+label, pushes the tag and uploads the AppImage, the compat AppImage when it has been built, and
+<code>SHA256SUMS</code> to a <strong>draft</strong> release. Running
 it again replaces the draft's files; a published release is never changed. <code>GT4_RELEASE_NO_BUILD=1</code> uploads
-the AppImage already in <code>private/release/appimage</code> instead of building it again; to publish the
-compat AppImage, copy it there first.</p>
+the AppImage already in <code>private/release/appimage</code> instead of building it again.</p>
 
 <h2>Windows</h2>
 <pre><code>scripts/windows-cross/prepare-inputs.sh
@@ -84,14 +85,15 @@ scripts/windows-cross/build.sh ee v200   &amp;&amp; scripts/windows-cross/build.
 scripts/windows-cross/build.sh ee spec2  &amp;&amp; scripts/windows-cross/build.sh game spec2
 GT4_RELEASE_LABEL=rcN scripts/windows-cross/launcher.sh installer
 GT4_RELEASE_LABEL=rcN scripts/windows-cross/launcher.sh portable
-scripts/windows-cross/package.sh X.Y.Z-rcN          # private/windows-cross-build/dist
+scripts/windows-cross/package.sh X.Y.Z-rcN          # private/release/windows
 scripts/windows-cross/release.sh vX.Y.Z-rcN         # adds the Windows files to the release of that tag</code></pre>
 <ul>
   <li><strong>The launcher</strong> is built with the Cargo feature <code>no-self-update</code>: this fork's builds
     never offer a launcher update (the updater would read the upstream repository).</li>
   <li><strong><code>package.sh</code></strong> assembles the game folder (<code>gt4.exe</code>,
     <code>gt4-spec2.exe</code>, the nine CoreGS 1.1 shaders, SDL3, the Microsoft CRT DLLs, licences,
-    <code>MANIFEST.json</code>), then the portable zip and the setup program (NSIS in a docker container), and
+    <code>MANIFEST.json</code>), then <code>GT4Recomp-&lt;version&gt;-win64.portable.zip</code> and
+    <code>GT4Recomp-&lt;version&gt;-win64.setup.exe</code> (NSIS in a docker container), and
     <code>SHA256SUMS</code>.</li>
   <li><strong>Pins of the executables</strong>: the first packaging of a version writes
     <code>pins/wincross-&lt;version&gt;-{v200,spec2}.json</code> (commit them); later runs check the builds against

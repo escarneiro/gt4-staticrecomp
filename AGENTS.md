@@ -119,8 +119,8 @@ reference.
 - **Builds**: `build/` (CoreGS 3.0, from `deps/linux-coregs3.cmake`), `build-ref/` (plain v2.00, from `deps/linux.cmake`:
   the B-1 gate's reference and the release fallback) and `build-spec2/` (from `deps/linux-spec2.cmake`): disposable,
   rebuilt with the recipe below. `release/` holds what a release makes (PGO builds and profiles, AppImage, launcher
-  folder, `compat/`). `windows-cross-build/` holds everything of the Windows cross build: the Windows port, tooling
-  and outputs; its other inputs come straight from `deps/` (`native/CMakeLists.txt` takes their pin names as
+  folder, `compat/`, and the Windows packages in `windows/`). `windows-cross-build/` holds everything else of the
+  Windows cross build: the Windows port, tooling and builds; its other inputs come straight from `deps/` (`native/CMakeLists.txt` takes their pin names as
   `GT4_*_PIN` settings). Never recreate `slice*` folders in `private/`.
 - **Evidence** (`evidence/`): headless runs and comparison sheets, kept per `private/KEEP`.
 
