@@ -25,6 +25,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "hw_coregs3_post.hpp"     // RenderTargetImage
 #include "hw_gs_vulkan_loader.hpp"  // VkInstance/VkDevice/... and the gt4_hw_* names (backend-internal header)
@@ -54,6 +55,26 @@ struct PresentConfig {
 // Submits the recorded command buffer on Impl::queue (Impl::submit_to, shared-queue lock included) with `fence`.
 // Returns false with `error` set when vkQueueSubmit refused the work.
 using SubmitOverlay = std::function<bool(VkCommandBuffer command, VkFence fence, std::string &error)>;
+
+// TASK-090 C1: one synthetic car range for draw_raster_test, untextured, drawn with its GS state (the live path's
+// kCarFlagUntexturedState). A vertex is given in display pixels (x, y; the pixel centre of pixel (i, j) is i + 0.5) and
+// its 1/z, as `w` (the pass's depth is 1/w: nearer = larger depth, the GS GEQUAL rule), with its 8-bit colour (alpha in
+// GS units, 0x80 = 1.0). The registers are the GS's: TEST (ATE/ATST/AREF/AFAIL, DATE/DATM, ZTE/ZTST), ALPHA, PRIM
+// (bit 6 ABE), FRAME.FBMSK, ZBUF.ZMSK.
+struct RasterTestVertex {
+  float x = 0.0f;
+  float y = 0.0f;
+  float w = 1.0f;
+  std::uint8_t r = 255, g = 255, b = 255, a = 0x80;
+};
+struct RasterTestRange {
+  std::vector<RasterTestVertex> vertices;  // a triangle list
+  std::uint64_t test = 0x5000Du;           // ATE on, ATST GREATER, AREF 0; ZTE on, ZTST GEQUAL
+  std::uint64_t alpha = 0;
+  std::uint32_t prim = 0;
+  std::uint32_t fbmsk = 0;
+  std::uint32_t zmsk = 0;
+};
 
 class PresentLayer {
  public:
@@ -108,6 +129,12 @@ class PresentLayer {
   // core 2 composed the checkpoint as the background alone). The post chain then runs once over the whole 3D image
   // after the world and the cars, as the game's full-screen multiplies do; otherwise per fragment over the kept base.
   void note_base(bool replaced3d);
+
+  // TASK-090 C1 (tests only): draws `ranges` over `target` (R32_UINT, VK_IMAGE_LAYOUT_GENERAL, width x height) through
+  // the same car recording path a live tick uses (draw_tick: depth pre-pass, DATE, blend, interlock), with the post
+  // chain off and a cleared depth, then waits for the submission. The layer must be initialised and hold no frame.
+  bool draw_raster_test(const std::vector<RasterTestRange> &ranges, std::uint64_t target, std::uint32_t width,
+                        std::uint32_t height, const SubmitOverlay &submit, std::string &error);
 
  private:
   struct Impl;

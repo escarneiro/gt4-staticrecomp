@@ -91,6 +91,17 @@ constexpr std::uint32_t kCarFlagCountReflection = 1u << 24;
 // textured item, instead of the opaque lit-colour prefetch write kept for items whose texture was refused.
 constexpr std::uint32_t kCarFlagUntexturedState = 1u << 25;
 
+// TASK-090 C1: a car range's state flags from its GS registers (TEST, ALPHA, PRIM, ZBUF.ZMSK), shared by the live
+// path and the synthetic raster tests (PresentLayer::draw_raster_test), so a test range is packed exactly as a real one.
+struct CarStateFlags {
+  std::uint32_t flags = 0;
+  bool blend = false;
+  bool date = false;
+  bool depth_write = true;
+};
+CarStateFlags car_state_flags(std::uint64_t test, std::uint64_t alpha, std::uint32_t prim, std::uint32_t zmsk,
+                              bool alpha_fail_keep);
+
 // The world push-constant flags (mirrored by the fragment shader's kFlag* constants).
 constexpr std::uint32_t kWorldFlagTextured = 1u << 0;
 constexpr std::uint32_t kWorldFlagAlphaTest = 1u << 1;
@@ -103,6 +114,32 @@ constexpr std::uint32_t kWorldFlagBlend = 1u << 3;
 // (GT4_COREGS3_AFAIL=keep), the earlier rule that turned the fences' wire mesh (AFAIL RGB_ONLY) invisible.
 constexpr std::uint32_t kWorldFlagAlphaFailKeep = 1u << 4;
 constexpr std::uint32_t kWorldFlagLinear = 1u << 5;  // the item's TEX1 filter is linear: GS bilinear sampling
+
+CarStateFlags car_state_flags(std::uint64_t test, std::uint64_t alpha, std::uint32_t prim, std::uint32_t zmsk,
+                              bool alpha_fail_keep) {
+  CarStateFlags out;
+  if ((test & 1u) != 0) {
+    out.flags |= kWorldFlagAlphaTest;
+    if (alpha_fail_keep && ((test >> 12) & 3u) != 0) out.flags |= kWorldFlagAlphaFailKeep;
+  }
+  if ((prim & (1u << 5)) != 0) out.flags |= kWorldFlagFog;
+  const bool abe = (prim & (1u << 6)) != 0;
+  const gt4::coregs3::BlendEquation equation = gt4::coregs3::decode_blend_equation(alpha);
+  const bool measured_blend = gt4::coregs3::blend_family(alpha) != gt4::coregs3::BlendFamily::other;
+  if (abe && measured_blend) {
+    out.flags |= kCarFlagBlend;
+    const std::uint32_t packed = (equation.a & 3u) | ((equation.b & 3u) << 2) | ((equation.c & 3u) << 4) |
+                                 ((equation.d & 3u) << 6) | ((equation.fix & 0xFFu) << 8);
+    out.flags |= packed << 8u;
+    out.blend = true;
+  }
+  if (((test >> 14) & 1u) != 0) {
+    out.flags |= kCarFlagDate;
+    out.date = true;
+  }
+  out.depth_write = zmsk == 0;
+  return out;
+}
 
 struct WorldVertex {
   float x = 0.0f;  // captured model units (int32 lane, raw int16, or V3-32 float)
@@ -2448,27 +2485,12 @@ struct PresentLayer::Impl {
         item.push.alpha = static_cast<std::uint32_t>(sample.alpha & 0xFFFFFFFFu);
         item.push.fbmsk = sample.fbmsk;
         item.push.fog_colour = sample.fog_colour & 0xFFFFFFu;
-        std::uint32_t flags = 0;
-        if ((sample.test & 1u) != 0) {
-          flags |= kWorldFlagAlphaTest;
-          if (alpha_fail_keep && ((sample.test >> 12) & 3u) != 0) flags |= kWorldFlagAlphaFailKeep;
-        }
-        if ((sample.prim & (1u << 5)) != 0) flags |= kWorldFlagFog;
-        const bool abe = (sample.prim & (1u << 6)) != 0;
-        const gt4::coregs3::BlendEquation equation = gt4::coregs3::decode_blend_equation(sample.alpha);
-        const bool measured_blend = gt4::coregs3::blend_family(sample.alpha) != gt4::coregs3::BlendFamily::other;
-        if (abe && measured_blend) {
-          flags |= kCarFlagBlend;
-          const std::uint32_t packed = (equation.a & 3u) | ((equation.b & 3u) << 2) | ((equation.c & 3u) << 4) |
-                                       ((equation.d & 3u) << 6) | ((equation.fix & 0xFFu) << 8);
-          flags |= packed << 8u;
-          item.blend = true;
-        }
-        if (((sample.test >> 14) & 1u) != 0) {
-          flags |= kCarFlagDate;
-          item.date = true;
-        }
-        item.depth_write = sample.zmsk == 0;
+        const CarStateFlags state_flags =
+            car_state_flags(sample.test, sample.alpha, sample.prim, sample.zmsk, alpha_fail_keep);
+        std::uint32_t flags = state_flags.flags;
+        item.blend = state_flags.blend;
+        item.date = state_flags.date;
+        item.depth_write = state_flags.depth_write;
         if (binding.texture == nullptr && sample.from_tap && sample.prim_known && ((sample.prim >> 4) & 1u) == 0)
           flags |= kCarFlagUntexturedState;
         item.reflection = binding.reflection;
@@ -3711,6 +3733,74 @@ struct PresentLayer::Impl {
 
   // One presentation tick: uploads the vertices build_frame produced and draws them over `target` (after saving or
   // restoring the composed base). Waits for the submission before returning.
+  // TASK-090 C1: the synthetic raster test (PresentLayer::draw_raster_test). A build of its own with car textures on
+  // and no world, the ranges packed as the live path packs a car item (car_state_flags, untextured state, the same
+  // discard rule), identity columns that put each vertex at its pixel with depth 1/w, then the live draw_tick.
+  FrameBuild raster_test_build;
+  std::uint64_t raster_test_serial = 0;
+  bool draw_raster_test(const std::vector<RasterTestRange> &tests, std::uint64_t target, std::uint32_t width,
+                        std::uint32_t height, const SubmitOverlay &submit, std::string &error) {
+    if (!initialised) {
+      error = "the CoreGS 3.0 present layer is not initialised";
+      return false;
+    }
+    if (width == 0 || height == 0) return true;
+    if (!ensure_depth(width, height, error) || !ensure_base_image(width, height, error)) return false;
+    const std::lock_guard<std::mutex> world_lock(world_mutex);
+    FrameBuild &fb = raster_test_build;
+    fb.car_textures_frame = true;
+    fb.car_valid = true;
+    fb.car_built_vblank = ++raster_test_serial;
+    fb.world_valid = false;
+    fb.world_ranges.clear();
+    fb.world_atlas_used_w = 0;
+    fb.world_atlas_used_h = 0;
+    fb.target_copies.clear();
+    car_ranges.clear();
+    vertices.clear();
+    const std::unordered_map<std::uint32_t, AtlasPlacement> no_atlas;
+    for (const RasterTestRange &test : tests) {
+      CarRange range;
+      range.first = static_cast<std::uint32_t>(vertices.size());
+      range.count = static_cast<std::uint32_t>(test.vertices.size() / 3u * 3u);
+      // clip = (x, y, 0, w): c0 = (1,0,0,0), c1 = (0,1,0,0), c2 = (0,0,0,1), c3 = 0; the vertex stage flips y.
+      const float columns[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0};
+      std::memcpy(range.push.columns, columns, sizeof columns);
+      range.push.test = static_cast<std::uint32_t>(test.test & 0xFFFFFFFFu);
+      range.push.alpha = static_cast<std::uint32_t>(test.alpha & 0xFFFFFFFFu);
+      range.push.fbmsk = test.fbmsk;
+      const CarStateFlags state = car_state_flags(test.test, test.alpha, test.prim, test.zmsk, alpha_fail_keep);
+      range.push.flags = state.flags | kCarFlagUntexturedState;
+      range.textured = false;
+      range.blend = state.blend;
+      range.date = state.date;
+      range.depth_write = state.depth_write;
+      for (std::uint32_t index = 0; index < range.count; ++index) {
+        const RasterTestVertex &source = test.vertices[index];
+        PresentVertex vertex;
+        const float ndc_x = source.x / static_cast<float>(width) * 2.0f - 1.0f;
+        const float ndc_y = source.y / static_cast<float>(height) * 2.0f - 1.0f;
+        vertex.x = ndc_x * source.w;
+        vertex.y = -ndc_y * source.w;
+        vertex.z = source.w;
+        vertex.red = source.r;
+        vertex.green = source.g;
+        vertex.blue = source.b;
+        vertex.alpha = source.a;
+        vertices.push_back(vertex);
+      }
+      range.may_discard = range_can_discard(range.push, true, vertices.data() + range.first, range.count, no_atlas);
+      car_ranges.push_back(range);
+    }
+    for (std::uint32_t &word : post_words) word = 0;  // raw GS rules: no post chain
+    FrameBuild *const live_front = front;
+    front = &fb;
+    const bool drawn = draw_tick(target, width, height, submit, true, error);
+    front = live_front;
+    if (!drawn) return false;
+    return finish_pending_submission() || (error = "vkWaitForFences failed after the raster test", false);
+  }
+
   // TASK-090 speed work: waits for the last submission of the pass when one is pending, then does what needed it
   // finished: the fragment counters (the exact written-fragment counts of that tick, for the F8 report, zeroed for the
   // next recording; the host-visible coherent buffer needs no flush) and the target view it used. With the tick wait off
@@ -4471,6 +4561,11 @@ void PresentLayer::note_base(bool replaced3d) {
 }
 
 void PresentLayer::shutdown() { impl_->shutdown(); }
+
+bool PresentLayer::draw_raster_test(const std::vector<RasterTestRange> &ranges, std::uint64_t target, std::uint32_t width,
+                                    std::uint32_t height, const SubmitOverlay &submit, std::string &error) {
+  return impl_->draw_raster_test(ranges, target, width, height, submit, error);
+}
 
 bool PresentLayer::note_guest_frame(std::uint64_t worker_vblank, std::string &error) {
   return impl_->note_guest_frame(worker_vblank, error);

@@ -1017,6 +1017,27 @@ one setting. CTest 295 + 1 skipped.
 Left: CoreGS 2.0's GPU-slot waits (the GPU work the layer adds: its pass about 4.8 ms at the start, the depth pre-pass
 1.1 of it), the per-job window copy on the GS worker under the store lock, the tick (3.8 ms), and the build's wall time.
 
+### Milestone C1: synthetic raster tests of the car path (2026-12-06)
+
+`native_coregs3_raster` (`native/hw_gs/coregs3/hw_coregs3_raster_fixture.cpp`, GPU, exit 77 without a usable device)
+draws synthetic untextured rectangles (edges on whole pixels, flat colour and depth 1/w) through
+`PresentLayer::draw_raster_test`, which installs a build of its own and runs the live `draw_tick` (depth pre-pass,
+alpha test, DATE, blend, FBMSK, interlock where the device has it) with the post chain off; the car ranges are packed
+by `car_state_flags`, now shared with the live path. Every pixel of the R32_UINT result is compared with a CPU reference
+of the GS rules (GEQUAL on 1/w; a fragment that fails the alpha test with AFAIL KEEP, or DATE, writes neither colour nor
+depth; ALPHA `((A - B) * C >> 7) + D` clamped with the alpha lane = As; FBMSK keeps the old bits).
+
+Scenes: an opaque pair in both draw orders, an alpha-0 cutout in front of an opaque surface drawn first and last,
+equal-depth overlapping parts (later wins), a blended layer (`0x44`, As 0x40, no depth write), DATE (DATM 0) over a
+destination-alpha pattern, an FBMSK layer (`0xFF00FF00`).
+
+Results: RX 6600 (RADV) with pixel interlock: 8 of 8; lavapipe: 8 of 8. **Without the interlock**
+(`GT4_COREGS3_INTERLOCK=0`, what a device without `VK_EXT_fragment_shader_interlock` runs) **4 of 8 fail**: in the
+overlap of two draws the earlier draw's word survives (far over near, the first equal-depth part, an unblended
+destination, unmasked bytes), the unordered storage-image hazard of the handoff (P0). The display word is ordered only
+by the interlock today; native attachments (C2) order it by the API. Not yet checked: the depth image itself (it has no
+transfer usage; its effects are checked through the colour of later draws). CTest 296 + 1 skipped.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
