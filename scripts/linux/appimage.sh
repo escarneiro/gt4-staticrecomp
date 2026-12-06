@@ -16,10 +16,10 @@
 # Usage: scripts/linux/appimage.sh
 #
 # Environment (each optional):
-#   GT4_LINUX_APPIMAGE_OUT   output folder (default private/linux074-appimage)
-#   GT4_LINUX_GT4_BUILD      v2.00 game build (default private/linux074-pgo-build, else private/linux074-frameskip-build)
-#   GT4_LINUX_SPEC2_BUILD    Spec II game build (default private/linux074-spec2-pgo-build, else private/linux074-spec2-build)
-#   CARGO_TARGET_DIR         the launcher's cargo build folder (default private/linux074-appimage-target)
+#   GT4_LINUX_APPIMAGE_OUT   output folder (default private/release/appimage)
+#   GT4_LINUX_GT4_BUILD      v2.00 game build (default private/release/gt4-pgo-build, else private/build-ref)
+#   GT4_LINUX_SPEC2_BUILD    Spec II game build (default private/release/spec2-pgo-build, else private/build-spec2)
+#   CARGO_TARGET_DIR         the launcher's cargo build folder (default private/release/appimage-target)
 #   GT4_RELEASE_LABEL        release label, rc<N> (for example rc15): the launcher reports <version>-rc<N> and the file is
 #                            GT4Recomp-<version>-rc<N>-x86_64.AppImage (as build-release.ps1 -Label on Windows); empty = final
 #   GT4_APPIMAGE_RUNTIME     the AppImage type 2 runtime (default private/tooling/appimage/runtime-x86_64; downloaded when missing)
@@ -30,9 +30,9 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-out=${GT4_LINUX_APPIMAGE_OUT:-$root/private/linux074-appimage}
+out=${GT4_LINUX_APPIMAGE_OUT:-$root/private/release/appimage}
 stage=$out/stage
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/private/linux074-appimage-target}
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/private/release/appimage-target}
 tauri=${GT4_TAURI_CLI:-$root/private/tooling/tauri-cli/bin/cargo-tauri}
 
 first_build() {  # <candidate folder>...: the first that holds gt4_linux_window
@@ -40,8 +40,8 @@ first_build() {  # <candidate folder>...: the first that holds gt4_linux_window
         if [[ -x $candidate/gt4_linux_window ]]; then echo "$candidate"; return; fi
     done
 }
-gt4_build=${GT4_LINUX_GT4_BUILD:-$(first_build "$root/private/linux074-pgo-build" "$root/private/linux074-frameskip-build")}
-spec2_build=${GT4_LINUX_SPEC2_BUILD:-$(first_build "$root/private/linux074-spec2-pgo-build" "$root/private/linux074-spec2-build")}
+gt4_build=${GT4_LINUX_GT4_BUILD:-$(first_build "$root/private/release/gt4-pgo-build" "$root/private/build-ref")}
+spec2_build=${GT4_LINUX_SPEC2_BUILD:-$(first_build "$root/private/release/spec2-pgo-build" "$root/private/build-spec2")}
 [[ -n $gt4_build && -x $gt4_build/gt4_linux_window ]] || { echo "no GT4 v2.00 game build (set GT4_LINUX_GT4_BUILD)" >&2; exit 2; }
 shaders=$(sed -n 's/^GT4_LINUX_SHADER_DIR:PATH=//p' "$gt4_build/CMakeCache.txt")
 [[ -n $shaders && -f $shaders/raster.spv ]] || { echo "the v2.00 build names no shader folder (GT4_LINUX_SHADER_DIR)" >&2; exit 2; }

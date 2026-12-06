@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# TASK-074 Windows cross build: the tools a Windows release build needs on Linux, all under private/tooling (never in the
-# user's home). Each step is skipped when its result is already there; every download is checked against a pin.
+# TASK-074 Windows cross build: the tools a Windows release build needs on Linux, all under
+# private/windows-cross-build/private/tooling (never in the user's home). Each step is skipped when its result is already there; every download is checked against a pin.
 #
 #   xwin-bin/, msvc-sysroot/   xwin 0.10.0 and its splat of the MSVC CRT and the Windows SDK. Running this script
 #                              accepts the Microsoft licence of those packages (xwin --accept-license) for the person
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
-tooling=$root/private/tooling
+tooling=$root/private/windows-cross-build/private/tooling
 mkdir -p "$tooling"
 cd "$tooling"
 die() { echo "tooling: $*" >&2; exit 2; }
@@ -109,7 +109,7 @@ if [[ ! -f vulkan-sdk-cross/Lib/vulkan-1.lib ]]; then
 fi
 echo "ok  vulkan-sdk-cross"
 
-# Rust for the launcher: rustup in private/tooling/rust with the Windows MSVC standard library.
+# Rust for the launcher: rustup in $tooling/rust with the Windows MSVC standard library.
 export RUSTUP_HOME=$tooling/rust/rustup CARGO_HOME=$tooling/rust/cargo
 if [[ ! -x $CARGO_HOME/bin/cargo ]]; then
     mkdir -p rust

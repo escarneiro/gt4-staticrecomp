@@ -112,10 +112,14 @@ docs are maintained separately. Code paths keep upstream's layout so picks apply
   AOT output, runtime capsules, shaders, port, release and CoreGS 3.0 units, CMake initial caches; list in
   `deps/README`), made by `scripts/linux/bootstrap.sh` with the donor (`references/`, path fixed by the pins), the
   Python venv (`tooling-venv`) and `fingerprint-check/CORE.GT4`. Delete `deps/` and rerun the script to recreate it.
-  Spec II inputs: `scripts/linux/spec2-inputs.sh`.
-- **Builds**: `build/` (CoreGS 3.0, from `deps/linux-coregs3.cmake`) and `build-ref/` (plain, from `deps/linux.cmake`,
-  the B-1 gate's reference): disposable, rebuilt with the recipe below. Release builds (AppImage, Windows) are made
-  when needed; their scripts still name the old `linux074-*`/`slice*` input folders and need repointing to `deps/`.
+  Spec II: `scripts/linux/spec2-inputs.sh <Spec II disc>` adds `deps/spec2/` and `deps/linux-spec2.cmake`.
+- **Builds**: `build/` (CoreGS 3.0, from `deps/linux-coregs3.cmake`), `build-ref/` (plain v2.00, from `deps/linux.cmake`:
+  the B-1 gate's reference and the release fallback) and `build-spec2/` (from `deps/linux-spec2.cmake`): disposable,
+  rebuilt with the recipe below. `release/` holds what a release makes (PGO builds and profiles, AppImage, launcher
+  folder, `compat/`). `windows-cross-build/` holds everything of the Windows cross build: its tooling, outputs and,
+  in `windows-cross-build/private/`, the few `sliceNNN-*` names upstream's `native/CMakeLists.txt` requires (links into
+  `deps/` where the bytes are the same; `scripts/windows-cross/prepare-inputs.sh`). Never create `slice*` folders
+  directly in `private/`.
 - **Evidence** (`evidence/`): headless runs and comparison sheets, kept per `private/KEEP`.
 
 The owner's memory card (`private/my-card.ps2`) is copied for every run, never written. Input recordings
@@ -150,7 +154,7 @@ CoreGS 2.0.
 - `docs/linux/L5-COREGS3.md` documents the CoreGS 3.0 switches next to the fix each one compares.
 
 Windows release builds: `docs/linux/WINDOWS-CROSS.md` (`scripts/windows-cross/*.sh`; run under wine with
-`WINEPREFIX=private/wine-gt4`, never `~/.wine`).
+`WINEPREFIX=private/windows-cross-build/wine`, never `~/.wine`).
 
 ## Code and evidence
 

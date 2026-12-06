@@ -2,34 +2,38 @@
 # TASK-074 + TASK-100: derive every Spec II input of the Linux build from the player's Spec II disc, each checked against
 # the Windows release pins (docs/linux/L2-SPEC2.md). Nothing is written over: every output folder must be new.
 #
-# Usage: scripts/linux/spec2-inputs.sh <Spec II 1.10 disc image> [prefix]
-#   prefix (default linux074-spec2) names the folders under private/:
-#     <prefix>-elf             derived SCUS_974.36 (spec2_elf_patch.py)                    pin docs/inputs/spec2-elf.json
-#     <prefix>-ee-producer     entry-seeds.txt and generated/ (the S8c translation)         pin spec2-ee-generated.json
-#     <prefix>-aspect          the TASK-166 patched ELF and its translation                 pin slice408-spec2.json
-#     <prefix>-release-units   camera360_units.py spec2 output (GT4_LINUX_GAME_UNITS)       pin slice408-spec2.json
-#     <prefix>-vu0-image, -vu0-gen   the Spec II VU0 image and table                         pin slice408-spec2.json
-#     <prefix>-iop-runtime     prepare_perf_runtime.py ... --spec2-iop (slice276 profile)  pin slice276-spec2-iop-runtime.json
-#     <prefix>-guard-runtime   prepare_license_guard.py --display-aspect --frame-counters  pin slice408-spec2.json
+# Usage: scripts/linux/spec2-inputs.sh <Spec II 1.10 disc image>
+# Writes private/deps/spec2/ (must not exist yet; DEPS names another deps folder) and the CMake initial cache
+# private/deps/linux-spec2.cmake (the v2.00 linux.cmake with the Spec II inputs):
+#     elf/             derived SCUS_974.36 (spec2_elf_patch.py)                    pin docs/inputs/spec2-elf.json
+#     ee-producer/     entry-seeds.txt and generated/ (the S8c translation)         pin spec2-ee-generated.json
+#     release-units/   camera360_units.py spec2 output (GT4_LINUX_GAME_UNITS)       pin slice408-spec2.json
+#     vu0-image/, vu0-gen/   the Spec II VU0 image and table                       pin slice408-spec2.json
+#     iop-runtime/     prepare_perf_runtime.py ... --spec2-iop (slice276 profile)  pin slice276-spec2-iop-runtime.json
+#     guard-runtime/   prepare_license_guard.py --display-aspect --frame-counters  pin slice408-spec2.json
+# Build: cmake -C private/deps/linux-spec2.cmake -S . -B private/build-spec2 -G Ninja && cmake --build private/build-spec2
 #
-# Needs: private/tooling-venv (scripts/requirements.txt), the Linux translator private/deps/ee-producer/tool-build/eerecomp
-# (tools/ee_producer/build_linux.sh) and gt4_vu_recomp from a configured Linux build (GT4_LINUX_VU_RECOMP, default
-# private/linux074-pgo-build/gt4_vu_recomp). The VU1 table, port, shaders and USB capsule are the v2.00 ones (same pins).
+# Needs scripts/linux/bootstrap.sh's private/deps (the translator deps/ee-producer/tool-build/eerecomp; the VU1 table,
+# port, shaders, USB, memory card, SPU2 and IPU capsules are the v2.00 ones, same pins) and gt4_vu_recomp from a
+# configured Linux build (GT4_LINUX_VU_RECOMP, default private/build-ref, else private/build). The derivation scripts
+# only write to immediate children of private/, so each input is made in a staging folder there and moved once checked.
 set -euo pipefail
 
-[[ $# -ge 1 ]] || { echo "usage: $0 <Spec II disc image> [prefix]" >&2; exit 2; }
+[[ $# -eq 1 ]] || { echo "usage: $0 <Spec II disc image>" >&2; exit 2; }
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root"
 disc=$1
-prefix=${2:-linux074-spec2}
+deps=$(realpath -m "${DEPS:-private/deps}")
 py=private/tooling-venv/bin/python
-translator=private/deps/ee-producer/tool-build/eerecomp
-vu_recomp=${GT4_LINUX_VU_RECOMP:-private/linux074-pgo-build/gt4_vu_recomp}
-out=private/$prefix
+translator=$deps/ee-producer/tool-build/eerecomp
+vu_recomp=${GT4_LINUX_VU_RECOMP:-private/build-ref/gt4_vu_recomp}
+[[ -n ${GT4_LINUX_VU_RECOMP:-} || -x $vu_recomp ]] || vu_recomp=private/build/gt4_vu_recomp
 for tool in "$py" "$translator" "$vu_recomp"; do [[ -x $tool ]] || { echo "missing $tool" >&2; exit 2; }; done
-for folder in elf ee-producer aspect release-units vu0-image vu0-gen iop-runtime guard-runtime; do
-    [[ ! -e $out-$folder ]] || { echo "$out-$folder exists; choose a new prefix" >&2; exit 2; }
-done
+[[ -f $deps/linux.cmake ]] || { echo "no $deps/linux.cmake: run scripts/linux/bootstrap.sh first" >&2; exit 2; }
+[[ ! -e $deps/spec2 ]] || { echo "$deps/spec2 exists; remove it to derive the Spec II inputs again" >&2; exit 2; }
+stage=spec2-stage-$$
+out=private/$stage
+trap 'rm -rf "$root/private/$stage"-*' EXIT
 pin() { $py -I -c "import json,sys; d=json.load(open(sys.argv[1]))
 for k in sys.argv[2].split('/'): d=d[k]
 print(d)" "docs/inputs/$1" "$2"; }
@@ -113,4 +117,23 @@ $py scripts/prepare_license_guard.py "$out-guard-runtime" --assets-root "$root" 
 for source in cdvdfsv.cpp dispatch.cpp kernel.cpp; do
     same "guard $source" "$(sha256sum "$out-guard-runtime/$source" | cut -c1-64)" "$(pin slice408-spec2.json license_guard_source_sha256/$source)"
 done
-echo "every Spec II input equals its pin; configure with docs/linux/L2-SPEC2.md"
+
+mkdir -p "$deps/spec2"
+for input in elf ee-producer release-units vu0-image vu0-gen iop-runtime guard-runtime; do
+    mv "$out-$input" "$deps/spec2/$input"
+done
+mv "$out-release-units.camera360-units.json" "$deps/spec2/release-units.camera360-units.json"
+cat > "$deps/linux-spec2.cmake" <<EOF
+# CMake initial cache written by scripts/linux/spec2-inputs.sh: the v2.00 settings (linux.cmake) with the Spec II inputs.
+# cmake -C <this file> -S . -B private/build-spec2 -G Ninja
+include("\${CMAKE_CURRENT_LIST_DIR}/linux.cmake")
+# FORCE: linux.cmake already set these. A Spec II build takes its game code only from GT4_LINUX_GAME_UNITS.
+set(GT4_TARGET spec2 CACHE STRING "" FORCE)
+set(GT4_LINUX_PRODUCER "" CACHE PATH "" FORCE)
+set(GT4_LINUX_GAME_UNITS "$deps/spec2/release-units" CACHE PATH "" FORCE)
+set(GT4_LINUX_RUNTIME_CAPSULE "$deps/spec2/iop-runtime" CACHE PATH "" FORCE)
+set(GT4_LINUX_LICENSE_GUARD "$deps/spec2/guard-runtime" CACHE PATH "" FORCE)
+set(GT4_LINUX_VU0_GENERATED_DIR "$deps/spec2/vu0-gen" CACHE PATH "" FORCE)
+set(GT4_LINUX_VU0_IMAGE "$deps/spec2/vu0-image/vu0_image.bin" CACHE FILEPATH "" FORCE)
+EOF
+echo "every Spec II input equals its pin: ${deps#"$root"/}/spec2; build with ${deps#"$root"/}/linux-spec2.cmake"

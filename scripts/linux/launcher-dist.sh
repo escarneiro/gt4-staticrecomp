@@ -10,10 +10,10 @@
 # Usage: scripts/linux/launcher-dist.sh
 #
 # Environment (each optional):
-#   GT4_LINUX_LAUNCHER_DIST  the folder (default private/linux074-launcher-dist)
-#   GT4_LINUX_GT4_BUILD      v2.00 game build (default private/linux074-pgo-build, else private/linux074-frameskip-build)
-#   GT4_LINUX_SPEC2_BUILD    Spec II game build (default private/linux074-spec2-pgo-build, else private/linux074-spec2-build)
-#   CARGO_TARGET_DIR         the launcher's cargo build folder (default private/linux074-launcher-target)
+#   GT4_LINUX_LAUNCHER_DIST  the folder (default private/release/launcher-dist)
+#   GT4_LINUX_GT4_BUILD      v2.00 game build (default private/release/gt4-pgo-build, else private/build-ref)
+#   GT4_LINUX_SPEC2_BUILD    Spec II game build (default private/release/spec2-pgo-build, else private/build-spec2)
+#   CARGO_TARGET_DIR         the launcher's cargo build folder (default private/release/launcher-target)
 #
 # Running it again on an existing folder replaces only the program files (GT4Recomp and game/); user/ and data/ (settings,
 # saves, prepared game files) are never touched. The game programs are built from translated game code: the folder stays
@@ -21,16 +21,16 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-dist=${GT4_LINUX_LAUNCHER_DIST:-$root/private/linux074-launcher-dist}
-export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/private/linux074-launcher-target}
+dist=${GT4_LINUX_LAUNCHER_DIST:-$root/private/release/launcher-dist}
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$root/private/release/launcher-target}
 
 first_build() {  # <candidate folder>...: the first that holds gt4_linux_window
     for candidate in "$@"; do
         if [[ -x $candidate/gt4_linux_window ]]; then echo "$candidate"; return; fi
     done
 }
-gt4_build=${GT4_LINUX_GT4_BUILD:-$(first_build "$root/private/linux074-pgo-build" "$root/private/linux074-frameskip-build")}
-spec2_build=${GT4_LINUX_SPEC2_BUILD:-$(first_build "$root/private/linux074-spec2-pgo-build" "$root/private/linux074-spec2-build")}
+gt4_build=${GT4_LINUX_GT4_BUILD:-$(first_build "$root/private/release/gt4-pgo-build" "$root/private/build-ref")}
+spec2_build=${GT4_LINUX_SPEC2_BUILD:-$(first_build "$root/private/release/spec2-pgo-build" "$root/private/build-spec2")}
 [[ -n $gt4_build && -x $gt4_build/gt4_linux_window ]] || { echo "no GT4 v2.00 game build (set GT4_LINUX_GT4_BUILD)" >&2; exit 2; }
 shaders=$(sed -n 's/^GT4_LINUX_SHADER_DIR:PATH=//p' "$gt4_build/CMakeCache.txt")
 [[ -n $shaders && -f $shaders/raster.spv ]] || { echo "the v2.00 build names no shader folder (GT4_LINUX_SHADER_DIR)" >&2; exit 2; }

@@ -122,3 +122,9 @@ version as clang (llvm-profdata, llvm-ar, llvm-ranlib).
   headers.
 - CoreGS 2.0 (upscaling and anti-aliasing; the CoreGS 1.1 backend renders at 1x with nearest scaling). The flicker
   went away with the AOT build, which points at late frames rather than the backend (hypothesis).
+
+## Paths since 2026-12-06
+
+`pgo-build.sh` takes its settings from the CMake initial cache of `private/deps` (`linux.cmake`, `linux-spec2.cmake`
+with `GT4_LINUX_GAME=spec2`; `GT4_LINUX_PRESET` names another) instead of a plain build's `CMakeCache.txt`, and writes
+`private/release/<game>-pgo-gen`, `<game>-pgo` (profiles) and `<game>-pgo-build`.

@@ -6,7 +6,7 @@
 #
 #   1. checks the tag (vX.Y.Z or vX.Y.Z-rcN), that the release exists on GitHub, and that the notes section exists:
 #      docs/release-notes/windows/<X.Y.Z[-rcN]>.md;
-#   2. checks private/wincross-dist holds the setup program and the portable zip of that version (package.sh);
+#   2. checks private/windows-cross-build/dist holds the setup program and the portable zip of that version (package.sh);
 #   3. uploads both with one `<file>.sha256` each. On a draft, assets of the same name are replaced; on a published
 #      release (owner, 2026-12-02: the Windows files join the published rc15) an asset already there is never replaced:
 #      the script stops instead. The release's SHA256SUMS is left alone;
@@ -30,7 +30,7 @@ url=$(git remote get-url "$remote") || die "no git remote '$remote' (set GT4_REL
 repo=${GT4_RELEASE_REPO:-$(sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##' <<<"$url")}
 draft=$(gh release view "$tag" --repo "$repo" --json isDraft -q .isDraft) || die "no release $tag on $repo (make it with scripts/linux/release.sh)"
 
-dist=$root/private/wincross-dist
+dist=$root/private/windows-cross-build/dist
 files=("$dist/GT4Recomp-Setup-$release_version.exe" "$dist/GT4Recomp-$release_version-portable.zip")
 for file in "${files[@]}"; do
     [[ -s $file ]] || die "missing $file (run scripts/windows-cross/package.sh $release_version)"

@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 # TASK-074 Windows cross build: GT4Recomp.exe (the launcher) for x86_64-pc-windows-msvc, built on Linux. The Linux
 # counterpart of launcher/tools/build-release.ps1: the same `cargo tauri build --no-bundle`, the same path remapping and
-# the same scan for build paths left in the executable; Rust from private/tooling/rust, the MSVC CRT and Windows SDK from
-# the xwin sysroot, lld-link, clang-cl and llvm-rc (scripts/windows-cross/tooling.sh).
+# the same scan for build paths left in the executable; Rust from private/windows-cross-build/private/tooling/rust,
+# the MSVC CRT and Windows SDK from the xwin sysroot, lld-link, clang-cl and llvm-rc (scripts/windows-cross/tooling.sh).
 #
 # The fork's Windows builds carry the Cargo feature `no-self-update` (owner, 2026-12-02): they never offer or install a
 # launcher version (the updater would read the upstream repository); gt4-gs updates stay.
 #
 # Usage: scripts/windows-cross/launcher.sh installer|portable
-#   output: private/wincross-launcher-target{,-portable}/x86_64-pc-windows-msvc/release/GT4Recomp.exe
+#   output: private/windows-cross-build/launcher-target{,-portable}/x86_64-pc-windows-msvc/release/GT4Recomp.exe
 # Environment (each optional): GT4_RELEASE_LABEL=rc<N> (the launcher reports <version>-rc<N>), GT4_XWIN_SYSROOT,
 # GT4_LLVM_SUFFIX (default -23).
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
-tooling=$root/private/tooling
+wx=$root/private/windows-cross-build
+tooling=$wx/private/tooling
 kind=${1:-}
 case $kind in
-installer) features=no-self-update target_dir=$root/private/wincross-launcher-target ;;
-portable)  features=no-self-update,portable target_dir=$root/private/wincross-launcher-target-portable ;;
+installer) features=no-self-update target_dir=$wx/launcher-target ;;
+portable)  features=no-self-update,portable target_dir=$wx/launcher-target-portable ;;
 *) echo "usage: $0 installer|portable" >&2; exit 2 ;;
 esac
 label=${GT4_RELEASE_LABEL:-}
@@ -31,8 +32,9 @@ suffix=${GT4_LLVM_SUFFIX:--23}
 export RUSTUP_HOME=$tooling/rust/rustup CARGO_HOME=$tooling/rust/cargo
 export PATH=$CARGO_HOME/bin:$PATH
 export CARGO_TARGET_DIR=$target_dir
-tauri=${GT4_TAURI_CLI:-$tooling/tauri-cli/bin/cargo-tauri}
-[[ -x $tauri ]] || cargo install tauri-cli --version "^2" --locked --root "$tooling/tauri-cli"
+# cargo-tauri is shared with the Linux AppImage (scripts/linux/appimage.sh), so it stays in private/tooling.
+tauri=${GT4_TAURI_CLI:-$root/private/tooling/tauri-cli/bin/cargo-tauri}
+[[ -x $tauri ]] || cargo install tauri-cli --version "^2" --locked --root "$root/private/tooling/tauri-cli"
 triple=x86_64-pc-windows-msvc
 
 # C/C++ of the crates (cc), the resource compiler (embed-resource) and the linker, all against the xwin sysroot.

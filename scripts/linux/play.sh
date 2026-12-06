@@ -7,10 +7,10 @@
 # Environment (each optional):
 #   GT4_LINUX_GAME      gt4 (default: GT4 v2.00) or spec2 (Spec II, docs/linux/L2-SPEC2.md)
 #   GT4_LINUX_BUILD     build folder holding gt4_linux_window (default: private/build for gt4, the build made from
-#                       scripts/linux/bootstrap.sh's private/deps; private/linux074-spec2-pgo-build, else
-#                       linux074-spec2-build, for spec2)
+#                       scripts/linux/bootstrap.sh's private/deps; private/release/spec2-pgo-build, else
+#                       private/build-spec2, for spec2)
 #   GT4_LINUX_ELF       the game executable (default: private/deps/ee-producer/SCUS_973.28.elf for gt4,
-#                       private/linux074-spec2-elf/SCUS_974.36 for spec2)
+#                       private/deps/spec2/elf/SCUS_974.36 for spec2)
 #   GT4_LINUX_RENDERER  coregs2 (default) or coregs1 (the native Vulkan backend)
 #   GT4_HW_SCALE        CoreGS 2.0 internal resolution multiplier, 1..12 (default 3)
 #   GT4_LINUX_FXAA      1 (default) or 0; 0 by default with GT4_COREGS3=present (the HUD split refuses FXAA)
@@ -33,8 +33,8 @@ shift 2
 case ${GT4_LINUX_GAME:-gt4} in
     gt4)   optimised=build; plain=build
            default_elf=$root/private/deps/ee-producer/SCUS_973.28.elf ;;
-    spec2) optimised=linux074-spec2-pgo-build; plain=linux074-spec2-build
-           default_elf=$root/private/linux074-spec2-elf/SCUS_974.36 ;;
+    spec2) optimised=release/spec2-pgo-build; plain=build-spec2
+           default_elf=$root/private/deps/spec2/elf/SCUS_974.36 ;;
     *)     echo "GT4_LINUX_GAME must be gt4 or spec2" >&2; exit 2 ;;
 esac
 build=${GT4_LINUX_BUILD:-$root/private/$optimised}

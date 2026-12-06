@@ -117,3 +117,32 @@ GT4_HW_SCALE=3 GT4_FRAME_SKIP=1 wine private/wincross-build/gt4vulkan.exe "$(w p
   worker start; it runs until stopped. Wine reports the swapchain "suboptimal at the same size" (2560x1080) about every
   frame; the game keeps it and goes on (wine behaviour, Hypothesis).
 - Not done: Spec II, the CTest fixtures under wine, a session played by a person, the launcher and installer.
+
+## Paths since 2026-12-06
+
+`private/` was reorganised (`docs/README.md` glossary). Everything of the Windows cross build lives in
+`private/windows-cross-build/`:
+
+```
+private/windows-cross-build/
+  private/                 the names upstream's tools fix under <assets root>/private/ (build.sh passes this folder's
+                           parent as GT4_ASSETS_ROOT; package.sh as make_distribution.py's --assets-root)
+    references             -> private/references (the donor)
+    slice153-pacing-shaders                     -> private/deps/shaders
+    slice376-frame-render-license-guard-runtime -> private/deps/frameskip-guard-runtime
+    slice262-frame-cost-runtime/   links to private/deps/frame-cost-runtime + runtime.json as CRLF
+    slice276-spec2-iop-runtime/    links to private/deps/spec2/iop-runtime + runtime.json as CRLF
+    slice200-port/                 the Windows port (CRLF; the only Windows-only input)
+    tooling/               tooling.sh: msvc-sysroot, msvc-redist, xwin-*, rust, sdl3-3.4.18, vulkan-sdk-cross, webview2
+  ee-build/ build/ spec2-ee-build/ spec2-build/   build.sh
+  launcher-target/ launcher-target-portable/      launcher.sh
+  dist/                                           package.sh (release.sh uploads from here)
+  wine/                                           WINEPREFIX for wine tests
+```
+
+`native/CMakeLists.txt` picks the pins of the port, shaders, runtime capsules and guard by folder name, so those keep
+their `sliceNNN-*` names, as links where `private/deps` holds the same bytes. The other inputs (memory card, IPU, SPU2,
+USB, VU tables, VU0 images) have no name rule: `prepare-inputs.sh` checks them against their pins and `build.sh` passes
+them straight from `private/deps`. The Tauri CLI and the AppImage runtime stay in `private/tooling` (the Linux AppImage
+uses them too). Checked 2026-12-06: both games configure, build and link from this layout. The pins of 1.3.0-rc15 name
+the old paths; their check compares only sizes and hashes.

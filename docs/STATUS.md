@@ -23,8 +23,6 @@ IPU capsules, PGO builds, direct start from `game.ini`, the Tauri launcher and a
 Open:
 - A build for older distributions (Ubuntu 24.04, [`linux/L4-COMPAT.md`](linux/L4-COMPAT.md)) has a working recipe; it
   was never released and its outputs are no longer kept.
-- The release scripts (AppImage, launcher, PGO, compat, Windows cross-build) still name the `linux074-*`/`slice*`
-  input folders that `private/deps` replaced on 2026-12-06; they need repointing before the next release.
 - The Linux launcher still fails 14 of its tests (platform stubs).
 - The Windows packages have never run on real Windows.
 

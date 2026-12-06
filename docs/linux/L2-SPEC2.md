@@ -77,3 +77,12 @@ GT4_LINUX_GAME=spec2 scripts/linux/pgo-build.sh optimize
 | Frames, native backend, every 300th of 9,600 | **32 of 32 byte-identical** to the plain build (30 distinct images) | Confirmed |
 
 Not on Linux yet for either target: see [L2-PERFORMANCE](L2-PERFORMANCE.md) "Not yet on Linux".
+
+## Paths since 2026-12-06
+
+`scripts/linux/spec2-inputs.sh <Spec II disc>` writes every input to `private/deps/spec2/` (`elf`, `ee-producer`,
+`release-units`, `vu0-image`, `vu0-gen`, `iop-runtime`, `guard-runtime`) and the CMake initial cache
+`private/deps/linux-spec2.cmake`, so the build is
+`cmake -C private/deps/linux-spec2.cmake -S . -B private/build-spec2 -G Ninja && cmake --build private/build-spec2`.
+`play.sh` with `GT4_LINUX_GAME=spec2` plays `private/release/spec2-pgo-build`, else `private/build-spec2`.
+Checked 2026-12-06: every input equals its pin, CTest 296/296, a headless boot reaches the language menu.

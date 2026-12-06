@@ -77,3 +77,9 @@ The tag names follow upstream's (`v1.3.0-rcN`) on the owner's choice (2026-11-27
 for its Windows builds. A local copy of an upstream tag of the same name must be removed before the release
 (`git tag -d v1.3.0-rc15`); the `origin` remote then fetches upstream tags as `refs/tags/upstream/*` only.
 
+
+## Paths since 2026-12-06
+
+`appimage.sh` writes `private/release/appimage` (cargo target `private/release/appimage-target`) and takes the games
+from `private/release/gt4-pgo-build`, else `private/build-ref` (v2.00), and `private/release/spec2-pgo-build`, else
+`private/build-spec2` (Spec II). `launcher-dist.sh` writes `private/release/launcher-dist` the same way.

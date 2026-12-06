@@ -21,7 +21,7 @@
 # Environment (each optional):
 #   GT4_RELEASE_REMOTE   the git remote of the repository the release goes to (default: fork)
 #   GT4_RELEASE_REPO     owner/repo on GitHub (default: read from the remote's URL)
-#   GT4_RELEASE_NO_BUILD=1  upload the AppImage already in private/linux074-appimage instead of building it again
+#   GT4_RELEASE_NO_BUILD=1  upload the AppImage already in private/release/appimage instead of building it again
 #   and every variable of scripts/linux/appimage.sh (game builds, output folder).
 #
 # The AppImage contains game programs built from translated game code (the Windows installer ships the same kind of
@@ -61,7 +61,7 @@ fi
 state=$(gh release view "$tag" --repo "$repo" --json isDraft -q .isDraft 2>/dev/null || echo none)
 [[ $state != false ]] || die "$tag is already published on $repo; it is not changed (make a new rc)"
 
-out=${GT4_LINUX_APPIMAGE_OUT:-$root/private/linux074-appimage}
+out=${GT4_LINUX_APPIMAGE_OUT:-$root/private/release/appimage}
 appimage=$out/GT4Recomp-$release_version-x86_64.AppImage
 if [[ ${GT4_RELEASE_NO_BUILD:-} != 1 ]]; then
     GT4_RELEASE_LABEL=$label GT4_LINUX_APPIMAGE_OUT=$out scripts/linux/appimage.sh

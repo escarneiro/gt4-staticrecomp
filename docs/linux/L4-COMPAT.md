@@ -91,3 +91,10 @@ container lacks them; Ubuntu Desktop has them.
 - The frame dumps of `GT4_HW_DUMP_DIR` are named `<dir>\frame_NNNNN.ppm` on Linux (a Windows path separator in
   `native/hw_gs/hw_gs_stream_sink.cpp`): they land beside the folder, not in it. Not changed here.
 - The launcher log still prints the Windows "WebView2 runtime" lines on Linux (cosmetic).
+
+## Paths since 2026-12-06
+
+`compat/inside.sh games` configures each game from the CMake initial caches of `private/deps` (`linux.cmake`,
+`linux-spec2.cmake`) with the container's compilers, Python and glslang given after them, and the PGO profiles of
+`private/release/{gt4,spec2}-pgo`. Outputs and the container's HOME are under `private/release/compat/` (`gt4-build`,
+`spec2-build`, `appimage`, `target`, `home`).
