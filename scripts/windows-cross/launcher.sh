@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # TASK-074 Windows cross build: GT4Recomp.exe (the launcher) for x86_64-pc-windows-msvc, built on Linux. The Linux
 # counterpart of launcher/tools/build-release.ps1: the same `cargo tauri build --no-bundle`, the same path remapping and
-# the same scan for build paths left in the executable; Rust from private/windows-cross-build/private/tooling/rust,
+# the same scan for build paths left in the executable; Rust from private/windows-cross-build/tooling/rust,
 # the MSVC CRT and Windows SDK from the xwin sysroot, lld-link, clang-cl and llvm-rc (scripts/windows-cross/tooling.sh).
 #
 # The fork's Windows builds carry the Cargo feature `no-self-update` (owner, 2026-12-02): they never offer or install a
@@ -15,7 +15,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 wx=$root/private/windows-cross-build
-tooling=$wx/private/tooling
+tooling=$wx/tooling
 kind=${1:-}
 case $kind in
 installer) features=no-self-update target_dir=$wx/launcher-target ;;

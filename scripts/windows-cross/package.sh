@@ -17,11 +17,10 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 private=$root/private
-# private/windows-cross-build is the assets root of upstream's make_distribution.py (it takes SDL3 from
-# <root>/private/tooling and writes only inside <root>/private): every path below is relative to it.
+# Every path below is relative to private/windows-cross-build.
 wx=$private/windows-cross-build
 cd "$wx"
-tooling=$wx/private/tooling
+tooling=$wx/tooling
 python=$private/tooling-venv/bin/python
 die() { echo "package: $*" >&2; exit 2; }
 release_version=${1:-}
@@ -74,21 +73,18 @@ EOF
     echo "pinned  $2 in $pin (commit it)"
 }
 pins=$root/docs/inputs
-pin_build v200 "$gt4_exe" ee-build/ps2game.lib private/slice153-pacing-shaders "$pins/wincross-$release_version-v200.json"
-pin_build spec2 "$spec2_exe" spec2-ee-build/ps2game.lib private/slice153-pacing-shaders "$pins/wincross-$release_version-spec2.json"
+pin_build v200 "$gt4_exe" ee-build/ps2game.lib ../deps/shaders "$pins/wincross-$release_version-v200.json"
+pin_build spec2 "$spec2_exe" spec2-ee-build/ps2game.lib ../deps/shaders "$pins/wincross-$release_version-spec2.json"
 
 out=$wx/dist
 rm -rf "$out"
 mkdir -p "$out"
-# The game folder (relative CRT path: MANIFEST.json records it as given). make_distribution.py writes only inside
-# private/, so it is assembled there and moved to dist/.
-game=private/.game-$$
-trap 'rm -rf "$wx/$game"' EXIT
-"$python" "$root/scripts/make_distribution.py" "$game" --assets-root . \
+# The game folder (relative CRT path: MANIFEST.json records it as given).
+"$python" "$root/scripts/make_distribution.py" "$out/game" --assets-root "$root" --shaders "$root/private/deps/shaders" \
+    --sdl3-dir "$tooling/sdl3-3.4.18" \
     --exe "$gt4_exe" --runtime-manifest "$pins/wincross-$release_version-v200.json" \
     --second-exe "$spec2_exe" --second-runtime-manifest "$pins/wincross-$release_version-spec2.json" \
-    --crt-dir private/tooling/msvc-redist
-mv "$game" "$out/game"
+    --crt-dir tooling/msvc-redist
 for dll in vcruntime140.dll msvcp140.dll msvcp140_atomic_wait.dll; do
     llvm-readobj-23 --coff-imports "$gt4_exe" | grep -qi "Name: $dll" || echo "note: gt4.exe does not import $dll (shipped anyway, as upstream)"
 done
@@ -102,8 +98,8 @@ setup=GT4Recomp-Setup-$release_version.exe
 docker run --rm --user "$(id -u):$(id -g)" -v "$root:/src:ro" -v "$out:/out" gt4recomp-nsis:ubuntu24.04 \
     makensis -V2 "-DVERSION=$version" ${label:+"-DLABEL=$label"} \
     "-DLAUNCHER_EXE=/src/private/windows-cross-build/$launcher" "-DGAME_DIR=/out/game" \
-    "-DSDL3_DLL=/src/private/windows-cross-build/private/tooling/sdl3-3.4.18/runtime/SDL3.dll" \
-    "-DWEBVIEW2_BOOTSTRAPPER=/src/private/windows-cross-build/private/tooling/webview2/MicrosoftEdgeWebview2Setup.exe" \
+    "-DSDL3_DLL=/src/private/windows-cross-build/tooling/sdl3-3.4.18/runtime/SDL3.dll" \
+    "-DWEBVIEW2_BOOTSTRAPPER=/src/private/windows-cross-build/tooling/webview2/MicrosoftEdgeWebview2Setup.exe" \
     "-DOUTFILE=/out/$setup" \
     /src/installer/gt4recomp.nsi
 (cd "$out" && sha256sum "$setup" >> SHA256SUMS)

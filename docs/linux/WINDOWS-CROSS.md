@@ -120,29 +120,27 @@ GT4_HW_SCALE=3 GT4_FRAME_SKIP=1 wine private/wincross-build/gt4vulkan.exe "$(w p
 
 ## Paths since 2026-12-06
 
-`private/` was reorganised (`docs/README.md` glossary). Everything of the Windows cross build lives in
-`private/windows-cross-build/`:
+`private/` was reorganised (`docs/README.md` glossary). The Windows games now build from the Linux inputs in
+`private/deps` directly; everything else of the Windows cross build lives in `private/windows-cross-build/`:
 
 ```
 private/windows-cross-build/
-  private/                 the names upstream's tools fix under <assets root>/private/ (build.sh passes this folder's
-                           parent as GT4_ASSETS_ROOT; package.sh as make_distribution.py's --assets-root)
-    references             -> private/references (the donor)
-    slice153-pacing-shaders                     -> private/deps/shaders
-    slice376-frame-render-license-guard-runtime -> private/deps/frameskip-guard-runtime
-    slice262-frame-cost-runtime/   links to private/deps/frame-cost-runtime + runtime.json as CRLF
-    slice276-spec2-iop-runtime/    links to private/deps/spec2/iop-runtime + runtime.json as CRLF
-    slice200-port/                 the Windows port (CRLF; the only Windows-only input)
-    tooling/               tooling.sh: msvc-sysroot, msvc-redist, xwin-*, rust, sdl3-3.4.18, vulkan-sdk-cross, webview2
+  port/                    the Windows port: the --gs-stream-hooks derivation as CRLF, main.cpp the slice191 one
+                           (prepare-inputs.sh; the only input deps does not hold)
+  tooling/                 tooling.sh: msvc-sysroot, msvc-redist, xwin-*, rust, sdl3-3.4.18, vulkan-sdk-cross, webview2
   ee-build/ build/ spec2-ee-build/ spec2-build/   build.sh
   launcher-target/ launcher-target-portable/      launcher.sh
   dist/                                           package.sh (release.sh uploads from here)
   wine/                                           WINEPREFIX for wine tests
 ```
 
-`native/CMakeLists.txt` picks the pins of the port, shaders, runtime capsules and guard by folder name, so those keep
-their `sliceNNN-*` names, as links where `private/deps` holds the same bytes. The other inputs (memory card, IPU, SPU2,
-USB, VU tables, VU0 images) have no name rule: `prepare-inputs.sh` checks them against their pins and `build.sh` passes
-them straight from `private/deps`. The Tauri CLI and the AppImage runtime stay in `private/tooling` (the Linux AppImage
-uses them too). Checked 2026-12-06: both games configure, build and link from this layout. The pins of 1.3.0-rc15 name
-the old paths; their check compares only sizes and hashes.
+`native/CMakeLists.txt` used to recognise the port, shaders, runtime capsules and license guard by their folder name
+under `private/` (`slice200-port`, `slice153-pacing-shaders`, `slice262-frame-cost-runtime`,
+`slice276-spec2-iop-runtime`, `slice376-frame-render-license-guard-runtime`): the name chooses the pin file, the
+expected file list and the features. It now also takes that name as a setting (`GT4_PORT_PIN`, `GT4_SHADER_PIN`,
+`GT4_PERF_RUNTIME_PIN`, `GT4_LICENSE_GUARD_PIN`), so `build.sh` passes the deps folders with their pin names; without
+the settings the folder name is used, as before. Every content check is the same. The runtime capsule receipts are
+pinned as CRLF; with `GT4_WINDOWS_CROSS_TEST` the build compares the CRLF form of the LF receipt in deps.
+`prepare-inputs.sh` makes the port and checks every deps input against the Windows pins; `make_distribution.py` takes
+`--sdl3-dir` and `--shaders`. The Tauri CLI and the AppImage runtime stay in `private/tooling` (the Linux AppImage uses
+them too). The pins of 1.3.0-rc15 name the old paths; their check compares only sizes and hashes.

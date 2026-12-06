@@ -33,6 +33,30 @@ set(GT4_SHADER_DIR "${SHADERS}" CACHE PATH "Isolated qualified shader directory"
 # Qualified private capsules are named relative to the assets checkout. In the main checkout this is GT4_ROOT;
 # a worktree passes -DGT4_ASSETS_ROOT=<main checkout> and never links the main private/ directory.
 get_filename_component(GT4_PRIVATE_BASE "${GT4_ASSETS_ROOT}" ABSOLUTE)
+# The port, shaders, runtime capsule and license guard are recognised by name: the name chooses their pin file, their
+# file list and the features they carry. By default the name is the folder's path under <assets root>/private/. A
+# *_PIN setting gives that name explicitly (a folder name such as slice262-frame-cost-runtime), so the folder itself can
+# live anywhere (the Linux cross build passes private/deps folders). Every content check is unchanged: only how the
+# name is found differs.
+set(GT4_PORT_PIN "" CACHE STRING "Pin name of GT4_PORT_DIR (default: its folder under private/)")
+set(GT4_SHADER_PIN "" CACHE STRING "Pin name of GT4_SHADER_DIR (default: its folder under private/)")
+set(GT4_PERF_RUNTIME_PIN "" CACHE STRING "Pin name of GT4_PERF_RUNTIME_SOURCE (default: its folder under private/)")
+set(GT4_LICENSE_GUARD_PIN "" CACHE STRING "Pin name of GT4_LICENSE_GUARD_SOURCE (default: its folder under private/)")
+function(gt4_pin_identity out pin path)  # the path the name checks compare: private/<pin>, else the folder itself
+    if(pin)
+        if(NOT pin MATCHES "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)?$")
+            message(FATAL_ERROR "Pin name '${pin}' must be a folder name under private/")
+        endif()
+        set(${out} "${GT4_PRIVATE_BASE}/private/${pin}" PARENT_SCOPE)
+    else()
+        get_filename_component(absolute "${path}" ABSOLUTE)
+        set(${out} "${absolute}" PARENT_SCOPE)
+    endif()
+endfunction()
+gt4_pin_identity(GT4_PERF_RUNTIME_ID "${GT4_PERF_RUNTIME_PIN}" "${GT4_PERF_RUNTIME_SOURCE}")
+if(NOT GT4_PERF_RUNTIME_SOURCE)
+    set(GT4_PERF_RUNTIME_ID "")
+endif()
 # TASK-084 (slice260..269) and TASK-100 S8b (slice277): license guard capsules. They keep the slice191 profile
 # (GS stream + MTVU + VU1/VU0 AOT) and add the TASK-084 instrumentation and optimisation switches. Each capsule pins
 # its own manifest docs/inputs/<capsule name>.json; the license guard capsule of the same profile pins
@@ -53,28 +77,30 @@ if(GT4_PERF_RUNTIME_SOURCE)
     endif()
     get_filename_component(PORT "${GT4_PORT_DIR}" ABSOLUTE)
     get_filename_component(SHADERS "${GT4_SHADER_DIR}" ABSOLUTE)
+    gt4_pin_identity(PORT_ID "${GT4_PORT_PIN}" "${PORT}")
+    gt4_pin_identity(SHADERS_ID "${GT4_SHADER_PIN}" "${SHADERS}")
     set(GT4_PERF_ASYNC_PORT OFF)
     set(GT4_PERF_PACING_PORT OFF)
     set(GT4_GS_STREAM_PORT OFF)
     # slice200-port is the slice191 adapter with a --portable-check entry point (main.cpp only).
-    if((PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice191-gs-stream-port" OR
-        PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port") AND
-       SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
+    if((PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice191-gs-stream-port" OR
+        PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port") AND
+       SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
         # TASK-035 (slice191): the slice153 pacing port with the GS stream seam in gs.cpp
         # (prepare_external_vulkan.py --gs-stream-hooks); needs the slice191 runtime capsule.
         set(GT4_PERF_QUALIFIED_PORT ON)
         set(GT4_PERF_ASYNC_PORT ON)
         set(GT4_PERF_PACING_PORT ON)
         set(GT4_GS_STREAM_PORT ON)
-    elseif(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/port" AND
-       SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/shaders")
+    elseif(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/port" AND
+       SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/shaders")
         set(GT4_PERF_QUALIFIED_PORT ON)
-    elseif(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-port" AND
-           SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-shaders")
+    elseif(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-port" AND
+           SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-shaders")
         set(GT4_PERF_QUALIFIED_PORT ON)
         set(GT4_PERF_ASYNC_PORT ON)
-    elseif(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-port" AND
-           SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
+    elseif(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-port" AND
+           SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
         set(GT4_PERF_QUALIFIED_PORT ON)
         set(GT4_PERF_ASYNC_PORT ON)
         set(GT4_PERF_PACING_PORT ON)
@@ -314,25 +340,26 @@ if(GT4_LICENSE_GUARD_SOURCE)
     if(GT4_SHAPE_RUNTIME_SOURCE)
         message(FATAL_ERROR "The license guard capsule and the observation capsule both replace dispatch.cpp")
     endif()
-    if(GT4_PERF_RUNTIME_SOURCE MATCHES "slice181-license-runtime$|slice204-halt-runtime$")
+    if(GT4_PERF_RUNTIME_ID MATCHES "slice181-license-runtime$|slice204-halt-runtime$")
         message(FATAL_ERROR "The license guard capsule already carries the slice181 and slice204 overlays")
     endif()
     get_filename_component(guard_capsule "${GT4_LICENSE_GUARD_SOURCE}" ABSOLUTE)
-    file(RELATIVE_PATH guard_relative "${GT4_PRIVATE_BASE}" "${guard_capsule}")
-    if(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice205-license-guard-runtime")
+    gt4_pin_identity(guard_id "${GT4_LICENSE_GUARD_PIN}" "${guard_capsule}")
+    file(RELATIVE_PATH guard_relative "${GT4_PRIVATE_BASE}" "${guard_id}")
+    if(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice205-license-guard-runtime")
         set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice205-license-guard-runtime.json")
-    elseif(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice206-license-guard-runtime")
+    elseif(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice206-license-guard-runtime")
         set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice206-license-guard-runtime.json")
-    elseif(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice212c-license-guard-runtime")
+    elseif(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice212c-license-guard-runtime")
         # TASK-080 P1: the slice206 guard plus the race camera aspect hook (native/display_aspect.hpp).
         set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice212c-license-guard-runtime.json")
-    elseif(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice217-license-guard-runtime")
+    elseif(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice217-license-guard-runtime")
         # TASK-080 P2: as slice212c, and the RaceDisplay::render marker also runs the HUD canvas hook (a0 = this).
         set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice217-license-guard-runtime.json")
     elseif(guard_relative MATCHES "${GT4_TASK084_GUARD_RE}")
         # TASK-084 (slice260..269) and TASK-100 S8b (slice277): the slice217 guard plus the kernel frame counters
         # (--frame-counters); its pin file carries the same name as the capsule.
-        get_filename_component(guard_name "${guard_capsule}" NAME)
+        get_filename_component(guard_name "${guard_id}" NAME)
         set(guard_pin_path "${GT4_ROOT}/docs/inputs/${guard_name}.json")
     else()
         message(FATAL_ERROR "Unknown license guard capsule; expected private/slice205-, slice206-, slice212c-, slice217- or a slice26x/slice27x license guard runtime")
@@ -543,7 +570,7 @@ endif()
 target_compile_options(gt4_perf_probe PRIVATE /W4)
 if(GT4_PERF_RUNTIME_SOURCE)
     get_filename_component(perf_source "${GT4_PERF_RUNTIME_SOURCE}" ABSOLUTE)
-    file(RELATIVE_PATH perf_relative "${GT4_PRIVATE_BASE}" "${perf_source}")
+    file(RELATIVE_PATH perf_relative "${GT4_PRIVATE_BASE}" "${GT4_PERF_RUNTIME_ID}")
     if(NOT perf_relative MATCHES "^private/[^/]+$")
         message(FATAL_ERROR "Performance sources require an immediate private capsule")
     endif()
@@ -673,7 +700,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
             target_link_libraries(ps2runtime_vulkan PUBLIC gt4_gs_stream_client)
         elseif(perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
             # TASK-084: same profile as slice191; the manifest is named after the capsule itself.
-            get_filename_component(perf_capsule_name "${perf_source}" NAME)
+            get_filename_component(perf_capsule_name "${GT4_PERF_RUNTIME_ID}" NAME)
             set(perf_manifest_path "${GT4_ROOT}/docs/inputs/${perf_capsule_name}.json")
             target_link_libraries(ps2runtime_vulkan PUBLIC gt4_gs_stream_client)
         else()
@@ -730,13 +757,13 @@ if(GT4_PERF_RUNTIME_SOURCE)
             elseif(perf_relative STREQUAL "private/slice204-halt-runtime")
                 set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice204-halt-runtime.json")
             elseif(perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
-                get_filename_component(perf_capsule_name "${perf_source}" NAME)
+                get_filename_component(perf_capsule_name "${GT4_PERF_RUNTIME_ID}" NAME)
                 set(perf_manifest_path "${GT4_ROOT}/docs/inputs/${perf_capsule_name}.json")
             endif()
         endif()
     endif()
     # TASK-059 (slice200): the --portable-check port (slice200-port) pins its own main.cpp.
-    if(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port" AND NOT perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
+    if(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port" AND NOT perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
         set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice200-gs-stream-runtime.json")
     endif()
     file(READ "${perf_manifest_path}" perf_manifest)
@@ -805,6 +832,13 @@ if(GT4_PERF_RUNTIME_SOURCE)
     endif()
     string(JSON expected_receipt_hash GET "${perf_manifest}" receipt_sha256)
     file(SHA256 "${perf_source}/runtime.json" actual_receipt_hash)
+    if(GT4_WINDOWS_CROSS_TEST AND NOT actual_receipt_hash STREQUAL expected_receipt_hash)
+        # TASK-074: the receipt pins were taken on a CRLF checkout; a Linux receipt is the same text with LF line ends.
+        file(READ "${perf_source}/runtime.json" cross_receipt)
+        string(REPLACE "\r\n" "\n" cross_receipt "${cross_receipt}")
+        string(REPLACE "\n" "\r\n" cross_receipt "${cross_receipt}")
+        string(SHA256 actual_receipt_hash "${cross_receipt}")
+    endif()
     if(NOT actual_receipt_hash STREQUAL expected_receipt_hash)
         message(FATAL_ERROR "Performance derivation receipt differs")
     endif()
@@ -840,7 +874,7 @@ endif()
 # VU1 AOT: compile the emitted table into the runtime. Only valid with the VU1 AOT capsule.
 set(GT4_VU1_GENERATED_DIR "" CACHE PATH "Fresh tools/vu_recomp generator output (vu1_generated.cpp) for the VU1 AOT capsule")
 if(GT4_VU1_GENERATED_DIR)
-    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_SOURCE MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_ID MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
         message(FATAL_ERROR "GT4_VU1_GENERATED_DIR requires a VU1 AOT runtime capsule (slice151, 154, 155, 156, 157, 158, 160, 164, 169, 170, 172, 178-main, 191-gs-stream or a slice26x/slice27x frame-cost capsule)")
     endif()
     foreach(generated_file IN ITEMS vu1_generated.cpp manifest.json)
@@ -858,7 +892,7 @@ if(GT4_VU1_GENERATED_DIR)
     # Suppressed for generated sources only, so warnings in hand-written code stay visible.
     set_source_files_properties("${GT4_VU1_GENERATED_DIR}/vu1_generated.cpp" ${vu1_generated_parts}
         PROPERTIES COMPILE_OPTIONS "-Wno-unused-label")
-elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_SOURCE MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_ID MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
     message(FATAL_ERROR "The VU1 AOT capsule requires GT4_VU1_GENERATED_DIR")
 endif()
 
@@ -866,7 +900,7 @@ endif()
 # slice160 capsule, which also overlays the VU1 table, so GT4_VU1_GENERATED_DIR is required as well.
 set(GT4_VU0_GENERATED_DIR "" CACHE PATH "Fresh tools/vu_recomp generator output (vu0_generated.cpp) for the VU0 AOT capsule")
 if(GT4_VU0_GENERATED_DIR)
-    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_SOURCE MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_ID MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
         message(FATAL_ERROR "GT4_VU0_GENERATED_DIR requires the VU0 AOT runtime capsule (slice160, 169, 170, 172, 178-main, 191-gs-stream or a slice26x/slice27x frame-cost capsule)")
     endif()
     if(NOT GT4_VU1_GENERATED_DIR)
@@ -880,7 +914,7 @@ if(GT4_VU0_GENERATED_DIR)
     file(GLOB vu0_generated_parts CONFIGURE_DEPENDS "${GT4_VU0_GENERATED_DIR}/vu0_generated_*.cpp")
     list(SORT vu0_generated_parts)
     target_sources(ps2runtime_vulkan PRIVATE "${GT4_VU0_GENERATED_DIR}/vu0_generated.cpp" ${vu0_generated_parts})
-elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_SOURCE MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_ID MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
     message(FATAL_ERROR "The VU0 AOT capsule requires GT4_VU0_GENERATED_DIR")
 endif()
 # TASK-134: the donor's runtime headers with exact faster forms of fp::add, fp::mul and vfix (scripts/prepare_fast_headers.py). The

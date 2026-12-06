@@ -64,10 +64,11 @@ SDL3_PIN = 'docs/inputs/slice210-sdl3.json'
 SDL3_FOLDER = 'private/tooling/sdl3-3.4.18'
 
 
-def sdl3_files(assets_root):
-    """The SDL3 runtime DLL and its licence, as pinned in docs/inputs/slice210-sdl3.json (checked by size and SHA-256)."""
+def sdl3_files(assets_root, folder=None):
+    """The SDL3 runtime DLL and its licence, as pinned in docs/inputs/slice210-sdl3.json (checked by size and SHA-256).
+    folder: the SDL3 package folder (default <assets root>/private/tooling/sdl3-3.4.18)."""
     pin = json.loads((ROOT / SDL3_PIN).read_text(encoding='utf-8'))
-    folder = assets_root / SDL3_FOLDER
+    folder = Path(folder) if folder else assets_root / SDL3_FOLDER
     dll = pin['files']['runtime']
     licence = pin['files']['license']
     source_dll = folder / dll['path']
@@ -98,7 +99,7 @@ def check_pin(path, expected_size, expected_sha, label):
 
 
 def assemble(output, assets_root, exe, runtime_manifest, shaders_dir, crt_dir, allow_missing_crt,
-             second_exe=None, second_runtime_manifest=None):
+             second_exe=None, second_runtime_manifest=None, sdl3_dir=None):
     assets_root = Path(assets_root).resolve()
     output = Path(output).resolve()
     private = (assets_root / 'private').resolve()
@@ -141,7 +142,7 @@ def assemble(output, assets_root, exe, runtime_manifest, shaders_dir, crt_dir, a
         check_pin(source, item['size_bytes'], item['sha256'], f'shader {name}.spv')
         record(f'shaders/{name}.spv', source)
 
-    sdl3_dll, sdl3_licence = sdl3_files(assets_root)
+    sdl3_dll, sdl3_licence = sdl3_files(assets_root, sdl3_dir)
     record('SDL3.dll', sdl3_dll)
     record('licenses/LICENSE-SDL3.txt', sdl3_licence)
 
@@ -192,12 +193,14 @@ def main():
     parser.add_argument('--shaders', type=Path, help='folder with the pinned .spv files (default: the manifest shader capsule)')
     parser.add_argument('--crt-dir', type=Path, help='Visual C++ CRT redistributable folder (default: found by vswhere)')
     parser.add_argument('--no-crt', action='store_true', help='do not copy the Visual C++ runtime DLLs')
+    parser.add_argument('--sdl3-dir', type=Path, help=f'SDL3 package folder (default: <assets root>/{SDL3_FOLDER})')
     options = parser.parse_args()
     assets_root = options.assets_root.resolve()
     shaders = options.shaders or (assets_root / json.loads(options.runtime_manifest.read_text(encoding='utf-8'))['shader_capsule'])
     crt = None if options.no_crt else (options.crt_dir or find_crt_directory())
     manifest = assemble(options.output, assets_root, options.exe, options.runtime_manifest, shaders, crt, options.no_crt,
-                        second_exe=options.second_exe, second_runtime_manifest=options.second_runtime_manifest)
+                        second_exe=options.second_exe, second_runtime_manifest=options.second_runtime_manifest,
+                        sdl3_dir=options.sdl3_dir)
     print(f'distribution written: {options.output.resolve()} ({len(manifest["files"])} files)')
     print(f'gt4.exe sha256 {manifest["executable_sha256"]}')
     if manifest["executable_spec2_sha256"]:

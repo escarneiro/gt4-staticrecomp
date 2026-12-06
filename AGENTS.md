@@ -5,8 +5,8 @@ Claude Code reads this file directly (v2.1.277 or later); do not add a `CLAUDE.m
 
 **This is a personal fork** (`escarneiro/gt4-staticrecomp`, remote `fork`) of `moesuito/gt4-staticrecomp` (remote
 `origin`, upstream). The fork develops on and for **Linux**: the native Linux port (TASK-074), Windows builds
-cross-compiled from Linux, and CoreGS 3.0 on Linux (TASK-090). It no longer merges upstream; it only cherry-picks
-features from it (see "Upstream" below). Upstream's own agent guide, written for its Windows workflow, stays in history:
+cross-compiled from Linux, and CoreGS 3.0 on Linux (TASK-090). It no longer follows upstream; anything wanted from
+it is copied by hand (see "Upstream" below). Upstream's own agent guide, written for its Windows workflow, stays in history:
 `git show origin/main:AGENTS.md`.
 
 If `private/OWNER.md` exists, read it at the start of every session and follow it together with this file.
@@ -86,12 +86,12 @@ byte-identical to the gt4-decomp target), plus the Spec II target (SCUS-97436, `
 
 ## Upstream
 
-The fork only cherry-picks from upstream. The local clone fetches only `origin/main`, `origin/release/*` and the tags
-(`remote.origin.fetch`; tags land in `refs/tags/upstream/*`), so the ~270 upstream task, docs and codex branches do not
-clutter `git branch -r`. To pick from another upstream branch, fetch it by name first:
-`git fetch origin <branch>:refs/remotes/origin/<branch>`. When cherry-picking, take the code paths only (`native/`,
-`scripts/`, `tools/`, `cmake/`, `launcher/`, `tests/`): upstream's `docs/upstream/TASKS.md`, `docs/upstream/STATUS.md`, journals and other
-docs are maintained separately. Code paths keep upstream's layout so picks apply; docs and `private/` may diverge.
+The fork does not follow upstream (owner, 2026-12-06). Any file may change to suit the fork, upstream's Windows
+recipe (`native/CMakeLists.txt`, `scripts/make_distribution.py`) included; keep upstream's own Windows build working
+where it costs nothing (new settings default to the old behaviour). If something from upstream is wanted, clone it
+into a sandbox outside this checkout and copy over only what matters, by hand, with its pins; never merge or
+cherry-pick. The local clone still fetches `origin/main`, `origin/release/*` and the tags (`refs/tags/upstream/*`) for
+reference.
 
 ## Repository layout
 
@@ -102,7 +102,7 @@ docs are maintained separately. Code paths keep upstream's layout so picks apply
 | `scripts/linux/` | Linux build, play, bench, capture and release scripts |
 | `scripts/windows-cross/` | Windows games, launcher and installer built on Linux |
 | `scripts/dev/` | Repository upkeep (`private_tidy.py`) |
-| `cmake/` | `LinuxHost.cmake`, `LinuxCoreGS3.cmake`; the Windows path is upstream's |
+| `cmake/` | `LinuxHost.cmake`, `LinuxCoreGS3.cmake`; the Windows path came from upstream |
 | `launcher/` | The Tauri launcher (Windows and Linux) |
 | `docs/inputs/` | Pinned input manifests (hashes). Verification never updates a pin; a new input gets a new pin |
 | `private/` | Git-ignored working directory: inputs derived from the disc and the donor, builds, evidence. **Never stage anything under `private/`** |
@@ -116,10 +116,9 @@ docs are maintained separately. Code paths keep upstream's layout so picks apply
 - **Builds**: `build/` (CoreGS 3.0, from `deps/linux-coregs3.cmake`), `build-ref/` (plain v2.00, from `deps/linux.cmake`:
   the B-1 gate's reference and the release fallback) and `build-spec2/` (from `deps/linux-spec2.cmake`): disposable,
   rebuilt with the recipe below. `release/` holds what a release makes (PGO builds and profiles, AppImage, launcher
-  folder, `compat/`). `windows-cross-build/` holds everything of the Windows cross build: its tooling, outputs and,
-  in `windows-cross-build/private/`, the few `sliceNNN-*` names upstream's `native/CMakeLists.txt` requires (links into
-  `deps/` where the bytes are the same; `scripts/windows-cross/prepare-inputs.sh`). Never create `slice*` folders
-  directly in `private/`.
+  folder, `compat/`). `windows-cross-build/` holds everything of the Windows cross build: the Windows port, tooling
+  and outputs; its other inputs come straight from `deps/` (`native/CMakeLists.txt` takes their pin names as
+  `GT4_*_PIN` settings). Never recreate `slice*` folders in `private/`.
 - **Evidence** (`evidence/`): headless runs and comparison sheets, kept per `private/KEEP`.
 
 The owner's memory card (`private/my-card.ps2`) is copied for every run, never written. Input recordings

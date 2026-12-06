@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # TASK-074 Windows cross build: the tools a Windows release build needs on Linux, all under
-# private/windows-cross-build/private/tooling (never in the user's home). Each step is skipped when its result is already there; every download is checked against a pin.
+# private/windows-cross-build/tooling (never in the user's home). Each step is skipped when its result is already there; every download is checked against a pin.
 #
 #   xwin-bin/, msvc-sysroot/   xwin 0.10.0 and its splat of the MSVC CRT and the Windows SDK. Running this script
 #                              accepts the Microsoft licence of those packages (xwin --accept-license) for the person
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
-tooling=$root/private/windows-cross-build/private/tooling
+tooling=$root/private/windows-cross-build/tooling
 mkdir -p "$tooling"
 cd "$tooling"
 die() { echo "tooling: $*" >&2; exit 2; }

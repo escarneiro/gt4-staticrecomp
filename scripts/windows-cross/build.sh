@@ -8,17 +8,16 @@
 #                                                      (private/windows-cross-build/ee-build, spec2-ee-build)
 #   scripts/windows-cross/build.sh game [v200|spec2]   the game (private/windows-cross-build/build/gt4vulkan.exe,
 #                                                      spec2-build/gt4vulkan-spec2.exe)
-# The inputs come from private/deps; the four upstream CMake finds by name are the links and folders prepare-inputs.sh
-# makes in private/windows-cross-build/private/, which is why that folder is the build's GT4_ASSETS_ROOT.
+# The inputs come straight from private/deps (checked by prepare-inputs.sh), the port from private/windows-cross-build/port.
+# native/CMakeLists.txt recognises the port, shaders, runtime capsule and guard by their pin names (GT4_*_PIN).
 # Extra arguments after the target go to the game's cmake configure. docs/linux/WINDOWS-CROSS.md.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 private=$root/private
 wx=$private/windows-cross-build
-names=$wx/private
 deps=$private/deps
-tooling=$names/tooling
+tooling=$wx/tooling
 sysroot=${GT4_XWIN_SYSROOT:-$tooling/msvc-sysroot}
 suffix=${GT4_LLVM_SUFFIX:--23}
 python=$private/tooling-venv/bin/python
@@ -29,12 +28,12 @@ target=${2:-v200}
 case $target in
 v200)
     ee=$wx/ee-build game=$wx/build units=$deps/release-units
-    target_args=(-DGT4_EE_PROFILE=aspect -DGT4_TARGET=v200 "-DGT4_PERF_RUNTIME_SOURCE=$names/slice262-frame-cost-runtime"
+    target_args=(-DGT4_EE_PROFILE=aspect -DGT4_TARGET=v200 "-DGT4_PERF_RUNTIME_SOURCE=$deps/frame-cost-runtime" -DGT4_PERF_RUNTIME_PIN=slice262-frame-cost-runtime
                  "-DGT4_VU0_GENERATED_DIR=$deps/vu0-gen" "-DGT4_VU0_IMAGE_FILE=$deps/vu0-image/vu0_image.bin")
     ;;
 spec2)
     ee=$wx/spec2-ee-build game=$wx/spec2-build units=$deps/spec2/release-units
-    target_args=(-DGT4_EE_PROFILE=spec2 -DGT4_TARGET=spec2 "-DGT4_PERF_RUNTIME_SOURCE=$names/slice276-spec2-iop-runtime"
+    target_args=(-DGT4_EE_PROFILE=spec2 -DGT4_TARGET=spec2 "-DGT4_PERF_RUNTIME_SOURCE=$deps/spec2/iop-runtime" -DGT4_PERF_RUNTIME_PIN=slice276-spec2-iop-runtime
                  "-DGT4_VU0_GENERATED_DIR=$deps/spec2/vu0-gen" "-DGT4_VU0_IMAGE_FILE=$deps/spec2/vu0-image/vu0_image.bin")
     ;;
 *)
@@ -56,16 +55,18 @@ game)
         "-DCMAKE_CXX_FLAGS_RELEASE=$flags" "-DCMAKE_C_FLAGS_RELEASE=$flags" \
         "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /DEBUG /OPT:REF /OPT:ICF /PDBALTPATH:%_PDB%" \
         -DGT4_WINDOWS_CROSS_TEST=ON "-DGT4_VULKAN_HEADERS=$tooling/vulkan-sdk-cross/Include" \
-        "-DGT4_ASSETS_ROOT=$wx" "${target_args[@]}" \
+        "${target_args[@]}" \
         -DGT4_HW_GS=ON "-DGT4_HW_VULKAN_SDK=$tooling/vulkan-sdk-cross" "-DGT4_HW_GLSLANG=$(command -v glslangValidator)" \
         "-DGT4_HW_GLSLANG_SHA256=$(sha256sum "$(command -v glslangValidator)" | cut -c1-64)" \
         "-DGT4_IPU_RUNTIME_SOURCE=$deps/ipu-fast-runtime" \
-        "-DGT4_LICENSE_GUARD_SOURCE=$names/slice376-frame-render-license-guard-runtime" \
+        "-DGT4_LICENSE_GUARD_SOURCE=$deps/frameskip-guard-runtime" \
+        -DGT4_LICENSE_GUARD_PIN=slice376-frame-render-license-guard-runtime \
         "-DGT4_MEMCARD_RUNTIME_SOURCE=$deps/memcard-runtime" \
         "-DGT4_SPU2_RUNTIME_SOURCE=$deps/spu2-runtime" \
         "-DGT4_USB_RUNTIME_SOURCE=$deps/usb-runtime" \
-        "-DGT4_PORT_DIR=$names/slice200-port" "-DGT4_PYTHON=$python" -DGT4_RELEASE_DISTRIBUTION=ON \
-        "-DGT4_SDL3_ROOT=$tooling/sdl3-3.4.18" "-DGT4_SHADER_DIR=$names/slice153-pacing-shaders" \
+        "-DGT4_PORT_DIR=$wx/port" -DGT4_PORT_PIN=slice200-port "-DGT4_PYTHON=$python" -DGT4_RELEASE_DISTRIBUTION=ON \
+        "-DGT4_SDL3_ROOT=$tooling/sdl3-3.4.18" \
+        "-DGT4_SHADER_DIR=$deps/shaders" -DGT4_SHADER_PIN=slice153-pacing-shaders \
         "-DGT4_VU1_GENERATED_DIR=$deps/vu1-gen" \
         "-DGT4_EE_LIBRARY=$ee/ps2game.lib" "-DGT4_EE_LIBRARY_SHA256=$library_sha" "${@:3}"
     cmake --build "$game" --target gt4vulkan
