@@ -1,6 +1,6 @@
 # GS Renderer Options: paraLLEl-GS, PCSX2 Hardware, ARMSX2
 
-Amended by [decision 0070](../decisions/0070-pcsx2-gs-separate-process.md): paraLLEl-GS (named here) is dropped
+Amended by [decision 0070](../../decisions/0070-pcsx2-gs-separate-process.md): paraLLEl-GS (named here) is dropped
 from the release; the PCSX2 GS runs in a separate process. The text below is the 2026-10-15 research.
 
 2026-10-15. Research only; nothing integrated. Scratch clone of paraLLEl-GS at
@@ -55,7 +55,7 @@ from the release; the PCSX2 GS runs in a separate process. The text below is the
    SSAA quality and cost. Risks: Granite shim effort, not bit-exact, GT4 hacks
    to re-derive.
 2. **Light/mobile renderer:** stay with the PCSX2 hardware renderer plan
-   (`docs/gs/HW-RENDERER-PLAN.md`), borrowing ARMSX2's driver profiles and pass
+   (`docs/history/gs/HW-RENDERER-PLAN.md`), borrowing ARMSX2's driver profiles and pass
    scheduler; paraLLEl-GS is unproven on mobile.
 3. **Licensing:** LGPL-3.0+, MIT and GPL-3.0(+) are all compatible with the
    project's GPL direction; keep notices and record provenance in

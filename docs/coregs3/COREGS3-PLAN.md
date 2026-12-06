@@ -11,7 +11,7 @@ repository was edited, built or run, and the game was not launched. This plan is
 
 **Agent status: not PCSX2-tainted.** I opened no PCSX2 or GSdx source, no `gt4recomp-gs` fork, no `private/tooling/pcsx2-*`,
 no `private/slice189-pcsx2-ref`, no `C:\Antigravity\armsx2`, and no celosia source (only our prose study of it). I read the
-clean-room prose `docs/hw-renderer-spec/ORACLE-ARMSX2-MOBILE-GPU.md` as allowed. External links inside Nenkai's pages that
+clean-room prose `docs/history/hw-renderer-spec/ORACLE-ARMSX2-MOBILE-GPU.md` as allowed. External links inside Nenkai's pages that
 point at PCSX2 sources were not followed.
 
 **Labels.** **C** = Confirmed (source, file:line or a named measurement), **H** = High confidence, **Hyp** = Hypothesis,
@@ -41,7 +41,7 @@ quotes are from `...\private\slice260-instrument-runtime\dmac.cpp`.
    rules it out), it has no knowledge of objects, passes or materials (so no native effects, motion vectors or
    interpolation identity), and its mobile GPU cost stays that of GS emulation.
 3. **Game logic stays exact by construction, then by measurement.** Phase 1 hooks are observe-only host calls (no guest
-   cycle is added or removed: guest time is retired EE cycles, C: `docs/hw-renderer-spec/STUDY-ASYNC-READBACK.md` §1,
+   cycle is added or removed: guest time is retired EE cycles, C: `docs/history/hw-renderer-spec/STUDY-ASYNC-READBACK.md` §1,
    item 2).
    Later "replace" modes skip VU1 programs on the VU1 worker only, which the guest cannot see (MTVU keeps VIF1 state exact
    on the EE). Every phase is gated on the existing per-VBlank simulation digest, race clock and state dump

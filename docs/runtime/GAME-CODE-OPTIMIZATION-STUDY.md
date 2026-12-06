@@ -418,7 +418,7 @@ on `gs_stream_ipc.cpp` or gt4-gs beyond bug fixes is planned here.
   worker (`perf_probe.hpp:147-163`); per frame that is roughly 2 x (VIF packets + GS stream records, each wrapped in
   a `gs_ipc_write` scope at `gs_stream_client.cpp:846` + run-loop iterations x 3 + IOP syncs) on the EE, so 8,000-20,000
   clock reads, and 2 x (VU1 program calls, ~1,700) on the worker. Hypothesis: 0.1-0.5 ms per frame on the laptop across
-  both threads. The slice145 matched-overhead pair was inconclusive (`docs/runtime/PERFORMANCE-ATTRIBUTION.md` slice148).
+  both threads. The slice145 matched-overhead pair was inconclusive (`docs/history/runtime/PERFORMANCE-ATTRIBUTION.md` slice148).
   Options: per-chain instead of per-packet VIF scopes, and a cheaper clock (one `rdtsc` per scope) while keeping F8.
 - `std::map<std::string, std::uint64_t> syncs` is updated by name on every MTVU sync and deferral
   (`mtvu_runtime.cpp:141,445,604-616,699`), a string build and tree lookup per call (small, Confirmed in code).

@@ -1,7 +1,7 @@
 # Plan: Speed, Rendering, and Selective Migration to Native Code
 
 > **Superseded for current work (2026-10-15):** the active plan, order and status are in
-> [OPTIMIZATION-PLAN](../../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
+> [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
 > as technical context.
 
 **2026-10-14 active branch:** [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md) defines the

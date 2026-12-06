@@ -1,7 +1,7 @@
 # GS stream protocol, version 1.3 (normative)
 
 Status: implemented in TASK-035 (slice191, branch `task/035-gs-stream`), 2026-10-15. Decision
-[0070](../decisions/0070-pcsx2-gs-separate-process.md), plan [GSDX-PLAN](GSDX-PLAN.md) section C.
+[0070](../decisions/0070-pcsx2-gs-separate-process.md), plan [GSDX-PLAN](../history/gs/GSDX-PLAN.md) section C.
 
 The words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119. The header
 [`native/gs_stream/gs_stream_protocol.h`](../../native/gs_stream/gs_stream_protocol.h) (MIT, C++20, no dependencies) is the

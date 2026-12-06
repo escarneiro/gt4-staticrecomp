@@ -4,7 +4,7 @@
 
 ## Summary
 
-- A hybrid "native races, GS for the rest" renderer is technically plausible but is still far from a first visible result. The repo's own gates put the first native car behind unresolved contracts: the live model instance, the callback/VM cadence, and the matrix/clip conventions are all **Unknown** (docs/gs/RENDER-CONTRACTS.md, docs/coregs3/CAR-ASSET-RESEARCH.md slice 121 end).
+- A hybrid "native races, GS for the rest" renderer is technically plausible but is still far from a first visible result. The repo's own gates put the first native car behind unresolved contracts: the live model instance, the callback/VM cadence, and the matrix/clip conventions are all **Unknown** (docs/history/gs/RENDER-CONTRACTS.md, docs/coregs3/CAR-ASSET-RESEARCH.md slice 121 end).
 - The decomp gives good entry points (RacePS2Base render family, ModelSet2 render, CameraBase getters), but their names are community match names with medium confidence, and several "getters" run VU0 microprograms and can update state (RENDER-CONTRACTS.md, "Camera getters").
 - **Recommendation:** get visible quality soonest from the **hardware GS path** (TASK-026 spec, TASK-027 implementation, plus a paraLLEl-GS spike, which is already on the roadmap), and take **ultrawide** as a separate, cheap guest-side projection/HUD project that does not need a native renderer. Start the native race renderer only as a **separate fork** with its own decision record, and only after the owner accepts that it departs from the current "original game, as faithful as possible" mission in CLAUDE.md. It should not block TASK-012/026/027.
 
@@ -49,7 +49,7 @@
 ### 1.4 Models and textures
 
 - **Confirmed** (`docs/coregs3/MODEL-RECORDS.md`, `docs/coregs3/VIF-FRAMING.md`, `docs/coregs3/CAR-ASSET-RESEARCH.md` slices 120-125): Ford Ka '01 (ID 59) is resolved to model code `fdeu0006` through CAR_VARIATION -> VARIATION -> ModelCode. The garage/racing MDLS pair is extracted into a private capsule. Counts: garage 22 shapes / 154 descriptors / 14 materials / 49 textures; racing 113 shapes / 312 descriptors / 18 materials / 123 textures. Packet QWC and start alignment are checked. Vertex decoding, pixel decoding and the live link are **not** done.
-- Format facts (Nenkai templates, High confidence for layout; `docs/gs/RENDER-CONTRACTS.md`): MDLS header 0x80, model count at 0x16, model table at 0x38, 0x28-byte records with commands at 0x18; shape templates are VIF-packed with DMA quadword lengths and packed material/texture indices. Relocation is not handled.
+- Format facts (Nenkai templates, High confidence for layout; `docs/history/gs/RENDER-CONTRACTS.md`): MDLS header 0x80, model count at 0x16, model table at 0x38, 0x28-byte records with commands at 0x18; shape templates are VIF-packed with DMA quadword lengths and packed material/texture indices. Relocation is not handled.
 - Tools: PDTools (MIT; `PGLUshape.cs`, `VIFPacket.cs`, `TextureSet1.cs`, `GSMemory.cs`) is the best source. The repo's Nenkai notes say its readers still need bounds and payload qualification (`docs/runtime/NENKAI-REFERENCES.md`). GTPS2ModelTool says GT4 support is unfinished. No tool is a qualified GT4 extractor.
 - Textures are GS-format (swizzled, CLUT). A native renderer must decode them itself, so the GS texture-format census is reusable here.
 

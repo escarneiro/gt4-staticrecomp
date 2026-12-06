@@ -42,7 +42,7 @@ and m16 component branches are ancestors of `task/027-coregs2`.
 
 **Confirmed as documentation, not reproduced gameplay:** the CoreGS2 branch's
 `docs/history/upstream/STATUS.md` records resumption on 2026-10-21 despite main's older paused
-entry. Its `docs/hw-renderer-spec/PROGRESS.md`, section IN-344..346, reports
+entry. Its `docs/history/hw-renderer-spec/PROGRESS.md`, section IN-344..346, reports
 approximately 14 ms/frame for 2D menus, 100 ms for the car menu and 113 ms for
 the race; CPU texture decode costs about 25 ms and write-backs about 33 ms per
 race frame. It reports 42/42 identical menu comparisons and a worst race
@@ -63,7 +63,7 @@ git rev-parse origin/main origin/task/027-coregs2
 git rev-list --left-right --count origin/main...origin/task/027-coregs2
 git log -1 --format="%H %ad %s" --date=iso-strict origin/task/027-coregs2
 git merge-base --is-ancestor origin/task/027-hw-renderer origin/task/027-coregs2
-git show origin/task/027-coregs2:docs/hw-renderer-spec/PROGRESS.md
+git show origin/task/027-coregs2:docs/history/hw-renderer-spec/PROGRESS.md
 ```
 
 Repeat the count/ancestry commands for each branch above. Branch comparisons

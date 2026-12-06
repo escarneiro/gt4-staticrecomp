@@ -34,7 +34,7 @@ Vulkan compute renderer) is built in as the fallback and offline default. **Core
 hardware renderer, clean room from the TASK-026 specification; TASK-027) is planned and paused. paraLLEl-GS
 is dropped from the release (0070 supersedes the renderer options of 0069). The game executable never
 contains GPL code. Mobile uses the **ARMSX2 GS pipeline** (Vulkan on Android, Metal on iOS) without its JIT.
-See [GS renderer options](../../gs/GS-RENDERER-OPTIONS.md) and [GSDX-PLAN](../../gs/GSDX-PLAN.md).
+See [GS renderer options](../gs/GS-RENDERER-OPTIONS.md) and [GSDX-PLAN](../gs/GSDX-PLAN.md).
 
 ## Phase 1 — Windows PC
 
@@ -69,7 +69,7 @@ See [GS renderer options](../../gs/GS-RENDERER-OPTIONS.md) and [GSDX-PLAN](../..
 | TASK‑031 | High frame rate (120-144 FPS) with game physics untouched | ❌ Dropped in this form; redone as TASK-045 on the PCSX2 GS (study docs on `task/031-high-fps`) |
 | TASK‑032 | Decision 0070 docs: PCSX2 GS in a separate process, clean-room wording, renderer docs | ✅ Done (PR #24) |
 | TASK‑033 | PCSX2 GS fork (`moesuito/gt4recomp-gs`): reproducible build and CI releases | ✅ Done · standalone repo, CI green, prerelease `gt4gs-v0.1.0-poc` (docs/gs/GS-FORK.md) |
-| TASK‑034 | Proof of concept: replay our `.gscap` capture through the PCSX2 GS and compare images | ✅ Done · owner approved the images on 2026-10-16; gate passed (docs/gs/GS-PCSX2-POC.md) |
+| TASK‑034 | Proof of concept: replay our `.gscap` capture through the PCSX2 GS and compare images | ✅ Done · owner approved the images on 2026-10-16; gate passed (docs/history/gs/GS-PCSX2-POC.md) |
 | TASK‑035 | MIT GS stream protocol, shared-memory IPC and renderer seam on main | ✅ Done · slice191: CTest 29/29, Python 321 OK, donor 42/42, stream converts to the PoC dump byte for byte (docs/gs/GS-STREAM-PROTOCOL.md) |
 | TASK‑036 | Live `gt4-gs.exe` MVP: the game drives the PCSX2 GS over IPC | ✅ Done · owner test 2026-10-16 at 3x (sharp, fullscreen OK): Nordschleife 59.98 FPS, night race with 5 AI 59.89 FPS, readback wait 0.93 ms; `--mode pcsx2` holds 480p by default |
 | TASK‑037 | PCSX2 GS readbacks and the night race | ✅ Done · owner test 2026-10-16: night race 59.97 FPS, 69 late frames (was 213); accurate readbacks are the default, unsynchronized optional (drops headlight flares) |
@@ -102,7 +102,7 @@ See [GS renderer options](../../gs/GS-RENDERER-OPTIONS.md) and [GSDX-PLAN](../..
 | TASK‑062 | Performance overlay (FPS, frame time, CPU/GPU of the game, resolutions, frame cost and headroom) | ✅ Done · owner test 2026-10-16; overlay off by default, +0.35 us/frame EE, +0.02 ms/frame GS thread |
 | TASK‑063 | Bit-exact R5900 FPU `div.s`/`mul.s` (license demo phase, real-PS2 card replays and ghosts) | 📋 Planned · oracle ready (`scripts/license_demo_oracle.py`); needs hardware vectors |
 | TASK‑064 | Third-party overlays (MSI Afterburner / RivaTuner) with the PCSX2 GS: Arbitrary Code Guard off by default | ✅ Done (2026-10-17) · owner test: the RivaTuner/Afterburner overlay shows in game with default settings |
-| TASK‑077 | Context-aware input mapping (race vs menus, e.g. Esc = Start in a race, Triangle in menus) | 📋 Open, study done (docs/runtime/CONTEXT-INPUT-STUDY.md); not in 1.0.0 |
+| TASK‑077 | Context-aware input mapping (race vs menus, e.g. Esc = Start in a race, Triangle in menus) | 📋 Open, study done (docs/history/runtime/CONTEXT-INPUT-STUDY.md); not in 1.0.0 |
 | TASK‑078 | Graphics settings inside GT4's own Options menu (output resolution 480p to 8K replacing the 480i/480p/1080i row, fullscreen, anti-aliasing); game fixed at 480p | 📋 Planned (after 1.0.0), study done (docs/features/INGAME-SETTINGS-STUDY.md) |
 | TASK‑079 | Force 16:9 at boot: `GT4_FORCE_WIDESCREEN` holds the game's own Wide flag at 16:9 (slice211); launcher setting "Widescreen 16:9", default on | ✅ Done (2026-10-21) · slice211, GT4_FORCE_WIDESCREEN default on, launcher "Widescreen 16:9"; owner tested (boots 16:9 and 480p; the 100% save loads). The "Load failed!" seen on the way was the launcher card bug, fixed in TASK-019 |
 | TASK‑080 | Native ultrawide and other aspect ratios (16:10, phones, 21:9, 32:9): screen-ratio detection, automatic Width/Aspect for the 3D, HUD/UI fix, renderer stretch | ✅ Done 2026-10-21 (P0, P1, P2 and the seamless-display addendum, owner approved; release 1.1.0) · P3 progressive menus open with TASK-078 |
@@ -219,7 +219,7 @@ showroom 58.0, night 57.9, rally 60.0 VBlanks/s (performance neutral, VU0 cost
 0.1-0.3 ms/frame). `--mode main` (slice 165) is the build of main with all of it.
 
 ### TASK-032 — Decision 0070 docs
-Docs only, branch `docs/decision-0070-gs-process`: decision 0070 (PCSX2 GS in a separate process, owner answers recorded), `docs/gs/GSDX-PLAN.md` with the go/no-go gate, TASK-032..045 in this file, CLAUDE.md clean-room wording, RELEASE-1.0.0-PLAN workstream W8, README renderer text, GS-RENDERER-OPTIONS note, journal 2026-10-15. No code, build or game launch.
+Docs only, branch `docs/decision-0070-gs-process`: decision 0070 (PCSX2 GS in a separate process, owner answers recorded), `docs/history/gs/GSDX-PLAN.md` with the go/no-go gate, TASK-032..045 in this file, CLAUDE.md clean-room wording, RELEASE-1.0.0-PLAN workstream W8, README renderer text, GS-RENDERER-OPTIONS note, journal 2026-10-15. No code, build or game launch.
 
 ## Phase 1 details
 
@@ -322,7 +322,7 @@ State: ✅ Done (2026-10-17). Owner test: the MSI Afterburner / RivaTuner overla
 ### TASK-077 — Context-aware input mapping (idea)
 Different mappings by game state (race vs menus), e.g. Esc = Start (pause) in a race and Triangle in menus. Needs a
 study of how to read the game state reliably. After 1.0.0; the owner has more ideas.
-State (2026-10-20): open, out of the 1.0.0 scope (owner). The read-only study is in docs/runtime/CONTEXT-INPUT-STUDY.md:
+State (2026-10-20): open, out of the 1.0.0 scope (owner). The read-only study is in docs/history/runtime/CONTEXT-INPUT-STUDY.md:
 a host-side VBlank read of guest RAM (the race_display pattern) can tell race classes apart by vtable and see the pause
 object; replay is still unknown. Proposed first step: a logging-only probe build (S1). Depends on TASK-029 reaching
 main and on TASK-075.
@@ -471,7 +471,7 @@ State (2026-10-21): ✅ Done. The owner tested the installer end to end and appr
 Owner update2026-10-26: experimental branch preserved at15b7bf3, deferred for CoreGS2.0; excluded from rc7. See TASK-133 and the remote resumption report.
 Owner request 2026-10-21: 30, 45, 120, 144 or unlocked FPS with game speed unchanged, real frames from the game rather
 than image interpolation (TASK-045 stays the fallback and runs its race oracle in parallel). Study:
-docs/runtime/NATIVE-VARIABLE-FPS-STUDY.md. GT4's main loop (`func_001016E8`) updates every object with dt 1/60, renders every
+docs/history/runtime/NATIVE-VARIABLE-FPS-STUDY.md. GT4's main loop (`func_001016E8`) updates every object with dt 1/60, renders every
 object, then flips; render already takes a time `t` (`render_world(buf, t)`), and the race camera lerps two poses with
 it. Race time counts simulation steps, and replays and ghosts are frame-indexed inputs.
 Owner decisions (2026-10-21, the study's recommendations accepted):
@@ -2773,7 +2773,7 @@ TASK-027 starts after approval and the answers to Q-01 to Q-03.
 ### TASK-027 — Own hardware renderer (CoreGS 2.0): implementation
 **State 2026-11-02, published:** 🧪 in the 1.3.0-rc8 pre-release (candidate 382). The owner's laptop test closes the beta gate: on the HD 620, 1x at 60 FPS or 2x at 30 FPS in races; the showroom at 2x (about 30 FPS) is a known issue. D1 is measured and not built (IN-523). The colour filter stays in Performance Mode (IN-505 left out). For 2.0.0: fractional scales, GPU use and power beside GSdx. Next (owner): CPU optimisation, TASK-134, for rc9.
 
-**State 2026-11-02, end:** 🧪 candidate 376 (not uploaded), branch `task/082-coregs2-frame-skip`: a frame rate choice, 60 or 30 in races, replaces the option of 375 (IN-525), 60 by default: 12x 100% speed at 30 frames per second, intervals 33.0-33.7 ms. Unlocked FPS paused, `docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`. Next: CPU optimisation with another agent (TASK-134).
+**State 2026-11-02, end:** 🧪 candidate 376 (not uploaded), branch `task/082-coregs2-frame-skip`: a frame rate choice, 60 or 30 in races, replaces the option of 375 (IN-525), 60 by default: 12x 100% speed at 30 frames per second, intervals 33.0-33.7 ms. Unlocked FPS paused, `docs/history/runtime/TASK-082-UNLOCKED-FPS-STATE.md`. Next: CPU optimisation with another agent (TASK-134).
 
 **State 2026-11-02, later:** candidate 375 (not uploaded), branch `task/082-coregs2-frame-skip`: candidate 374 plus TASK-082, frame skipping on CoreGS 2.0, off by default (IN-524): 12x on George V Paris 100% speed at 38.5 frames per second, against 77% at 46; the frame shown is always the last one drawn; race clock equal on both games. Waiting for the owner's test, above all on the laptop.
 
@@ -2788,7 +2788,7 @@ Performance Mode; the GS thread's waits for GPU readbacks are the largest cost. 
 
 **State 2026-10-31:** 🧪 candidate 367 (not uploaded) waits for the owner's test on the laptop: on the HD 620 at 2x GPU
 busy 27% less by day and 23% at night against candidate 362 in normal mode, 35% and 31% in Performance Mode (IN-485 to
-IN-504, `docs/hw-renderer-spec/CORE2-GPU-PLAN.md`). In the launcher as a beta in 1.3.0-rc8 (GSdx stays the
+IN-504, `docs/history/hw-renderer-spec/CORE2-GPU-PLAN.md`). In the launcher as a beta in 1.3.0-rc8 (GSdx stays the
 default): texture replacement (IN-470), GPUs without interlock (IN-471), PGO in the release game (IN-473), options by
 renderer (IN-474). Open: the owner's test, then the upload of rc8 and the PR into
 `task/134-game-code-optimization-study` on their word; fractional scales, a screen that prepares shaders, frame skipping.
@@ -2800,7 +2800,7 @@ were left out (decision 0070); `GT4_RENDERER=hw` now runs through main's GS stre
 HWR backend (`GT4_HW_GS=ON` builds only; black output). `task/027-m4-gpuref` (e31fcc4, GPU write-back WIP)
 is not merged. Implementation continues with the external agent **GPT 6.1 Sol** as the only writer of the
 branch, clean room from `docs/hw-renderer-spec` (brief `docs/history/upstream/AGENT-BRIEF-COREGS2.md`, progress in
-`docs/hw-renderer-spec/PROGRESS.md` and ai-memory `decisions/coregs2-implementation`). No pins until a
+`docs/history/hw-renderer-spec/PROGRESS.md` and ai-memory `decisions/coregs2-implementation`). No pins until a
 candidate is offered to the owner. Warm-up complete (2026-10-21): shader TEXA/AEM follows 07.5 / IN-07; slice217 builds and all three GPU exactness fixtures pass. Native v2 replay is implemented (slice219: 69/69 CPU-library tests; 1,101/1,101 identical menu PPMs across legacy, converted v2 and fresh v2). VRAM diagnostic added (local221:75/75 tests, deterministic1,096-image replay; original scanout unchanged). Correct pairing resolves the IN-315 comparison offset; the separate A+D kick fix (IN-326, local222: 76/76 tests) closes IN-316: the garage defect was the dropped A+D kicks, exactly frames 811..916 change, and 11/11 aligned samples now sit inside the chapter 14.4 2D thresholds (garage 0.2051%, 45.992 dB) while 990/1,096 VRAM and 995/1,101 scanout images stay unchanged. The M4 GPU write-back path of `task/027-m4-gpuref` is then ported, built and wired into the backend (local223, IN-329): eleven fixtures pass (03.3 coverage vectors and seven GPU/CPU equivalence cases), the default renderer stays 42/42 vs slice214 and `GT4_RENDERER=hw` runs 600 headless frames with 0 faults, still without frame dumps. IN-328 fixed the CPU reference's constant-attribute truncation. M5 then wired the whole pixel pipeline into the same draw stage (blend unit over 81 modes, COLCLAMP, PABE, alpha test, DATE, FBA, FBMASK, dither; five new raster fixtures at zero mismatches); `GT4_RENDERER=hw` stays clean at about 62 ms per headless frame. M6 then started with the presentation interfaces (IN-331): a present scheduler decoupled from the VBlank (hold/re-present, newest-wins backlog, late-input hook), auxiliary frames that restore guest memory and refuse readbacks, and per-pass CPU timers; default 42/42 parity unchanged. HWR frame dumps then landed (IN-332): the 4,200-frame headless run writes the same 42-frame schedule with 0 faults and measures 42/42 frames outside the 2D gate, with two visible draw-loss defects (boot text line, garage list). The HWR replay tool then landed (IN-333): on the same records the GPU path is pixel-identical on every even frame and loses content on odd frames (boot text line, garage 10.6%), so field-parity draw loss is the open defect. The cause was found and fixed (IN-335, local slice228): the write-back stored stale depth words over a frame buffer sharing pages with the unused depth buffer. The 42-dump headless run is now 42/42 inside the 2D gate against the donor (before 0/42). The window now follows the VBlank field (13.3 offset, 13.4 deinterlace; IN-337/IN-338, local slice229). Next: owner test 1 (windowed look at 1x), then M7. History of the pause follows.
 
 **2026-10-21, Claude (clean-room writer after GPT 6.1 Sol):** M6 output finished (odd-frame fix, field phase,
@@ -2833,7 +2833,7 @@ on the 480p race capture: 184.5 -> 64.1 MB at 2x, 738.2 -> 243.1 MB at 4x, 1,660
 byte-identical, scaled memory = 1x and 0 low-detail frames at 2x/4x/6x. GPU time unchanged (memory win, not a time
 win). Next: the fast scaled raster (early-Z second pass) itself, then owner test 11.
 
-**2026-10-27..30, Claude:** CORE2 (one image per target at scale), owner tests through candidate 299 (60 FPS, flat frametime, fidelity perfect), the beta list (IN-427..IN-435: 1x, mipmapping, spike cuts, memory budget, FSR1/Lanczos presentation, filters, 12x), specialised pipelines (IN-437: 12x GPU 33.3 -> 21.4 ms) and the first performance mode item (IN-439, decision 0073). 1.3.0-rc7 (`task/133-rc7-ra-controls` c21e934) merged into the branch as its base on 2026-10-30; CoreGS 2.0 stays out of 1.3.0. Details in STATUS, the journals and `docs/hw-renderer-spec/CORE2-PERF-LEDGER.md`. CPU survey of the GS pipeline and transport (IN-445, 2026-10-30): instruments (process sampler, transport line, exclusive stage times), the list of CPU fronts and a proposed task order in `docs/hw-renderer-spec/CORE2-CPU-SURVEY.md`; SSE4.1 adopted (`GT4_SSE41` ON, -3.8% wall time), AVX2 measured with no further gain (candidate 313). CPU and transport fronts the same night (IN-446..IN-461, candidate 332): lock-free GS stream ring, allocation-free draw path, unchanged uploads keep page versions, speculative early-Z, CT32 column swizzle, texture cache by block identity, CLUT loads by table, quiet VU1 output wakes, and direct GS intake (`GT4_MTVU_DIRECT=1`, TASK-134's P6: the GS worker reads the VU1 output ring itself); against 313 at 3x process CPU -28%, wall -15%, frames identical. Afternoon of 2026-10-30 (candidates 333-337): direct intake on by default (IN-462); the 12x run-to-run differences traced to batches that sample the target they draw into and fixed with spec 8.8's copy (IN-463, CTest `hw_core2_self_texture`; also removes the 3x run-to-run pixels the ledger listed); `task/134-game-code-optimization-study` merged into the branch (documents). Then (candidates 338-347, IN-464..IN-469): GLM hazards by page, statistics query opt-in, disjoint primitives without waits, strip run skip, PGO and ThinLTO of the GS libraries (option, not yet in the release build), VU1 output scan; against 313 at 3x process CPU -37%, frame p50 -29%, frames identical to 337. Handover to TASK-134 in `docs/hw-renderer-spec/CORE2-HANDOVER-TASK134.md`.
+**2026-10-27..30, Claude:** CORE2 (one image per target at scale), owner tests through candidate 299 (60 FPS, flat frametime, fidelity perfect), the beta list (IN-427..IN-435: 1x, mipmapping, spike cuts, memory budget, FSR1/Lanczos presentation, filters, 12x), specialised pipelines (IN-437: 12x GPU 33.3 -> 21.4 ms) and the first performance mode item (IN-439, decision 0073). 1.3.0-rc7 (`task/133-rc7-ra-controls` c21e934) merged into the branch as its base on 2026-10-30; CoreGS 2.0 stays out of 1.3.0. Details in STATUS, the journals and `docs/hw-renderer-spec/CORE2-PERF-LEDGER.md`. CPU survey of the GS pipeline and transport (IN-445, 2026-10-30): instruments (process sampler, transport line, exclusive stage times), the list of CPU fronts and a proposed task order in `docs/history/hw-renderer-spec/CORE2-CPU-SURVEY.md`; SSE4.1 adopted (`GT4_SSE41` ON, -3.8% wall time), AVX2 measured with no further gain (candidate 313). CPU and transport fronts the same night (IN-446..IN-461, candidate 332): lock-free GS stream ring, allocation-free draw path, unchanged uploads keep page versions, speculative early-Z, CT32 column swizzle, texture cache by block identity, CLUT loads by table, quiet VU1 output wakes, and direct GS intake (`GT4_MTVU_DIRECT=1`, TASK-134's P6: the GS worker reads the VU1 output ring itself); against 313 at 3x process CPU -28%, wall -15%, frames identical. Afternoon of 2026-10-30 (candidates 333-337): direct intake on by default (IN-462); the 12x run-to-run differences traced to batches that sample the target they draw into and fixed with spec 8.8's copy (IN-463, CTest `hw_core2_self_texture`; also removes the 3x run-to-run pixels the ledger listed); `task/134-game-code-optimization-study` merged into the branch (documents). Then (candidates 338-347, IN-464..IN-469): GLM hazards by page, statistics query opt-in, disjoint primitives without waits, strip run skip, PGO and ThinLTO of the GS libraries (option, not yet in the release build), VU1 output scan; against 313 at 3x process CPU -37%, frame p50 -29%, frames identical to 337. Handover to TASK-134 in `docs/history/hw-renderer-spec/CORE2-HANDOVER-TASK134.md`.
 
 **Paused by the owner on 2026-10-15** to focus on release 1.0.0. State on the
 integration branch `task/027-hw-renderer`: CPU-verified pure libraries for GS
@@ -2878,7 +2878,7 @@ a time, commits as `moesuito`, every release built by CI from a tag.
 
 ### TASK-032 — Decision 0070 docs
 Repo: main, branch `docs/decision-0070-gs-process`. Haiku, 1 session.
-Goal: add `docs/decisions/0070-pcsx2-gs-separate-process.md`, `docs/gs/GSDX-PLAN.md`, the CLAUDE.md
+Goal: add `docs/decisions/0070-pcsx2-gs-separate-process.md`, `docs/history/gs/GSDX-PLAN.md`, the CLAUDE.md
 clean-room paragraph and renderer lines, GS-RENDERER-OPTIONS update, these TASKS rows, STATUS and journal.
 Acceptance: owner answers to GSDX-PLAN section G recorded; links valid; Python suite unchanged.
 Parallel: none needed; first.
@@ -3399,7 +3399,7 @@ dump (23 unit tests); stock `pcsx2-gsrunner` built from PCSX2 `685637d` replays 
 (1,100 frames each); the GameDB fixes for SCUS-97328 apply from the serial. Frames 300 and 700 match the reference
 exactly; frames 900 and 1100 do not, and the PCSX2 output is 480 rows against the references' 448.
 Recommendation: GO for TASK-033 and TASK-035; conditional GO for TASK-036 (open: the vertical scale, the 900/1100
-differences, a freeze state). Details and numbers: [docs/gs/GS-PCSX2-POC.md](../../gs/GS-PCSX2-POC.md). Clean room:
+differences, a freeze state). Details and numbers: [docs/history/gs/GS-PCSX2-POC.md](../gs/GS-PCSX2-POC.md). Clean room:
 PCSX2-tainted work, not touching CoreGS 2.0. Owner review: the side-by-side images and frames 900 and 1100.
 
 
@@ -3739,7 +3739,7 @@ Test method: one fixed headless Arcade night race on the desktop (Clubman Stage 
 replay for the varied cameras; B-Spec exists only in GT Mode, which the owner ruled out); laptop runs by the owner with F7/F8 on builds the agent copies to the laptop's
 portable folder over the network, logs collected the same way.
 2026-10-29: branch synced with 1.3.0-rc7 (`task/133-rc7-ra-controls` c21e934, program files identical); the
-**Owner, 2026-11-02:** CoreGS 2.0 is done for this step: rc8 is published and this branch receives it, so P0 and P1 can start. They are rc9. Laptop numbers on candidate 382: `docs/hw-renderer-spec/CORE2-HANDOVER-TASK134.md`.
+**Owner, 2026-11-02:** CoreGS 2.0 is done for this step: rc8 is published and this branch receives it, so P0 and P1 can start. They are rc9. Laptop numbers on candidate 382: `docs/history/hw-renderer-spec/CORE2-HANDOVER-TASK134.md`.
 RetroAchievements per-frame hook added to the study (section 3.8, P1g). Next: P0 (measurement) and P1 (host quick wins) on this branch once the desktop is free; each later step gets its own
 task or branch as it starts.
 
@@ -4363,7 +4363,7 @@ copied into the repository, AGENTS.md). The patch writes 64 bytes in v2.00 (two 
 runs PCSX2 at 200 % speed on a 120 Hz screen: the game is made to step its race at half the time per frame while the
 emulator doubles the frame rate.
 
-- Different from TASK-082 (`docs/runtime/NATIVE-VARIABLE-FPS-STUDY.md`: real frames with the 1/60 s simulation untouched) and from
+- Different from TASK-082 (`docs/history/runtime/NATIVE-VARIABLE-FPS-STUDY.md`: real frames with the 1/60 s simulation untouched) and from
   TASK-045: here the race simulation itself steps at 120 Hz. That changes game logic (physics steps, AI, lap timers,
   replays and ghosts are tied to 1/60 s steps), which the mission keeps out of the faithful build ("game logic never
   changes"; physics timing changes belong to a separate project or fork). So this is an experimental branch only, never a
@@ -4565,7 +4565,7 @@ Kong). On the S23's Adreno 740 (tile-based), the Nordschleife race costs about 1
 2x: about 750 fragment barriers, 75 full barriers and 20 render passes per VBlank. On a tile-based GPU every pass end stores
 tile memory, and in-pass barriers can push the driver out of tile mode.
 
-**Target behaviour.** The GSdx oracle's prose report (`docs/hw-renderer-spec/ORACLE-GSDX-TONE-READBACK-FLUSH.md`, D2-D4)
+**Target behaviour.** The GSdx oracle's prose report (`docs/history/hw-renderer-spec/ORACLE-GSDX-TONE-READBACK-FLUSH.md`, D2-D4)
 describes it:
 - the narrowest barrier per real hazard;
 - three paths for self-sampling draws;
@@ -4659,7 +4659,7 @@ Not in the current phases (Phase 3 Linux, Phase 4 Android): it starts only on th
 ### TASK-183: CoreGS 2.0 on unified memory (owner, 2026-11-05)
 
 **Scope:** Android, Apple Silicon, iOS and PC integrated GPUs. The study is
-`docs/hw-renderer-spec/STUDY-UNIFIED-MEMORY.md` (Opus planner, not PCSX2-tainted).
+`docs/history/hw-renderer-spec/STUDY-UNIFIED-MEMORY.md` (Opus planner, not PCSX2-tainted).
 
 **Findings:**
 - CoreGS's data streams already live in memory the GPU reads directly.
@@ -4811,7 +4811,7 @@ The goal is a touch layout made for this game, not a PS2 pad layout, switching b
 - the pre-race lobby;
 - a real race.
 
-It builds on TASK-077's context study (`docs/runtime/CONTEXT-INPUT-STUDY.md`) and the community PR
+It builds on TASK-077's context study (`docs/history/runtime/CONTEXT-INPUT-STUDY.md`) and the community PR
 [moesuito/gt4-staticrecomp#173](https://github.com/moesuito/gt4-staticrecomp/pull/173) (context-aware mapping, VBlank
 probe, transition filtering).
 
@@ -5373,7 +5373,7 @@ Owner request (2026-11-04): throttle and brake precision is low. Idea from the "
 ### TASK-169 — Save states for endurance races (study accepted; planned after 1.3.0)
 
 Owner (2026-11-04): PR #192's study is accepted and kept here as a planned task; it does not enter rc14 or 1.3.0. Goal: close the
-game during a long endurance race and resume it later on the same build. Study: `docs/runtime/SAVE-STATE-FEASIBILITY.md` (read-only
+game during a long endurance race and resume it later on the same build. Study: `docs/history/runtime/SAVE-STATE-FEASIBILITY.md` (read-only
 inspection of the donor runtime and the 1.3.0-rc line at `232b1437`; no build, capture or restore was run). Findings: the MIT
 donor has a machine-state mechanism (CPU, RAM, IOP, timers), but today's stream renderers refuse it and a safe round trip in the
 shipping configuration is unproven. Steps it proposes, each with its own gate: an inventory of every mutable state owner and a

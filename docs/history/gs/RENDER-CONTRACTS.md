@@ -4,7 +4,7 @@ Slice 116 is bounded P1 static research. No runtime hooks, render substitution,
 performance probes or automated gameplay were added. The original game path
 remains authoritative. P1 is **in progress**, not a completed native renderer.
 
-Slice127's [Shape Observation](../coregs3/SCENE-OBSERVATION.md) records the two existing
+Slice127's [Shape Observation](../../coregs3/SCENE-OBSERVATION.md) records the two existing
 probe frontiers and original-input/owner/resume/lifecycle contracts. It is source
 qualification and implementation scope, not an installed runtime observer.
 
@@ -39,7 +39,7 @@ No decomp implementation was copied or linked into the active runtime.
 | Matrix copy helper | `0x004A7550` | unit_00E9 / 169 | Confirmed 64-byte copy behavior |
 
 Exact prefix/unit hashes and counts are public metadata in
-[slice 116 evidence](../../pins/slice116-ee-producer-contracts.json).
+[slice 116 evidence](../../../pins/slice116-ee-producer-contracts.json).
 
 ## Confirmed omission and unresolved coverage
 
@@ -141,23 +141,23 @@ lead, not an independent correctness oracle or a licensing decision for reuse.
 
 ## Before the first native car
 
-[Slice 118 asset research](../coregs3/CAR-ASSET-RESEARCH.md) locates a bounded volume-index
+[Slice 118 asset research](../../coregs3/CAR-ASSET-RESEARCH.md) locates a bounded volume-index
 candidate and verifies its header/table metadata. Page decoding and a named-car
 mapping are still open; no selected asset or live instance is qualified.
-At that checkpoint these were unknown. [Slice 119](../runtime/NENKAI-REFERENCES.md) now
+At that checkpoint these were unknown. [Slice 119](../../runtime/NENKAI-REFERENCES.md) now
 decodes the catalogue privately with independent hash/count/extent checks;
 named-car mapping, model/texture payloads and live-instance qualification remain open.
-**Slice 120:** [the asset ledger](../coregs3/CAR-ASSET-RESEARCH.md) confirms offline Ford
+**Slice 120:** [the asset ledger](../../coregs3/CAR-ASSET-RESEARCH.md) confirms offline Ford
 Ka '01 SpecDB identity with independent selected-row decoding. Bounded public
 volume tooling is tested; the car's menu/LOD basename remains Unknown. This
 does not identify a live instance or qualify any geometry/camera convention.
-**Slice 121:** [Model Asset Probe](../coregs3/MODEL-ASSET-PROBE.md) resolves the exact
+**Slice 121:** [Model Asset Probe](../../coregs3/MODEL-ASSET-PROBE.md) resolves the exact
 offline garage/racing file pair and bounds their serialized main headers.
 Signed VM words and zero-size texture slots remain opaque; no live model,
 geometry, texture pixels, relocation or camera convention is qualified.
 
 1. Continue the omitted-entry/callback ledger using explicit seed provenance and
-   error behavior; preserve the baseline producer. [Slice 117](../runtime/EE-CALLBACK-COVERAGE.md)
+   error behavior; preserve the baseline producer. [Slice 117](../../runtime/EE-CALLBACK-COVERAGE.md)
    recovers one pair offline but does not qualify its live usage. Its supplier's
    r8/r9/r10 dependencies invalidate a four-argument-only host bridge.
 2. Identify one real car/instance, concrete virtual methods, stream/pass selection
@@ -170,7 +170,7 @@ geometry, texture pixels, relocation or camera convention is qualified.
 There is no supported conclusion that VU/GS is the current performance bottleneck,
 and no claim of progressive/internal HD/high-refresh/ultrawide support from this work.
 
-[Slice124 static VIF state contract](../coregs3/VIF-STATE-CONTRACT.md) extends shape
+[Slice124 static VIF state contract](../../coregs3/VIF-STATE-CONTRACT.md) extends shape
 submission evidence with original ELF operand checks, direct runtime descriptor
 addresses, argument+4 f32 flow and conditional matrix/buffer effects. Locally
 constructed cycle words are not live channel-state proof. Disk relocation,

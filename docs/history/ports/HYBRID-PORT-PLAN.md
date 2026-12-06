@@ -1,7 +1,7 @@
 # Windows-first hybrid optimization and portable no-JIT builds
 
 > **Superseded for current work (2026-10-15):** the active plan, order and status are in
-> [OPTIMIZATION-PLAN](../../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
+> [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
 > as technical context.
 
 2026-10-14, slice 141. Owner-requested direction change from the scene-renderer

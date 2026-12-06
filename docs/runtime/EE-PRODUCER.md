@@ -104,7 +104,7 @@ This experiment has separate controls/receipts and does not relax this baseline
 producer's source equality or the production library gates.
 
 The ordinary native build still requires the original pinned private library and
-private adapters/shaders. [Slice 118 candidates](EE-CANDIDATES.md) integrate the
+private adapters/shaders. [Slice 118 candidates](../history/runtime/EE-CANDIDATES.md) integrate the
 rebuilt baseline and recovered source in isolated runtime builds with separate pins;
 owner gameplay and remaining coverage are pending. This producer does not yet
 provide an end-to-end clean-checkout game build or replace production.

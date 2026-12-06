@@ -2,7 +2,7 @@
 
 Running log of the TASK-027 implementation on `task/027-coregs2`. The implementer updates it with every pushed
 step; the same state goes to the ai-memory page `decisions/coregs2-implementation`. Clean room: written from
-`docs/hw-renderer-spec` only. Brief: [docs/history/upstream/AGENT-BRIEF-COREGS2.md](../history/upstream/AGENT-BRIEF-COREGS2.md).
+`docs/hw-renderer-spec` only. Brief: [docs/history/upstream/AGENT-BRIEF-COREGS2.md](../upstream/AGENT-BRIEF-COREGS2.md).
 
 ## Milestones
 

@@ -100,7 +100,7 @@ int main(int argc, char **argv) {
         if (with_draws) {
           sprite(state, left, top, right, bottom, color);
           // One primitive per submission: overlapping primitives inside one
-          // batch race in the existing raster path (see docs/gs/GS-ASYNC-DESIGN.md).
+          // batch race in the existing raster path (see docs/history/gs/GS-ASYNC-DESIGN.md).
           gpu::flush();
           ++draws;
         }

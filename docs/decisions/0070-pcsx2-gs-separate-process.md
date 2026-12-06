@@ -1,7 +1,7 @@
 # 0070 — PCSX2 GS as the release renderer, in a separate GPL process
 
 Date: 2026-10-15. Status: Accepted (owner decision, 2026-10-15: all recommendations of
-[GSDX-PLAN](../gs/GSDX-PLAN.md) approved; answers to its section G recorded below). Limits
+[GSDX-PLAN](../history/gs/GSDX-PLAN.md) approved; answers to its section G recorded below). Limits
 [0066](0066-gpl-reuse-accepted.md) and [0067](0067-mit-license-and-release-model.md) (paraLLEl-GS as a
 shipped DLL), and [0069](0069-own-hardware-renderer-clean-room.md) (renderer options). Drops the
 paraLLEl-GS option named in those decisions. [0068](0068-build-on-user-pc-and-pcsx2-gs.md) stays
@@ -42,7 +42,7 @@ GPL-3.0+, and our release executable contains translated game code (0067, 0069).
 - **No JIT:** `gt4-gs.exe` runs no guest code. A hardening task (TASK-042) builds it without the PCSX2
   recompilers, RWX memory and the software scanline JIT. **Required before release 1.0.0** (owner).
 - **Go/no-go gate:** after the proof of concept (TASK-034) the owner decides whether to invest in TASK-035
-  and TASK-036. The gate is recorded in [GSDX-PLAN](../gs/GSDX-PLAN.md) section F.
+  and TASK-036. The gate is recorded in [GSDX-PLAN](../history/gs/GSDX-PLAN.md) section F.
 - **Clean room:** agents that read PCSX2 or the fork are PCSX2-tainted and never work on TASK-027. TASK-027
   agents never open PCSX2 or the fork. They may use `gt4-gs.exe` final frame images only, as a black-box
   reference (owner, answer 9); never its debug dumps or logs. The wording is in CLAUDE.md.

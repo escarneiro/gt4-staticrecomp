@@ -2,7 +2,7 @@
 
 Status: partially executed through145. Slice142 qualifies accounting,143 integrates
 the player,144 verifies the owner's interval,145 qualifies matched detailed versus
-frame-only builds. [Owner paired overhead intervals remain](../../runtime/PERFORMANCE-ATTRIBUTION.md#matched-overhead-pair-slice145).
+frame-only builds. [Owner paired overhead intervals remain](../runtime/PERFORMANCE-ATTRIBUTION.md#matched-overhead-pair-slice145).
 Parent: [Hybrid Port Plan](../ports/HYBRID-PORT-PLAN.md). Windows first. Owner controls
 all gameplay; no GUI automation, synthetic inputs or scene navigation.
 

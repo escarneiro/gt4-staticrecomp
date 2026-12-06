@@ -10,7 +10,7 @@ unattended recurring work is authorized by this task.
 
 Baseline: `dc46c0b`, after slice 118 candidate preparation and renderer scope
 clarification. Read `docs/history/upstream/STATUS.md`, `CLAUDE.md`, `docs/coregs3/CAR-ASSET-RESEARCH.md`,
-`docs/gs/RENDER-CONTRACTS.md` and `pins/slice118-volume-catalogue.json` first.
+`docs/history/gs/RENDER-CONTRACTS.md` and `pins/slice118-volume-catalogue.json` first.
 P1 remains in progress. This task does not implement the renderer or its live hooks.
 
 ## Environment

@@ -95,7 +95,7 @@ Candidates, in order:
   The +latency should be offset with a Reflex-style present and late input (TASK-084 also helps).
 
 ### Effects gated by game state
-- The game state is known (race, pause, photo, replay, menus: docs/runtime/CONTEXT-INPUT-STUDY.md and the hooks), so new
+- The game state is known (race, pause, photo, replay, menus: docs/history/runtime/CONTEXT-INPUT-STUDY.md and the hooks), so new
   effects run only where they make sense, and always **before** the UI layer. No ReShade-style UI bloom, no effects
   in menus.
 - Candidates: ambient occlusion (SSAO or GTAO from depth), colour grading, bloom tuned per scene, contact shadows,

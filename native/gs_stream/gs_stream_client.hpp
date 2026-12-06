@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Game-side GS stream backend (TASK-035; docs/gs/GS-STREAM-PROTOCOL.md section 7, docs/gs/GSDX-PLAN.md section C.3).
+// Game-side GS stream backend (TASK-035; docs/gs/GS-STREAM-PROTOCOL.md section 7, docs/history/gs/GSDX-PLAN.md section C.3).
 //
 // Renderer selection, GT4_RENDERER:
 //   unset or "donor"  the donor GS front end and the native Vulkan renderer (unchanged; every hook returns at once)

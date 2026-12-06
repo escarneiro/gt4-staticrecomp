@@ -1,7 +1,7 @@
 # CoreGS 2.0: performance parity plan (TASK-027)
 
 Hand-over document for the next implementer of TASK-027. Written on 2026-10-23 by the previous writer (Claude) when
-the owner moved the work to another agent. Read it together with `AGENTS.md`, `docs/hw-renderer-spec/PROGRESS.md`,
+the owner moved the work to another agent. Read it together with `AGENTS.md`, `docs/history/hw-renderer-spec/PROGRESS.md`,
 `docs/hw-renderer-spec/IMPLEMENTATION-NOTES.md` (IN-371 to IN-382) and the ai-memory page
 `decisions/coregs2-implementation` (workspace `default`, project `kaezzey-gt4-staticrecomp`).
 

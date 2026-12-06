@@ -1,7 +1,7 @@
 # GS fork: `moesuito/gt4recomp-gs`
 
 Status: TASK-033, proof-of-concept package published (`gt4gs-v0.1.0-poc`), waiting for owner review. Decision [0070](../decisions/0070-pcsx2-gs-separate-process.md) and
-[GSDX-PLAN](GSDX-PLAN.md) section E.1 set the rules followed here.
+[GSDX-PLAN](../history/gs/GSDX-PLAN.md) section E.1 set the rules followed here.
 
 ## Repository
 

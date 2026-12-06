@@ -37,6 +37,6 @@ decoding and named-car mapping remain open; no copied parser implementation or
 bulk asset extraction. P0/P1 remain in progress; no dedicated renderer, timing,
 input fix or production switch follows from this decision.
 
-Evidence: [EE Candidates](../runtime/EE-CANDIDATES.md),
+Evidence: [EE Candidates](../history/runtime/EE-CANDIDATES.md),
 [Car Asset Research](../coregs3/CAR-ASSET-RESEARCH.md),
 [library metadata](../../pins/slice118-ee-libraries.json).

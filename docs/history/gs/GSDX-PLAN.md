@@ -1,7 +1,7 @@
 # PCSX2 GS as the release renderer, in a separate process: plan
 
 Date: 2026-10-15. Status: **Approved by the owner on 2026-10-15** (all recommendations; answers in section G).
-Decision record: [0070](../decisions/0070-pcsx2-gs-separate-process.md). Planning only: no repository file
+Decision record: [0070](../../decisions/0070-pcsx2-gs-separate-process.md). Planning only: no repository file
 edited, nothing built, no game launched in the planning step.
 Author: planning agent (PCSX2-tainted; must never work on CoreGS 2.0 / TASK-027).
 
@@ -10,10 +10,10 @@ Labels: **[C]** Confirmed (read in code, docs or logs), **[HC]** High confidence
 
 Sources read:
 - Repo `C:\Antigravity\gt4-staticrecomp`, `main` at `6eafc7e`: CLAUDE.md, README.md, docs/history/upstream/TASKS.md,
-  docs/history/project/RELEASE-1.0.0-PLAN.md, docs/gs/GS-RENDERER-OPTIONS.md, docs/decisions/0066-0069, docs/history/ARCHITECTURE.md,
-  docs/gs/GS-ASYNC-DESIGN.md, docs/runtime/MTVU-PLAN.md (sections 10-12).
+  docs/history/project/RELEASE-1.0.0-PLAN.md, docs/history/gs/GS-RENDERER-OPTIONS.md, docs/decisions/0066-0069, docs/history/ARCHITECTURE.md,
+  docs/history/gs/GS-ASYNC-DESIGN.md, docs/runtime/MTVU-PLAN.md (sections 10-12).
 - Branches: `origin/task/019-launcher` docs/launcher/LAUNCHER-PLAN.md section 15; `origin/task/031-high-fps`
-  docs/runtime/HIGH-FPS-STUDY.md and docs/coregs3/NATIVE-RENDERER-STUDY.md; `origin/task/012-parallel-gs` (`54a937e`)
+  docs/history/runtime/HIGH-FPS-STUDY.md and docs/coregs3/NATIVE-RENDERER-STUDY.md; `origin/task/012-parallel-gs` (`54a937e`)
   docs/GSDX-STUDY.md, native/parallel_gs_backend.{hpp,cpp}; `origin/task/030-night-readback` docs/history/upstream/BUILD.md.
 - Donor runtime `private/references/ps2-web-recomp/runtime/src/gs/gs.cpp` (entry points only).
 - PCSX2: pinned copy `private/tooling/pcsx2-slice101-source` at `aa7ab4306e269075784c7ac3eb4b45e6e6c53445`,
@@ -136,7 +136,7 @@ Stage 1 (MVP, small diff; all GPL, all in the fork):
    handshake (`SCUS-97328`).
 4. `gt4gs/` docs, NOTICE, build scripts, CI. The MIT protocol header is vendored by hash.
 
-Stage 2 (hardening before release, TASK-042; **done 2026-10-16**, `gt4gs-v0.4.0`, slice197: [GS-LIVE](GS-LIVE.md) section 9,
+Stage 2 (hardening before release, TASK-042; **done 2026-10-16**, `gt4gs-v0.4.0`, slice197: [GS-LIVE](../../gs/GS-LIVE.md) section 9,
 decision 0070 follow-up): a `GT4GS_ONLY` build that does not compile or reserve the
 EE/IOP/VU recompilers, never maps RWX memory, and forces `CDrawScanline` (or refuses CPU sprite/CLUT render
 settings), so `gt4-gs.exe` contains no JIT code at all. Effort [H] 3-5 sessions; the diff grows to

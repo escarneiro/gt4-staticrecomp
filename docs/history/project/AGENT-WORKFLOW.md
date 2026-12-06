@@ -172,7 +172,7 @@ instruction to execute the entire backlog unattended.
 | R08 | License/provenance adoption review | None | Economical researcher | Revision/license per candidate; no incompatible implementation copied |
 | R09 | PS2 dependency retirement ledger | R02 plus service inventory | Worker + coordinator | Each dependency has caller, behavior, native replacement and removal test |
 
-The [EE producer](../../runtime/EE-PRODUCER.md) and [render contracts](../../gs/RENDER-CONTRACTS.md)
+The [EE producer](../../runtime/EE-PRODUCER.md) and [render contracts](../gs/RENDER-CONTRACTS.md)
 record this first package's evidence and remaining gates. Continue bounded P1
 qualification before P2/P3 runtime replacement. Do not give an overnight
 worker the prompt “make the whole renderer native.” Give one measurable contract.

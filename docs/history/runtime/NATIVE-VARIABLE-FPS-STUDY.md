@@ -11,7 +11,7 @@ Labels: **Confirmed** (read in decomp/ELF/translated code or measured in RAM), *
 
 Sources: decomp `private/slice151-research/gt4-decomp` (src, knowledge), ELF
 `private/reconstructed/SCUS_973.28.elf` (vtables read with a throwaway script), translated units
-`private/slice208-ee-entries-producer/generated`, `docs/data/ee-names.csv`, `docs/runtime/HIGH-FPS-STUDY.md` (main and
+`private/slice208-ee-entries-producer/generated`, `docs/data/ee-names.csv`, `docs/history/runtime/HIGH-FPS-STUDY.md` (main and
 branch `task/031-high-fps` section 9), `docs/native-renderer/STUDY.md` (branch `native-renderer/main`),
 `docs/features/ULTRAWIDE-NATIVE-STUDY.md`, `docs/gs/GS-STREAM-PROTOCOL.md`, `docs/gs/GS-LIVE.md`, `docs/coregs3/SCENE-OBSERVATION.md`,
 `native/pacing.{hpp,cpp}`, `native/window.cpp`, donor `runtime/src/system.cpp`, owner F8 logs

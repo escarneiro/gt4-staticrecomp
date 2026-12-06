@@ -6,7 +6,7 @@ Input (.gscap, little-endian). Version 2 (TASK-035, GT4_GS_CAPTURE or tools/gs_s
 with the 64-byte "GSSTREAM" header and carries the GS stream protocol records (docs/gs/GS-STREAM-PROTOCOL.md):
 GIF parts flagged MORE are joined; PRIV, VSYNC (frame and field) and READ_FIFO map to the version 1 records
 below; RESET and CONTROL are counted and not written. Version 1 (GT4_PGS_CAPTURE, task/012; see
-docs/gs/GS-PCSX2-POC.md) has no header:
+docs/history/gs/GS-PCSX2-POC.md) has no header:
 
     'G' u8 path, u32 bytes, data     GIF packet bytes (multiple of 16)
     'P' u32 guest address, u64 value privileged GS register write (0x12000000-0x12001FFF)
@@ -14,7 +14,7 @@ docs/gs/GS-PCSX2-POC.md) has no header:
     'V' u64 frame                    end of a frame (one per VSync)
 
 Output (.gs): the GS dump layout that GS dump replayers read. The layout facts used here
-are described in docs/gs/GS-PCSX2-POC.md (section "Dump file layout"); this module is
+are described in docs/history/gs/GS-PCSX2-POC.md (section "Dump file layout"); this module is
 written from that description, not from any GPL source:
 
     u32 0xFFFFFFFF                         "new header" marker

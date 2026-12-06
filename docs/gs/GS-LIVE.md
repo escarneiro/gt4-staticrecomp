@@ -4,7 +4,7 @@ Status: **built and checked headless; owner windowed test pending** (2026-10-16)
 (TASK-041, slice198; on gt4-gs 0.4.0 from slice199, section 10.5). JIT-free package: section 10. Cursor auto-hide,
 "Compiling shaders" notice, performance overlay and the stable gt4-gs 1.0.0: section 11 (slice201). Branch `task/036-gs-live` (main
 repo, MIT) and `gt4gs/live` in the GPL fork [moesuito/gt4recomp-gs](https://github.com/moesuito/gt4recomp-gs).
-Decision [0070](../decisions/0070-pcsx2-gs-separate-process.md), plan [GSDX-PLAN](GSDX-PLAN.md) sections B.3 and C,
+Decision [0070](../decisions/0070-pcsx2-gs-separate-process.md), plan [GSDX-PLAN](../history/gs/GSDX-PLAN.md) sections B.3 and C,
 protocol [GS-STREAM-PROTOCOL](GS-STREAM-PROTOCOL.md). Labels: **Confirmed**, **High confidence**, **Hypothesis**,
 **Unknown**.
 

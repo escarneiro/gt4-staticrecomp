@@ -4,7 +4,7 @@
 `tools/vu_recomp` (102 entries, interpreter kept as counted fallback); GS work is
 submitted asynchronously through a three-slot ring; frames are paced by one
 high-resolution clock with rate-controlled audio. Active plan:
-[OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md). The table below records the donor as
+[OPTIMIZATION-PLAN](runtime/OPTIMIZATION-PLAN.md). The table below records the donor as
 adopted in slice 114; rows marked "now" give the current state.
 
 2026-10-13, decision 0056 / slice 114. Evidence obtained from frozen code of donor

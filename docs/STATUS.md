@@ -3,7 +3,7 @@
 Living document: where the fork stands and what is open. Updated at the end of each task; the detail of each item is in
 the linked record. Upstream's own status (Windows, up to the fork point) is [`history/upstream/STATUS.md`](history/upstream/STATUS.md).
 
-Last updated: 2026-12-05.
+Last updated: 2026-12-06.
 
 ## Released
 
@@ -18,7 +18,7 @@ wine only.
 GT4 v2.00 and Spec II play natively on Linux with CoreGS 2.0: SDL3 window, sound, pads (DualShock 4 tested), the
 racing wheel (Logitech G29 with force feedback), crash-safe memory cards, the game patches, frame skip, the SPU2 and
 IPU capsules, PGO builds, direct start from `game.ini`, the Tauri launcher and an AppImage. Records:
-[`linux/`](linux) (L1-L4).
+[`linux/`](linux) (L2) and [`history/linux/`](history/linux) (plan, L1, L4).
 
 Open:
 - A build for older distributions (Ubuntu 24.04, [`history/linux/L4-COMPAT.md`](history/linux/L4-COMPAT.md)) has a working recipe; it
@@ -53,7 +53,8 @@ The branch is pushed to the fork (`fork/task/090-linux`) when the owner asks.
 - `private/` holds `deps/` (every input derived from the disc, made by `scripts/linux/bootstrap.sh`), `build/` and
   `build-ref/`, and `evidence/` ([`AGENTS.md`](../AGENTS.md) "Repository layout"); it is kept small with
   `scripts/dev/private_tidy.py`.
-- The clone fetches only upstream's `main`, `release/*` and tags; features are cherry-picked from upstream, code paths
-  only.
-- The documentation is indexed in [`README.md`](README.md); the 2026-12-05 reorganisation is reproducible with
+- The fork does not follow upstream (owner, 2026-12-06): anything wanted from upstream is cloned into a sandbox and
+  copied by hand (AGENTS.md, "Upstream").
+- The documentation: user and developer pages in [`index.html`](index.html) and [`html/`](html), the Markdown map in
+  [`README.md`](README.md); the 2026-12-05 reorganisation is reproducible with
   `scripts/dev/docs_reorg/`.

@@ -26,7 +26,7 @@ Portuguese, in plain lay language.
    - **Memory is prose history, never a design source.** Pages about gt4-gs, the PCSX2 GS or its patches are
      background only. The specification is the only design source. `AGENTS.md` and the repository documents win
      over memory.
-2. Read `docs/hw-renderer-spec/PROGRESS.md` on the branch (your running log) and this brief.
+2. Read `docs/history/hw-renderer-spec/PROGRESS.md` on the branch (your running log) and this brief.
 3. `git -C C:\Antigravity\gt4-wt-027-coregs2 status --short` and `git log --oneline -5`.
 
 ## 1. Goal
@@ -286,7 +286,7 @@ backend, 0 faults, no dumps). CTest 179: 176 pass, `hw_replace_q07_pcsx2_dumps` 
   `docs/journal/YYYY-MM-DD.md`, `docs/history/upstream/BUILD.md` for each slice, `IMPLEMENTATION-NOTES.md`. `README.md` (also CRLF)
   is the short public summary: touch it only for a headline result or known issue.
 - **Progress, two places:**
-  - `docs/hw-renderer-spec/PROGRESS.md` on the branch (milestone table, last slice, open questions, next step);
+  - `docs/history/hw-renderer-spec/PROGRESS.md` on the branch (milestone table, last slice, open questions, next step);
   - ai-memory page **`decisions/coregs2-implementation`** (pinned; ADR shape: context, decision, state, next step).
     A write replaces the whole page, so **read it before every rewrite**. Never store secrets or game data there.
     Hand unfinished work over with `memory_handoff_begin` when you stop mid-task.

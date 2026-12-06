@@ -27,7 +27,7 @@ without this session's context.
     in `private/android-test3/s23-vulkan-extensions.txt`; it is private and not in git.
   - Expectation: Apple devices should run CoreGS proportionally better than Android. (Hypothesis.)
 - **ARMSX2 on iOS** uses Metal directly. MoltenVK is used only on macOS. Source:
-  `docs/hw-renderer-spec/ORACLE-ARMSX2-MOBILE-GPU.md`, clean-room prose.
+  `docs/history/hw-renderer-spec/ORACLE-ARMSX2-MOBILE-GPU.md`, clean-room prose.
 
 ## What transfers between Android and Apple, and what does not
 - **Transfers** (generic tile-GPU and unified-memory work, mostly done or planned for Android):
@@ -35,7 +35,7 @@ without this session's context.
   - correct load and store ops (DONT_CARE or CLEAR where possible);
   - fewer full-image copies;
   - presenting straight into the swapchain image with pre-rotation;
-  - unified-memory placement (`docs/hw-renderer-spec/STUDY-UNIFIED-MEMORY.md`);
+  - unified-memory placement (`docs/history/hw-renderer-spec/STUDY-UNIFIED-MEMORY.md`);
   - asynchronous readbacks (`STUDY-ASYNC-READBACK.md`);
   - the barrier and deinterlace work (`STUDY-BARRIER-SCOPE.md`, TASK-182).
 - **Does not transfer:** the in-tile ordered blending path is Apple-only, plus some Mali. Android without the extension

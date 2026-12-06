@@ -23,8 +23,8 @@ Every document has one of three lifecycles, stated here per folder:
 
 | Folder | What | Lifecycle |
 |---|---|---|
-| [`index.html`](index.html), [`html/`](html) | The user and developer documentation, hand-written HTML with one stylesheet | living |
-| [`history/`](history) | Superseded records, kept as written under their old sub-paths: the first Linux records (`history/linux/`), the 2026-10 `ARCHITECTURE.md`, and upstream's `upstream/` (STATUS, BUILD, TASKS), `project/` (roadmap, release and agent process), `ports/` (platform plans), `tasks/` (task briefs, reviews and evidence), `studies/`, `lessons/`, `reverse-engineering/`. Their rules are in `AGENTS.md` and `guidelines/` | record |
+| [`index.html`](index.html), [`html/`](html) | The user and developer documentation, hand-written HTML with one stylesheet; each developer page (runtime, CoreGS 2.0, CoreGS 3.0, GSdx) links the Markdown references below | living |
+| [`history/`](history) | Superseded records, kept as written under their old sub-paths: the first Linux records (`history/linux/`), the 2026-10 `ARCHITECTURE.md`, and upstream's `upstream/` (STATUS, BUILD, TASKS), `project/` (roadmap, release and agent process), `ports/` (platform plans), `tasks/` (task briefs, reviews and evidence), `studies/`, `lessons/`, `reverse-engineering/`, and the finished plans, studies and progress logs of `hw-renderer-spec/`, `gs/` and `runtime/`. Their rules are in `AGENTS.md` and `guidelines/` | record |
 | [`guidelines/`](guidelines) | Topic rules too detailed for `AGENTS.md`: `portability.md`, `releases.md`, `evidence.md` | living |
 | [`linux/`](linux) | The fork's Linux work: one record per step (L1-L5, below); the plan and the first steps are in `history/linux/` | record |
 | [`journal/`](journal) | One file per working day | record |

@@ -14,4 +14,4 @@ Graphics features (scaling, PCSX2-class GS) follow the speed work; importing
 PCSX2 GS code requires an owner decision on GPL-3.0 distribution.
 
 This decision keeps decision 0064's no-JIT definition and safety gates and
-reorders its H1/H2 work. See [Optimization Plan](../runtime/OPTIMIZATION-PLAN.md).
+reorders its H1/H2 work. See [Optimization Plan](../history/runtime/OPTIMIZATION-PLAN.md).

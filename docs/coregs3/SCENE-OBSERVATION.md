@@ -77,7 +77,7 @@ and lifecycle notifications. Preserve frozen producers, default launcher,
 OpenCode branch, active session and saves.
 
 Source identities and review hashes: [slice127 metadata](../../pins/slice127-scene-observation.json).
-Prior constraints: [Render Contracts](../gs/RENDER-CONTRACTS.md),
+Prior constraints: [Render Contracts](../history/gs/RENDER-CONTRACTS.md),
 [VIF State](VIF-STATE-CONTRACT.md), [Reference Coverage](CHANNEL-SELECTION-AUDIT.md).
 
 ## Implemented core (slice128)

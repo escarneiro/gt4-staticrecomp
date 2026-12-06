@@ -3,7 +3,7 @@
 Status (2026-10-16, TASK-049; TASK-060/061/062): the table is curated for the launcher (owner decisions 1 to 6) and
 since slice201 holds the internal-resolution presets, the cursor, shader-notice and performance-overlay rows; since
 TASK-064 (2026-10-17) the Arbitrary Code Guard row is on Advanced, off by default and always written. Source:
-PCSX2 v2.8.2 (tag `v2.8.2` = commit `fd9d310c`). Design source: [GSDX-PLAN](GSDX-PLAN.md) sections D.1 and D.2 (see
+PCSX2 v2.8.2 (tag `v2.8.2` = commit `fd9d310c`). Design source: [GSDX-PLAN](../history/gs/GSDX-PLAN.md) sections D.1 and D.2 (see
 "Corrections"). **The allow-list is enforced by `gt4-gs.exe` 1.0.0** (section "Allow-list in gt4-gs"): a key or value
 outside it is ignored with one warning line; gt4-gs never refuses to start because of the INI.
 

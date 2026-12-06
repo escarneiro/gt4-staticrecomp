@@ -2,7 +2,7 @@
 
 Slice142 adds host-only `perf_accounting_fixture` to CTest. It uses authored
 timestamps and requires no game/input/performance run. It does not replace the
-player's probe or runtime. See [attribution qualification](../../runtime/PERFORMANCE-ATTRIBUTION.md).
+player's probe or runtime. See [attribution qualification](../runtime/PERFORMANCE-ATTRIBUTION.md).
 
 ## Qualified Environment
 
@@ -37,7 +37,7 @@ production library or automate a clean-checkout playable game build. The ordinar
 native build still recompiles runtime/host/adapters and links the existing qualified
 library. Keep candidate and production qualification distinct.
 
-Slice 118 adds [isolated baseline/recovered EE builds](../../runtime/EE-CANDIDATES.md) with
+Slice 118 adds [isolated baseline/recovered EE builds](../runtime/EE-CANDIDATES.md) with
 separate library/executable manifests and a candidate launcher. The default build
 still uses the production pin. Both paths require prepared private assets;
 candidate native checks are distinct from owner gameplay qualification.
@@ -181,7 +181,7 @@ cannot be combined. Candidate native controls7/7 and separate full controls9/9
 with Python171/171 pass. This still depends on the private production library,
 not an end-to-end clean checkout build. Launch with `scripts/play_performance.py`
 and the owner-assets root, using the existing protected manual card flow.
-See [measurement instructions](../../runtime/PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143).
+See [measurement instructions](../runtime/PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143).
 
 Slice145 reuses the frozen143 sources/port/shaders strictly as shared pinned inputs
 and builds into separate fresh145 detailed/control caches. `GT4_PERF_FRAME_ONLY`
@@ -685,7 +685,7 @@ Changes (one variable per build directory):
 
 1. Serial recipes removed. The --parallel 1 option is gone from native/build_candidate.cmd,
    tools/ee_producer/build.cmd, tools/ee_producer/build_analysis.cmd and the two EE recipes in
-   docs/runtime/EE-CANDIDATES.md and docs/runtime/EE-CALLBACK-COVERAGE.md. Ninja now uses all cores by default.
+   docs/history/runtime/EE-CANDIDATES.md and docs/runtime/EE-CALLBACK-COVERAGE.md. Ninja now uses all cores by default.
 2. Corpus table compiled once. tools/vu_recomp/CMakeLists.txt builds the 426-file corpus table as the
    OBJECT library gt4_vu_corpus_table. gt4_vu1_mismatch_replay and gt4_vu_corpus_differential link its
    objects. Before, each compiled its own copy.

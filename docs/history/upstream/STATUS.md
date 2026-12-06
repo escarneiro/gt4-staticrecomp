@@ -2136,7 +2136,7 @@ Branch `task/134-game-code-optimization-study`, on top of rc8. **Not published a
 - **At 2x and 60 FPS the limit in this report is the game's own frame (Confirmed), and the cause is a Hypothesis:** critical path 20.28 ms, with the VU1 program at 12.42 ms per frame against 7.07-8.03 ms at 1x on the same kind of work, GS waits for the GPU 0.91 ms. The processor seems slower when the graphics part is busy, since the two share power and memory on this chip. Not measured apart.
 - **Known issue, left as it is (owner):** at 2x on the HD 620, the showroom runs at about 30 FPS with the card at 100%, because menus stay at 60 and the 30 FPS choice applies to races only.
 - **The notes:** the "about half the processor of GSdx" claim is removed, since nothing measured it for the whole process. Discord Rich Presence, on by default since rc7, is now named in the rc7 notes. The owner tested it with the real Discord client: it works (2026-11-02).
-- **Later (owner), no work now:** an experimental unlocked frame rate up to 60 that skips frames when it falls (`docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`).
+- **Later (owner), no work now:** an experimental unlocked frame rate up to 60 that skips frames when it falls (`docs/history/runtime/TASK-082-UNLOCKED-FPS-STATE.md`).
 - **Published on the owner's word:**
   - `v1.3.0-rc7` at `c21e934c`, launcher rebuilt from that commit with the game of `private/slice337-dist-130-rc7` (pins 335 and 336), output `private/release-130-rc7-out`: installer `94cffac0...`, zip `b1f8ca47...`.
   - `v1.3.0-rc8` at `31753907`, candidate 382 with the final notes, output `private/release-130-rc8w-out`: installer `189ab428...`, zip `73deb5e9...`. It replaces the old draft of candidate 354. The owner's desktop and notebook have this launcher's previous build, which differs only in the notes.
@@ -2197,11 +2197,11 @@ Branch `task/135-coregs2-performance-hud`, on top of `task/082-coregs2-frame-ski
 
 ## TASK-082: the 30 FPS mode, candidate 376; unlocked FPS paused (2026-11-02)
 
-**The owner's decision:** any framerate needs interpolation to be smooth, so for now the option is a fixed **30 FPS mode**. The study of unlocked FPS paused and is saved in `docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`. The owner goes on with CPU optimisation with another agent. This replaces the Skip frames when slow of candidate 375, which was never released.
+**The owner's decision:** any framerate needs interpolation to be smooth, so for now the option is a fixed **30 FPS mode**. The study of unlocked FPS paused and is saved in `docs/history/runtime/TASK-082-UNLOCKED-FPS-STATE.md`. The owner goes on with CPU optimisation with another agent. This replaces the Skip frames when slow of candidate 375, which was never released.
 
 Candidate 376 (pins `pins/slice376-pcsx2.json`, `slice376-spec2.json`, capsule `slice376-frame-render-license-guard-runtime`), installed on the owner's desktop through the installer's update mode (output `private/release-130-rc8q-out`, installer `fc920e62...`, portable zip `76593a0b...`). **Not uploaded.** Branch `task/082-coregs2-frame-skip`, on top of `task/027-coregs2`, not merged.
 
-- **The option:** Settings > Graphics > Frame rate (experimental), 60 or 30 FPS, under CoreGS 2.0 only, 60 by default. In races only; menus stay at 60, because both ways of doing it in menus failed (`docs/runtime/TASK-082-UNLOCKED-FPS-STATE.md`).
+- **The option:** Settings > Graphics > Frame rate (experimental), 60 or 30 FPS, under CoreGS 2.0 only, 60 by default. In races only; menus stay at 60, because both ways of doing it in menus failed (`docs/history/runtime/TASK-082-UNLOCKED-FPS-STATE.md`).
 - **Numbers (the ledger has the table):** 12x: 100% speed at 30 frames per second, intervals 33.0 to 33.7 ms, against 77% speed at 46 without it.
 - **Checks:** ctest 167 passed, one skipped; `test_frame_sheet.py` passed; launcher `cargo test` passed; locale keys equal. Frames with it off: 77 of 77 equal to 375.
 - **Not verified:** the owner's session with the mode, the laptop, a one-queue device, split screen, a real 60 Hz monitor.
@@ -2338,7 +2338,7 @@ Candidate 368 (pins `pins/slice368-pcsx2.json`, `4ac5b8a8...`, and `pins/slice36
 
 Candidate 367 (pin `pins/slice367-pcsx2.json`), the current game of 1.3.0-rc8, is on the owner's laptop only, **not uploaded until the owner says so**. Against candidate 362 on the HD 620 at 2x, no window, shaders warm, GPU busy per VBlank: day 25.84 to 18.85 ms in normal mode (-27%), 25.74 to 16.75 in Performance Mode (-35%); night 32.9 to 25.4 (-23%), 33.0 to 22.7 (-31%). RX 9060 XT, 12x night: 20.7 to 19.1 ms (-8%). No owner test of this build yet.
 
-- **What it is:** IN-485 to IN-503: palette and upload memos, shader cache between sessions, video decoder rewrite, whole clears, depth and alpha fail before the interlock, no interlock for large disjoint batches. Results and dropped steps: `docs/hw-renderer-spec/CORE2-GPU-PLAN.md`.
+- **What it is:** IN-485 to IN-503: palette and upload memos, shader cache between sessions, video decoder rewrite, whole clears, depth and alpha fail before the interlock, no interlock for large disjoint batches. Results and dropped steps: `docs/history/hw-renderer-spec/CORE2-GPU-PLAN.md`.
 - **Performance Mode now also cuts:** the road's sheen and the alpha fills that serve it (IN-501, IN-502), and small effect targets stay at 1x (IN-497). The road is darker.
 - **Checks:** frames 10/10 at 3x, 14/14 Arcade, 31/31 at 12x, 28/28 video, and 10/10 and 14/14 on the integrated GPU path on the desktop; 146 renderer tests (one skipped); launcher `cargo test --workspace` 598 passed. Language keys and placeholders match in both locales. Focus pages in the browser pane: en-US 205 of 217, pt-BR 212 of 224, the same 12 failures in both, the 11 tab-highlight timing checks and the focus check known from rc8 in this pane. The release game ran with a window on the desktop, with the launcher's variables and the integrated GPU path forced, in both modes at 2x: exit 0, 16.67 ms per VBlank, the sheen cut and the early variant firing. Not tested: a window on the laptop and the launcher's own window: the owner's test decides.
 - **Open:** fractional scales (G3), a launcher screen that prepares shaders with a shipped first list, frame skipping, D1 (real depth for opaque draws, the largest cost left: 7.7 of 19 ms at 2x by day).
@@ -2349,7 +2349,7 @@ Candidate 362 (pin `pins/slice362-pcsx2.json`), the current game of 1.3.0-rc8, o
 
 ## TASK-027 CoreGS 2.0 candidate 347: CPU work of this side finished, handed over (2026-10-30, afternoon)
 
-`build\hwr-play-scale.ps1` points at `build\candidates\coregs2-candidate-347` (commit 68af02f, PGO and ThinLTO of the GS libraries): 337 + IN-464 (GLM hazards by page: full barriers 579 -> 276 per race VBlank), IN-465 (statistics query opt-in), IN-466 (disjoint primitives skip the per-primitive wait), IN-467 (strip runs), IN-468 (PGO, ThinLTO), IN-469 (VU1 output scan). Against 313, 3x, interleaved: process CPU 22.0 -> 13.8 ms per VBlank (-37%), GS worker -35%, VU1 worker -23%, wall -26%, frame p50 10.9 -> 7.75 ms (-29%), p95 13.7 -> 10.6 ms. Against 332: process CPU -5%, GS worker -13%, frame p50 -7.5%. Frames identical to 337 at 3x (10/10) and 12x (31/31), and in Arcade to 345; the only difference to 332 is IN-463 (3 pixels at Arcade VBlank 9100, where the race is replaced by the copy). CTest 267/268 (the known `python_native_contracts` GS settings failure), 137/137 `hw_` tests without the interlock. Not play tested yet. Not wired into the release build: `build-release.ps1` does not pass the PGO options. Measured for later: without the pixel interlock (most mobile GPUs) the 3x race needs about 44 ms of GPU against 3.9 ms; the owner set mobile aside for now. Handover for the game-code agent: `docs/hw-renderer-spec/CORE2-HANDOVER-TASK134.md`; bench tools: `scripts/coregs2_bench/`.
+`build\hwr-play-scale.ps1` points at `build\candidates\coregs2-candidate-347` (commit 68af02f, PGO and ThinLTO of the GS libraries): 337 + IN-464 (GLM hazards by page: full barriers 579 -> 276 per race VBlank), IN-465 (statistics query opt-in), IN-466 (disjoint primitives skip the per-primitive wait), IN-467 (strip runs), IN-468 (PGO, ThinLTO), IN-469 (VU1 output scan). Against 313, 3x, interleaved: process CPU 22.0 -> 13.8 ms per VBlank (-37%), GS worker -35%, VU1 worker -23%, wall -26%, frame p50 10.9 -> 7.75 ms (-29%), p95 13.7 -> 10.6 ms. Against 332: process CPU -5%, GS worker -13%, frame p50 -7.5%. Frames identical to 337 at 3x (10/10) and 12x (31/31), and in Arcade to 345; the only difference to 332 is IN-463 (3 pixels at Arcade VBlank 9100, where the race is replaced by the copy). CTest 267/268 (the known `python_native_contracts` GS settings failure), 137/137 `hw_` tests without the interlock. Not play tested yet. Not wired into the release build: `build-release.ps1` does not pass the PGO options. Measured for later: without the pixel interlock (most mobile GPUs) the 3x race needs about 44 ms of GPU against 3.9 ms; the owner set mobile aside for now. Handover for the game-code agent: `docs/history/hw-renderer-spec/CORE2-HANDOVER-TASK134.md`; bench tools: `scripts/coregs2_bench/`.
 
 ## TASK-027 CoreGS 2.0 candidate 337: 12x determinism fixed, direct intake by default (2026-10-30, afternoon)
 
@@ -2391,7 +2391,7 @@ the ledger and the journal.
 instruments (IN-445: `GT4_CPU_SAMPLER` process sampler, `[hw] transport` line, exclusive stage times) built with
 SSE4.1 (`GT4_SSE41`, now ON by default; owner rule). No visual change: frames identical to SSE2 and AVX2 builds. 3x
 headless night race, medians of 3: SSE2 -> SSE4.1 10.00 -> 9.62 ms per VBlank (-3.8%, the VU1 worker -16%); AVX2 no
-further gain, so no AVX2 executable. The survey (`docs/hw-renderer-spec/CORE2-CPU-SURVEY.md`) lists the CPU fronts
+further gain, so no AVX2 executable. The survey (`docs/history/hw-renderer-spec/CORE2-CPU-SURVEY.md`) lists the CPU fronts
 of the GS pipeline and transport with measured costs and a proposed task order (replay bench first, zero-copy MTVU
 intake last); they wait for the owner's go-ahead. CTest 266/267 in both interlock modes (the known GS settings
 contract failure from the rc7 merge).
@@ -2471,7 +2471,7 @@ line across the road near the horizon is gone, race480p memory at 6x identical. 
 frametime spikes at race start, CORE2 at 1x (HUD only), the remaining speed gap. Owner test 12 (candidate 285): passed
 for picture faults ("zero bugs visuais"); open: race-start stutter and mid-race drops (the GS thread costs 20 ms per
 VBlank at 3x, the GPU waits), no anti-aliasing, 480i deinterlace. Next steps in
-[CORE2-ROADMAP](../../hw-renderer-spec/CORE2-ROADMAP.md). Roadmap phase A done in candidate 286 (IN-405): 480i deinterlace
+[CORE2-ROADMAP](../hw-renderer-spec/CORE2-ROADMAP.md). Roadmap phase A done in candidate 286 (IN-405): 480i deinterlace
 and FXAA in core 2, with an adaptive rule that keeps GT4's fast-scrolling ticker clean as in gt4-gs. Owner test 13:
 deinterlace clean like GSdx, but the race picture softer than GSdx's in the same 1080p window. Cause: the present
 halved the 3x frame to 960 x 672 and stretched it back (IN-390 rule); fixed in candidate 287 (IN-406, both cores), one
@@ -2515,7 +2515,7 @@ Not merged; no pins.
 
 ## TASK-027 CoreGS 2.0: scaled images sized to their slot (IN-384, parity plan Part A)
 
-Branch `task/027-coregs2`. First half of item 1 of `docs/hw-renderer-spec/PARITY-PLAN.md`: every scaled presentation
+Branch `task/027-coregs2`. First half of item 1 of `docs/history/hw-renderer-spec/PARITY-PLAN.md`: every scaled presentation
 image now holds only its slot's real extent (FBW * 64 wide, the loaded or drawn rows, rounded to a page), created
 lazily and grown on demand with the old content copied. A draw, load or texture copy that reaches past the extent grows
 the image first, so no pixel is clipped (`scaled_draws_clipped=0`). A texture taken from a resident slot copies only
@@ -2534,7 +2534,7 @@ the replay's `scale=` line with `scaled_image_grows` and `scaled_draws_clipped`.
 ## TASK-027 CoreGS 2.0: tone-sequence strip executor (IN-383, parity plan item 2)
 
 Branch `task/027-coregs2`. Owner requirement (2026-10-23): CoreGS 2.0 must reach GSdx's performance at the same
-scale; item 2 of `docs/hw-renderer-spec/PARITY-PLAN.md` (tone-sequence HLE, memory-exact) landed first.
+scale; item 2 of `docs/history/hw-renderer-spec/PARITY-PLAN.md` (tone-sequence HLE, memory-exact) landed first.
 `hw_tone_strips.comp` writes the eight 8 x 32 decal T8 strips of one 64 x 32 frame-buffer page in one dispatch from
 the GLM (index texel -> 07.4 CSM1 palette entry of the strip's quadrant -> CT24 RGB, alpha kept), replacing 135,399
 strip batches with 16,940 page dispatches on the 480p race capture (140 per frame) and 118,580 palette loads held
@@ -3150,9 +3150,9 @@ portable folder. Details: [BUILD](BUILD.md) slice 218, decision 0071 addendum.
 
 ## Current state (2026-10-21)
 
-**TASK-027 CoreGS 2.0 (2026-10-23, Claude):** owner test 6 (slice250, 4x + FXAA, 3440 x 1440) failed: every second race frame was shown from the 1x copy (GT4 reuses the buffer it is about to show as a read-only depth buffer, which dropped its scaled image; IN-377) and the ultrawide fill request never reached the in-process presenter (IN-378). Both fixed in local slice270 on top of a merge of `main` 1.2.3: display shadows with a per-pixel memory check (1x-sourced presented frames on the 480p race capture 61 -> 1 of 121 at 2x/4x/6x, memory identical to 1x), and the race fills the screen at the game's ratio like the default renderer. Owner test 7 (candidate 270) confirmed the ultrawide fill but the race still looked 1x: GT4's per-frame RGB tone curve (T8 reinterpretation, 09.4 variant A) and its full-screen copies through a 1024 x 512 REGION_CLAMP texture both went through the 1x words. Fixed in local slice271 (IN-379 tone carry of the scaled image, per-pixel checked; IN-380 textures from targets need only the sampled footprint); the presented-frame check now also flags 1x pictures with a scaled HUD (low-detail frames 121 -> 1 of 121). Owner test 8 (candidate 271, 6x + AA) passed: races at real resolution; the beta minimum (upscaling and AA) is met in races. New owner requirement: GSdx-level performance at the same scale. Local slice272: 480i menus at scale (IN-381, GPU deinterlace in native rows), the tone sequence is no longer repeated at scale (IN-382: 1.3-2 ms less GPU per race frame, same picture), clean per-category measurement (6x race 17.1 ms GPU busy, GS thread about 11 ms) and a ranked parity plan. Waiting for owner test 9 (`build\hwr-play-scale.ps1 -Scale 1|2|4|6 [-AA]`, candidate `O:\gt4recomp-scratch\coregs2-candidate-272`), see [PROGRESS](../../hw-renderer-spec/PROGRESS.md).
+**TASK-027 CoreGS 2.0 (2026-10-23, Claude):** owner test 6 (slice250, 4x + FXAA, 3440 x 1440) failed: every second race frame was shown from the 1x copy (GT4 reuses the buffer it is about to show as a read-only depth buffer, which dropped its scaled image; IN-377) and the ultrawide fill request never reached the in-process presenter (IN-378). Both fixed in local slice270 on top of a merge of `main` 1.2.3: display shadows with a per-pixel memory check (1x-sourced presented frames on the 480p race capture 61 -> 1 of 121 at 2x/4x/6x, memory identical to 1x), and the race fills the screen at the game's ratio like the default renderer. Owner test 7 (candidate 270) confirmed the ultrawide fill but the race still looked 1x: GT4's per-frame RGB tone curve (T8 reinterpretation, 09.4 variant A) and its full-screen copies through a 1024 x 512 REGION_CLAMP texture both went through the 1x words. Fixed in local slice271 (IN-379 tone carry of the scaled image, per-pixel checked; IN-380 textures from targets need only the sampled footprint); the presented-frame check now also flags 1x pictures with a scaled HUD (low-detail frames 121 -> 1 of 121). Owner test 8 (candidate 271, 6x + AA) passed: races at real resolution; the beta minimum (upscaling and AA) is met in races. New owner requirement: GSdx-level performance at the same scale. Local slice272: 480i menus at scale (IN-381, GPU deinterlace in native rows), the tone sequence is no longer repeated at scale (IN-382: 1.3-2 ms less GPU per race frame, same picture), clean per-category measurement (6x race 17.1 ms GPU busy, GS thread about 11 ms) and a ranked parity plan. Waiting for owner test 9 (`build\hwr-play-scale.ps1 -Scale 1|2|4|6 [-AA]`, candidate `O:\gt4recomp-scratch\coregs2-candidate-272`), see [PROGRESS](../hw-renderer-spec/PROGRESS.md).
 
-**TASK-027 CoreGS 2.0 (2026-10-22, Claude):** owner test 5 on local slice247 approved (flat 60 FPS in the Nordschleife Time Trial, a night race and Opera Paris; 0 dropped frames; colours, textures and flares as GSdx at 1x). The branch now merges `main` 1.2.2 (TASK-084 VBlank journal, chain jobs, GIF fast path): the held VSYNC reaches the hw sink in stream order (fixture `hw_stream_sink_deferred_vsync`); hw memory hashes, menu dumps and race frames identical to slice247 on local slice248. The merge also fixes a donor-mode crash present in release 1.2.2 (an uninitialised `post_vsync` callback in `mtvu::Donor`: `GT4_RENDERER` unset crashed at the first VBlank; default renderer 42/42 = slice214 again). Upscaling (2x-8x, `GT4_HW_SCALE`) and FXAA (`GT4_HW_POSTFX=fxaa`) are in local slice250 (IN-371..IN-376): races render at scale through a second, presentation-only copy of every target, so memory and readbacks stay identical to 1x at every scale; menus (480i) still show at 1x. Waiting for owner test 6 (`build\hwr-play-scale.ps1 -Scale N [-AA]`), see [PROGRESS](../../hw-renderer-spec/PROGRESS.md).
+**TASK-027 CoreGS 2.0 (2026-10-22, Claude):** owner test 5 on local slice247 approved (flat 60 FPS in the Nordschleife Time Trial, a night race and Opera Paris; 0 dropped frames; colours, textures and flares as GSdx at 1x). The branch now merges `main` 1.2.2 (TASK-084 VBlank journal, chain jobs, GIF fast path): the held VSYNC reaches the hw sink in stream order (fixture `hw_stream_sink_deferred_vsync`); hw memory hashes, menu dumps and race frames identical to slice247 on local slice248. The merge also fixes a donor-mode crash present in release 1.2.2 (an uninitialised `post_vsync` callback in `mtvu::Donor`: `GT4_RENDERER` unset crashed at the first VBlank; default renderer 42/42 = slice214 again). Upscaling (2x-8x, `GT4_HW_SCALE`) and FXAA (`GT4_HW_POSTFX=fxaa`) are in local slice250 (IN-371..IN-376): races render at scale through a second, presentation-only copy of every target, so memory and readbacks stay identical to 1x at every scale; menus (480i) still show at 1x. Waiting for owner test 6 (`build\hwr-play-scale.ps1 -Scale N [-AA]`), see [PROGRESS](../hw-renderer-spec/PROGRESS.md).
 
 **TASK-027 CoreGS 2.0 resumed (owner decision, 2026-10-21):** development branch `task/027-coregs2` (worktree
 `C:\Antigravity\gt4-wt-027-coregs2`) = `main` 1.0.0 + the paused TASK-027 work, without paraLLEl-GS. With
@@ -3281,7 +3281,7 @@ to the TASK-034 PoC; a killed GS process halts the game cleanly. Owner windowed 
 
 ## Earlier state (2026-10-15)
 
-**Current renderer plan (2026-10-15, [decision 0070](../../decisions/0070-pcsx2-gs-separate-process.md)):** TASK-032 (decision docs) is done in its PR; TASK-034 (PCSX2 GS proof of concept) is in progress, with an owner go/no-go gate before TASK-035/036. paraLLEl-GS (TASK-012) is dropped; CoreGS 1.1 stays the built-in fallback. Plan: [GSDX-PLAN](../../gs/GSDX-PLAN.md).
+**Current renderer plan (2026-10-15, [decision 0070](../../decisions/0070-pcsx2-gs-separate-process.md)):** TASK-032 (decision docs) is done in its PR; TASK-034 (PCSX2 GS proof of concept) is in progress, with an owner go/no-go gate before TASK-035/036. paraLLEl-GS (TASK-012) is dropped; CoreGS 1.1 stays the built-in fallback. Plan: [GSDX-PLAN](../gs/GSDX-PLAN.md).
 
 **TASK-035 (slice191, branch `task/035-gs-stream`, 2026-10-15):** the MIT GS stream protocol ([spec](../../gs/GS-STREAM-PROTOCOL.md)), shared-memory transport and the `GT4_RENDERER=pcsx2` seam are built and checked headless (CTest 29/29, Python 321 OK; donor frames 42/42 identical; the stream is byte-identical in donor mode, pcsx2 mode and in the recorder process; the converted stream equals the TASK-034 PoC dump and replays to identical GSRunner frames). The consumer is a test recorder, so `--mode pcsx2-stream` shows no image until TASK-036. Owner review pending.
 
@@ -3302,7 +3302,7 @@ built and checked headless, waiting for the owner test.
 2026-10-15 — Slice 154, O1 follow-up (candidate, not owner-measured): `--mode vu1-flags` = slice 153 pacing with a VU1 table that computes MAC and clip only where a reader or the exit observes them (exit state exact); VU1 status is not kept, since the image never reads it and the EE cannot read VU1 flags. Local evidence: corpus differential 0 failures over 100 programs, fixture differential 0 failures, 42 identical headless frames versus slice 153, verify smoke with 0 mismatches. Read [journal 2026-10-15](../../journal/2026-10-15.md) and [BUILD](BUILD.md).
 
 Integration branch `main`. Machine: Ryzen 7
-5700X, RX 9060 XT. Plan: [OPTIMIZATION-PLAN](../../runtime/OPTIMIZATION-PLAN.md). Journal:
+5700X, RX 9060 XT. Plan: [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md). Journal:
 [2026-10-15](../../journal/2026-10-15.md).
 
 **Playable candidate:** slice 153 `--mode pacing` (executable `c8d31fdf`):
@@ -3341,8 +3341,8 @@ experiment, then O3 (VU0 AOT, EE entry coverage, IOP review, build tuning).
 **Research done (docs):** [VU1 microcode source](../../runtime/VU1-MICROCODE-SOURCE.md),
 [VU0 map](../../runtime/VU0-MICROCODE-MAP.md), [IOP map](../../runtime/IOP-MAP.md),
 [decomp identity](../../runtime/DECOMP-IDENTITY.md), [decomp integration](../../runtime/DECOMP-INTEGRATION.md),
-[GS async design](../../gs/GS-ASYNC-DESIGN.md), [PCSX2 lessons](../../gs/PCSX2-LESSONS.md),
-[hardware renderer plan](../../gs/HW-RENDERER-PLAN.md), [Spec II study](../../features/SPEC2-STUDY.md),
+[GS async design](../gs/GS-ASYNC-DESIGN.md), [PCSX2 lessons](../gs/PCSX2-LESSONS.md),
+[hardware renderer plan](../gs/HW-RENDERER-PLAN.md), [Spec II study](../../features/SPEC2-STUDY.md),
 [menus and wheel](../../features/MENUS-AND-WHEEL.md), [online notes](../../features/ONLINE-NOTES.md).
 
 ## History (newest first)
@@ -3363,9 +3363,9 @@ eviction guarded by completion, and `GT4_GS_SYNC=1` for synchronous A/B. Confirm
 OK. Synchronization validation is clean with overlay layers disabled; with the installed
 overlay layers it reports present-after-write (pre-existing class). Step 0: swapchain now
 requests COLOR_ATTACHMENT (overlay layers previously hit render-pass VUIDs). Owner gameplay,
-overlay check and frame timing pending. Read [GS async design](../../gs/GS-ASYNC-DESIGN.md#implementation-status-slice-152).
+overlay check and frame timing pending. Read [GS async design](../gs/GS-ASYNC-DESIGN.md#implementation-status-slice-152).
 
-2026-10-14 — Slice 151, owner replanning: [Optimization Plan](../../runtime/OPTIMIZATION-PLAN.md)
+2026-10-14 — Slice 151, owner replanning: [Optimization Plan](../runtime/OPTIMIZATION-PLAN.md)
 and [decision 0065](../../decisions/0065-aot-all-guest-code-no-jit.md) set the order of work:
 VU1 AOT first (donor recording + `vurecomp` flow never activated for GT4; all VU1
 calls hit the interpreter), then asynchronous GS submission, then VU0-micro/IOP AOT
@@ -3449,9 +3449,9 @@ Owner additionally reports menu pacing sometimes43FPS then60FPS in the same
 opening. Screenshot/description recorded only; cause and transition timing Unknown.
 Next: bounded VU1 content-key/call inventory before selecting one offline-AOT
 program. No menu audit/fix or runtime optimization in150; no new game launch.
-See [pair protocol](../../runtime/PERFORMANCE-ATTRIBUTION.md#matched-overhead-pair-slice145)
-and [VU AOT feasibility](../../runtime/VU-AOT-FEASIBILITY.md).
-See [attribution](../../runtime/PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143)
+See [pair protocol](../runtime/PERFORMANCE-ATTRIBUTION.md#matched-overhead-pair-slice145)
+and [VU AOT feasibility](../runtime/VU-AOT-FEASIBILITY.md).
+See [attribution](../runtime/PERFORMANCE-ATTRIBUTION.md#playable-diagnostic-candidate-slice143)
 and [candidate pins](../../../pins/slice143-performance-candidate.json).
 Protected candidate launch confirmed native Vulkan/16:9/48kHz initialization and
 per-session card backup; owner controls the open game. Manual report and immutable
@@ -3720,10 +3720,10 @@ branch. Work uses an isolated checkout; no OpenCode edits, session or saves chan
   and live scheduling/overhead. Owner session unchanged; no performance probe or
   drawing replacement. See [Observation](../../coregs3/SCENE-OBSERVATION.md).
 
-See [EE Producer](../../runtime/EE-PRODUCER.md), [Render Contracts](../../gs/RENDER-CONTRACTS.md) and
+See [EE Producer](../../runtime/EE-PRODUCER.md), [Render Contracts](../gs/RENDER-CONTRACTS.md) and
 [Callback Coverage](../../runtime/EE-CALLBACK-COVERAGE.md), with [slice 116](../../../pins/slice116-ee-producer-contracts.json)
 and [slice 117 evidence](../../../pins/slice117-ee-entry-coverage.json), for build/test
-results and remaining gates. [EE Candidates](../../runtime/EE-CANDIDATES.md) and
+results and remaining gates. [EE Candidates](../runtime/EE-CANDIDATES.md) and
 [Car Asset Research](../../coregs3/CAR-ASSET-RESEARCH.md) cover slice 118. P0/P1 remain **in
 progress**: [Nenkai References](../../runtime/NENKAI-REFERENCES.md) and
 [slice 119 metadata](../../../pins/slice119-nenkai-assets.json) record subsequent catalogue

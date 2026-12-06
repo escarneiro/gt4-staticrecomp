@@ -47,7 +47,7 @@ The game executable never contains or links GPL code. The two processes exchange
 | Nenkai's repositories: PDTools, GT-File-Specifications-Documentation, GTPS2ModelTool, GTSpecDB (MIT roots, as recorded there), gt-modding-hub (no root license found) | see [NENKAI-REFERENCES](../docs/runtime/NENKAI-REFERENCES.md) | per repository, as recorded in that document | File-format facts only. No code is copied or linked. |
 | GT4FS (`Razer2015/GT4FS`) | see [NENKAI-REFERENCES](../docs/runtime/NENKAI-REFERENCES.md) | no root license found in the inspected checkout | RoFS format reference only; no implementation adopted. |
 | gt4-decomp (`gustavocanepa/gt4-decomp`) | see [DECOMP-IDENTITY](../docs/runtime/DECOMP-IDENTITY.md) | MIT | Names, addresses and layouts used as a reference. Nothing is imported; [DECOMP-INTEGRATION](../docs/runtime/DECOMP-INTEGRATION.md) is a study. If its source is ever copied in, it is listed here. |
-| PCSX2 source checkout | private, pinned in the research notes | GPL-3.0-or-later | Source of the header copy in section 3 and of research notes ([PCSX2-LESSONS](../docs/gs/PCSX2-LESSONS.md)). No PCSX2 implementation is linked into the game. |
+| PCSX2 source checkout | private, pinned in the research notes | GPL-3.0-or-later | Source of the header copy in section 3 and of research notes ([PCSX2-LESSONS](../docs/history/gs/PCSX2-LESSONS.md)). No PCSX2 implementation is linked into the game. |
 
 ## 5. Dropped or planned
 

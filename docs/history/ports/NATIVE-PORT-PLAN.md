@@ -1,7 +1,7 @@
 # Native Renderer and Game Port Plan
 
 > **Superseded for current work (2026-10-15):** the active plan, order and status are in
-> [OPTIMIZATION-PLAN](../../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
+> [OPTIMIZATION-PLAN](../runtime/OPTIMIZATION-PLAN.md) and [STATUS](../upstream/STATUS.md). This document is kept
 > as technical context.
 
 **2026-10-14 direction update:** the owner now prioritizes the
@@ -154,7 +154,7 @@ input reconstruction, fresh translator/source/library production. Coverage omiss
 candidate runtime integration, native checks and owner gameplay keep this phase open.
 **Slice 117:** [Callback Coverage](../../runtime/EE-CALLBACK-COVERAGE.md) recovers one omitted
 pair in four offline profiles and compiles the changed units, without production integration.
-**Slice 118:** [EE Candidates](../../runtime/EE-CANDIDATES.md) integrates separate baseline/
+**Slice 118:** [EE Candidates](../runtime/EE-CANDIDATES.md) integrates separate baseline/
 recovered runtime profiles; gameplay and remaining coverage still gate completion.
 
 **Dependencies:** current build/inputs and read-only reference inventory.
@@ -175,7 +175,7 @@ or adding permissive fallback to make boot pass is prohibited.
 
 ### P1 — One-car render contract and asset understanding
 
-**Progress (slice 116):** [Render Contracts](../../gs/RENDER-CONTRACTS.md) maps seven static
+**Progress (slice 116):** [Render Contracts](../gs/RENDER-CONTRACTS.md) maps seven static
 candidates and their local effects. Concrete car data, ownership, conventions,
 complete callback dependencies and observation-hook qualification remain open.
 **Slice 118:** [Car Asset Research](../../coregs3/CAR-ASSET-RESEARCH.md) verifies volume-index

@@ -76,7 +76,7 @@ Local decomp research identifies a `ShowRoomCar` class and generic model/camera
 functions, but does not link Ford Ka '01 or any other named car to an asset/live
 instance. The decomp executable revision/CORE correspondence does not establish
 all disc-asset identities. Model count/table/command offsets in
-[Render Contracts](../gs/RENDER-CONTRACTS.md) are executable-level evidence, not a
+[Render Contracts](../history/gs/RENDER-CONTRACTS.md) are executable-level evidence, not a
 validation of any selected MDLS payload.
 
 ## Next bounded extraction contract
