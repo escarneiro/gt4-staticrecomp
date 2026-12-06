@@ -1,4 +1,4 @@
-"""TASK-011 step 6 (docs/MTVU-PLAN.md section 12): --cpu-cores selection, validation and refusal.
+"""TASK-011 step 6 (docs/runtime/MTVU-PLAN.md section 12): --cpu-cores selection, validation and refusal.
 
 Pure checks on synthetic topologies (always run). The Windows calls are not exercised here: GetLogicalProcessorInformation
 and SetProcessAffinityMask run only on the owner machine, through the launcher.

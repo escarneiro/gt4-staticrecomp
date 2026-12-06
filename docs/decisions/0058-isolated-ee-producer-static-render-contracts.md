@@ -17,7 +17,7 @@ model scripts and callbacks keep their authoritative invocation count.
 
 ## Evidence and limits
 
-[Slice 116 metadata](../inputs/slice116-ee-producer-contracts.json) records verified
+[Slice 116 metadata](../../pins/slice116-ee-producer-contracts.json) records verified
 CORE/ELF identity, rebuilt translator, equal 328-file inventory, fresh library and
 independent ISO preparation. Static research identifies a recovered callback body
 missing from the current AOT registry; dispatcher behavior is a stop, not EE

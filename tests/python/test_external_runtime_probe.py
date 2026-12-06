@@ -20,7 +20,7 @@ def file_pin(path):
 
 class ProbeTests(unittest.TestCase):
     def performance_manifest(self, root, mode=None):
-        evidence = json.loads((root / 'docs/inputs/slice114-native-base.json').read_text())
+        evidence = json.loads((root / 'pins/slice114-native-base.json').read_text())
         name, runtime_path = probe.PERF_PROFILES[mode] if mode else (probe.PERF_MANIFEST, probe.PERF_RUNTIME)
         runtime = root / runtime_path
         runtime.parent.mkdir(parents=True)
@@ -30,7 +30,7 @@ class ProbeTests(unittest.TestCase):
                         keyboard_input_fix='digital_only_slice136', capture_activation_implemented=False)
         if mode: evidence['measurement_mode'] = mode
         if mode in ('vu-split', 'vu1-aot', 'gs-async', 'pacing', 'vu1-flags', 'vu1-full', 'quickfix', 'vu1-all', 'quickfix2', 'quickfix3', 'vu0-aot', 'main', 'mtvu-measure', 'mtvu', 'pcsx2-stream', 'pcsx2', 'pcsx2-slice268', 'license-guard', 'pcsx2-coverage'): evidence['vu_scope_profile'] = 'unit_split_run_fast_only'
-        manifest = root / 'docs/inputs' / name
+        manifest = root / 'pins' / name
         manifest.write_text(json.dumps(evidence))
         return manifest, evidence
 
@@ -124,19 +124,19 @@ class ProbeTests(unittest.TestCase):
 
     def test_performance_accepts_the_task076_keyboard_identity(self):
         root = Path(__file__).resolve().parents[2]
-        manifest = (root / 'docs/inputs' / probe.PERF_PROFILES['pcsx2'][0]).resolve()
+        manifest = (root / 'pins' / probe.PERF_PROFILES['pcsx2'][0]).resolve()
         evidence = json.loads(manifest.read_text(encoding='utf-8'))
         self.assertIn(evidence['keyboard_input_fix'], probe.PERFORMANCE_KEYBOARD_FIXES)
         probe.verify_performance_profile(manifest, evidence, root)
 
     def capture_manifest(self, root):
-        evidence = json.loads((root / 'docs/inputs/slice114-native-base.json').read_text())
+        evidence = json.loads((root / 'pins/slice114-native-base.json').read_text())
         qualified = root / probe.CAPTURE_RUNTIME
         qualified.parent.mkdir(parents=True)
         qualified.write_bytes((root / evidence['runtime']['path']).read_bytes())
         evidence['runtime']['path'] = probe.CAPTURE_RUNTIME
         evidence.update(profile='observation', capture_activation_implemented=True, capture_schema_version=1)
-        manifest = root / 'docs/inputs' / probe.CAPTURE_MANIFEST
+        manifest = root / 'pins' / probe.CAPTURE_MANIFEST
         manifest.write_text(json.dumps(evidence))
         return manifest
 
@@ -270,7 +270,7 @@ class ProbeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             self.make_workspace(root)
-            (root / 'docs/inputs/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
+            (root / 'pins/slice110-external-menu-pilot.json').write_text(json.dumps({'artifacts': []}))
             card = root / 'private/manual/card.ps2'
             card.parent.mkdir()
             original = b'a' * 8650752
@@ -286,7 +286,7 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual((root / 'private/play/card-before.ps2').read_bytes(), original)
             self.assertNotEqual(result['play_card_before'], result['play_card_after'])
             self.assertEqual(card.read_bytes(), b'b' * 8650752)
-            evidence = root / 'docs/inputs/slice110-external-menu-pilot.json'
+            evidence = root / 'pins/slice110-external-menu-pilot.json'
             evidence.write_text(json.dumps({'artifacts': [{'path': card.relative_to(root).as_posix()}]}))
             with self.assertRaisesRegex(ValueError, 'pinned evidence artifact'):
                 probe.run_probe(root, root / 'private/protected', 0, 1, [], window=True,
@@ -298,7 +298,7 @@ class ProbeTests(unittest.TestCase):
                 probe.run_probe(root, root / 'private/reject', 0, 1, [], window=True, interactive=True, play_card=card)
 
     def make_workspace(self, root):
-        inputs = root / 'docs/inputs'
+        inputs = root / 'pins'
         inputs.mkdir(parents=True)
         paths = {
             'runner': 'private/donor/ps2run.exe',
@@ -399,7 +399,7 @@ class ProbeTests(unittest.TestCase):
             seed = root / 'private/seed.ps2'
             seed.write_bytes(b'synthetic saved profile')
             pin = dict(file_pin(seed), path='private/seed.ps2')
-            (root / 'docs/inputs/slice110-external-menu-pilot.json').write_text(
+            (root / 'pins/slice110-external-menu-pilot.json').write_text(
                 json.dumps({'artifacts': [pin]}))
 
             def execute(arguments, **options):
@@ -447,7 +447,7 @@ class ProbeTests(unittest.TestCase):
 
 class Vu1RecordTests(unittest.TestCase):
     def pinned_manifest(self, root, name, runtime_path, mode, **extra):
-        evidence = json.loads((root / 'docs/inputs/slice114-native-base.json').read_text())
+        evidence = json.loads((root / 'pins/slice114-native-base.json').read_text())
         runtime = root / runtime_path
         runtime.parent.mkdir(parents=True)
         runtime.write_bytes((root / evidence['runtime']['path']).read_bytes())
@@ -456,7 +456,7 @@ class Vu1RecordTests(unittest.TestCase):
                         keyboard_input_fix='digital_only_slice136', capture_activation_implemented=False,
                         measurement_mode=mode, vu_scope_profile='unit_split_run_fast_only')
         evidence.update(extra)
-        manifest = root / 'docs/inputs' / name
+        manifest = root / 'pins' / name
         manifest.write_text(json.dumps(evidence))
         return manifest, evidence
 

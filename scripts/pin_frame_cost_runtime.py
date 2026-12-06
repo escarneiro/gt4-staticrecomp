@@ -1,10 +1,10 @@
-"""Pin one TASK-084 (slice260..269) frame-cost runtime capsule into docs/inputs/<capsule name>.json.
+"""Pin one TASK-084 (slice260..269) frame-cost runtime capsule into pins/<capsule name>.json.
 
 Run after scripts/prepare_perf_runtime.py --mtvu --gs-stream --frame-cost <capsule>. The capsule's own runtime.json
 carries the donor pins, the derived source hashes and the derivation profile; the manifest adds the qualified port and
 shader inputs (copied from the manifest of the port the build uses, slice200-port by default) and the receipt hash.
 
-The output file must not exist: a new capsule always gets a new pin file (docs/inputs are history, never edited).
+The output file must not exist: a new capsule always gets a new pin file (pins are history, never edited).
 """
 import argparse
 import hashlib
@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_BASE = 'docs/inputs/slice200-gs-stream-runtime.json'
+DEFAULT_BASE = 'pins/slice200-gs-stream-runtime.json'
 
 
 def sha256(path):
@@ -48,7 +48,7 @@ def pin(capsule_name, assets_root=None, base_manifest=DEFAULT_BASE, apply=True):
     }
     if receipt['source_sha256'] != manifest['source_sha256']:
         raise ValueError('capsule sources changed after the receipt was written')
-    output = ROOT / 'docs/inputs' / f'{capsule_name}.json'
+    output = ROOT / 'pins' / f'{capsule_name}.json'
     if apply:
         if output.exists():
             raise ValueError(f'preserve the existing pin: {output}')

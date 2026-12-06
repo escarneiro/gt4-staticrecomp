@@ -12,7 +12,7 @@
 // hands it 0x80 into the body). Our mul.s/div.s are not bit-exact with the
 // R5900, so about half the US demos decrypt in the wrong key-stream phase, n reads 0x7F7F7F7F and the
 // record copy sweeps 64 KiB slots through RAM (crash). Confirmed: docs/journal/2026-10-16.md; the Spec II offsets and
-// the shared demo format are in docs/SPEC2-PLAN.md (S8b).
+// the shared demo format are in docs/features/SPEC2-PLAN.md (S8b).
 //
 // The guard runs at the indirect call from either loader into its demo-input virtual (keyed on the call's
 // return address, whatever the target). When the decrypted body

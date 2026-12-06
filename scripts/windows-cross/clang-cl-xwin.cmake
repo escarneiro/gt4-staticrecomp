@@ -4,7 +4,7 @@
 #
 #   cmake -S . -B <build> -G Ninja -DCMAKE_TOOLCHAIN_FILE=scripts/windows-cross/clang-cl-xwin.cmake \
 #         -DGT4_XWIN_SYSROOT=<splat output> ...
-# docs/linux/WINDOWS-CROSS.md has the whole recipe.
+# docs/history/linux/WINDOWS-CROSS.md has the whole recipe.
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR AMD64)
 

@@ -1,4 +1,4 @@
-"""TASK-039: the GS settings table, gt4-gs.ini generator and allow-list (docs/GS-SETTINGS.md).
+"""TASK-039: the GS settings table, gt4-gs.ini generator and allow-list (docs/gs/GS-SETTINGS.md).
 
 docs/launcher/gs-settings.toml is the single source. This module:
 - loads and validates the table (schema, unique ids and INI keys, ranges, statuses);
@@ -222,7 +222,7 @@ def _parse_unforced(row, raw):
             raise SettingsError(f'{name} must be a single-line folder path')
         return text
     if row['status'] != 'ok':
-        raise SettingsError(f'{name} is not settable yet ({row["status"]}); see docs/GS-SETTINGS.md')
+        raise SettingsError(f'{name} is not settable yet ({row["status"]}); see docs/gs/GS-SETTINGS.md')
     if row['type'] == 'bool':
         if text not in ('true', 'false'):
             raise SettingsError(f'{name} must be true or false, got {text!r}')

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # TASK-074: derive every v2.00 input of the Linux build after the L1 producer (tools/ee_producer/build_linux.sh), each
-# checked against its pin, as docs/linux/L2-PERFORMANCE.md, L2-COREGS.md, L2-PATCHES.md and L2-FRAME-SKIP.md describe them
+# checked against its pin, as docs/history/linux/L2-PERFORMANCE.md, L2-COREGS.md, L2-PATCHES.md and L2-FRAME-SKIP.md describe them
 # one by one. The counterpart of spec2-inputs.sh. Nothing is written over: every output folder must be new.
 #
-# Usage: scripts/linux/v200-inputs.sh [prefix]
-#   prefix (default linux074) names the folders under private/ (GT4_LINUX_* in parentheses):
+# Usage: scripts/linux/v200-inputs.sh <prefix>   (scripts/linux/bootstrap.sh runs it and moves the result to private/deps)
+#   prefix names the folders under private/ (GT4_LINUX_* in parentheses):
 #     <prefix>-vu1-image, -vu1-gen   VU1 image and AOT table (GT4_LINUX_VU1_GENERATED_DIR)   pin slice408-pcsx2.json
 #     <prefix>-vu0-image, -vu0-gen   VU0 image and AOT table (GT4_LINUX_VU0_*)                 pin slice408-pcsx2.json
 #     <prefix>-frame-cost-runtime    prepare_perf_runtime.py --gs-stream --frame-cost (GT4_LINUX_RUNTIME_CAPSULE)
@@ -20,18 +20,19 @@
 #     <prefix>-release-units         camera360_units.py v200 output (GT4_LINUX_GAME_UNITS)     pin slice408-pcsx2.json
 #
 # Needs: private/tooling-venv, the producer private/<prefix>-ee-producer (SCUS_973.28.elf and tool-build/eerecomp) and
-# gt4_vu_recomp from a configured Linux build (GT4_LINUX_VU_RECOMP, default private/<prefix>-frameskip-build/gt4_vu_recomp).
+# gt4_vu_recomp from a configured Linux build (GT4_LINUX_VU_RECOMP, default private/build-ref/gt4_vu_recomp).
 # The shaders (<prefix>-shaders) are the L1 ones.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
 cd "$root"
-prefix=${1:-linux074}
+[[ $# -eq 1 ]] || { echo "usage: $0 <prefix> (normally run by scripts/linux/bootstrap.sh)" >&2; exit 2; }
+prefix=$1
 py=private/tooling-venv/bin/python
 out=$root/private/$prefix
 elf=$out-ee-producer/SCUS_973.28.elf
 translator=$out-ee-producer/tool-build/eerecomp
-vu_recomp=${GT4_LINUX_VU_RECOMP:-$out-frameskip-build/gt4_vu_recomp}
+vu_recomp=${GT4_LINUX_VU_RECOMP:-$root/private/build-ref/gt4_vu_recomp}
 for tool in "$py" "$translator" "$vu_recomp"; do [[ -x $tool ]] || { echo "missing $tool" >&2; exit 2; }; done
 [[ -f $elf ]] || { echo "missing $elf (run tools/ee_producer/build_linux.sh first)" >&2; exit 2; }
 folders="vu1-image vu1-gen vu0-image vu0-gen frame-cost-runtime port-hw frameskip-guard-runtime usb-runtime memcard-runtime spu2-runtime ipu-fast-runtime aspect release-units"
@@ -40,7 +41,7 @@ for folder in $folders; do
 done
 pin() { $py -I -c "import json,sys; d=json.load(open(sys.argv[1]))
 for k in sys.argv[2].split('/'): d=d[int(k)] if isinstance(d, list) else d[k]
-print(d)" "docs/inputs/$1" "$2"; }
+print(d)" "pins/$1" "$2"; }
 hash() { sha256sum "$1" | cut -c1-64; }
 same() {  # <what> <actual> <pinned>
     if [[ $2 != "$3" ]]; then echo "FAILED $1: $2, pin $3" >&2; exit 1; fi
@@ -67,7 +68,7 @@ for source in dmac.cpp gif.cpp hw.cpp memory.cpp system.cpp vif.cpp vu_micro.cpp
     same "runtime $source" "$(hash "$out-frame-cost-runtime/$source")" "$(pin slice262-frame-cost-runtime.json source_sha256/$source)"
 done
 $py scripts/prepare_external_vulkan.py "$out-port-hw" --gs-stream-hooks --linux-surfaces > /dev/null
-echo "ok  port (no pin: the Linux surfaces; its Win32 derivation equals the slice262 port, docs/linux/WINDOWS-CROSS.md)"
+echo "ok  port (no pin: the Linux surfaces; its Win32 derivation equals the slice262 port, docs/history/linux/WINDOWS-CROSS.md)"
 $py scripts/prepare_license_guard.py "$out-frameskip-guard-runtime" --display-aspect --frame-counters --frame-skip > /dev/null
 for source in cdvdfsv.cpp dispatch.cpp kernel.cpp; do
     same "guard $source" "$(hash "$out-frameskip-guard-runtime/$source")" \

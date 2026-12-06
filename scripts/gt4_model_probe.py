@@ -1,6 +1,6 @@
 """Bounded serialized CAR4/MDLS/Tex1 header probe; no geometry or relocation.
 
-Original implementation from pinned format facts in docs/NENKAI-REFERENCES.md.
+Original implementation from pinned format facts in docs/runtime/NENKAI-REFERENCES.md.
 The caller must separately verify/extract its input. This is not a renderer or
 a complete asset validator. Fixed arrays and selected header starts only;
 material, geometry and texture subrecord extents remain unknown.

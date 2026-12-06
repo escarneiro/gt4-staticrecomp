@@ -1,4 +1,4 @@
-# TASK-074 (Linux build, plan step L1: host-only part; docs/linux/PLAN.md on branch linux/main): the Linux host-only build.
+# TASK-074 (Linux build, plan step L1: host-only part; docs/history/linux/PLAN.md on branch linux/main): the Linux host-only build.
 #
 # Builds the platform-neutral host libraries and their CTest fixtures with Clang or GCC on Linux x86-64, so the pure
 # rules (pacing, display aspect, hooks tables, controls, MTVU journal, memory card writer, performance accounting...) are
@@ -98,9 +98,9 @@ endif()
 # The release pins of the target (1.3.0-rc14): the VU tables, the license guard and the release units are checked against
 # them. Spec II (TASK-100 on Linux) has its own: slice408-spec2.json.
 if(GT4_TARGET STREQUAL "spec2")
-    set(gt4_release_manifest_file "${CMAKE_SOURCE_DIR}/docs/inputs/slice408-spec2.json")
+    set(gt4_release_manifest_file "${CMAKE_SOURCE_DIR}/pins/slice408-spec2.json")
 else()
-    set(gt4_release_manifest_file "${CMAKE_SOURCE_DIR}/docs/inputs/slice408-pcsx2.json")
+    set(gt4_release_manifest_file "${CMAKE_SOURCE_DIR}/pins/slice408-pcsx2.json")
 endif()
 get_filename_component(gt4_release_manifest_name "${gt4_release_manifest_file}" NAME)
 # The perf accounting enum carries the MTVU categories in every target (native/CMakeLists.txt, TASK-011 step 3).
@@ -315,9 +315,15 @@ set_tests_properties(native_mtvu_measure native_mtvu_ring native_mtvu_journal na
     PROPERTIES RUN_SERIAL TRUE TIMEOUT 120 WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
 
 # TASK-074: CoreGS 2.0 (native/hw_gs) libraries, shaders and their tests; off by default (cmake/LinuxCoreGS.cmake).
+# TASK-090: the CoreGS 3.0 core library comes first, because CoreGS 2.0's backend links it (cmake/LinuxCoreGS3.cmake);
+# its texture part needs CoreGS 2.0's libraries and follows them.
+set(GT4_COREGS3_LINUX_PART core)
+include("${CMAKE_SOURCE_DIR}/cmake/LinuxCoreGS3.cmake")
 option(GT4_LINUX_HW_GS "Build CoreGS 2.0 (native/hw_gs) on Linux" OFF)
 if(GT4_LINUX_HW_GS)
     include("${CMAKE_SOURCE_DIR}/cmake/LinuxCoreGS.cmake")
+    set(GT4_COREGS3_LINUX_PART textures)
+    include("${CMAKE_SOURCE_DIR}/cmake/LinuxCoreGS3.cmake")
 endif()
 
 # Optional TASK-074 L1 targets, all off by default (the host-only build above needs none of them):
@@ -413,7 +419,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         endif()
     endforeach()
     # The shaders are naga's output for the pinned donor gs.wgsl; they must be byte-identical to the Windows pins.
-    file(READ "${CMAKE_SOURCE_DIR}/docs/inputs/slice114-native-base.json" gt4_shader_manifest)
+    file(READ "${CMAKE_SOURCE_DIR}/pins/slice114-native-base.json" gt4_shader_manifest)
     string(JSON gt4_dependency_count LENGTH "${gt4_shader_manifest}" runtime_dependencies)
     math(EXPR gt4_dependency_last "${gt4_dependency_count} - 1")
     set(gt4_shader_count 0)
@@ -427,7 +433,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
             endif()
             file(SHA256 "${gt4_shader}" gt4_shader_actual)
             if(NOT gt4_shader_actual STREQUAL gt4_shader_expected)
-                message(FATAL_ERROR "${gt4_shader} differs from docs/inputs/slice114-native-base.json")
+                message(FATAL_ERROR "${gt4_shader} differs from pins/slice114-native-base.json")
             endif()
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${gt4_shader}")
             math(EXPR gt4_shader_count "${gt4_shader_count} + 1")
@@ -442,7 +448,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
     # TASK-074 L2 performance: the release profile's VU path. GT4_LINUX_RUNTIME_CAPSULE is a capsule from
     # scripts/prepare_perf_runtime.py --mtvu (the VU1 worker thread, with the VU0/VU1 AOT registries); its seven sources
     # must equal the slice178 pins. GT4_LINUX_VU1_GENERATED_DIR / GT4_LINUX_VU0_GENERATED_DIR are tools/vu_recomp output
-    # (production command lines in docs/linux/L2-PERFORMANCE.md) whose tables must equal the slice408 (1.3.0-rc14) pins.
+    # (production command lines in docs/history/linux/L2-PERFORMANCE.md) whose tables must equal the slice408 (1.3.0-rc14) pins.
     # All three together or none; without them the runtime is the donor's (VU interpreter, no worker).
     set(GT4_LINUX_RUNTIME_CAPSULE "" CACHE PATH "prepare_perf_runtime.py --mtvu capsule")
     set(GT4_LINUX_VU1_GENERATED_DIR "" CACHE PATH "gt4_vu_recomp VU1 output (vu1_generated.cpp)")
@@ -473,7 +479,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         # source capsule, with the TASK-084 frame-cost hooks). The capsule must equal one of them in every source.
         set(gt4_capsule_profile "")
         foreach(candidate IN LISTS gt4_capsule_candidates)
-            file(READ "${CMAKE_SOURCE_DIR}/docs/inputs/${candidate}.json" gt4_capsule_manifest)
+            file(READ "${CMAKE_SOURCE_DIR}/pins/${candidate}.json" gt4_capsule_manifest)
             set(gt4_capsule_matches ON)
             foreach(source IN LISTS gt4_capsule_sources)
                 string(JSON gt4_capsule_expected_hash GET "${gt4_capsule_manifest}" source_sha256 "${source}")
@@ -489,8 +495,8 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         endforeach()
         if(NOT gt4_capsule_profile)
             message(FATAL_ERROR "GT4_LINUX_RUNTIME_CAPSULE differs from every accepted pin of target ${GT4_TARGET} "
-                                "(${gt4_capsule_candidates}); derive it with prepare_perf_runtime.py (docs/linux/L2-PERFORMANCE.md, "
-                                "docs/linux/L2-SPEC2.md)")
+                                "(${gt4_capsule_candidates}); derive it with prepare_perf_runtime.py (docs/history/linux/L2-PERFORMANCE.md, "
+                                "docs/history/linux/L2-SPEC2.md)")
         endif()
         message(STATUS "Linux runtime capsule: ${gt4_capsule_profile} (every source equals its pin)")
         set(gt4_capsule_gs_stream OFF)
@@ -537,7 +543,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         file(SHA256 "${GT4_LINUX_VU1_GENERATED_DIR}/vu1_generated.cpp" gt4_vu1_actual)
         file(SHA256 "${GT4_LINUX_VU0_GENERATED_DIR}/vu0_generated.cpp" gt4_vu0_actual)
         if(NOT gt4_vu1_actual STREQUAL gt4_vu1_expected OR NOT gt4_vu0_actual STREQUAL gt4_vu0_expected)
-            message(FATAL_ERROR "The VU1/VU0 tables differ from docs/inputs/${gt4_release_manifest_name}")
+            message(FATAL_ERROR "The VU1/VU0 tables differ from pins/${gt4_release_manifest_name}")
         endif()
         file(GLOB gt4_vu1_parts "${GT4_LINUX_VU1_GENERATED_DIR}/vu1_generated_*.cpp")
         list(SORT gt4_vu1_parts)
@@ -546,7 +552,9 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         set_source_files_properties(${gt4_vu_generated} PROPERTIES COMPILE_OPTIONS "-Wno-unused-label")
         list(APPEND gt4_donor_runtime ${gt4_vu_generated} "${CMAKE_SOURCE_DIR}/tools/vu_recomp/src/sha256.cpp"
             "${GT4_NATIVE}/mtvu_bridge.cpp")
-        gt4_host_library(gt4_mtvu_runtime mtvu_runtime.cpp)
+        # TASK-090: the VU1 tap and the `.gt4gs` recorder live with the worker (an unconfigured tap is one branch).
+        gt4_host_library(gt4_mtvu_runtime mtvu_runtime.cpp coregs3/coregs3_tap.cpp coregs3/coregs3_gsstream.cpp)
+        target_include_directories(gt4_mtvu_runtime PUBLIC "${GT4_NATIVE}/coregs3")
         target_link_libraries(gt4_mtvu_runtime PUBLIC gt4_mtvu_journal gt4_mtvu_measure gt4_perf_probe gt4_quickfix)
         # The perf accounting layout must match in every unit (native/CMakeLists.txt does the same).
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT GT4_VU0_AOT)
@@ -569,7 +577,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
             message(FATAL_ERROR "GT4_LINUX_LICENSE_GUARD must hold exactly cdvdfsv.cpp, dispatch.cpp, kernel.cpp and runtime.json")
         endif()
         file(READ "${gt4_release_manifest_file}" gt4_guard_manifest)
-        file(READ "${CMAKE_SOURCE_DIR}/docs/inputs/slice376-frame-render-license-guard-runtime.json" gt4_guard_skip_manifest)
+        file(READ "${CMAKE_SOURCE_DIR}/pins/slice376-frame-render-license-guard-runtime.json" gt4_guard_skip_manifest)
         set(gt4_guard_matches_release ON)
         set(gt4_guard_matches_skip ON)
         foreach(source IN ITEMS cdvdfsv.cpp dispatch.cpp kernel.cpp)
@@ -585,8 +593,8 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_LINUX_LICENSE_GUARD}/${source}")
         endforeach()
         if(NOT gt4_guard_matches_release AND NOT gt4_guard_matches_skip)
-            message(FATAL_ERROR "License guard differs from docs/inputs/${gt4_release_manifest_name} and from "
-                                "docs/inputs/slice376-frame-render-license-guard-runtime.json")
+            message(FATAL_ERROR "License guard differs from pins/${gt4_release_manifest_name} and from "
+                                "pins/slice376-frame-render-license-guard-runtime.json")
         endif()
         list(REMOVE_ITEM gt4_donor_runtime "${GT4_DONOR}/runtime/src/dispatch.cpp" "${GT4_DONOR}/runtime/src/kernel.cpp"
              "${GT4_DONOR}/runtime/src/iop/cdvdfsv.cpp")
@@ -607,7 +615,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
     # Both files must equal the slice409 pins (the same derived bytes as the Windows game builds).
     set(GT4_LINUX_USB_RUNTIME "" CACHE PATH "prepare_usb_runtime.py capsule (hw.cpp, runtime.json)")
     if(GT4_LINUX_USB_RUNTIME)
-        file(READ "${CMAKE_SOURCE_DIR}/docs/inputs/slice409-usb-runtime.json" gt4_usb_manifest)
+        file(READ "${CMAKE_SOURCE_DIR}/pins/slice409-usb-runtime.json" gt4_usb_manifest)
         foreach(index RANGE 1)
             string(JSON gt4_usb_pinned_path GET "${gt4_usb_manifest}" files ${index} path)
             string(JSON gt4_usb_pinned_sha GET "${gt4_usb_manifest}" files ${index} sha256)
@@ -617,7 +625,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
             endif()
             file(SHA256 "${GT4_LINUX_USB_RUNTIME}/${gt4_usb_name}" gt4_usb_actual)
             if(NOT gt4_usb_actual STREQUAL gt4_usb_pinned_sha)
-                message(FATAL_ERROR "USB capsule ${gt4_usb_name} differs from docs/inputs/slice409-usb-runtime.json")
+                message(FATAL_ERROR "USB capsule ${gt4_usb_name} differs from pins/slice409-usb-runtime.json")
             endif()
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_LINUX_USB_RUNTIME}/${gt4_usb_name}")
         endforeach()
@@ -644,7 +652,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         string(JSON gt4_memcard_pinned_sha GET "${gt4_memcard_release}" memcard_capsule_sha256 sio2.cpp)
         file(SHA256 "${GT4_LINUX_MEMCARD_RUNTIME}/sio2.cpp" gt4_memcard_actual)
         if(NOT gt4_memcard_actual STREQUAL gt4_memcard_receipt_sha OR NOT gt4_memcard_actual STREQUAL gt4_memcard_pinned_sha)
-            message(FATAL_ERROR "Memory card sio2.cpp differs from its runtime.json or from docs/inputs/${gt4_release_manifest_name}")
+            message(FATAL_ERROR "Memory card sio2.cpp differs from its runtime.json or from pins/${gt4_release_manifest_name}")
         endif()
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_LINUX_MEMCARD_RUNTIME}/sio2.cpp")
         list(REMOVE_ITEM gt4_donor_runtime "${GT4_DONOR}/runtime/src/iop/sio2.cpp")
@@ -671,7 +679,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         string(JSON gt4_ipu_receipt_sha GET "${gt4_ipu_receipt}" ipu_sha256)
         file(SHA256 "${GT4_LINUX_IPU_RUNTIME}/ipu.cpp" gt4_ipu_actual)
         if(NOT gt4_ipu_receipt_actual STREQUAL gt4_ipu_pinned_receipt OR NOT gt4_ipu_actual STREQUAL gt4_ipu_receipt_sha)
-            message(FATAL_ERROR "IPU capsule differs from docs/inputs/${gt4_release_manifest_name} or from its runtime.json")
+            message(FATAL_ERROR "IPU capsule differs from pins/${gt4_release_manifest_name} or from its runtime.json")
         endif()
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_LINUX_IPU_RUNTIME}/ipu.cpp"
             "${GT4_LINUX_IPU_RUNTIME}/runtime.json")
@@ -698,7 +706,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
         string(JSON gt4_spu2_receipt_sha GET "${gt4_spu2_receipt}" spu2_sha256)
         file(SHA256 "${GT4_LINUX_SPU2_RUNTIME}/spu2.cpp" gt4_spu2_actual)
         if(NOT gt4_spu2_receipt_actual STREQUAL gt4_spu2_pinned_receipt OR NOT gt4_spu2_actual STREQUAL gt4_spu2_receipt_sha)
-            message(FATAL_ERROR "SPU2 capsule differs from docs/inputs/${gt4_release_manifest_name} or from its runtime.json")
+            message(FATAL_ERROR "SPU2 capsule differs from pins/${gt4_release_manifest_name} or from its runtime.json")
         endif()
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_LINUX_SPU2_RUNTIME}/spu2.cpp"
             "${GT4_LINUX_SPU2_RUNTIME}/runtime.json")
@@ -743,26 +751,59 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
     # TASK-074 game patches: the game library from the release's translated units (the slice217 aspect units with the
     # hook sites of scripts/camera360_units.py), built with the fast headers as the release builds it. The folder must
     # equal the slice408 output inventory pin, else the build stops.
+    #
+    # TASK-090 (docs/linux/L5-COREGS3.md): with GT4_COREGS3=ON the folder must instead be scripts/coregs3_units.py's
+    # output from those units. The check then takes the CoreGS 3.0 insertions out of the five instrumented units (and
+    # requires that putting them back gives the files byte for byte), and the result must equal the same slice408 pin:
+    # the hooks are the only difference from the release.
     set(GT4_LINUX_GAME_UNITS "" CACHE PATH "camera360_units.py output equal to the release's units (slice408 pin)")
+    option(GT4_COREGS3 "Link the CoreGS 3.0 observe-only capture hooks (GT4_LINUX_GAME_UNITS from scripts/coregs3_units.py)"
+        OFF)
     if(GT4_LINUX_GAME_UNITS)
         if(NOT GT4_FAST_HEADERS)
             message(FATAL_ERROR "The release units are built with the fast headers (GT4_FAST_HEADERS=ON)")
         endif()
+        if(GT4_COREGS3)
+            set(gt4_units_mode coregs3)
+        else()
+            set(gt4_units_mode release)
+        endif()
         execute_process(COMMAND "${GT4_PYTHON}" -c [=[
-import json, sys
+import hashlib, json, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import camera360_units as units
-digest = units.inventory_digest(units.inventory(Path(sys.argv[2])))
-pin = json.load(open(sys.argv[3]))['camera360_units']['output_inventory_sha256']
+folder, pin_file, mode = Path(sys.argv[2]), sys.argv[3], sys.argv[4]
+records = units.inventory(folder)
+if mode == 'coregs3':
+    import coregs3_units
+    instrumented = {unit for unit, *_ in coregs3_units.INSERTS}
+    for record in records:
+        if record['path'] not in instrumented:
+            continue
+        text = (folder / record['path']).read_text(encoding='utf-8')
+        original = coregs3_units.remove_insertions(record['path'], text)
+        if coregs3_units.apply_insertions(record['path'], original) != text:
+            print('the CoreGS 3.0 insertions of ' + record['path'] + ' are not exactly the scripted ones')
+            sys.exit(1)
+        data = original.encode('utf-8')
+        record['size_bytes'] = len(data)
+        record['sha256'] = hashlib.sha256(data).hexdigest()
+digest = units.inventory_digest(records)
+pin = json.load(open(pin_file))['camera360_units']['output_inventory_sha256']
 print(digest)
 sys.exit(0 if digest == pin else 1)
-]=] "${CMAKE_SOURCE_DIR}/scripts" "${GT4_LINUX_GAME_UNITS}" "${gt4_release_manifest_file}"
+]=] "${CMAKE_SOURCE_DIR}/scripts" "${GT4_LINUX_GAME_UNITS}" "${gt4_release_manifest_file}" "${gt4_units_mode}"
             RESULT_VARIABLE gt4_units_result OUTPUT_VARIABLE gt4_units_digest OUTPUT_STRIP_TRAILING_WHITESPACE)
         if(NOT gt4_units_result EQUAL 0)
-            message(FATAL_ERROR "GT4_LINUX_GAME_UNITS inventory ${gt4_units_digest} differs from the slice408 pin")
+            message(FATAL_ERROR "GT4_LINUX_GAME_UNITS (${gt4_units_mode}) inventory ${gt4_units_digest} differs from the "
+                                "slice408 pin")
         endif()
-        message(STATUS "Linux game units: release inventory ${gt4_units_digest}")
+        if(GT4_COREGS3)
+            message(STATUS "Linux game units: release inventory ${gt4_units_digest} plus the CoreGS 3.0 hooks")
+        else()
+            message(STATUS "Linux game units: release inventory ${gt4_units_digest}")
+        endif()
         file(GLOB gt4_game_unit_sources "${GT4_LINUX_GAME_UNITS}/*.cpp")
         add_library(gt4_game_units STATIC ${gt4_game_unit_sources})
         target_include_directories(gt4_game_units BEFORE PRIVATE "${gt4_fast_headers}")
@@ -778,6 +819,15 @@ sys.exit(0 if digest == pin else 1)
         "${GT4_NATIVE}/display_aspect_hook.cpp")
     target_link_libraries(gt4_patch_hooks PUBLIC gt4_ps2runtime_vulkan gt4_quickfix)
     target_compile_options(gt4_patch_hooks PRIVATE ${GT4_WARNINGS})
+    # TASK-090: the host side of the observe-only hooks scripts/coregs3_units.py inserts (only with those units).
+    if(GT4_COREGS3)
+        if(NOT GT4_LINUX_GAME_UNITS)
+            message(FATAL_ERROR "GT4_COREGS3=ON needs GT4_LINUX_GAME_UNITS from scripts/coregs3_units.py")
+        endif()
+        target_sources(gt4_patch_hooks PRIVATE "${GT4_NATIVE}/coregs3/coregs3_hooks.cpp")
+        target_link_libraries(gt4_patch_hooks PUBLIC gt4_coregs3)
+        target_compile_definitions(gt4_patch_hooks PUBLIC GT4_COREGS3_HOOKS)
+    endif()
 
     if(gt4_linux_aot)
         target_include_directories(gt4_ps2runtime_vulkan PUBLIC "${CMAKE_SOURCE_DIR}/tools/vu_recomp/src")
@@ -883,7 +933,10 @@ sys.exit(0 if digest == pin else 1)
             target_link_libraries(gt4_port_donor_main PRIVATE gt4_ps2runtime_vulkan)
             add_executable(gt4_linux_window $<TARGET_OBJECTS:gt4_port_donor_main> "${GT4_NATIVE}/linux/linux_main.cpp"
                 "${GT4_NATIVE}/linux/sdl_window.cpp" "${GT4_NATIVE}/linux/sdl_audio.cpp" "${GT4_NATIVE}/sdl_gamepad.cpp"
-                "${GT4_NATIVE}/frame_clock.cpp")
+                "${GT4_NATIVE}/frame_clock.cpp" "${GT4_NATIVE}/linux/libm_atan2f.cpp")
+            # TASK-074 L4 (docs/history/linux/L4-COMPAT.md): the game's own correctly rounded atan2f (CORE-MATH, as glibc 2.43),
+            # so VU EATAN results do not depend on the system's glibc. Exact IEEE arithmetic: no contraction there.
+            set_source_files_properties("${GT4_NATIVE}/linux/libm_atan2f.cpp" PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
             target_compile_definitions(gt4_linux_window PRIVATE PS2_WINDOW)
             if(TARGET gt4_hw_stream_sink)
                 # TASK-074 L4: `--prepare-shaders` for the launcher, as gt4vulkan on Windows (IN-507).

@@ -18,7 +18,7 @@ Sources, each recorded per candidate:
 Translated entries are read from the generated units: every `case N: goto L_XXXXXXXX;` label is a
 registered entry (the same rule as render_contract_inventory.resolve_dispatch).
 
-Confidence labels (see docs/EE-ENTRY-LEDGER.md):
+Confidence labels (see docs/runtime/EE-ENTRY-LEDGER.md):
   high    stack frame and (decomp name, fallthrough, or at least two sources);
   medium  stack frame alone, or a decomp name without a stack frame;
   low     one weak source and no stack frame (most data false positives land here);

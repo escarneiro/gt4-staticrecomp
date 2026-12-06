@@ -417,7 +417,7 @@
       package: "GT4Recomp-Setup-1.1.1.exe",
       notes: "GT4Recomp 1.1.1\n\n* Tray: the launcher comes back when the game ends.\n* Sample text for the launcher preview." }
   ];
-  // Controls: the built-in mapping of docs/CONTROLS.md, with the same assign/swap rules as gt4controls (Rust).
+  // Controls: the built-in mapping of docs/features/CONTROLS.md, with the same assign/swap rules as gt4controls (Rust).
   var CONTROL_ORDER = ["dpad_up", "dpad_right", "dpad_down", "dpad_left", "cross", "circle", "square", "triangle",
     "l1", "r1", "l2", "r2", "l3", "r3", "select", "start"];
   var CONTROL_NAMES = { dpad_up: "D-pad up", dpad_right: "D-pad right", dpad_down: "D-pad down", dpad_left: "D-pad left",

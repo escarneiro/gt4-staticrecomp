@@ -31,5 +31,5 @@ and transitive callback effects must be preserved before a host render bridge.
 Do not duplicate callback evaluation or treat recovered code as proof of a
 pure render boundary. No renderer or timing implementation follows from this decision.
 
-Evidence: [Callback Coverage](../EE-CALLBACK-COVERAGE.md),
-[slice 117 metadata](../inputs/slice117-ee-entry-coverage.json).
+Evidence: [Callback Coverage](../runtime/EE-CALLBACK-COVERAGE.md),
+[slice 117 metadata](../../pins/slice117-ee-entry-coverage.json).

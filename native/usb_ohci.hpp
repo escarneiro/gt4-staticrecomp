@@ -3,7 +3,7 @@
 // from the public OpenHCI specification. It runs the guest USB driver's endpoint and transfer descriptor lists in IOP
 // RAM once per 1 ms frame, with a two-port root hub. Devices are host objects behind usb::Device.
 //
-// TASK-018 (docs/WHEEL-NATIVE-DFP.md): no PCSX2 or Linux driver source was read for this file.
+// TASK-018 (docs/features/WHEEL-NATIVE-DFP.md): no PCSX2 or Linux driver source was read for this file.
 
 #include <array>
 #include <cstddef>

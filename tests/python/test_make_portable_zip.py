@@ -34,7 +34,7 @@ class PortableZipTest(unittest.TestCase):
 
     def test_the_zip_holds_the_installer_files_and_empty_user_and_data(self):
         target, digest = self.make()
-        self.assertEqual(target.name, 'GT4Recomp-1.3.0-portable.zip')
+        self.assertEqual(target.name, 'GT4Recomp-1.3.0-win64.portable.zip')
         with zipfile.ZipFile(target) as archive:
             names = archive.namelist()
             self.assertEqual(archive.testzip(), None)
@@ -51,7 +51,7 @@ class PortableZipTest(unittest.TestCase):
 
     def test_a_test_build_carries_its_label_in_the_zip_name(self):
         target, _ = portable.make_zip(self.base / 'rc', '1.3.0-rc5', self.exe, self.sdl, self.game)
-        self.assertEqual(target.name, 'GT4Recomp-1.3.0-rc5-portable.zip')
+        self.assertEqual(target.name, 'GT4Recomp-1.3.0-rc5-win64.portable.zip')
 
     def test_a_version_that_is_not_a_release_version_is_refused(self):
         for bad in ('1.3', '1.3.0-rc', '1.3.0-rc0', '1.3.0-beta1', 'v1.3.0', '../1.3.0'):
@@ -75,10 +75,10 @@ class PortableZipTest(unittest.TestCase):
 
     def test_the_sums_file_gets_the_zip_line(self):
         sums = self.base / 'SHA256SUMS'
-        sums.write_text('abc123  GT4Recomp-Setup-1.3.0.exe\n', encoding='utf-8')
+        sums.write_text('abc123  GT4Recomp-1.3.0-win64.setup.exe\n', encoding='utf-8')
         target, digest = self.make(sums_file=sums)
         lines = sums.read_text(encoding='utf-8').splitlines()
-        self.assertEqual(lines, ['abc123  GT4Recomp-Setup-1.3.0.exe', f'{digest}  {target.name}'])
+        self.assertEqual(lines, ['abc123  GT4Recomp-1.3.0-win64.setup.exe', f'{digest}  {target.name}'])
 
     def test_game_data_in_the_game_folder_is_refused(self):
         for forbidden in ('Gran Turismo 4.iso', 'CORE.GT4', 'card.ps2', 'SCUS_973.28'):

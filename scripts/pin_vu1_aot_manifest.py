@@ -1,4 +1,4 @@
-"""Pin the VU1 AOT runtime capsule: writes docs/inputs/slice151-vu1-aot-runtime.json.
+"""Pin the VU1 AOT runtime capsule: writes pins/slice151-vu1-aot-runtime.json.
 
 Run after scripts/prepare_perf_runtime.py --vu1-aot. Inputs (PORT, SHADERS) are copied
 from the qualified slice149 split manifest; every source and the receipt are re-hashed.
@@ -9,8 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CAPSULE = ROOT / 'private/slice151-vu1-aot-runtime'
-BASE = ROOT / 'docs/inputs/slice149-vu-split-runtime.json'
-OUTPUT = ROOT / 'docs/inputs/slice151-vu1-aot-runtime.json'
+BASE = ROOT / 'pins/slice149-vu-split-runtime.json'
+OUTPUT = ROOT / 'pins/slice151-vu1-aot-runtime.json'
 
 
 def sha256(path):

@@ -1,4 +1,4 @@
-"""TASK-035: GS stream seam derivations, launcher wiring and pins (docs/GS-STREAM-PROTOCOL.md).
+"""TASK-035: GS stream seam derivations, launcher wiring and pins (docs/gs/GS-STREAM-PROTOCOL.md).
 
 Pure checks run everywhere. Checks on the real donor sources and the slice191 capsules use the assets checkout
 (GT4_ASSETS_ROOT, default this checkout) and are skipped when it has no private/ inputs. Pin checks against the
@@ -127,7 +127,7 @@ class LauncherTests(unittest.TestCase):
 
 class PinTests(unittest.TestCase):
     def test_launcher_pin_describes_the_stream_build(self):
-        manifest = json.loads((ROOT / 'docs/inputs' / MANIFEST).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / MANIFEST).read_text(encoding='utf-8'))
         self.assertEqual(manifest['measurement_mode'], 'pcsx2-stream')
         self.assertEqual(manifest['runtime']['path'], EXECUTABLE)
         self.assertEqual(manifest['gs_stream']['gs_process'], RECORDER)
@@ -138,7 +138,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual(manifest['vu_scope_profile'], 'unit_split_run_fast_only')
 
     def test_runtime_pin_matches_the_capsules_when_present(self):
-        pin = json.loads((ROOT / 'docs/inputs' / RUNTIME_PIN).read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins' / RUNTIME_PIN).read_text(encoding='utf-8'))
         capsule = ASSETS / pin['source_capsule']
         if not (capsule / 'runtime.json').exists():
             self.skipTest('slice191 runtime capsule not present')
@@ -152,7 +152,7 @@ class PinTests(unittest.TestCase):
         build = os.environ.get('GT4_NATIVE_BUILD')
         if not build or Path(build).resolve() != (ASSETS / 'private/slice191-gs-stream-build/build').resolve():
             self.skipTest('GT4_NATIVE_BUILD is not the slice191 build')
-        manifest = json.loads((ROOT / 'docs/inputs' / MANIFEST).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / MANIFEST).read_text(encoding='utf-8'))
         for entry in [manifest['runtime']] + manifest['runtime_dependencies']:
             path = ASSETS / entry['path']
             self.assertEqual((path.stat().st_size, sha256(path)), (entry['size_bytes'], entry['sha256']), entry['path'])

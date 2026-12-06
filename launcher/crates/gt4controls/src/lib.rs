@@ -1,8 +1,8 @@
-//! Controls file for the game (`GT4_CONTROLS_FILE`), schema 1, as specified in W3's `docs/CONTROLS.md`
+//! Controls file for the game (`GT4_CONTROLS_FILE`), schema 1, as specified in W3's `docs/features/CONTROLS.md`
 //! (task/029-input-mapping). The launcher writes the file and validates it before Play; the game's C++
 //! reader applies the full rules. Changes here must follow that document.
 //!
-//! The mirrored tables below follow `docs/CONTROLS.md`. `tests/docs_match.rs` fails when they drift from
+//! The mirrored tables below follow `docs/features/CONTROLS.md`. `tests/docs_match.rs` fails when they drift from
 //! the document or from `docs/controls/*.toml`.
 
 use std::collections::BTreeMap;

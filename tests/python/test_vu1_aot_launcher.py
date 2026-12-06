@@ -34,13 +34,13 @@ class AotProfileTests(unittest.TestCase):
     def test_manifest_resolves_to_aot_runtime_and_mode(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            manifest = root / 'docs/inputs/slice151-vu1-aot.json'
+            manifest = root / 'pins/slice151-vu1-aot.json'
             self.assertEqual(probe.expected_performance_pin(manifest, root), (AOT_RUNTIME, 'vu1-aot'))
 
     def test_verify_accepts_only_the_aot_evidence_contract(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            manifest = root / 'docs/inputs/slice151-vu1-aot.json'
+            manifest = root / 'pins/slice151-vu1-aot.json'
             probe.verify_performance_profile(manifest, aot_evidence(), root)
             with self.assertRaisesRegex(ValueError, 'qualified'):
                 probe.verify_performance_profile(manifest, aot_evidence(measurement_mode='vu-split'), root)
@@ -60,16 +60,16 @@ class AotWrapperTests(unittest.TestCase):
             root = Path(folder)
             code, play = self.run_wrapper(['--mode', 'vu1-aot'], root)
             self.assertEqual(code, 0)
-            play.assert_called_once_with(root, root / 'docs/inputs/slice151-vu1-aot.json', performance=True)
+            play.assert_called_once_with(root, root / 'pins/slice151-vu1-aot.json', performance=True)
 
     def test_verify_and_interpret_only_are_forwarded(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             code, play = self.run_wrapper(['--mode', 'vu1-aot', '--vu1-verify', '50'], root)
             self.assertEqual(code, 0)
-            play.assert_called_once_with(root, root / 'docs/inputs/slice151-vu1-aot.json', performance=True, vu1_verify=50)
+            play.assert_called_once_with(root, root / 'pins/slice151-vu1-aot.json', performance=True, vu1_verify=50)
             code, play = self.run_wrapper(['--mode', 'vu1-aot', '--vu1-interpret-only'], root)
-            play.assert_called_once_with(root, root / 'docs/inputs/slice151-vu1-aot.json', performance=True, vu1_interpret_only=True)
+            play.assert_called_once_with(root, root / 'pins/slice151-vu1-aot.json', performance=True, vu1_interpret_only=True)
 
     def test_options_are_rejected_outside_the_aot_mode_and_before_play(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -87,7 +87,7 @@ class AotPlayForwardingTests(unittest.TestCase):
     def test_play_passes_verify_period_to_the_probe(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            inputs = root / 'docs/inputs'
+            inputs = root / 'pins'
             inputs.mkdir(parents=True)
             manifest = inputs / 'slice151-vu1-aot.json'
             manifest.write_text(json.dumps(aot_evidence()))

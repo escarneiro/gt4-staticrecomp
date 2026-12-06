@@ -1,5 +1,5 @@
 #pragma once
-// Force feedback of the native Driving Force Pro path (TASK-018, TASK-181; docs/WHEEL-NATIVE-DFP.md).
+// Force feedback of the native Driving Force Pro path (TASK-018, TASK-181; docs/features/WHEEL-NATIVE-DFP.md).
 //
 // The game's own force commands are decoded by native/usb_dfp.cpp into DfpForces. This file turns them into four persistent
 // effects on the host wheel (constant, spring, damper, friction) and plays them through one haptic sink:

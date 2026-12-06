@@ -75,6 +75,11 @@ extern const std::uint32_t core2_patch_glm_words[];
 extern const std::size_t core2_patch_glm_word_count;
 extern const std::uint32_t core2_compose_words[];
 extern const std::size_t core2_compose_word_count;
+// TASK-090 2D overlay split: the overlay layer's compose and the present-side composite.
+extern const std::uint32_t core2_overlay_compose_words[];
+extern const std::size_t core2_overlay_compose_word_count;
+extern const std::uint32_t core2_overlay_merge_words[];
+extern const std::size_t core2_overlay_merge_word_count;
 extern const std::uint32_t core2_present_scale_words[];
 extern const std::size_t core2_present_scale_word_count;
 
@@ -97,6 +102,36 @@ extern const std::uint32_t core2_clut_target_words[];
 extern const std::size_t core2_clut_target_word_count;
 extern const std::uint32_t core2_materialize_words[];
 extern const std::size_t core2_materialize_word_count;
+
+// TASK-090 M4: the CoreGS 3.0 live `present` layer (docs/coregs3/COREGS3-HOOKS.md §10.3).
+extern const std::uint32_t coregs3_present_vertex_words[];
+extern const std::size_t coregs3_present_vertex_word_count;
+extern const std::uint32_t coregs3_present_fragment_words[];
+extern const std::size_t coregs3_present_fragment_word_count;
+extern const std::uint32_t coregs3_car_vertex_words[];
+extern const std::size_t coregs3_car_vertex_word_count;
+extern const std::uint32_t coregs3_car_fragment_words[];
+extern const std::size_t coregs3_car_fragment_word_count;
+extern const std::uint32_t coregs3_world_vertex_words[];
+extern const std::size_t coregs3_world_vertex_word_count;
+extern const std::uint32_t coregs3_world_fragment_words[];
+extern const std::size_t coregs3_world_fragment_word_count;
+extern const std::uint32_t coregs3_car_fragment_interlock_words[];
+extern const std::size_t coregs3_car_fragment_interlock_word_count;
+extern const std::uint32_t coregs3_world_fragment_interlock_words[];
+extern const std::size_t coregs3_world_fragment_interlock_word_count;
+// TASK-090 C0: the depth pre-pass variants of the world and car fragment stages.
+extern const std::uint32_t coregs3_world_fragment_depth_words[];
+extern const std::size_t coregs3_world_fragment_depth_word_count;
+extern const std::uint32_t coregs3_car_fragment_depth_words[];
+extern const std::size_t coregs3_car_fragment_depth_word_count;
+extern const std::uint32_t coregs3_car_fragment_depth_interlock_words[];
+extern const std::size_t coregs3_car_fragment_depth_interlock_word_count;
+// TASK-090 C0: the post chain as one pass over the 3D image.
+extern const std::uint32_t coregs3_post_compute_words[];
+extern const std::size_t coregs3_post_compute_word_count;
+extern const std::uint32_t coregs3_target_copy_compute_words[];
+extern const std::size_t coregs3_target_copy_compute_word_count;
 
 // Exactness compute entry points (fixture only; never linked into the game).
 extern const std::uint32_t hw_blend_exact_words[];

@@ -3238,6 +3238,11 @@ std::size_t Renderer::ReadFifo(void* destination, std::size_t byteCount) {
     return data.size();
 }
 
+void Renderer::Coregs3Snapshot(std::uint32_t kind, std::uint32_t pass, std::uint32_t label, std::uint64_t vblank,
+                               const gt4::coregs3::vram::Window *windows, std::uint32_t window_count) {
+    if (core2_) core2_->Coregs3Snapshot(kind, pass, label, vblank, windows, window_count);
+}
+
 void Renderer::Flush() {
     // Diagnostics (CORE2 bring-up): GT4_HW_SLM_DUMP=<vblank>:<file> writes GS memory, with every drawn target written
     // back, at that VBlank, so the two cores' memory can be compared in the game.
@@ -3528,6 +3533,20 @@ void Renderer::ComposeFrame(FrameOutput& out, ComposeKind kind) {
 
 void Renderer::SetBatchObserver(BatchObserver observer) { impl_->observer_ = std::move(observer); }
 
+const std::uint8_t* Renderer::Coregs3Slm() const {
+    return core2_ ? core2_->Coregs3Slm() : nullptr;
+}
+
+bool Renderer::Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0,
+                                   std::uint32_t y0, std::uint32_t width, std::uint32_t height,
+                                   gt4::hw::coregs3::RenderTargetImage &out) const {
+    return core2_ ? core2_->Coregs3RenderTarget(bp, bw, psm, x0, y0, width, height, out) : false;
+}
+
+bool Renderer::Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const {
+    return core2_ ? core2_->Coregs3FrameEnv(state) : false;
+}
+
 const std::uint8_t* Renderer::Slm() const {
     if (core2_) return core2_->Slm();
     impl_->WriteBackAll();  // a caller reading the shadow memory sees every draw (M7 coherence)
@@ -3809,6 +3828,19 @@ void Renderer::SetPresentSize(std::uint32_t width, std::uint32_t height) {
 
 void Renderer::SetForcedBilinear(std::uint32_t mode) {
     if (core2_) core2_->SetForcedBilinear(mode);
+}
+
+void Renderer::SetCoregs3Overlay(bool enabled, bool replace3d) {
+    if (core2_) core2_->SetCoregs3Overlay(enabled, replace3d);
+}
+
+void Renderer::SetCoregs3Replace3dNow(bool allowed) {
+    if (core2_) core2_->SetCoregs3Replace3dNow(allowed);
+}
+
+bool Renderer::CompositeCoregs3Overlay(const GpuFrame& frame) {
+    if (core2_) return core2_->CompositeCoregs3Overlay(frame);
+    return false;
 }
 
 bool Renderer::ReadGpuFrame(const GpuFrame& frame, std::vector<std::uint32_t>& pixels) {

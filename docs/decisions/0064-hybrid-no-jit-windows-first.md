@@ -20,5 +20,5 @@ image and call it internal resolution, or treat dithering as deinterlacing.
 Mobile packages need ARM64 recompilation, host integration and sustained-device
 qualification; an existing x86-64 library and no-JIT label are insufficient.
 
-See [Hybrid Port Plan](../HYBRID-PORT-PLAN.md) for phases and exit gates. This plan
+See [Hybrid Port Plan](../history/ports/HYBRID-PORT-PLAN.md) for phases and exit gates. This plan
 does not report new measurements or authorize wholesale, unverified imports.

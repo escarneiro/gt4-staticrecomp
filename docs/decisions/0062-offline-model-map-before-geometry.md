@@ -14,6 +14,6 @@ header-only subset. Do not reinterpret unknown VM fields as container pointers
 or infer a texture body size. Detailed subrecord, geometry and live contracts
 remain separate gates; a parsed header is not a renderable car.
 
-Evidence and limits: [Model Asset Probe](../MODEL-ASSET-PROBE.md) and
-[slice 121 metadata](../inputs/slice121-model-file-map.json). Runtime, existing
+Evidence and limits: [Model Asset Probe](../coregs3/MODEL-ASSET-PROBE.md) and
+[slice 121 metadata](../../pins/slice121-model-file-map.json). Runtime, existing
 producers, owner gameplay and OpenCode's performance branch remain unchanged.

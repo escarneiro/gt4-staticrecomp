@@ -1,6 +1,6 @@
 #pragma once
 
-// TASK-011 step 0 (docs/MTVU-PLAN.md): measurement only, no behavior change.
+// TASK-011 step 0 (docs/runtime/MTVU-PLAN.md): measurement only, no behavior change.
 // Counts the points where the EE observes VU1 work or depends on its order
 // (GIF packets per path and the GS SIGNAL/FINISH/LABEL/TRXDIR writes they
 // carry, VIF1 register access, EE access to VU memory), times VU1 calls and

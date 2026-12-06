@@ -22,6 +22,10 @@ pub const BUILD: BuildKind = if cfg!(feature = "portable") { BuildKind::Portable
 /// is a read-only image. It never updates itself: a new version is a new AppImage file.
 pub const APPIMAGE: bool = cfg!(feature = "appimage");
 
+/// TASK-074: this launcher updates itself. False in the AppImage and in a build with the Cargo feature `no-self-update`
+/// (the fork's Windows builds): those neither offer nor install a launcher version; gt4-gs updates are not affected.
+pub const SELF_UPDATE: bool = !APPIMAGE && !cfg!(feature = "no-self-update");
+
 impl BuildKind {
     pub fn is_portable(self) -> bool {
         self == BuildKind::Portable

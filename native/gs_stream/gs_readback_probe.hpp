@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // TASK-116 step 0 (P0 gate): the READ_FIFO probe of the night-race flare readback.
 //
-// The game asks the GS process for one 2 KiB readback per frame in a night race (docs/GS-READBACK-STUDY.md). Before the
+// The game asks the GS process for one 2 KiB readback per frame in a night race (docs/gs/GS-READBACK-STUDY.md). Before the
 // per-frame wait can be removed, we have to know what the GS process actually answers in each HWDownloadMode: real
 // pixels, zeros, or the previous frame's reply. GT4_GS_READBACK_LOG=1 makes the game print one line per READ_FIFO
 // (frame, size, guest destination, status, wait, hash of the reply) and a per-destination summary at exit, so two runs

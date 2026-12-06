@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import ee_entry_ledger as ledger  # noqa: E402
 
-ELF_PIN = ROOT / "docs/inputs/spec2-elf.json"
+ELF_PIN = ROOT / "pins/spec2-elf.json"
 LUIPAIR_WINDOW = 64
 
 

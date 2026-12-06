@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // GS stream files (.gscap version 2): a FileHeader followed by the producer -> consumer records exactly as they travel
 // in the command ring (header, payload, zero padding; no wrap fillers). See gs_stream_protocol.h and
-// docs/GS-STREAM-PROTOCOL.md section 6. The in-process capture of the game (GT4_GS_CAPTURE) and the recorder process
+// docs/gs/GS-STREAM-PROTOCOL.md section 6. The in-process capture of the game (GT4_GS_CAPTURE) and the recorder process
 // (tools/gs_stream_record) both write this format, so their files can be compared byte for byte.
 #pragma once
 

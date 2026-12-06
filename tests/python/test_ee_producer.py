@@ -95,7 +95,7 @@ class ProducerControls(unittest.TestCase):
             ee_producer.validate_output(valid, self.root)
 
     def test_changed_manifest_cannot_repin_itself(self):
-        directory = self.root / 'docs/inputs'
+        directory = self.root / 'pins'
         directory.mkdir(parents=True)
         path = directory / 'test.json'
         value = {'pin': 'reviewed'}

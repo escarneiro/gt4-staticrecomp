@@ -2,7 +2,7 @@
 
 Pure checks run everywhere. Package and binary pin checks use the assets checkout (GT4_ASSETS_ROOT, default this
 checkout) and GT4_NATIVE_BUILD (the slice194 build directory); they are skipped when those files are absent.
-See docs/GS-LIVE.md.
+See docs/gs/GS-LIVE.md.
 """
 import hashlib
 import json
@@ -148,7 +148,7 @@ class RestartTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary, patch.object(player, 'run_probe', side_effect=fake_run_probe):
             assets = Path(temporary)
             (assets / 'private').mkdir()
-            player.play(assets, ROOT / 'docs/inputs' / MANIFEST)
+            player.play(assets, ROOT / 'pins' / MANIFEST)
         self.assertEqual(calls, [None, 'donor'])
 
     def test_player_does_not_restart_without_the_choice(self):
@@ -157,12 +157,12 @@ class RestartTests(unittest.TestCase):
             assets = Path(temporary)
             (assets / 'private').mkdir()
             with self.assertRaisesRegex(ValueError, 'Game stopped'):
-                player.play(assets, ROOT / 'docs/inputs' / MANIFEST)
+                player.play(assets, ROOT / 'pins' / MANIFEST)
 
 
 class PinTests(unittest.TestCase):
     def manifest(self):
-        return json.loads((ROOT / 'docs/inputs' / MANIFEST).read_text(encoding='utf-8'))
+        return json.loads((ROOT / 'pins' / MANIFEST).read_text(encoding='utf-8'))
 
     def test_mode_pcsx2_slice195_stays_selectable(self):
         # Since slice196 (TASK-047) --mode pcsx2 points at slice196; slice195 stays selectable.

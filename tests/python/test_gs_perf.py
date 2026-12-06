@@ -1,6 +1,6 @@
 """TASK-041 (slice198): performance of the PCSX2 GS path. Launcher pins of slice198, the A/B switches the owner uses
 (GT4_MTVU_PRIV_ASYNC, GT4_GS_WAKE_BYTES), the test switch GT4_GS_STREAM_HASH, and the statements of the native code that
-the F8 [gs-ipc] section and docs/GS-LIVE.md section 9 rely on.
+the F8 [gs-ipc] section and docs/gs/GS-LIVE.md section 9 rely on.
 """
 import hashlib
 import json
@@ -33,7 +33,7 @@ def source(relative):
 
 class Slice198PinTests(unittest.TestCase):
     def manifest(self, name=MANIFEST):
-        return json.loads((ROOT / 'docs/inputs' / name).read_text(encoding='utf-8'))
+        return json.loads((ROOT / 'pins' / name).read_text(encoding='utf-8'))
 
     def test_mode_pcsx2_slice198_stays_selectable_and_slice196_stays(self):
         # Since slice199 --mode pcsx2 points at slice199 (same game build, gt4-gs 0.4.0); slice198 is kept for A/B.
@@ -69,7 +69,7 @@ class Slice198PinTests(unittest.TestCase):
 
 class Slice199PinTests(unittest.TestCase):
     def manifest(self, name='slice199-pcsx2.json'):
-        return json.loads((ROOT / 'docs/inputs' / name).read_text(encoding='utf-8'))
+        return json.loads((ROOT / 'pins' / name).read_text(encoding='utf-8'))
 
     def test_mode_pcsx2_slice199_keeps_the_slice198_game_build(self):
         # Since slice200 --mode pcsx2 moved on (slice202 now: TASK-058/059 plus TASK-060/062); slice199 stays for A/B.

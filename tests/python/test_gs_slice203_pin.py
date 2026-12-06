@@ -26,7 +26,7 @@ TREE_SHA = '55939b2be4cd55dbd24a6987702e8a71205fdb32067dad56f8986e171399a167'
 
 
 def manifest(name):
-    return json.loads((ROOT / 'docs/inputs' / name).read_text(encoding='utf-8'))
+    return json.loads((ROOT / 'pins' / name).read_text(encoding='utf-8'))
 
 
 def sha256(path):

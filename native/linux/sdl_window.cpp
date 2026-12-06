@@ -19,6 +19,9 @@
 #include "window.hpp"
 
 #include "controls.hpp"
+#ifdef GT4_COREGS3_HOOKS
+#include "coregs3/coregs3_hooks.hpp"
+#endif
 #include "cursor_autohide.hpp"
 #include "display_aspect.hpp"
 #include "display_refresh.hpp"
@@ -360,6 +363,46 @@ void note_frame_skip_vblank() {
     gt4::frame_skip::print_report(stderr);
 }
 
+// TASK-090 milestone B4 (docs/linux/L5-COREGS3.md): a headless performance interval, the F7 and F8 of the window at fixed
+// VBlanks, so a subsystem baseline can be repeated on the same scene. GT4_PERF_VBLANKS=a-b starts the accounting at VBlank a
+// (F7) and prints the probe's report at VBlank b (F8). Headless only: the window has the keys. Without the variable, or
+// with a malformed one (refused at the start), nothing changes. Add GT4_PERF=1 for the MTVU worker and CoreGS 2.0 times:
+// the worker joins the accounting only when it is on at start.
+std::uint64_t g_perf_from = 0, g_perf_to = 0;  // 0 = off
+
+bool configure_headless_perf_window() {
+  const char *text = std::getenv("GT4_PERF_VBLANKS");
+  if (text == nullptr) return true;
+  unsigned long long from = 0, to = 0;
+  char tail = 0;
+  if (std::sscanf(text, "%llu-%llu%c", &from, &to, &tail) != 2 || from == 0 || to <= from) {
+    std::fprintf(stderr, "[perf] GT4_PERF_VBLANKS=%s is not a-b with 0 < a < b, game not started\n", text);
+    return false;
+  }
+#ifndef GT4_PERF_PROBE
+  std::fprintf(stderr, "[perf] GT4_PERF_VBLANKS needs a build with the performance probe, game not started\n");
+  return false;
+#else
+  g_perf_from = from;
+  g_perf_to = to;
+  std::fprintf(stderr, "[perf] headless interval: VBlanks %llu-%llu\n", from, to);
+  return true;
+#endif
+}
+
+void note_headless_perf_vblank() {
+#ifdef GT4_PERF_PROBE
+  if (g_perf_from == 0) return;
+  gt4::perf::Probe &probe = gt4::perf::Probe::shared();
+  if (g_vblank == g_perf_from) probe.request(gt4::perf::Request::start);
+  if (g_vblank == g_perf_to) {
+    probe.request(gt4::perf::Request::report);
+    probe.request(gt4::perf::Request::toggle);  // the accounting stops with the report: no periodic reports after it
+  }
+  probe.frame_boundary({ps2::now(), ps2::primitives_drawn(), ps2::vu1_interpreted_calls()});
+#endif
+}
+
 // The VBlank release, as native/window.cpp release_frame. Paced: wait for the grid deadline, but at least
 // GT4_PACING_MIN_INTERVAL_US (15700) after the previous release, so time lost in a slow stretch comes back at about 1 ms
 // per frame instead of in a burst; a full period behind, the grid restarts. With the frame skip engaged (TASK-082/TASK-146) up to 12 periods are owed and paid back,
@@ -405,6 +448,9 @@ void on_vblank() {
 #endif
   release_frame();
   ++g_vblank;
+#ifdef GT4_COREGS3_HOOKS
+  gt4::coregs3::at_vblank(g_vblank);  // TASK-090: stamps the captured frame with its guest VBlank
+#endif
   note_frame_skip_vblank();
   GT4_PERF_SCOPE(gt4::perf::Category::host_vblank);
   poll_events();
@@ -577,23 +623,38 @@ bool install_input_replay_without_window() {
     std::fprintf(stderr, "[input] GT4_INPUT_RECORD needs --window, game not started\n");
     return false;
   }
+  if (!configure_headless_perf_window())
+    return false;
   if (std::getenv("GT4_INPUT_REPLAY") != nullptr) {
     if (!open_input_files())
       return false;
     ps2::g_options.on_vblank = [] {
       apply_pad(g_player->at(++g_vblank));
       note_frame_skip_vblank();
+      note_headless_perf_vblank();
+#ifdef GT4_COREGS3_HOOKS
+      gt4::coregs3::at_vblank(g_vblank);  // TASK-090: the guest VBlank of a headless capture
+#endif
     };
     return true;
   }
   // As native/window.cpp: without a window the frame skip still gets its VBlanks (no pacer: it leaves nothing out unless
   // GT4_FRAME_SKIP_FORCE sets a fixed pattern).
-  if (gt4::frame_skip::g_enabled) {
+  if (gt4::frame_skip::g_enabled || g_perf_from != 0) {
     ps2::g_options.on_vblank = [] {
       ++g_vblank;
       note_frame_skip_vblank();
+      note_headless_perf_vblank();
+#ifdef GT4_COREGS3_HOOKS
+      gt4::coregs3::at_vblank(g_vblank);  // TASK-090: the guest VBlank of a headless capture
+#endif
     };
   }
+#ifdef GT4_COREGS3_HOOKS
+  else if (gt4::coregs3::active()) {
+    ps2::g_options.on_vblank = [] { gt4::coregs3::at_vblank(++g_vblank); };  // TASK-090: a headless capture's VBlank
+  }
+#endif
   return true;
 }
 

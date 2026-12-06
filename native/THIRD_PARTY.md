@@ -14,7 +14,7 @@ component's own license text in this repository and need a check before the rele
 | Donor WGSL shaders, compiled to SPIR-V | donor shaders at the revision above | MIT (donor) | `shaders\*.spv` (nine files) | Compiled at build time by `tools/wgsl_spirv` (naga, see the next row). |
 | naga 30.0.0 (in `tools/wgsl_spirv`) | `tools/wgsl_spirv/Cargo.lock` | MIT OR Apache-2.0 (as stated by naga) | build time only | Not linked into the executable. Its output, the SPIR-V shaders, is shipped. |
 | Microsoft Visual C++ runtime: `vcruntime140.dll`, `msvcp140.dll`, `msvcp140_atomic_wait.dll` | the local Visual Studio CRT redistributable folder (`scripts/make_distribution.py --crt-dir`) | Microsoft redistributable terms. **Not verified**: the terms were not read in this repository | installed folder root | Imported by `gt4vulkan.exe` (checked with `dumpbin /dependents`, slice200). |
-| SDL 3.4.18 (`SDL3.dll`, import library `SDL3.lib`, headers) | release-3.4.18 (`https://github.com/libsdl-org/SDL/releases/tag/release-3.4.18`), commit `829a65d769d935c4852f8159e964312c0957260a`; pinned in `docs/inputs/slice210-sdl3.json` | zlib (`licenses\LICENSE-SDL3.txt`) | game executable (gamepad input, TASK-075): `SDL3.dll` and `licenses\LICENSE-SDL3.txt` next to `gt4vulkan.exe` | Gamepads only (`SDL_INIT_GAMEPAD`); the game window stays Win32. `make_distribution.py` ships the DLL and the licence. |
+| SDL 3.4.18 (`SDL3.dll`, import library `SDL3.lib`, headers) | release-3.4.18 (`https://github.com/libsdl-org/SDL/releases/tag/release-3.4.18`), commit `829a65d769d935c4852f8159e964312c0957260a`; pinned in `pins/slice210-sdl3.json` | zlib (`licenses\LICENSE-SDL3.txt`) | game executable (gamepad input, TASK-075): `SDL3.dll` and `licenses\LICENSE-SDL3.txt` next to `gt4vulkan.exe` | Gamepads only (`SDL_INIT_GAMEPAD`); the game window stays Win32. `make_distribution.py` ships the DLL and the licence. |
 | GT4Recomp GS stream protocol (1.2) | `native/gs_stream/gs_stream_protocol.h` | MIT | game executable (client) and a vendored copy in the renderer package | The same header is in `3rdparty/gt4recomp-gs-stream/` of the fork, checked by hash. |
 | rcheevos | `https://github.com/RetroAchievements/rcheevos`, commit `bbc79b58a5a2a0b98dfbf2be6ca9e42c764661ce` | MIT (`native/third_party/rcheevos/LICENSE`) | `gt4vulkan.exe` (`native/third_party/rcheevos/`) | RetroAchievements client, trigger evaluator, and PS2 disc/memory hashing. |
 | Translated game code | generated from Gran Turismo 4 (NTSC-U, SCUS-97328) | **not MIT**: the game's code belongs to Sony Interactive Entertainment and Polyphony Digital | `gt4vulkan.exe` and the private game library | Distribution follows decision 0069 (prebuilt executable; the user supplies the disc). No game data is shipped. |
@@ -30,7 +30,7 @@ the operating system. They are not shipped.
 | DLLs bundled in the gt4-gs zip (SDL3, shaderc, FFmpeg, x264, SVT-AV1, Opus, libvpl, zlib, libpng, libjpeg-turbo, libwebp, FreeType, HarfBuzz and others) | versions in the fork's dependency script | per component (FFmpeg and x264 GPL-2.0-or-later; the others permissive, see `gt4gs/NOTICE`) | inside the gt4-gs zip only | The list and the licenses are in the fork's `gt4gs/NOTICE`. This file does not repeat them. |
 
 The game executable never contains or links GPL code. The two processes exchange only the GS stream over shared memory
-(decision 0070; [GS stream protocol](../docs/GS-STREAM-PROTOCOL.md)). Each gt4-gs release has its source attached at its tag.
+(decision 0070; [GS stream protocol](../docs/gs/GS-STREAM-PROTOCOL.md)). Each gt4-gs release has its source attached at its tag.
 
 ## 3. Used to build the game, not shipped
 
@@ -44,10 +44,10 @@ The game executable never contains or links GPL code. The two processes exchange
 
 | Source | Revision | License | Use |
 |---|---|---|---|
-| Nenkai's repositories: PDTools, GT-File-Specifications-Documentation, GTPS2ModelTool, GTSpecDB (MIT roots, as recorded there), gt-modding-hub (no root license found) | see [NENKAI-REFERENCES](../docs/NENKAI-REFERENCES.md) | per repository, as recorded in that document | File-format facts only. No code is copied or linked. |
-| GT4FS (`Razer2015/GT4FS`) | see [NENKAI-REFERENCES](../docs/NENKAI-REFERENCES.md) | no root license found in the inspected checkout | RoFS format reference only; no implementation adopted. |
-| gt4-decomp (`gustavocanepa/gt4-decomp`) | see [DECOMP-IDENTITY](../docs/DECOMP-IDENTITY.md) | MIT | Names, addresses and layouts used as a reference. Nothing is imported; [DECOMP-INTEGRATION](../docs/DECOMP-INTEGRATION.md) is a study. If its source is ever copied in, it is listed here. |
-| PCSX2 source checkout | private, pinned in the research notes | GPL-3.0-or-later | Source of the header copy in section 3 and of research notes ([PCSX2-LESSONS](../docs/PCSX2-LESSONS.md)). No PCSX2 implementation is linked into the game. |
+| Nenkai's repositories: PDTools, GT-File-Specifications-Documentation, GTPS2ModelTool, GTSpecDB (MIT roots, as recorded there), gt-modding-hub (no root license found) | see [NENKAI-REFERENCES](../docs/runtime/NENKAI-REFERENCES.md) | per repository, as recorded in that document | File-format facts only. No code is copied or linked. |
+| GT4FS (`Razer2015/GT4FS`) | see [NENKAI-REFERENCES](../docs/runtime/NENKAI-REFERENCES.md) | no root license found in the inspected checkout | RoFS format reference only; no implementation adopted. |
+| gt4-decomp (`gustavocanepa/gt4-decomp`) | see [DECOMP-IDENTITY](../docs/runtime/DECOMP-IDENTITY.md) | MIT | Names, addresses and layouts used as a reference. Nothing is imported; [DECOMP-INTEGRATION](../docs/runtime/DECOMP-INTEGRATION.md) is a study. If its source is ever copied in, it is listed here. |
+| PCSX2 source checkout | private, pinned in the research notes | GPL-3.0-or-later | Source of the header copy in section 3 and of research notes ([PCSX2-LESSONS](../docs/history/gs/PCSX2-LESSONS.md)). No PCSX2 implementation is linked into the game. |
 
 ## 5. Dropped or planned
 

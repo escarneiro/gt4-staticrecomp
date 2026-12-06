@@ -20,8 +20,8 @@ def reviewed_sources(baseline, coverage):
     coverage, coverage_metadata, _ = existing_producer(coverage)
     if baseline_metadata['assets_root'] != coverage_metadata['assets_root']:
         raise ValueError('Candidate producers use different assets checkouts')
-    baseline_evidence = read_json(ROOT / 'docs/inputs/slice116-ee-producer-contracts.json')
-    coverage_evidence = read_json(ROOT / 'docs/inputs/slice117-ee-entry-coverage.json')
+    baseline_evidence = read_json(ROOT / 'pins/slice116-ee-producer-contracts.json')
+    coverage_evidence = read_json(ROOT / 'pins/slice117-ee-entry-coverage.json')
     baseline_library = baseline / 'game-build/ps2game.lib'
     reject_link(baseline_library)
     verify_identity(baseline_library, baseline_evidence['fresh_library'])
@@ -67,7 +67,7 @@ def prepare_candidates(assets_root, output, baseline, coverage):
     if inventory_summary(generated_inventory(generated)) != evidence['profiles']['supplier_seed']['generated']:
         raise ValueError('Copied recovered source differs from the reviewed profile')
     prepare_port(output / 'port', assets_root)
-    native = read_json(ROOT / 'docs/inputs/slice114-native-base.json')
+    native = read_json(ROOT / 'pins/slice114-native-base.json')
     shaders = output / 'shaders'
     shaders.mkdir()
     for pin in native['runtime_dependencies']:
@@ -122,7 +122,7 @@ def record_libraries(output):
     result = {'schema_version': 1, 'slice': 118, 'donor_commit': metadata['donor_commit'],
               'profiles': {
                   'baseline': {'path': relative + '/baseline/ps2game.lib', **baseline_pin,
-                               'source_inventory': read_json(ROOT / 'docs/inputs/slice116-ee-producer-contracts.json')['generated'],
+                               'source_inventory': read_json(ROOT / 'pins/slice116-ee-producer-contracts.json')['generated'],
                                'object_inventory_without_timestamps': QUALIFIED_OBJECT_INVENTORY},
                   'recovered': {'path': relative + '/recovered/game-build/ps2game.lib', **identity(library),
                                 'source_inventory': evidence['profiles']['supplier_seed']['generated'],

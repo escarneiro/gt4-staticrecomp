@@ -1,4 +1,4 @@
-"""TASK-036: live gt4-gs.exe launcher wiring and pins (docs/GS-LIVE.md).
+"""TASK-036: live gt4-gs.exe launcher wiring and pins (docs/gs/GS-LIVE.md).
 
 Pure checks run everywhere. Package and binary pin checks use the assets checkout (GT4_ASSETS_ROOT, default this
 checkout) and GT4_NATIVE_BUILD (the slice193 build directory); they are skipped when those files are absent.
@@ -163,7 +163,7 @@ class LauncherTests(unittest.TestCase):
 
 class PinTests(unittest.TestCase):
     def manifest(self):
-        return json.loads((ROOT / 'docs/inputs' / MANIFEST).read_text(encoding='utf-8'))
+        return json.loads((ROOT / 'pins' / MANIFEST).read_text(encoding='utf-8'))
 
     def test_launcher_pin_describes_the_live_build(self):
         manifest = self.manifest()

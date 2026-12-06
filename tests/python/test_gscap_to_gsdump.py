@@ -282,7 +282,7 @@ class CompareFrameTests(unittest.TestCase):
 
 
 # --- TASK-035: .gscap version 2 (GS stream protocol records). The writer below follows
-# docs/GS-STREAM-PROTOCOL.md section 6 independently of the converter's reader.
+# docs/gs/GS-STREAM-PROTOCOL.md section 6 independently of the converter's reader.
 class V2Writer:
     def __init__(self, serial=b"SCUS-97328", first_frame=0):
         self.blob = bytearray(struct.pack("<8sHHHHII16sQ16x", b"GSSTREAM", 2, 1, 0, 64, 16, 0, serial, first_frame))

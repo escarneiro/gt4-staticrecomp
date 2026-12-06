@@ -31,7 +31,7 @@ class ShapeObserverTests(unittest.TestCase):
         if 'GT4_EE_PROFILE:STRING=observation' not in cache:
             return
         root = Path(__file__).resolve().parents[2]
-        profile = json.loads((root / 'docs/inputs/slice131-observation-library.json').read_text())['profile']
+        profile = json.loads((root / 'pins/slice131-observation-library.json').read_text())['profile']
         self.assertEqual((root / profile['path']).stat().st_size, profile['size_bytes'])
         self.assertEqual(hashlib.sha256((root / profile['path']).read_bytes()).hexdigest(), profile['sha256'])
         graph = (build / 'build.ninja').read_text().splitlines()

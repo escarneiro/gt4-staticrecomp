@@ -48,7 +48,7 @@
     "DpadUp", "DpadDown", "DpadLeft", "DpadRight"];
   var TRIGGER_INDEX = { 6: true, 7: true };
 
-  // The game's defaults (docs/CONTROLS.md): trigger 30 of 255, both sticks 3277 of 32767 (10%, TASK-147).
+  // The game's defaults (docs/features/CONTROLS.md): trigger 30 of 255, both sticks 3277 of 32767 (10%, TASK-147).
   var TRIGGER_DEFAULT_DEADZONE = 30 / 255;
 
   function find(id) {
@@ -242,7 +242,7 @@
   }
 
   // The fixed keyboard layout (TASK-076, read-only on the Controls page): several keys per DS2 button. Names use the
-  // controls-file key names. Same table as the game (docs/CONTROLS.md, slice 210); P is Start (owner, 2026-10-21).
+  // controls-file key names. Same table as the game (docs/features/CONTROLS.md, slice 210); P is Start (owner, 2026-10-21).
   var KEYBOARD_LAYOUT = {
     dpad_up: ["Up", "E"],
     dpad_down: ["Down"],

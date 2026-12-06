@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Making a release · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>Making a release</h1>
+<p class="lead">A release is a git tag with its files on the fork's GitHub release page: the two Linux AppImages
+(<code>linux</code> and <code>compat</code>), and the Windows setup program and portable zip (<code>win64</code>). Everything is built locally (the game inputs come from the disc, so no hosted
+CI can build them), and every upload starts as a private draft.</p>
+
+<div class="note warn">The release files contain game programs built from translated game code. Whoever publishes them
+does so under their own account. A release never ships disc data: players bring their own disc.</div>
+
+<h2>Versions and tags</h2>
+<ul>
+  <li>The version is the launcher's (<code>launcher/crates/gt4l-tauri/tauri.conf.json</code>); a tag is <code>vX.Y.Z</code> for a
+    final release or <code>vX.Y.Z-rcN</code> for a release candidate.</li>
+  <li>Release notes are written first: <code>docs/release-notes/linux/&lt;X.Y.Z[-rcN]&gt;.md</code> and
+    <code>docs/release-notes/windows/&lt;X.Y.Z[-rcN]&gt;.md</code>. The scripts refuse a tag without them.</li>
+  <li>The release candidate label reaches the programs through <code>GT4_RELEASE_LABEL=rcN</code>: the launcher then
+    reports <code>X.Y.Z-rcN</code>.</li>
+</ul>
+
+<h2>Linux</h2>
+<h3>1. Optional: profile-guided optimisation</h3>
+<p>A PGO build plays a few sessions with an instrumented game, then rebuilds the whole game with the profile and
+ThinLTO. The release scripts pack it when it exists, else the plain build.</p>
+<pre><code>scripts/linux/pgo-build.sh instrument                 # private/release/gt4-pgo-gen
+scripts/linux/pgo-build.sh train /path/to/GT4.iso card.ps2   # play; close the window normally to save the profile
+scripts/linux/pgo-build.sh optimize                   # private/release/gt4-pgo-build
+GT4_LINUX_GAME=spec2 scripts/linux/pgo-build.sh ...   # the same for Spec II</code></pre>
+<p>Crashing or Ctrl-C writes no profile. Each training session adds one; run several to cover more scenes. Needs
+<code>llvm-profdata</code>, <code>llvm-ar</code> and <code>llvm-ranlib</code> of the clang in use.</p>
+
+<h3>2. The AppImage</h3>
+<pre><code>GT4_RELEASE_LABEL=rcN scripts/linux/appimage.sh       # private/release/appimage/GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage</code></pre>
+<p>One file holds the launcher and both games (<code>usr/bin/game/gt4</code>, <code>gt4-spec2</code>), their shaders
+and SDL3. The games come from <code>private/release/{gt4,spec2}-pgo-build</code>, else <code>private/build-ref</code>
+and <code>private/build-spec2</code> (<code>GT4_LINUX_GT4_BUILD</code> and <code>GT4_LINUX_SPEC2_BUILD</code> choose
+others). The Vulkan loader, GPU drivers, sound server and glibc come from the player's system. The AppImage keeps its
+user data in <code>~/.local/share/GT4Recomp</code> and never updates itself.</p>
+<p><code>scripts/linux/launcher-dist.sh</code> makes the same launcher as an unpacked folder
+(<code>private/release/launcher-dist</code>), handy for testing.</p>
+
+<h3>3. Older distributions</h3>
+<p>Built on a rolling distribution, the <code>linux</code> AppImage needs that system's glibc. The <code>compat</code>
+AppImage, for less up-to-date systems: Ubuntu 24.04 and
+newer (glibc 2.39: also Debian 13, Linux Mint 22, Fedora 40 and later) is made in an Ubuntu 24.04 container with the
+same inputs, compilers and shader compiler versions:</p>
+<pre><code>scripts/linux/compat-build.sh image        # once: the docker image gt4recomp-compat:ubuntu24.04
+scripts/linux/compat-build.sh games        # both games; GT4_COMPAT_PLAIN=1 without PGO
+GT4_RELEASE_LABEL=rcN scripts/linux/compat-build.sh appimage   # private/release/compat/appimage/GT4Recomp-&lt;version&gt;-compat-x86-64.AppImage</code></pre>
+<p>The games carry their own <code>atan2f</code>, so they do not depend on the newest glibc symbol version.</p>
+
+<h3>4. Upload</h3>
+<pre><code>scripts/linux/release.sh vX.Y.Z-rcN</code></pre>
+<p>It checks the tag and the notes, refuses uncommitted changes, tags <code>HEAD</code>, builds the AppImage with the
+label, pushes the tag and uploads the AppImage, the compat AppImage when it has been built, and
+<code>SHA256SUMS</code> to a <strong>draft</strong> release. Running
+it again replaces the draft's files; a published release is never changed. <code>GT4_RELEASE_NO_BUILD=1</code> uploads
+the AppImage already in <code>private/release/appimage</code> instead of building it again.</p>
+
+<h2>Windows</h2>
+<pre><code>scripts/windows-cross/prepare-inputs.sh
+scripts/windows-cross/build.sh ee v200   &amp;&amp; scripts/windows-cross/build.sh game v200
+scripts/windows-cross/build.sh ee spec2  &amp;&amp; scripts/windows-cross/build.sh game spec2
+GT4_RELEASE_LABEL=rcN scripts/windows-cross/launcher.sh installer
+GT4_RELEASE_LABEL=rcN scripts/windows-cross/launcher.sh portable
+scripts/windows-cross/package.sh X.Y.Z-rcN          # private/release/windows
+scripts/windows-cross/release.sh vX.Y.Z-rcN         # adds the Windows files to the release of that tag</code></pre>
+<ul>
+  <li><strong>The launcher</strong> is built with the Cargo feature <code>no-self-update</code>: this fork's builds
+    never offer a launcher update (the updater would read the upstream repository).</li>
+  <li><strong><code>package.sh</code></strong> assembles the game folder (<code>gt4.exe</code>,
+    <code>gt4-spec2.exe</code>, the nine CoreGS 1.1 shaders, SDL3, the Microsoft CRT DLLs, licences,
+    <code>MANIFEST.json</code>), then <code>GT4Recomp-&lt;version&gt;-win64.portable.zip</code> and
+    <code>GT4Recomp-&lt;version&gt;-win64.setup.exe</code> (NSIS in a docker container), and
+    <code>SHA256SUMS</code>.</li>
+  <li><strong>Pins of the executables</strong>: the first packaging of a version writes
+    <code>pins/wincross-&lt;version&gt;-{v200,spec2}.json</code> (commit them); later runs check the builds against
+    them and stop if one differs.</li>
+  <li><strong><code>release.sh</code></strong> uploads both packages with one <code>.sha256</code> each and appends the
+    Windows notes to the release text. On a published release it never replaces a file.</li>
+</ul>
+
+<h2>Publishing</h2>
+<p>Look at the draft on GitHub first. Then:</p>
+<pre><code># a release candidate: a pre-release, never "Latest"
+gh release edit vX.Y.Z-rcN --repo &lt;owner/repo&gt; --draft=false --prerelease --latest=false
+# a final release
+gh release edit vX.Y.Z --repo &lt;owner/repo&gt; --draft=false --latest</code></pre>
+</main>
+<footer class="site">Sources: <code>scripts/linux/{pgo-build,appimage,launcher-dist,compat-build,release}.sh</code>,
+<code>scripts/windows-cross/</code>. Earlier records: <code>docs/history/</code>.</footer>
+</body>
+</html>

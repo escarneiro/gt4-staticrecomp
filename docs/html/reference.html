@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game settings reference · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>Game settings reference</h1>
+<p class="lead">The game program itself is configured by <code>GT4_*</code> environment variables. The launcher sets
+them from your settings; you set them yourself when you start the game without it: with
+<code>scripts/linux/play.sh</code>, by hand, or through <code>game.ini</code>.</p>
+
+<div class="note">The game refuses to start on a value it does not understand and says which rule it broke. Variables
+not listed here are developer traces and tests; they are described where they are read in the code.</div>
+
+<h2>Starting the game without the launcher</h2>
+<h3>The game program</h3>
+<pre><code># Linux
+gt4_linux_window &lt;SCUS_973.28.elf&gt; --window --ntsc --disc &lt;image.iso&gt; --memcard &lt;card.ps2&gt;
+# Windows
+gt4vulkan.exe &lt;SCUS_973.28.elf&gt; --window --ntsc --disc &lt;image.iso&gt; --memcard &lt;card.ps2&gt;</code></pre>
+<p>Without <code>--window</code> the game runs headless; <code>--frames N</code> stops it after N frames (tests).
+<code>scripts/linux/play.sh</code> does this with the launcher's defaults (<a href="build-linux.html">Build on
+Linux</a>).</p>
+
+<h3>Direct start with <code>game.ini</code></h3>
+<p>Started with no ELF argument, the game reads <code>game.ini</code> (Spec II: <code>game-spec2.ini</code>) and
+builds the same command line and settings itself. On Linux it lives in <code>~/.config/gt4recomp</code>
+(<code>$XDG_CONFIG_HOME/gt4recomp</code>); the first start writes a commented template and asks for
+<code>disc=</code>. The keys are the launcher's names below in lower case (<code>fullscreen</code>,
+<code>present_mode</code>, <code>output_size</code>, <code>hw_scale</code>, <code>camera_360</code>, ...), plus
+<code>elf</code>, <code>disc</code> and <code>memcard</code> on Linux. An environment variable or command-line option
+wins over <code>game.ini</code>, which wins over the built-in default.</p>
+
+<h2>Renderer and picture</h2>
+<table>
+  <tr><th>Variable</th><th>Values</th><th>Launcher setting</th></tr>
+  <tr><td><code>GT4_RENDERER</code></td><td><code>hw</code> (the GPU renderers below); <code>pcsx2</code> GSdx in its own process (Windows)</td><td>Renderer</td></tr>
+  <tr><td><code>GT4_HW_CORE</code></td><td><code>2</code> = CoreGS 2.0</td><td>Renderer</td></tr>
+  <tr><td><code>GT4_HW_SCALE</code></td><td>internal resolution multiplier, 1 to 12</td><td>Render scale</td></tr>
+  <tr><td><code>GT4_HW_POSTFX</code></td><td><code>fxaa</code>, or unset</td><td>Anti-aliasing</td></tr>
+  <tr><td><code>GT4_CORE2_FSR_SHARPNESS</code></td><td>FSR1 sharpness (the launcher passes 2, 0.2 or 0 for mild, medium, strong); unset = off</td><td>Sharpening (FSR1)</td></tr>
+  <tr><td><code>GT4_CORE2_PERF_FLARES</code></td><td><code>1</code> = no sun glare or light flares</td><td>Sun glare and light flares</td></tr>
+  <tr><td><code>GT4_CORE2_PERF_ROAD_SHEEN</code></td><td><code>1</code> = no road sheen</td><td>Road sheen</td></tr>
+  <tr><td><code>GT4_CORE2_EFFECTS_1X</code></td><td><code>1</code> = small effects at 1x</td><td>Small effects</td></tr>
+  <tr><td><code>GT4_HW_TEXTURES</code></td><td>a folder with a texture pack</td><td>Load custom textures</td></tr>
+  <tr><td><code>GT4_HW_HUD</code></td><td><code>1</code> full panel, <code>fps</code> frame rate only</td><td>Performance HUD</td></tr>
+  <tr><td><code>GT4_HW_ADAPTER</code></td><td>the graphics card to use</td><td>Graphics card</td></tr>
+  <tr><td><code>GT4_HW_SHADER_CACHE</code></td><td>a folder for the compiled shader cache</td><td>(automatic)</td></tr>
+  <tr><td><code>GT4_COREGS3</code></td><td><code>off</code> (default), <code>shadow</code>, <code>present</code>; only in builds with CoreGS 3.0 hooks</td><td>none (development)</td></tr>
+  <tr><td><code>GT4_LINUX_RENDERER</code></td><td><code>coregs1</code> for the CoreGS 1.1 fallback (<code>play.sh</code> only)</td><td>none</td></tr>
+</table>
+
+<h2>Screen and timing</h2>
+<table>
+  <tr><th>Variable</th><th>Values</th><th>Launcher setting</th></tr>
+  <tr><td><code>GT4_FULLSCREEN</code></td><td><code>1</code> or <code>0</code></td><td>Fullscreen</td></tr>
+  <tr><td><code>GT4_MONITOR</code></td><td>the monitor to open on</td><td>Monitor</td></tr>
+  <tr><td><code>GT4_OUTPUT_SIZE</code></td><td><code>WxH</code>, each side 320 to 16384, ratio 1:2 to 8:1</td><td>Resolution</td></tr>
+  <tr><td><code>GT4_DISPLAY_ASPECT</code></td><td><code>auto</code> (from the window), <code>16:9</code>, <code>4:3</code>, <code>W:H</code> or a ratio 0.5 to 8</td><td>(always <code>auto</code>)</td></tr>
+  <tr><td><code>GT4_FORCE_WIDESCREEN</code>, <code>GT4_FORCE_480P</code></td><td><code>1</code>: the game's own 16:9, races at 480p (the launcher always sets both; frame skip needs 480p)</td><td>(always on)</td></tr>
+  <tr><td><code>GT4_PRESENT_MODE</code></td><td><code>fifo</code> (VSync, default), <code>mailbox</code>, <code>immediate</code></td><td>VSync</td></tr>
+  <tr><td><code>GT4_FRAME_SKIP</code></td><td><code>1</code>: races leave frames out when behind (60 FPS mode)</td><td>Frame rate</td></tr>
+  <tr><td><code>GT4_FRAME_SKIP_FORCE</code></td><td><code>2</code> keeps 1 frame in 2 (30 FPS mode), <code>3</code> 1 in 3</td><td>Frame rate</td></tr>
+  <tr><td><code>GT4_HW_PRESENT_SHARED_QUEUE</code></td><td><code>0</code>: present from a separate thread (single-queue GPUs)</td><td>Presentation thread</td></tr>
+  <tr><td><code>GT4_ASPECT_FOV_EXTRA</code></td><td>a factor 0.5 to 3.0 on the widescreen field of view (1.0 is geometry-correct)</td><td>none (passed through)</td></tr>
+</table>
+
+<h2>Input and sound</h2>
+<table>
+  <tr><th>Variable</th><th>Values</th><th>Launcher setting</th></tr>
+  <tr><td><code>GT4_CONTROLS_FILE</code></td><td>a <code>controls.toml</code> (<a href="controls.html">Controls</a>)</td><td>Controls page</td></tr>
+  <tr><td><code>GT4_WHEEL_FILE</code></td><td>a <code>wheel.toml</code> with <code>enabled = true</code></td><td>Wheel page</td></tr>
+  <tr><td><code>GT4_PAD</code></td><td>the controller to read when several are connected</td><td>Controller</td></tr>
+  <tr><td><code>GT4_TRIGGER_FULL_RANGE</code></td><td><code>1</code>: throttle and brake over the whole trigger travel</td><td>Full trigger range</td></tr>
+  <tr><td><code>GT4_CAMERA_360</code></td><td><code>0</code> turns the right-stick chase camera off (on by default)</td><td>none</td></tr>
+  <tr><td><code>GT4_FOV_ADJUST</code></td><td><code>0</code> turns R3 + D-pad field of view off (on by default)</td><td>none</td></tr>
+  <tr><td><code>GT4_DFP_PORT</code></td><td>the virtual wheel's USB port, <code>1</code> or <code>2</code> (default 2: the one GT4 reads)</td><td>none</td></tr>
+  <tr><td><code>GT4_AUDIO_LATENCY_MS</code></td><td>sound latency target, 20 to 500 ms</td><td>none (passed through)</td></tr>
+  <tr><td><code>GT4_INPUT_RECORD</code>, <code>GT4_INPUT_REPLAY</code></td><td>a file: record the pad input, or play it back (tests, bug reports)</td><td>none</td></tr>
+</table>
+
+<h2>Diagnostics</h2>
+<table>
+  <tr><th>Variable</th><th>Values</th></tr>
+  <tr><td><code>GT4_PERF</code></td><td><code>1</code>: performance accounting from the start, with a report every 5 s (the launcher's performance report); without it, <kbd>F7</kbd>/<kbd>F8</kbd> measure an interval</td></tr>
+  <tr><td><code>GT4_VU1_VERIFY</code>, <code>GT4_VU0_VERIFY</code></td><td>re-run every Nth call of the compiled VU code in the interpreter and count mismatches (the launcher's VU check: 100 or 1000)</td></tr>
+  <tr><td><code>GT4_MTVU</code></td><td><code>0</code>: run VU1 on the game thread instead of its own worker</td></tr>
+  <tr><td><code>GT4_GS_SYNC</code></td><td><code>1</code>: synchronous GS submission (CoreGS 1.1)</td></tr>
+  <tr><td><code>GT4_HW_DUMP_DIR</code></td><td>a folder for frame dumps of headless runs (create it first)</td></tr>
+</table>
+</main>
+<footer class="site">Sources: <code>launcher/crates/gt4l-core/src/launch.rs</code> (what the launcher passes),
+<code>native/standalone.cpp</code> and <code>native/linux/linux_standalone.hpp</code> (<code>game.ini</code>), and
+each variable's reader in <code>native/</code>.</footer>
+</body>
+</html>

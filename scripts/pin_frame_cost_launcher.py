@@ -1,11 +1,11 @@
-"""Pin a TASK-084 slice (260..269) as a launcher profile: writes docs/inputs/slice<N>-pcsx2.json.
+"""Pin a TASK-084 slice (260..269) as a launcher profile: writes pins/slice<N>-pcsx2.json.
 
 The manifest is the release 1.2.0 launcher pin (slice240-pcsx2.json) with this slice's executable, runtime capsule,
 license-guard capsule and provenance. Inputs that do not change (shaders, gt4-gs package, SDL3, card seeds, the frozen
 EE library, the VU1/VU0 tables) are copied from the base manifest unchanged; the pin tests then verify each of them
 against the files on disk, so a copy can only be correct if the files really match.
 
-The output file must not exist: a new slice always gets a new pin file (docs/inputs are history, never edited).
+The output file must not exist: a new slice always gets a new pin file (pins are history, never edited).
 """
 import argparse
 import hashlib
@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = 'docs/inputs/slice240-pcsx2.json'
+BASE = 'pins/slice240-pcsx2.json'
 
 
 def sha256(path):
@@ -26,7 +26,7 @@ def pin(number, capsule, guard, build, assets_root=None, purpose=None, status=No
     exe = assets / build / 'gt4vulkan.exe'
     if not exe.exists():
         raise ValueError(f'executable not found: {exe}')
-    guard_pin = json.loads((ROOT / 'docs/inputs' / f'{guard}.json').read_text(encoding='utf-8'))
+    guard_pin = json.loads((ROOT / 'pins' / f'{guard}.json').read_text(encoding='utf-8'))
     base = json.loads((ROOT / BASE).read_text(encoding='utf-8'))
     manifest = json.loads(json.dumps(base))
     manifest.update({
@@ -45,7 +45,7 @@ def pin(number, capsule, guard, build, assets_root=None, purpose=None, status=No
         'license_guard_receipt_sha256': guard_pin['receipt_sha256'],
         'license_guard_source_sha256': guard_pin['source_sha256'],
         'purpose': purpose or 'TASK-084 frame-cost candidate (runtime side).',
-        'status': status or 'candidate; checks in docs/BUILD.md and docs/FRAME-COST-STUDY.md',
+        'status': status or 'candidate; checks in docs/history/upstream/BUILD.md and docs/runtime/FRAME-COST-STUDY.md',
         'classification': classification or (
             'TASK-084 candidate on the release 1.2.0 recipe: the slice240 build with the TASK-084 runtime capsule '
             '(instrumentation, VIF1 chain jobs, GIF fast path, VBlank journal) and the TASK-084 license guard '
@@ -56,7 +56,7 @@ def pin(number, capsule, guard, build, assets_root=None, purpose=None, status=No
             '(slice217) and gt4-gs 1.0.1 package as slice240. Changed: the runtime capsule (private/<capsule>) and the '
             'license guard capsule (kernel.cpp counters only).'),
     })
-    output = ROOT / 'docs/inputs' / f'slice{number}-pcsx2.json'
+    output = ROOT / 'pins' / f'slice{number}-pcsx2.json'
     if output.exists():
         raise ValueError(f'preserve the existing pin: {output}')
     output.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')

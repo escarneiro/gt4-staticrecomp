@@ -40,13 +40,13 @@ class PacingProfileTests(unittest.TestCase):
     def test_manifest_resolves_to_pacing_runtime_and_mode(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            manifest = root / 'docs/inputs' / PACING_MANIFEST
+            manifest = root / 'pins' / PACING_MANIFEST
             self.assertEqual(probe.expected_performance_pin(manifest, root), (PACING_RUNTIME, 'pacing'))
 
     def test_verify_accepts_only_the_pacing_evidence_contract(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            manifest = root / 'docs/inputs' / PACING_MANIFEST
+            manifest = root / 'pins' / PACING_MANIFEST
             probe.verify_performance_profile(manifest, pacing_evidence(), root)
             with self.assertRaisesRegex(ValueError, 'qualified'):
                 probe.verify_performance_profile(manifest, pacing_evidence(measurement_mode='gs-async'), root)
@@ -71,17 +71,17 @@ class PacingWrapperTests(unittest.TestCase):
             root = Path(folder)
             code, play = self.run_wrapper(['--mode', 'pacing'], root)
             self.assertEqual(code, 0)
-            play.assert_called_once_with(root, root / 'docs/inputs' / PACING_MANIFEST, performance=True)
+            play.assert_called_once_with(root, root / 'pins' / PACING_MANIFEST, performance=True)
 
     def test_verify_and_interpret_only_are_forwarded_to_pacing(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             code, play = self.run_wrapper(['--mode', 'pacing', '--vu1-verify', '50'], root)
             self.assertEqual(code, 0)
-            play.assert_called_once_with(root, root / 'docs/inputs' / PACING_MANIFEST,
+            play.assert_called_once_with(root, root / 'pins' / PACING_MANIFEST,
                                          performance=True, vu1_verify=50)
             code, play = self.run_wrapper(['--mode', 'pacing', '--vu1-interpret-only'], root)
-            play.assert_called_once_with(root, root / 'docs/inputs' / PACING_MANIFEST,
+            play.assert_called_once_with(root, root / 'pins' / PACING_MANIFEST,
                                          performance=True, vu1_interpret_only=True)
 
     def test_options_remain_rejected_outside_the_aot_modes(self):
@@ -118,7 +118,7 @@ class PacingEnvironmentTests(unittest.TestCase):
 
 class PacingManifestTests(unittest.TestCase):
     def test_launcher_manifest_lists_the_pacing_runtime_and_nine_shaders(self):
-        manifest = json.loads((ROOT / 'docs/inputs' / PACING_MANIFEST).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / PACING_MANIFEST).read_text(encoding='utf-8'))
         self.assertEqual(manifest['measurement_mode'], 'pacing')
         self.assertEqual(manifest['runtime']['path'], PACING_RUNTIME)
         self.assertEqual(manifest['source_manifest'], PACING_SOURCE)
@@ -128,7 +128,7 @@ class PacingManifestTests(unittest.TestCase):
             self.assertTrue(dependency['path'].startswith('private/slice153-pacing-shaders/'))
 
     def test_runtime_pins_match_files_when_the_build_exists(self):
-        manifest = json.loads((ROOT / 'docs/inputs' / PACING_MANIFEST).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / PACING_MANIFEST).read_text(encoding='utf-8'))
         for entry in [manifest['runtime']] + manifest['runtime_dependencies']:
             path = ROOT / entry['path']
             if not path.exists():
@@ -138,7 +138,7 @@ class PacingManifestTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(data).hexdigest(), entry['sha256'], entry['path'])
 
     def test_runtime_source_manifest_pins_the_adapter_and_shaders(self):
-        manifest = json.loads((ROOT / 'docs/inputs' / PACING_SOURCE).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / PACING_SOURCE).read_text(encoding='utf-8'))
         self.assertEqual(manifest['slice'], 153)
         self.assertEqual(set(manifest['inputs']['PORT']), {'gpu.cpp', 'gpu.hpp', 'gs.cpp', 'main.cpp'})
         self.assertEqual(len(manifest['inputs']['SHADERS']), 9)

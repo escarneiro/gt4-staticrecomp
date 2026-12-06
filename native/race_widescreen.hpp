@@ -3,7 +3,7 @@
 // TASK-079: GT4_FORCE_WIDESCREEN=1 holds the game's own 16:9 setting ("Wide" on the Screen page) at guest VBlank.
 //
 // Guest chain (Confirmed from the decompiled source at identical addresses, gt4-decomp commit e0b70c4d6; see
-// docs/BUILD.md slice211 for the sources of each address):
+// docs/history/upstream/BUILD.md slice211 for the sources of each address):
 //   word at 0x622F4C          owner pointer (the game-data object; the race option is inside it)
 //   owner + 0x38CB0           option object (MOption; setDefault = func_004363A0)
 //   option + 0x14             wide flag, 0 = 4:3, 1 = 16:9 (= owner + 0x38CC4; set by func_00437110, read by
@@ -65,7 +65,7 @@ bool record_is_widescreen(const std::uint8_t *record);
 // Guest address of the preset record that func_00439108 copies for (wide, ntsc). Pure.
 std::uint32_t widescreen_preset_address(bool wide, bool ntsc);
 
-// TASK-080 hardening (gotchas/game-data-pointer-moves-at-boot, docs/ULTRAWIDE-NATIVE-STUDY.md section 3.4). At boot
+// TASK-080 hardening (gotchas/game-data-pointer-moves-at-boot, docs/features/ULTRAWIDE-NATIVE-STUDY.md section 3.4). At boot
 // func_00108BF8 allocates one game-data object (func_0043A490, publishes it at 0x622F4C), loads data for a while, then
 // func_0010AFC8 allocates the second one and publishes it: the pointer moves once (headless: 0x0096E360, then
 // 0x00A0CC10). The hold must only write the live object, so it waits until the pointer has settled:

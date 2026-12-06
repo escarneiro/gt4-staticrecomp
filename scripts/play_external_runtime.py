@@ -37,9 +37,9 @@ def play(assets_root=None, runtime_manifest=None, capture_shapes=False, performa
         try:
             run_directory = play_directory / datetime.now().strftime('session-%Y%m%d-%H%M%S-%f')
             card = separate_card or play_directory / 'card.ps2'
-            manifest = Path(runtime_manifest or ROOT / 'docs/inputs/slice114-native-base.json').resolve()
-            if not manifest.is_relative_to(ROOT / 'docs/inputs'):
-                raise ValueError('Manual runtime manifest must stay inside repository docs/inputs')
+            manifest = Path(runtime_manifest or ROOT / 'pins/slice114-native-base.json').resolve()
+            if not manifest.is_relative_to(ROOT / 'pins'):
+                raise ValueError('Manual runtime manifest must stay inside repository pins')
             video = json.loads(manifest.read_text(encoding='utf-8'))
             if capture_shapes:
                 verify_manual_capture_profile(manifest, video, ROOT)
@@ -109,7 +109,7 @@ if __name__ == '__main__':
     parser.add_argument('--force-480p', action='store_true',
                         help='Experimental: rewrite the default 480i request to 480p progressive (GT4_FORCE_480P=1)')
     parser.add_argument('--controls', type=Path, default=None,
-                        help='Controls TOML file (docs/CONTROLS.md); default: built-in bindings')
+                        help='Controls TOML file (docs/features/CONTROLS.md); default: built-in bindings')
     options = parser.parse_args()
     try:
         play(force_480p=options.force_480p, controls_file=options.controls)

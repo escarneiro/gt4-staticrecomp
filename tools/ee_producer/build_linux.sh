@@ -4,7 +4,7 @@
 # Usage: tools/ee_producer/build_linux.sh <assets-root> <fresh-producer-directory> [c++ compiler]
 #
 # The assets root must hold the verified donor (private/references/ps2-web-recomp, checked out with
-# core.autocrlf=true; see docs/linux/L1-GAME-LIBRARY.md), private/fingerprint-check/CORE.GT4 and the Linux tooling
+# core.autocrlf=true; see docs/history/linux/L1-GAME-LIBRARY.md), private/fingerprint-check/CORE.GT4 and the Linux tooling
 # environment private/tooling-venv/bin/python with scripts/requirements.txt. The producer directory must be a fresh
 # immediate child of that private/ folder. The result is a Linux candidate library (linux-library.json), never a
 # production pin.

@@ -135,7 +135,7 @@ pub fn game_variant(game: &Game, version: &str, image_name: &str) -> String {
     }
 }
 
-/// The Spec II part of `game_variant`. The names are the pinned image names (`docs/inputs`), not file names.
+/// The Spec II part of `game_variant`. The names are the pinned image names (`pins`), not file names.
 fn spec2_variant(image_name: &str) -> String {
     let plain = format!("Spec II {SPEC2_VERSION}");
     if image_name.is_empty() || image_name == plain {

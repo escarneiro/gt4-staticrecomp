@@ -99,7 +99,7 @@ void expect_config_error(const std::string &text, const std::string &fragment, i
 }
 
 void check_default_keyboard_table() {
-  // The TASK-076 keyboard layout (docs/CONTROLS.md, keyboard-default), as (VK, PS2 bit). Several keys per button.
+  // The TASK-076 keyboard layout (docs/features/CONTROLS.md, keyboard-default), as (VK, PS2 bit). Several keys per button.
   const std::pair<std::uint8_t, std::uint16_t> layout[] = {
       {0x26, 1u << 4},  {'E', 1u << 4},       // D-pad up: Up, E
       {0x27, 1u << 5},  {'D', 1u << 5},       // D-pad right: Right, D
@@ -114,7 +114,7 @@ void check_default_keyboard_table() {
       {'F', 1u << 8},                         // L2 (gear down): F
       {'R', 1u << 9},                         // R2 (gear up): R
       {'C', 1u << 0}, {0x09, 1u << 0},        // Select (camera): C, Tab
-      {'P', 1u << 3}};                        // Start: P (hypothesis, see docs/CONTROLS.md)
+      {'P', 1u << 3}};                        // Start: P (hypothesis, see docs/features/CONTROLS.md)
   const auto keys = keyboard_bindings(default_controls());
   require(keys.size() == 20, "default keyboard table has 20 keys");
   for (const auto &expected : layout) {
@@ -305,7 +305,7 @@ void check_full_range_scale() {
       {"l2 = [\"xinput:LT\"]", "l2", 84, 255},
       {"cross = [\"xinput:RT\"]", "cross", 255, 255},
       {"r2 = [\"xinput:RT | range=45\"]", "r2", 45, 255},           // a saved TASK-147 range does not cap the full scale
-      {"r2 = [\"xinput:RT | range=84\"]", "r2", 84, 255},           // the brake on R2 (docs/CONTROLS.md)
+      {"r2 = [\"xinput:RT | range=84\"]", "r2", 84, 255},           // the brake on R2 (docs/features/CONTROLS.md)
       {"l2 = [\"xinput:LT | range=45\"]", "l2", 45, 255},           // the throttle on L2
       {"r2 = [\"xinput:RT | range=90\"]", "r2", 90, 255},
       {"r2 = [\"xinput:RT | range_full=200\"]", "r2", 45, 200},     // only the full scale changes

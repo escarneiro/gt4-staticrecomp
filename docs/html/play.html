@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install and play · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>Install and play</h1>
+<p class="lead">Download the launcher for your system, point it at your own disc image, and play. The launcher sets the
+game up once, keeps your saves, and starts the game with your settings.</p>
+
+<div class="note warn">You need your own copy of the game, as a disc image (<code>.iso</code>): Gran Turismo 4 USA
+(SCUS-97328) and/or Gran Turismo 4 Spec II (SCUS-97436). The downloads contain no game data, only programs built from
+the game code. This is a personal fork; for the official GT4Recomp releases see
+<a href="https://github.com/moesuito/gt4-staticrecomp/releases">moesuito/gt4-staticrecomp</a>.</div>
+
+<h2>What you need</h2>
+<ul>
+  <li>A 64-bit x86 computer with a graphics card and driver for <strong>Vulkan 1.2</strong> or newer.</li>
+  <li><strong>Linux</strong>: Wayland or X11, PipeWire or PulseAudio, and FUSE to open the AppImage (or start it with
+    <code>--appimage-extract-and-run</code>). Each release says the oldest distributions it runs on.</li>
+  <li><strong>Windows</strong>: Windows 10 or 11, 64-bit, and the Microsoft Edge WebView2 Runtime (built into Windows 11;
+    the setup program installs it when missing).</li>
+</ul>
+
+<h2>Install</h2>
+<h3>Linux: the AppImage</h3>
+<p>Each release has two, with the same launcher and games. Pick one by how up to date your system is:</p>
+<table>
+  <tr><th>File</th><th>For</th></tr>
+  <tr><td><code>GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage</code></td><td>Up-to-date distributions (rolling ones
+    such as openSUSE Tumbleweed or Arch). Built with the newest compilers and libraries.</td></tr>
+  <tr><td><code>GT4Recomp-&lt;version&gt;-compat-x86-64.AppImage</code></td><td>Less up-to-date systems: Ubuntu 24.04,
+    Debian 13, Linux Mint 22, Fedora 40 or newer. Use it when the other one refuses to start.</td></tr>
+</table>
+<pre><code>sha256sum -c --ignore-missing SHA256SUMS      # check the download
+chmod +x GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage
+./GT4Recomp-&lt;version&gt;-linux-x86-64.AppImage</code></pre>
+<p>One file holds the launcher and both games. It never changes itself and can be moved or replaced freely: your files
+live in <code>~/.local/share/GT4Recomp</code> (or <code>$XDG_DATA_HOME/GT4Recomp</code>).</p>
+
+<h3>Windows: setup program or portable zip</h3>
+<ul>
+  <li><strong><code>GT4Recomp-&lt;version&gt;-win64.setup.exe</code></strong> installs to <code>C:\Program Files\GT4Recomp</code>
+    with your files in <code>%APPDATA%\GT4Recomp</code>. These are the same folders as the official GT4Recomp:
+    installing over it replaces that launcher.</li>
+  <li><strong><code>GT4Recomp-&lt;version&gt;-win64.portable.zip</code></strong>: extract it anywhere and start
+    <code>GT4Recomp.exe</code>; settings and saves stay in its own <code>user</code> and <code>data</code> folders. Use
+    this to keep an official install untouched.</li>
+</ul>
+<p>Check a download in PowerShell with <code>Get-FileHash &lt;file&gt;</code> against its <code>.sha256</code> file.</p>
+
+<h2>First start</h2>
+<ol class="pipeline">
+  <li><strong>Choose your disc image.</strong> The launcher recognises the game and checks the image against the known
+    disc. The image stays where it is; the launcher only remembers where.</li>
+  <li><strong>Setup prepares the game</strong> and the renderer for your graphics card (once per game; keep the
+    launcher open until it finishes).</li>
+  <li><strong>New game or existing save.</strong> Start a new save, or import one you have (<code>.ps2</code>,
+    <code>.psu</code>, <code>.mcd</code>, <code>.bin</code>).</li>
+  <li><strong>Play.</strong> With a new save, the game first sets up its memory card: when it asks to create game data,
+    choose <strong>Yes</strong> and confirm with ✕ (Cross: <kbd>W</kbd> or <kbd>Enter</kbd> on the keyboard). If a question
+    starts on Cancel or No, press right to move to Yes or OK.</li>
+</ol>
+
+<h2>Saves and replays</h2>
+<p>Saves work like an emulator's memory cards. Each folder in <code>Saves</code> is one save, named like its folder;
+the marked save is the one the next Play uses. On the <strong>Saves</strong> page you can start a new save, import,
+rename, export (<code>.psu</code>), make another save active, and delete (to the system's trash, where you can restore
+it). The game writes the card back after each session. Replays you save in the game appear on the
+<strong>Replays</strong> page.</p>
+
+<table>
+  <tr><th>What</th><th>Linux (AppImage)</th><th>Windows (installed; the portable zip keeps both in its own folder)</th></tr>
+  <tr><td>Settings, saves (<code>user/games/&lt;game&gt;/Saves</code>), controls</td><td><code>~/.local/share/GT4Recomp/user</code></td>
+    <td><code>%APPDATA%\GT4Recomp</code></td></tr>
+  <tr><td>Prepared game files, logs (<code>data/logs/latest.log</code>)</td><td><code>~/.local/share/GT4Recomp/data</code></td>
+    <td><code>data</code> in the install folder (written to <code>%LOCALAPPDATA%\GT4Recomp</code> when that folder is
+    read-only)</td></tr>
+</table>
+
+<h2>Updates</h2>
+<p>This fork's launchers never update themselves. A new version is a new file from the
+<a href="https://github.com/escarneiro/gt4-staticrecomp/releases">fork's release page</a>: replace the AppImage, or run the new setup program.
+Your saves and settings stay.</p>
+
+<h2>Differences between the systems</h2>
+<table>
+  <tr><th></th><th>Linux</th><th>Windows</th></tr>
+  <tr><td>Renderer</td><td>CoreGS 2.0</td><td>CoreGS 2.0, or GSdx (optional download)</td></tr>
+  <tr><td>RetroAchievements, Discord</td><td>not yet</td><td>yes</td></tr>
+  <tr><td>Build</td><td>PGO-optimised</td><td>plain Release (a little heavier on the processor)</td></tr>
+</table>
+
+<h2>Troubleshooting</h2>
+<table>
+  <tr><th>Problem</th><th>What to do</th></tr>
+  <tr><td>The disc image is refused</td><td>It is not a known GT4 USA v2.00 or Spec II image, or it is damaged. Use an
+    image of your own disc, made in full.</td></tr>
+  <tr><td>The AppImage does not start</td><td>Start it from a terminal to see the message. A glibc version error means the
+    distribution is older than that build supports: use the compat AppImage; FUSE errors: install FUSE or use
+    <code>--appimage-extract-and-run</code>.</td></tr>
+  <tr><td>Slow races</td><td>Lower <em>Render scale</em>, turn off <em>Sun glare and light flares</em> and <em>Road
+    sheen</em>, or try the 30 FPS frame rate (<a href="settings.html">Settings</a>).</td></tr>
+  <tr><td>A bug to report</td><td>Attach <code>data/logs/latest.log</code>; for stutter, turn on the performance report
+    (<a href="settings.html">Settings</a>).</td></tr>
+</table>
+</main>
+<footer class="site">Sources: the release notes in <code>docs/release-notes/</code>, the launcher's own texts
+(<code>launcher/crates/gt4l-tauri/ui/locales/en-US.json</code>).</footer>
+</body>
+</html>

@@ -85,7 +85,7 @@ on the emulation thread that calls `gif::transfer` today (same as paraLLEl-GS).
 HWR may use worker threads internally only for (a) pipeline compilation,
 (b) texture-replacement file loading and decoding, (c) texture hashing of large
 uploads. A later milestone may move the whole backend to a GS thread following
-`docs/GS-ASYNC-DESIGN.md`; the interface above already allows it because no
+`docs/history/gs/GS-ASYNC-DESIGN.md`; the interface above already allows it because no
 operation returns GPU results except `read_transfer_fifo`, `map_vram`,
 `scanout` and `stats`.
 
@@ -264,7 +264,7 @@ inherited `GT4_*` variables, so they must pass these explicitly).
   a PNG decoder/encoder with a permissive licence (for example `stb_image` /
   `stb_image_write`, public domain/MIT, or libspng BSD-2), a DDS/BC reader
   written by us, VMA (MIT) optional. Pin each in `native/THIRD_PARTY.md` and
-  `docs/inputs/`.
+  `pins/`.
 - Shaders: GLSL 4.50 written by the implementation team, compiled **at build
   time** to SPIR-V by a pinned glslang, embedded in the binary; specialisation
   constants and a small set of compiled variants select features. No runtime
@@ -296,7 +296,7 @@ knowledge, ps2tek), our donor renderer (MIT) and the Vulkan specification.
 - `C:\Antigravity\gt4-wt-012\native\perf_accounting.hpp`, `perf_probe.hpp`,
   `window.cpp` (F7/F8/F11 handling, `release_frame`).
 - `docs/PARALLEL-GS-PLAN.md` on `task/012-parallel-gs`, sections 0-5.
-- `docs/GS-ASYNC-DESIGN.md` on `task/012-parallel-gs`.
+- `docs/history/gs/GS-ASYNC-DESIGN.md` on `task/012-parallel-gs`.
 - `docs/GSDX-STUDY.md` on `task/012-parallel-gs`, section 2 (entry points).
 - Research report `output-postfx-vulkan-perf.md` part B (device features,
   formats, swapchain, RDNA4 recreation stall, streaming, descriptors).

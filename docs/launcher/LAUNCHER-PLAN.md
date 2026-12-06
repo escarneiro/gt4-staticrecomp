@@ -1,8 +1,8 @@
 # TASK-019 — Launcher, installer and branding: plan
 
 Status: planning study, 2026-10-15; implementation status in section 14 (branch `task/019-launcher`). Inputs read: CLAUDE.md,
-TASKS.md, README.md, docs/BUILD.md, docs/ARCHITECTURE.md, docs/EE-PRODUCER.md,
-docs/VOLUME-READER.md, native/THIRD_PARTY.md (main and the TASK-012 worktree),
+docs/history/upstream/TASKS.md, README.md, docs/history/upstream/BUILD.md, docs/history/ARCHITECTURE.md, docs/runtime/EE-PRODUCER.md,
+docs/runtime/VOLUME-READER.md, native/THIRD_PARTY.md (main and the TASK-012 worktree),
 docs/PARALLEL-GS-PLAN.md (TASK-012 worktree), scripts/play_performance.py,
 scripts/play_external_runtime.py, scripts/external_runtime_probe.py, scripts/gt4_volume.py,
 Jogar-GT4.cmd, native/window.cpp, native/CMakeLists.txt, donor `runtime/src/iop/{sio2,io,cdvd}.cpp`,
@@ -55,7 +55,7 @@ Labels: **Confirmed** (read in code/data or measured), **High confidence**, **Hy
    `gt4l_core::display::display_plan`. Settings schema 5 (docs/launcher/MIGRATIONS.md).
 
 Consequences to record when TASK-019 starts (documentation changes, not done here):
-`TASKS.md` "First stable release" currently says *"no game assets or binaries derived from the
+`docs/history/upstream/TASKS.md` "First stable release" currently says *"no game assets or binaries derived from the
 game"*; it must be rewritten to match decision 1, and a numbered decision (`docs/decisions/0067-…`)
 should record decisions 1 and 2 with the risk acceptance. Release binaries still never enter git
 (CLAUDE.md data rules stay valid): they are built from `private/` and uploaded as release assets.
@@ -80,7 +80,7 @@ relinking cleanly.
 `Jogar-GT4.cmd` → `play_external_runtime.py` (or `play_performance.py --mode main`) →
 `external_runtime_probe.run_probe`, which:
 
-- verifies the runtime exe and dependencies against `docs/inputs/<slice>.json`;
+- verifies the runtime exe and dependencies against `pins/<slice>.json`;
 - verifies `private/fingerprint-check/CORE.GT4` (pin `85d26aa8…`, 2,020,861 bytes),
   `private/reconstructed/SCUS_973.28.elf` (pin `10f82e22…`, 6,123,004 bytes, from
   `usa-v2.00-native.json`) and **the whole ISO** (`67b6c007…`, 5,314,478,080 bytes) on every launch;
@@ -621,7 +621,7 @@ Components make no platform calls. The Windows shell (title bar, file dialog, pr
 
 ## 13. Save manager (separate task; the launcher depends on it)
 
-Proposed as **TASK-025: Save manager** (appended after the phase 2/3 numbers, per the TASKS.md rule).
+Proposed as **TASK-025: Save manager** (appended after the phase 2/3 numbers, per the docs/history/upstream/TASKS.md rule).
 - **Dependency:** the TASK-019 Saves and Replays pages and the folder-card launch need its core. The launcher can ship v1 with one slot only if TASK-025 slips.
 - **Effort:** about 14.5–17.5 agent-days for v1 (table in 13.6).
 
@@ -653,7 +653,7 @@ All findings come from read-only inspection of `private/manual-play/card.ps2` an
 | Finding | Evidence | Label |
 |---|---|---|
 | **The card is emulated at the raw SIO2 / flash-page level, not at the file level.** `memory_card()` implements the PS2 card's wire commands. `0x21/0x22/0x23` set the page address; `0x42` writes raw bytes, including the 16 spare (ECC) bytes the IOP sends; `0x43` reads raw bytes with an XOR checksum; `0x82` erases a 16-page block to 0xFF; `0x26` reports the card geometry (page size 0x200, 16 pages per block, 0x4000 pages = 8 MB); `0x27/0x28` handle the terminator and status. | Donor `runtime/src/iop/sio2.cpp:182-258` | Confirmed |
-| **The PS2 filesystem (superblock, FAT, directories, `icon.sys`, ECC) is maintained by GT4's own IOP modules** `MCMAN`/`MCSERV`/`SIO2MAN`/`SIO2D`, loaded from `cdrom0:\IRX\` and **interpreted** on the IOP (`register_hle_module` has no caller). There is no HLE of `mcman`/`mcserv`/`libmc` RPC calls (open/read/write/getdir/mkdir/delete) anywhere in the donor or in `native/`. | `docs/IOP-MAP.md` (slice 151 study); grep of `runtime/src`, `runtime/include`, `native/` for mcman/mcserv/sceMc finds nothing | Confirmed |
+| **The PS2 filesystem (superblock, FAT, directories, `icon.sys`, ECC) is maintained by GT4's own IOP modules** `MCMAN`/`MCSERV`/`SIO2MAN`/`SIO2D`, loaded from `cdrom0:\IRX\` and **interpreted** on the IOP (`register_hle_module` has no caller). There is no HLE of `mcman`/`mcserv`/`libmc` RPC calls (open/read/write/getdir/mkdir/delete) anywhere in the donor or in `native/`. | `docs/runtime/IOP-MAP.md` (slice 151 study); grep of `runtime/src`, `runtime/include`, `native/` for mcman/mcserv/sceMc finds nothing | Confirmed |
 | Consequence: ECC bytes and the directory/FAT layout on our cards are written by the real Sony `MCMAN` code, so cards produced by our runtime should be valid for PCSX2 and real hardware. | Previous row | High confidence |
 | The backing store is one 8,650,752-byte vector loaded from `--memcard` at IOP reset; a missing file becomes a blank (0xFF) card. | `sio2.cpp:47-48`, `173-179` | Confirmed |
 | `flush_cards()` runs once per VBlank (`system.cpp:132`). It rewrites the whole file in place (`ofstream` truncate) once 50 VBlanks (~0.83 s) pass with no card write. It is **not atomic**, and the donor has **no flush on exit**: closing the window less than ~0.8 s after a save could lose that save. | `sio2.cpp:322-333`, `system.cpp:127-133`; no other caller found | Confirmed (code); data-loss window is Hypothesis until tested |
@@ -807,7 +807,7 @@ Not yet owner-approved; not merged. Labels as above. Paused by the owner on 2026
 below is superseded by section 15 (Tauri 2 with the HTML design).
 
 Done (Confirmed by tests or by the screenshots in `docs/launcher/shots/`):
-- Branch merges: TASK-029 controls table (`docs/CONTROLS.md`), TASK-025 `gt4saves` and `memcard_store`,
+- Branch merges: TASK-029 controls table (`docs/features/CONTROLS.md`), TASK-025 `gt4saves` and `memcard_store`,
   origin/main (MTVU, slice 178). The launcher workspace has all five crates.
 - Saves and Replays pages use `gt4saves::library` (`launcher/crates/gt4l-app/src/saves.rs`): list, import
   (never overwrites), make active, delete to the Recycle Bin (`recycle.rs`, SHFileOperationW with
@@ -815,13 +815,13 @@ Done (Confirmed by tests or by the screenshots in `docs/launcher/shots/`):
   after the game exits. The library lives in the data folder under `library`. Tests build synthetic cards.
 - Controls: "Press a control" captures XInput buttons and triggers (`pad.rs`, XInputGetState, baseline
   taken at capture start) and keys. Stick capture is implemented and tested but has no Controls-page row.
-- `gt4controls` follows `docs/CONTROLS.md`: the mirrored tables stay, and `tests/docs_match.rs` fails when
+- `gt4controls` follows `docs/features/CONTROLS.md`: the mirrored tables stay, and `tests/docs_match.rs` fails when
   they or `docs/controls/*.toml` drift from the document.
 - Settings show only options the game reads. CoreGS 1.1 rows: Internal resolution (`PS2_SCALE` 1-3),
   Scaling filter (`GT4_PRESENT_FILTER` automatic|nearest|linear|fsr; automatic sends nothing),
   FSR sharpness (`GT4_FSR_SHARPNESS`, only with FSR, default 0.2), Deinterlacing (`GT4_DEINTERLACE`,
   default auto), Anti-aliasing (`GT4_AA`, default off). Names and values come from task/028
-  `docs/BUILD.md` slice 182 and `native/gpu_init.inc`; they exist only on that branch until it merges.
+  `docs/history/upstream/BUILD.md` slice 182 and `native/gpu_init.inc`; they exist only on that branch until it merges.
   paraLLEl-GS: super-sampling and high-resolution output only. CoreGS 2.0: one greyed entry. Display
   shows fullscreen and VSync only; the unwired overscan and offset rows were removed.
 - Release blockers: the shader folder is `<game folder>\shaders` when present, else the build-time path
@@ -859,7 +859,7 @@ What stays (Rust, unchanged, with their tests):
   Job Object, single instance.
 - `gt4l-disc`: ISO check, CORE.GT4 extraction, ELF rebuild, setup pipeline.
 - `gt4saves`: card library, import, harvest, build card.
-- `gt4controls`: the binding schema of `docs/CONTROLS.md`.
+- `gt4controls`: the binding schema of `docs/features/CONTROLS.md`.
 - XInput capture (`pad.rs`) and Recycle Bin deletes (`recycle.rs`), moved out of `gt4l-app` into a
   UI-free crate.
 

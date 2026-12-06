@@ -67,7 +67,7 @@ PERF_PROFILES = {
     'vu0-aot': ('slice160-vu0-aot.json', 'private/slice160-vu0-build/build/gt4vulkan.exe'),
     # Current main (slice178, release 1.0.0 W1): the slice166 main features plus the slice172 MTVU worker runtime
     # (GT4_MTVU default 1; 0 is the A/B path). The launcher holds 480p by default in this mode (play_performance.py).
-    # slice166 (main without MTVU) stays pinned as history: docs/inputs/slice166-main.json.
+    # slice166 (main without MTVU) stays pinned as history: pins/slice166-main.json.
     'main': ('slice178-main.json', 'private/slice178-main-build/build/gt4vulkan.exe'),
     # TASK-011 step 0 (slice169): main plus MTVU measurement counters ([mtvu-measure] lines in F8;
     # GT4_MTVU_MEASURE=0 disables them). No guest-visible change.
@@ -168,7 +168,7 @@ PERF_PROFILES = {
     # (private/slice205-license-guard-runtime; halt dump and FSV trace built in, off unless GT4_HALT_DUMP/GT4_FSV_TRACE).
     'license-guard': ('slice205-license-guard.json', 'private/slice205-license-guard-build/build/gt4vulkan.exe'),
     # TASK-014 stage B (slice208): the slice206 game recipe with the accepted explicit-seed EE library (1,105 seeds,
-    # docs/inputs/slice208-ee-entries.txt; library profile coverage). History mode: mode pcsx2 is slice209 (same library).
+    # pins/slice208-ee-entries.txt; library profile coverage). History mode: mode pcsx2 is slice209 (same library).
     'pcsx2-coverage': ('slice208-pcsx2.json', 'private/slice208-build/build/gt4vulkan.exe'),
 }
 # TASK-100/TASK-101 (release 1.3.0): the Spec II game build. The launcher starts it with the Spec II disc and the derived
@@ -209,7 +209,7 @@ PACING_OVERRIDES = {'GT4_PACING': ('paced', 'audio'),
 # TASK-060: GT4_CURSOR_AUTOHIDE (unset or 1 = hide the cursor over the picture after 3 s, 0 = never). Forwarded and
 # recorded; the settings table row cursor_autohide (launcher-only) names it.
 CURSOR_AUTOHIDE_VALUES = ('0', '1')
-# GT4_CONTROLS_FILE (docs/CONTROLS.md): input bindings in a TOML file. Unset means the built-in map.
+# GT4_CONTROLS_FILE (docs/features/CONTROLS.md): input bindings in a TOML file. Unset means the built-in map.
 CONTROLS_SCHEMA = 1
 CONTROLS_INPUTS = ('dpad_up', 'dpad_right', 'dpad_down', 'dpad_left', 'cross', 'circle', 'square',
                    'triangle', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'select', 'start',
@@ -354,7 +354,7 @@ VU1_NAME_PATTERN = re.compile(r'([0-9A-F]{16})_([0-9A-F]{4})\.bin')
 
 
 def expected_performance_pin(manifest, runtime_workspace):
-    inputs = runtime_workspace / 'docs/inputs'
+    inputs = runtime_workspace / 'pins'
     if manifest == (inputs / VU1_RECORD_MANIFEST).resolve():
         return VU1_RECORD_RUNTIME, 'vu-split'
     for mode, (name, runtime) in PERF_PROFILES.items():
@@ -395,13 +395,13 @@ def pacing_overrides(environment):
 # table that every pcsx2 manifest from slice210 on records (without it, --mode pcsx2 was refused).
 PERFORMANCE_KEYBOARD_FIXES = (
     'digital_only_slice136',
-    'TASK-076 keyboard table (controls.cpp default_controls, docs/CONTROLS.md keyboard-default); digital only',
+    'TASK-076 keyboard table (controls.cpp default_controls, docs/features/CONTROLS.md keyboard-default); digital only',
 )
 
 
 def verify_performance_profile(manifest, evidence, runtime_workspace):
     expected_runtime, expected_mode = expected_performance_pin(manifest, runtime_workspace)
-    if ((expected_mode is None and manifest != (runtime_workspace / 'docs/inputs' / PERF_MANIFEST).resolve()) or
+    if ((expected_mode is None and manifest != (runtime_workspace / 'pins' / PERF_MANIFEST).resolve()) or
             (expected_mode is not None and evidence.get('measurement_mode') != expected_mode) or
             (expected_mode in ('vu-split', 'vu1-aot', 'gs-async', 'pacing', 'vu1-flags', 'vu1-full', 'quickfix', 'vu1-all', 'quickfix2', 'quickfix3', 'vu0-aot', 'main', 'mtvu-measure', 'mtvu', 'pcsx2-stream', 'pcsx2', 'license-guard', 'pcsx2-coverage') and evidence.get('vu_scope_profile') != 'unit_split_run_fast_only') or
             evidence.get('profile') != 'performance' or
@@ -425,7 +425,7 @@ def package_tree_digest(directory):
 
 
 def gs_settings_from_environment(environment, rows):
-    """The checked GS settings of a pcsx2 run, from the table (docs/GS-SETTINGS.md).
+    """The checked GS settings of a pcsx2 run, from the table (docs/gs/GS-SETTINGS.md).
 
     GT4_GS_SETTINGS (JSON from play_performance.py --gs-setting ID=VALUE) holds the user settings. The shortcuts
     GT4_GS_SCALE (upscale, 1 to 12, default 3), GT4_GS_ASPECT (aspect) and GT4_GS_READBACK (hw_download_mode, default
@@ -462,7 +462,7 @@ def gs_settings_from_environment(environment, rows):
 
 
 def gs_config_text(environment, headless_dump_directory=None, shader_cache=None, data_root=None):
-    """The gt4-gs.ini of a pcsx2 run, generated from docs/launcher/gs-settings.toml (TASK-039, docs/GS-SETTINGS.md).
+    """The gt4-gs.ini of a pcsx2 run, generated from docs/launcher/gs-settings.toml (TASK-039, docs/gs/GS-SETTINGS.md).
 
     With no settings the text is the TASK-036 default plus HWDownloadMode (accurate): Vulkan, 3x, blending High,
     deinterlace Automatic, 16:9, vsync, mailbox allowed, readback accurate. shader_cache passes the [Folders] Cache
@@ -567,7 +567,7 @@ def gs_stream_environment(environment, runtime_evidence, binary_workspace, perfo
 
 def verify_manual_capture_profile(manifest, evidence, runtime_workspace):
     schema = evidence.get('capture_schema_version')
-    if (manifest != (runtime_workspace / 'docs/inputs' / CAPTURE_MANIFEST).resolve() or evidence.get('profile') != 'observation' or
+    if (manifest != (runtime_workspace / 'pins' / CAPTURE_MANIFEST).resolve() or evidence.get('profile') != 'observation' or
             evidence.get('capture_activation_implemented') is not True or type(schema) is not int or schema != 1 or
             evidence.get('runtime', {}).get('path') != CAPTURE_RUNTIME):
         raise ValueError('Shape capture requires the qualified manual observation runtime')
@@ -735,7 +735,7 @@ def run_probe(workspace, run_directory, frame_count, timeout_seconds, presses, c
     if performance and (not interactive or capture_shapes):
         raise ValueError('Performance play must be owner-controlled without shape capture')
     runtime_workspace = Path(runtime_workspace or workspace).resolve()
-    # Manifests come from runtime_workspace/docs/inputs; pinned binaries from binary_workspace/private.
+    # Manifests come from runtime_workspace/pins; pinned binaries from binary_workspace/private.
     binary_workspace = Path(binary_workspace or runtime_workspace).resolve()
     runtime_private = (binary_workspace / 'private').resolve()
     if capture_shapes and run_directory.absolute() != run_directory.resolve():
@@ -784,30 +784,30 @@ def run_probe(workspace, run_directory, frame_count, timeout_seconds, presses, c
 
     # Refused before any output: a bad controls file must stop the start, not the game.
     controls_path = resolve_controls_file(controls_file)
-    inputs = workspace / 'docs/inputs'
+    inputs = workspace / 'pins'
     native = json.loads((inputs / 'usa-v2.00-native.json').read_text(encoding='utf-8'))
     disc_manifest = json.loads((inputs / 'usa-v2.00.json').read_text(encoding='utf-8'))
     if runtime_manifest is None:
-        runtime_manifest = runtime_workspace / 'docs/inputs/slice114-native-base.json'
+        runtime_manifest = runtime_workspace / 'pins/slice114-native-base.json'
     runtime_manifest = runtime_manifest.resolve()
-    if not runtime_manifest.is_relative_to(runtime_workspace / 'docs/inputs'):
-        raise ValueError('Runtime manifest must be inside docs/inputs')
+    if not runtime_manifest.is_relative_to(runtime_workspace / 'pins'):
+        raise ValueError('Runtime manifest must be inside pins')
     runtime_evidence = json.loads(runtime_manifest.read_text(encoding='utf-8'))
     if capture_shapes:
         verify_manual_capture_profile(runtime_manifest, runtime_evidence, runtime_workspace)
     if performance:
         verify_performance_profile(runtime_manifest, runtime_evidence, runtime_workspace)
-    is_vu1_manifest = runtime_manifest == (runtime_workspace / 'docs/inputs' / VU1_RECORD_MANIFEST).resolve()
+    is_vu1_manifest = runtime_manifest == (runtime_workspace / 'pins' / VU1_RECORD_MANIFEST).resolve()
     if vu1_record and (not performance or not is_vu1_manifest):
         raise ValueError('VU1 recording requires the qualified VU1 record manifest')
     if is_vu1_manifest and not vu1_record:
         raise ValueError('The VU1 record manifest is only valid with VU1 recording')
-    is_aot_manifest = runtime_manifest in {(runtime_workspace / 'docs/inputs' / name).resolve() for name in VU1_AOT_MANIFESTS}
+    is_aot_manifest = runtime_manifest in {(runtime_workspace / 'pins' / name).resolve() for name in VU1_AOT_MANIFESTS}
     if (vu1_verify or vu1_interpret_only) and (not performance or not is_aot_manifest):
         raise ValueError('VU1 AOT verification and interpret-only require the qualified VU1 AOT manifest')
     if vu1_verify < 0 or (vu1_verify and vu1_interpret_only):
         raise ValueError('VU1 AOT verification needs a positive sample period and the AOT path (not interpret-only)')
-    is_vu0_manifest = runtime_manifest in {(runtime_workspace / 'docs/inputs' / name).resolve() for name in VU0_AOT_MANIFESTS}
+    is_vu0_manifest = runtime_manifest in {(runtime_workspace / 'pins' / name).resolve() for name in VU0_AOT_MANIFESTS}
     if vu0_verify < 0 or (vu0_verify and not (performance and is_vu0_manifest)):
         raise ValueError('VU0 AOT verification needs a positive sample period and the vu0-aot manifest')
     executable_pin = runtime_evidence['runtime']
@@ -1038,7 +1038,7 @@ def main():
     parser.add_argument('--capture-audio', action='store_true', help='Record guest PCM in private audio.wav')
     parser.add_argument('--interactive', action='store_true', help='Manual window play without scripted input or captures')
     parser.add_argument('--controls', type=Path, default=None,
-                        help='Controls TOML file (docs/CONTROLS.md); default: built-in bindings')
+                        help='Controls TOML file (docs/features/CONTROLS.md); default: built-in bindings')
     parser.add_argument('--force-480p', action='store_true',
                         help='Experimental: hold the race display index at 480p (GT4_FORCE_480P=1)')
     parser.add_argument('--assets-root', type=Path,

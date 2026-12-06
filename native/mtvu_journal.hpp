@@ -1,4 +1,4 @@
-// TASK-011 step 1: ordered GS-operation journal for the MTVU worker (docs/MTVU-PLAN.md sections 5.1-5.3).
+// TASK-011 step 1: ordered GS-operation journal for the MTVU worker (docs/runtime/MTVU-PLAN.md sections 5.1-5.3).
 //
 // The EE thread owns the journal. Every GS operation that must keep its program order is appended here:
 // EE-side GIF transfers (PATH3 uploads, DMA ch2), privileged resets and VBlank flushes, and one Placeholder per

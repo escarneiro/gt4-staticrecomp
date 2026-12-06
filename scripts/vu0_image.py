@@ -1,7 +1,7 @@
 """Static VU0 microcode image of GT4 USA v2.00, and the VCALLMS entry list for gt4_vu_recomp.
 
 Slice 160 (TASK-013). The EE uploads the VU0 microcode at startup from vaddr 0x6D3280, size 0xA80
-(docs/VU0-MICROCODE-MAP.md). Unlike VU1, the bytes are stored in plain form in the pinned
+(docs/runtime/VU0-MICROCODE-MAP.md). Unlike VU1, the bytes are stored in plain form in the pinned
 reconstructed ELF at file offset 0x5D4280. The image is the 2,688-byte upload padded with zeros to
 the 4 KiB VU0 code memory, so the emitter and the runtime read the same bytes.
 
@@ -9,11 +9,11 @@ Commands:
   build    read the upload from the pinned ELF, pad to 4096 bytes and write a fresh image directory
            (vu0_image.bin and vu0_image.json). Also writes the PT_LOAD control and the EE upload
            control (lui/addiu pairs for the vaddr, not a full routine decode)
-  check    verify an image file against the pin in docs/inputs/slice160-vu0-image.json
+  check    verify an image file against the pin in pins/slice160-vu0-image.json
   entries  write the VCALLMS entry list for gt4_vu_recomp --entries (one 4-digit hex address per
            line) and a LIST.json sidecar with the policy label
 
-Entry list (docs/VU0-MICROCODE-MAP.md, the 14 entries listed there). The plan (slice 158) lists 12
+Entry list (docs/runtime/VU0-MICROCODE-MAP.md, the 14 entries listed there). The plan (slice 158) lists 12
 addresses as VCALLMS-only and two (0x308, 0x478) as fall-through suffixes of 0x2E8 and 0x460; the
 slice-160 table includes all 14 so that a VCALLMS to any listed address runs compiled. A
 VCALLMS to an address outside the list is counted as interpreted_calls by the runtime.
@@ -31,8 +31,8 @@ ELF_VADDR = 0x6D3280
 UPLOAD_BYTES = 0xA80
 IMAGE_BYTES = 4096
 PT_LOAD = 1
-PINS = ROOT / 'docs/inputs/slice160-vu0-image.json'
-ELF_PIN = ROOT / 'docs/inputs/usa-v2.00-native.json'
+PINS = ROOT / 'pins/slice160-vu0-image.json'
+ELF_PIN = ROOT / 'pins/usa-v2.00-native.json'
 VCALLMS_ENTRIES = (0x058, 0x078, 0x0B8, 0x0F8, 0x2E8, 0x308, 0x460, 0x478, 0x548, 0x678, 0x700, 0x858, 0x900, 0x930)
 
 
@@ -75,7 +75,7 @@ def ee_upload_control(elf_bytes):
     """Counts lui/addiu pairs that build 0x006D3280 (the VU0 vaddr) and 0x00000A80 (the size).
 
     This is a word scan of the ELF, not a routine decode. It shows the constants exist in code;
-    the caller and the upload routine are documented in docs/VU0-MICROCODE-MAP.md (Unknown here).
+    the caller and the upload routine are documented in docs/runtime/VU0-MICROCODE-MAP.md (Unknown here).
     """
     lui_hi_vaddr = 0x006D
     pairs = 0
@@ -153,7 +153,7 @@ def cmd_entries(arguments):
     list_sha = hashlib.sha256(text.encode('ascii')).hexdigest()
     sidecar = {'policy': 'vcallms', 'entries': len(VCALLMS_ENTRIES), 'entry_list_sha256': list_sha,
                'image_sha256': hashlib.sha256(image).hexdigest(),
-               'rule': 'the 14 entries of docs/VU0-MICROCODE-MAP.md (slice 160 includes the two fall-through suffixes)'}
+               'rule': 'the 14 entries of docs/runtime/VU0-MICROCODE-MAP.md (slice 160 includes the two fall-through suffixes)'}
     Path(str(arguments.out) + '.json').write_text(json.dumps(sidecar, indent=2) + '\n', encoding='utf-8')
     print(f'vu0-entries: {len(VCALLMS_ENTRIES)} vcallms entries, sha256={list_sha}')
     return 0

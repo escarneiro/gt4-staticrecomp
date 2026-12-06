@@ -2,8 +2,8 @@
 
 The seeds are guest function starts that the translator has no entry for. Production
 pins, the production producer and the production launcher are not changed. Each
-seed set is pinned in docs/inputs/slice208-ee-entries.json; each library profile is
-pinned in docs/inputs/slice208-ee-libraries.json.
+seed set is pinned in pins/slice208-ee-entries.json; each library profile is
+pinned in pins/slice208-ee-libraries.json.
 """
 
 import argparse
@@ -20,8 +20,8 @@ from ee_producer import (ROOT, existing_producer, generated_inventory, identity,
 from render_contract_inventory import executable_segments, resolve_dispatch
 
 
-SEED_MANIFEST = 'docs/inputs/slice208-ee-entries.json'
-LIBRARY_MANIFEST = 'docs/inputs/slice208-ee-libraries.json'
+SEED_MANIFEST = 'pins/slice208-ee-entries.json'
+LIBRARY_MANIFEST = 'pins/slice208-ee-libraries.json'
 ADDRESS_LINE = re.compile(r'0x[0-9A-F]{8}')
 STATS_LINE = re.compile(r'code (\d+) instructions .*?functions (\d+), entries (\d+), rejected seeds (\d+)')
 BASELINE_GENERATED = 'private/reference-acceleration-study/generated'

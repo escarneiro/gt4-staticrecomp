@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TRANSLATOR = Path("private/reference-acceleration-study/eerecomp.exe")
 TRANSLATOR_SHA256 = "5aec705e31da349c941414fd54be264000459c3cb0d22727e7d810b5b24b03c0"
 TRANSLATOR_SIZE = 692224
-ELF_PIN = ROOT / "docs/inputs/spec2-elf.json"
+ELF_PIN = ROOT / "pins/spec2-elf.json"
 
 
 def sha256(path):

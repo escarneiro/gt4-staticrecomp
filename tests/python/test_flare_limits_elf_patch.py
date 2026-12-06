@@ -23,7 +23,7 @@ import flare_limits_elf_patch as table  # noqa: E402
 ASSETS = Path(os.environ.get('GT4_ASSETS_ROOT', 'C:/Antigravity/gt4-staticrecomp'))
 ELF = ASSETS / 'private/reconstructed/SCUS_973.28.elf'
 PRODUCER = ASSETS / f'private/slice299-ee-flare-producer'
-MANIFEST = ROOT / 'docs/inputs/slice299-ee-libraries.json'
+MANIFEST = ROOT / 'pins/slice299-ee-libraries.json'
 
 # The helper words, pinned from the verified assembly (2026-10-25). A change to the assembly must change this table.
 PINNED_HELPERS = {

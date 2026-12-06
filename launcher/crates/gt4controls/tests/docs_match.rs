@@ -1,4 +1,4 @@
-// The mirrored tables in gt4controls must match docs/CONTROLS.md (the single source of the controls
+// The mirrored tables in gt4controls must match docs/features/CONTROLS.md (the single source of the controls
 // contract) and the shipped example files. This test reads the document from the repository root,
 // so it runs only inside the repository checkout (as the other launcher tests do).
 
@@ -20,7 +20,7 @@ fn read(relative: &str) -> String {
 fn inputs_table() -> BTreeMap<String, (String, String)> {
     let mut rows = BTreeMap::new();
     let mut in_inputs = false;
-    for line in read("docs/CONTROLS.md").lines() {
+    for line in read("docs/features/CONTROLS.md").lines() {
         if line.starts_with("## ") {
             in_inputs = line.trim() == "## Inputs";
         }

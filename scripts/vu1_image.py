@@ -1,6 +1,6 @@
 """Static VU1 microcode image of GT4 USA v2.00, and explicit entry lists for gt4_vu_recomp.
 
-Slice 155. The 16 KiB VU1 code memory is one static image (docs/VU1-MICROCODE-SOURCE.md).
+Slice 155. The 16 KiB VU1 code memory is one static image (docs/runtime/VU1-MICROCODE-SOURCE.md).
 Its first 0x3FF0 bytes are stored XOR-encrypted in the pinned reconstructed ELF at file
 offset 0x525DD0. The keystream is state = 0x32277070; for each byte the state is advanced
 (state = 0x5D588B65 * state + 1 mod 2^32) and plain = enc ^ (state & 0xFF). The last 16
@@ -10,7 +10,7 @@ blob over 0x0000-0x3FEF; a mismatch refuses the build.
 
 Commands:
   build    decrypt the pinned ELF blob, append the snapshot tail and write a fresh image directory
-  check    verify an image file against the pins in docs/inputs/slice155-vu1-image.json
+  check    verify an image file against the pins in pins/slice155-vu1-image.json
   entries  write an explicit entry list for gt4_vu_recomp --entries (one 4-digit hex address per line)
   corpus   write one KEY_ENTRY.bin file per entry (the recorded-file layout of gt4_vu_recomp), so the
            corpus differential test covers the same entries; the keys are the donor program keys
@@ -18,7 +18,7 @@ Commands:
   compare  check that the targeted table rows (key, digest, flag elision, sites) equal the full table
            rows, and print the full table's flag-elision counts (slice 157)
 
-Entry policies (see docs/BUILD.md, slices 155 and 157). `entries` also writes LIST.json with the policy label:
+Entry policies (see docs/history/upstream/BUILD.md, slices 155 and 157). `entries` also writes LIST.json with the policy label:
 
   all       every 8-byte aligned address of the image (2048 entries)
   targeted  address 0, the 8-byte address after each E-bit delay slot, every branch and jump-link
@@ -42,8 +42,8 @@ KEY_STATE = 0x32277070
 KEY_MULTIPLIER = 0x5D588B65
 END_BIT = 0x40000000
 IMMEDIATE_BIT = 0x80000000
-PINS = ROOT / 'docs/inputs/slice155-vu1-image.json'
-ELF_PIN = ROOT / 'docs/inputs/usa-v2.00-native.json'
+PINS = ROOT / 'pins/slice155-vu1-image.json'
+ELF_PIN = ROOT / 'pins/usa-v2.00-native.json'
 
 
 def decrypt_blob(encrypted):
@@ -86,7 +86,7 @@ def build_image(elf_bytes, snapshots):
 
 def build_image_with_pinned_tail(elf_bytes, pins=None):
     """TASK-074: builds the image without recorded snapshots. The 16 tail bytes come from the pinned manifest
-    (docs/inputs/slice155-vu1-image.json tail_hex, itself controlled by 86 snapshots), and both the decrypted blob and the
+    (pins/slice155-vu1-image.json tail_hex, itself controlled by 86 snapshots), and both the decrypted blob and the
     whole image must equal their pins, so the result is the qualified image or nothing."""
     pins = pins if pins is not None else json.loads(PINS.read_text(encoding='utf-8'))
     encrypted = elf_bytes[ELF_OFFSET:ELF_OFFSET + BLOB_BYTES]
@@ -358,7 +358,7 @@ def cmd_entries(arguments):
                'image_sha256': hashlib.sha256(image).hexdigest(),
                'table_manifest': arguments.table_manifest or None,
                'rules': 'every 8-byte aligned address (2048)' if arguments.policy == 'all' else
-               'slice155 targeted rules (docs/BUILD.md slice155) plus the entries of --table-manifest'}
+               'slice155 targeted rules (docs/history/upstream/BUILD.md slice155) plus the entries of --table-manifest'}
     Path(str(arguments.out) + '.json').write_text(json.dumps(sidecar, indent=2) + '\n', encoding='utf-8')
     print(f'vu1-entries: {len(entries)} {arguments.policy} entries, sha256={list_sha}')
     return 0

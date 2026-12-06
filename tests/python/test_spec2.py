@@ -1,4 +1,4 @@
-"""TASK-100 S1: Spec II patch-set tools (docs/SPEC2-PATCHES.md).
+"""TASK-100 S1: Spec II patch-set tools (docs/features/SPEC2-PATCHES.md).
 
 Pure checks: they never read the owner's discs. The beta container, the injector ELF and the diff are exercised with
 synthetic images built here, and the disc-derived constants are pinned so an accidental edit fails.
@@ -31,7 +31,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual(beta.CONTAINER_TAG, 0x0101)
 
     def test_spec2_patch_pin_matches_the_tool(self):
-        pin = json.loads((ROOT / 'docs/inputs/spec2-patches.json').read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins/spec2-patches.json').read_text(encoding='utf-8'))
         self.assertEqual(pin['schema_version'], 1)
         self.assertEqual(pin['counts'], {'total': 35, 'text': 18, 'data': 17, 'payload': 0})
         self.assertEqual(pin['elf']['sha256'],
@@ -49,7 +49,7 @@ class PinTests(unittest.TestCase):
             self.assertRegex(header['sha256'], r'^[0-9a-f]{64}$')
 
     def test_beta_pin_matches_the_tool(self):
-        pin = json.loads((ROOT / 'docs/inputs/spec2-beta.json').read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins/spec2-beta.json').read_text(encoding='utf-8'))
         self.assertEqual(pin['derived_elf']['sha256'],
                          '2e5621ede797ff064eef4c51eff7d4ad01e0cefb82bc9895107ee818192aa039')
         self.assertEqual(pin['container']['inflated_size_bytes'], 6505204)
@@ -73,7 +73,7 @@ class CrcTests(unittest.TestCase):
 class SalsaTests(unittest.TestCase):
     def test_keystream_is_pinned(self):
         # A change in the state layout or the rounds changes this hash; the disc-derived evidence for the variant is
-        # in docs/SPEC2-PATCHES.md.
+        # in docs/features/SPEC2-PATCHES.md.
         stream = beta.salsa20_stream_xor(beta.SALSA_KEY, bytes.fromhex('0800fafd86b828ed'), bytes(128))
         self.assertEqual(stream[:16].hex(), 'edf8d425eceaa4009ab024b00c6f1a78')
         self.assertEqual(hashlib.sha256(stream).hexdigest(),
@@ -249,7 +249,7 @@ class VuTests(unittest.TestCase):
             spec2_vu.spec2_file_offset(0x80000000)
 
     def test_vu_pin_matches_the_tool_contract(self):
-        pin = json.loads((ROOT / 'docs/inputs/spec2-vu.json').read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins/spec2-vu.json').read_text(encoding='utf-8'))
         self.assertEqual(pin['vu1']['expected_prefix'], 'ae6b6cb3b4406ff3')
         self.assertTrue(pin['vu1']['decrypted_sha256'].startswith('ae6b6cb3b4406ff3'))
         self.assertTrue(pin['vu1']['identical_to_v200'])
@@ -261,7 +261,7 @@ class VuTests(unittest.TestCase):
 
 class IopTests(unittest.TestCase):
     def test_pin_is_complete_and_policied(self):
-        pin = json.loads((ROOT / 'docs/inputs/spec2-iop.json').read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins/spec2-iop.json').read_text(encoding='utf-8'))
         allowed = set(pin['policies'])
         self.assertEqual(len(pin['modules']), 35)
         for module in pin['modules']:
@@ -304,9 +304,9 @@ class DerivedElfTests(unittest.TestCase):
 
     def test_pin_matches_the_patch_table(self):
         import spec2_elf_patch
-        elf_pin = json.loads((ROOT / 'docs/inputs/spec2-elf.json').read_text(encoding='utf-8'))
-        patch_pin = json.loads((ROOT / 'docs/inputs/spec2-patches.json').read_text(encoding='utf-8'))
-        iso_pin = json.loads((ROOT / 'docs/inputs/spec2-iso.json').read_text(encoding='utf-8'))
+        elf_pin = json.loads((ROOT / 'pins/spec2-elf.json').read_text(encoding='utf-8'))
+        patch_pin = json.loads((ROOT / 'pins/spec2-patches.json').read_text(encoding='utf-8'))
+        iso_pin = json.loads((ROOT / 'pins/spec2-iso.json').read_text(encoding='utf-8'))
         injector = [p for p in patch_pin['patches'] if p.get('source', 'injector') == 'injector']
         self.assertEqual(elf_pin['patches_applied'], len(injector))
         self.assertEqual(elf_pin['original']['sha256'], patch_pin['elf']['sha256'])
@@ -321,8 +321,8 @@ class DerivedElfTests(unittest.TestCase):
 
 class EeGenerateTests(unittest.TestCase):
     def test_pin_is_consistent(self):
-        pin = json.loads((ROOT / 'docs/inputs/spec2-ee-generated.json').read_text(encoding='utf-8'))
-        elf = json.loads((ROOT / 'docs/inputs/spec2-elf.json').read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins/spec2-ee-generated.json').read_text(encoding='utf-8'))
+        elf = json.loads((ROOT / 'pins/spec2-elf.json').read_text(encoding='utf-8'))
         self.assertEqual(pin['input_elf']['sha256'], elf['derived']['sha256'])
         self.assertEqual(pin['translator']['sha256'],
                          '5aec705e31da349c941414fd54be264000459c3cb0d22727e7d810b5b24b03c0')
@@ -391,7 +391,7 @@ class IopRebootImageTests(unittest.TestCase):
             iop_image.parse_image(b'\x7fELF' + b'\x00' * 64)
 
     def test_pin_matches_the_tool(self):
-        pin = json.loads((ROOT / 'docs/inputs/spec2-dnas310.json').read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins/spec2-dnas310.json').read_text(encoding='utf-8'))
         self.assertEqual(pin['spec2_iso_sha256'],
                          '6a3484b9672c10a92154ecee6faa5bbcfd4ed8cd538d8283e429c3fe6e1704b2')
         self.assertEqual(pin['image']['path'], '/DNAS310.IMG;1')
@@ -439,7 +439,7 @@ class Spec2RuntimeCapsuleTests(unittest.TestCase):
             runtime.apply_spec2_iop('void reboot() {\n}\n')
 
     def test_capsule_pin_is_consistent(self):
-        pin = json.loads((ROOT / 'docs/inputs/slice276-spec2-iop-runtime.json').read_text(encoding='utf-8'))
+        pin = json.loads((ROOT / 'pins/slice276-spec2-iop-runtime.json').read_text(encoding='utf-8'))
         self.assertEqual(pin['donor_sha256']['iop/sif.cpp'],
                          '182a24218d719a669b3742867f9901b49d2e1043393f2211e93363dc0180dacc')
         self.assertIn('sif.cpp', pin['source_sha256'])

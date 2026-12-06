@@ -27,3 +27,9 @@ GSdx is the PCSX2 GS renderer of the PCSX2 project (https://pcsx2.net; the proje
 launcher offers it as the Graphics renderer "GSdx". It is the separate program `gt4-gs.exe`, built from the GPL-3.0-or-later
 fork `moesuito/gt4recomp-gs` (based on PCSX2 v2.8.2), downloaded only when it is selected. It runs in its own process and
 is not part of GT4Recomp's MIT code; the release archive carries its licence and source.
+
+## CORE-MATH (Linux game programs)
+
+The Linux game programs contain the correctly rounded `atan2f` of the CORE-MATH project
+(https://core-math.gitlabpages.inria.fr/), `native/linux/third_party/core_math_atan2f.c`, unchanged. Copyright (c)
+2022-2026 Alexei Sibidanov and Paul Zimmermann, MIT licence (the full text is at the top of that file).

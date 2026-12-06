@@ -26,7 +26,7 @@ class PerformanceLauncherTests(unittest.TestCase):
                 # Release 1.0.0 W1: --mode main (and, from TASK-036, --mode pcsx2) holds 480p by default;
                 # the other modes keep the donor request.
                 expected = {'force_480p': True} if mode in ('main', 'pcsx2', 'pcsx2-slice268', 'license-guard', 'pcsx2-coverage') else {}
-                play.assert_called_once_with(root, root / 'docs/inputs' / PERF_PROFILES[mode][0], performance=True, **expected)
+                play.assert_called_once_with(root, root / 'pins' / PERF_PROFILES[mode][0], performance=True, **expected)
 
     def test_main_mode_holds_480p_by_default_with_hidden_opt_out(self):
         with patch.dict(os.environ):
@@ -54,7 +54,7 @@ class PerformanceLauncherTests(unittest.TestCase):
     def test_lock_failure_and_profile_rejection_preserve_card(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            inputs = root / 'docs/inputs'
+            inputs = root / 'pins'
             inputs.mkdir(parents=True)
             manifest = inputs / PERF_MANIFEST
             evidence = {'profile': 'performance', 'perf_schema_version': 1,
@@ -87,7 +87,7 @@ class PerformanceLauncherTests(unittest.TestCase):
             with patch.object(performance, 'ROOT', root), patch.object(performance, 'play') as play, \
                  patch.object(sys, 'argv', ['perf', '--assets-root', str(root), '--mode', 'vu1-record']):
                 self.assertEqual(performance.main(), 0)
-            play.assert_called_once_with(root, root / 'docs/inputs' / VU1_RECORD_MANIFEST,
+            play.assert_called_once_with(root, root / 'pins' / VU1_RECORD_MANIFEST,
                                          performance=True, vu1_record=True)
             with patch.object(performance, 'ROOT', root), patch.object(performance, 'play') as play, \
                  patch.object(sys, 'argv', ['perf', '--assets-root', str(root)]):
@@ -97,7 +97,7 @@ class PerformanceLauncherTests(unittest.TestCase):
     def test_vu1_record_launch_passes_flag_and_protects_card(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
-            inputs = root / 'docs/inputs'
+            inputs = root / 'pins'
             inputs.mkdir(parents=True)
             manifest = inputs / VU1_RECORD_MANIFEST
             evidence = {'profile': 'performance', 'perf_schema_version': 1,

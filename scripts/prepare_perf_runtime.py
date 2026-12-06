@@ -35,7 +35,7 @@ Options:
 
 Slices 156 and 158 used --gs-crt-override and --display-table-override. Both hooks were removed in slice164
 (the 480p switch is a host-side guest RAM write, native/race_display.*). Their capsules stay pinned in
-docs/inputs and are not re-derivable from this script.
+pins and are not re-derivable from this script.
 """
 import argparse
 import hashlib
@@ -466,7 +466,7 @@ def apply_mtvu_runtime(name, source):
     return result
 
 
-# TASK-084 (slice260): the frame-cost instrumentation hooks (docs/FRAME-COST-STUDY.md section 6). They are applied only
+# TASK-084 (slice260): the frame-cost instrumentation hooks (docs/runtime/FRAME-COST-STUDY.md section 6). They are applied only
 # with --frame-cost, on top of the --mtvu (and --gs-stream) derivation, so every capsule before slice260 stays
 # reproducible byte for byte from this script. Each site is a scope or a counter; nothing guest-visible changes.
 FRAME_COST_PATCHES = {

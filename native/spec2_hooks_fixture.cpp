@@ -2,7 +2,7 @@
 //
 // This target compiles with GT4_TARGET_SPEC2, in v2.00 builds too, so the rules below always run against the Spec II
 // table (the same pattern as gt4_quickfix_v200_fixture for the v2.00 hooks). The record/preset bytes are the values a
-// menu RAM dump of the Spec II image holds (docs/SPEC2-PLAN.md, S8).
+// menu RAM dump of the Spec II image holds (docs/features/SPEC2-PLAN.md, S8).
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -90,7 +90,7 @@ void check_table() {
   expect(match_or_never(kSpec2Hooks.shape_call_pc) == kNeverMatch, "shape observer disabled");
 }
 
-// TASK-100 S8b: the Spec II license demo guard values (derived ELF; see docs/SPEC2-PLAN.md).
+// TASK-100 S8b: the Spec II license demo guard values (derived ELF; see docs/features/SPEC2-PLAN.md).
 void check_license_guard_table() {
   expect(kSpec2Hooks.license_load_demo_inputs == 0x2012C8u, "loadDemoInputs");
   expect(kSpec2Hooks.license_loader_entry == 0x10CA18u, "license loader entry");

@@ -9,6 +9,7 @@
 #include <map>
 #include <bit>
 #include <chrono>
+#include <climits>
 #ifdef _WIN32
 #include <intrin.h>
 #else
@@ -31,6 +32,7 @@
 #include "core2_gpu.hpp"
 #include "core2_replace.hpp"
 #include "core2_upload.hpp"
+#include "core2_2d_split.hpp"
 #include "hw_batch.hpp"
 #include "hw_clut.hpp"
 #include "hw_front_end.hpp"
@@ -46,6 +48,7 @@
 #include "hw_gs_replace/packs.hpp"
 #include "../cpuref/cpuref_draw.hpp"
 #include "../cpuref/cpuref_memory.hpp"
+#include "../../coregs3/coregs3_vram.hpp"
 
 namespace hwgs::core2 {
 namespace {
@@ -56,6 +59,387 @@ using memory::Psm;
 constexpr std::uint32_t kAllBlocks = memory::kBlocksTotal;
 constexpr std::uint32_t kAgeLimitFrames = 60;      // 6.2
 constexpr std::uint64_t kRecentUploadDraws = 500;  // 2.4b
+
+// TASK-090 CoreGS 3.0: the GS local memory sidecar of the captured frames (native/coregs3/coregs3_vram.hpp).
+// GT4_COREGS3_VRAM=<file> enables it; GT4_COREGS3_VRAM_VBLANKS=a-b selects the guest VBlanks (defaulting to
+// GT4_COREGS3_CAPTURE_VBLANKS), GT4_COREGS3_VRAM_BLOCKS=a-b the full-range block window (inclusive, base 0; default the
+// measured car range 0x2BC0..0x38FF), GT4_COREGS3_VRAM_PASSES=a,b,c the pass-begin markers to keep (default every
+// marker), GT4_COREGS3_VRAM_DRAWS=0 to leave the per-draw texture windows out (default on) and
+// GT4_COREGS3_VRAM_MAX_FRAMES the record bound (default 32; it bounds records, and a captured frame now holds one
+// vblank record plus one per pass marker plus one per draw). The block bytes are copied on the GS worker (or the EE
+// when the GS worker thread is off) and the file is written at shutdown, never on the guest's timeline (the capture's
+// rule, docs/coregs3/COREGS3-HOOKS.md §7). It reads the CPU shadow memory only; it never writes guest memory and never touches
+// the renderer state.
+//
+// Four record kinds (docs/coregs3/COREGS3-HOOKS.md §15, §24):
+//   * the vblank record is the frame-end Flush sampled once per VBlank. Its `vblank` is the worker's counter at the
+//     flush: the capture frame with `vblank == header.vblank - 1` is the frame whose interval ended at that VSYNC. This
+//     is the version 1 record, kept as the counted fallback;
+//   * the pass-begin record is sampled when the GS stream reaches a K7 pass marker. Its `vblank` is the capture frame's
+//     own VBlank and `pass` the PassId. The measured race frame uploads its world textures during the course pass, so
+//     every pass-begin record still holds the previous content: it is kept as evidence and as a secondary fallback;
+//   * the draw record is sampled at the K1 pre-call marker of one captured draw; it also predates the frame's uploads
+//     in this scene and is kept as evidence and as a third fallback;
+//   * the job record (TASK-090's fix) is sampled on the GS worker right before a VU1 job executes: every command posted
+//     before the job, its texture uploads included, has run, and nothing of the job has. Its windows are the
+//     texture/palette blocks the job's TEX0 writes bind, which is the content the draw samples.
+class Coregs3VramDump {
+public:
+    Coregs3VramDump() { Configure(); }
+    ~Coregs3VramDump() { Write(); }
+    Coregs3VramDump(const Coregs3VramDump &) = delete;
+    Coregs3VramDump &operator=(const Coregs3VramDump &) = delete;
+
+    void MaybeDump(std::uint64_t vblank, const std::uint8_t *memory) {
+        if (!enabled_ || records_.size() >= maxRecords_ || vblank < firstVblank_ || vblank > lastVblank_ ||
+            vblank == lastDumped_)
+            return;
+        lastDumped_ = vblank;
+        Record record;
+        record.kind = gt4::coregs3::vram::kRecordVblank;
+        record.vblank = vblank;
+        record.first_block = firstBlock_;
+        record.block_count = blockCount_;
+        Capture(record, memory);
+        ++vblankRecords_;
+    }
+
+    // TASK-090 pass textures: one pass-begin snapshot of the configured full range. Runs on the GS stream's owner (the
+    // GS worker, or the EE thread when the worker is off), in stream order at the K7 marker.
+    void MaybeMark(std::uint32_t pass, std::uint64_t vblank, const std::uint8_t *memory) {
+        if (!enabled_) return;
+        if (vblank < firstVblank_ || vblank > lastVblank_) {
+            ++marksOutsideRange_;
+            return;
+        }
+        if (!PassWanted(pass)) {
+            ++marksFiltered_;
+            return;
+        }
+        if (records_.size() >= maxRecords_) {
+            ++marksRefusedBound_;
+            return;
+        }
+        Record record;
+        record.kind = gt4::coregs3::vram::kRecordPassBegin;
+        record.vblank = vblank;
+        record.pass = pass;
+        record.first_block = firstBlock_;
+        record.block_count = blockCount_;
+        Capture(record, memory);
+        ++markRecords_;
+    }
+
+    // TASK-090 pass textures: one draw's texture/palette windows, copied in stream order at the draw's K1 marker.
+    void MaybeDrawTextures(std::uint32_t label, std::uint64_t vblank,
+                           const gt4::coregs3::vram::Window *windows, std::uint32_t window_count,
+                           const std::uint8_t *memory) {
+        if (!enabled_) return;
+        if (!drawWindows_) {
+            ++drawsFiltered_;
+            return;
+        }
+        if (vblank < firstVblank_ || vblank > lastVblank_) {
+            ++drawsOutsideRange_;
+            return;
+        }
+        if (window_count == 0 || window_count > gt4::coregs3::vram::kMaxCaptureWindows) {
+            ++drawsRefused_;
+            return;
+        }
+        if (records_.size() >= maxRecords_) {
+            ++drawsRefusedBound_;
+            return;
+        }
+        Record record;
+        record.kind = gt4::coregs3::vram::kRecordDrawTexture;
+        record.vblank = vblank;
+        record.label = label;
+        std::uint32_t first = gt4::coregs3::vram::kBlocksTotal;
+        for (std::uint32_t index = 0; index < window_count; ++index) {
+            gt4::coregs3::vram::Window window = windows[index];
+            if (window.block_count == 0 || window.first_block >= gt4::coregs3::vram::kBlocksTotal) continue;
+            if (window.block_count > gt4::coregs3::vram::kBlocksTotal - window.first_block)
+                window.block_count = gt4::coregs3::vram::kBlocksTotal - window.first_block;
+            record.windows.push_back(window);
+            if (window.first_block < first) first = window.first_block;
+            record.block_count += window.block_count;
+        }
+        if (record.windows.empty()) {
+            ++drawsRefused_;
+            return;
+        }
+        record.first_block = first;
+        Capture(record, memory);
+        ++drawRecords_;
+    }
+
+    // TASK-090 pass textures: one VU1 job's texture/palette windows, copied on the GS worker before the job executes.
+    // This is the record the offline world path binds: the job's uploads have landed and none of the job's own drawing
+    // has run, so the copy is the content the draw samples.
+    void MaybeJobTextures(std::uint32_t label, std::uint64_t vblank,
+                          const gt4::coregs3::vram::Window *windows, std::uint32_t window_count,
+                          const std::uint8_t *memory) {
+        if (!enabled_) return;
+        if (!jobWindows_) {
+            ++jobsFiltered_;
+            return;
+        }
+        // The job's vblank is the GS worker's counter, within one of the capture frame's own.
+        const std::uint64_t lastWithSlack = lastVblank_ == ~0ull ? lastVblank_ : lastVblank_ + 1u;
+        if (vblank + 1 < firstVblank_ || vblank > lastWithSlack) {
+            ++jobsOutsideRange_;
+            return;
+        }
+        if (window_count == 0 || window_count > gt4::coregs3::vram::kMaxWindows) {
+            ++jobsRefused_;
+            return;
+        }
+        if (records_.size() >= maxRecords_) {
+            ++jobsRefusedBound_;
+            return;
+        }
+        Record record;
+        record.kind = gt4::coregs3::vram::kRecordJobTexture;
+        record.vblank = vblank;
+        record.label = label;
+        std::uint32_t first = gt4::coregs3::vram::kBlocksTotal;
+        for (std::uint32_t index = 0; index < window_count; ++index) {
+            gt4::coregs3::vram::Window window = windows[index];
+            if (window.block_count == 0 || window.first_block >= gt4::coregs3::vram::kBlocksTotal) continue;
+            if (window.block_count > gt4::coregs3::vram::kBlocksTotal - window.first_block)
+                window.block_count = gt4::coregs3::vram::kBlocksTotal - window.first_block;
+            record.windows.push_back(window);
+            if (window.first_block < first) first = window.first_block;
+            record.block_count += window.block_count;
+        }
+        if (record.windows.empty()) {
+            ++jobsRefused_;
+            return;
+        }
+        record.first_block = first;
+        Capture(record, memory);
+        ++jobRecords_;
+    }
+
+    void Report() const {
+        if (!enabled_) return;
+        std::fprintf(stderr,
+                     "[coregs3] VRAM sidecar this run: %llu vblank records, %llu pass-begin records, %llu draw records, "
+                     "%llu job records; "
+                     "outside the VBlank range: %llu pass markers, %llu draws, %llu job vblanks; filtered: %llu pass "
+                     "markers, %llu draws, %llu jobs; refused by the %llu-record bound: %llu pass markers, %llu draws, "
+                     "%llu jobs; refused draws: %llu, refused jobs: %llu\n",
+                     static_cast<unsigned long long>(vblankRecords_), static_cast<unsigned long long>(markRecords_),
+                     static_cast<unsigned long long>(drawRecords_), static_cast<unsigned long long>(jobRecords_),
+                     static_cast<unsigned long long>(marksOutsideRange_), static_cast<unsigned long long>(drawsOutsideRange_),
+                     static_cast<unsigned long long>(jobsOutsideRange_), static_cast<unsigned long long>(marksFiltered_),
+                     static_cast<unsigned long long>(drawsFiltered_), static_cast<unsigned long long>(jobsFiltered_),
+                     static_cast<unsigned long long>(maxRecords_),
+                     static_cast<unsigned long long>(marksRefusedBound_),
+                     static_cast<unsigned long long>(drawsRefusedBound_),
+                     static_cast<unsigned long long>(jobsRefusedBound_),
+                     static_cast<unsigned long long>(drawsRefused_), static_cast<unsigned long long>(jobsRefused_));
+    }
+
+private:
+    struct Record {
+        std::uint32_t kind = gt4::coregs3::vram::kRecordVblank;
+        std::uint32_t pass = 0;
+        std::uint32_t label = 0;
+        std::uint64_t vblank = 0;
+        std::uint32_t first_block = 0;
+        std::uint32_t block_count = 0;
+        std::vector<gt4::coregs3::vram::Window> windows;
+        std::vector<std::uint8_t> bytes;
+    };
+
+    void Capture(Record &record, const std::uint8_t *memory) {
+        if (record.windows.empty())
+            record.windows.push_back(gt4::coregs3::vram::Window{record.first_block, record.block_count});
+        record.bytes.clear();
+        record.bytes.reserve(static_cast<std::size_t>(record.block_count) * gt4::coregs3::vram::kBlockBytes);
+        for (const gt4::coregs3::vram::Window &window : record.windows) {
+            const std::size_t firstByte = static_cast<std::size_t>(window.first_block) * gt4::coregs3::vram::kBlockBytes;
+            const std::size_t bytes = static_cast<std::size_t>(window.block_count) * gt4::coregs3::vram::kBlockBytes;
+            record.bytes.insert(record.bytes.end(), memory + firstByte, memory + firstByte + bytes);
+        }
+        records_.push_back(std::move(record));
+    }
+
+    bool PassWanted(std::uint32_t pass) const {
+        if (!passFilter_) return true;  // no GT4_COREGS3_VRAM_PASSES: every marker is kept
+        return pass < 64u && (passMask_ & (1ull << pass)) != 0;
+    }
+
+    static std::uint64_t ParseCount(const char *text, std::uint64_t fallback) {
+        if (text == nullptr || *text == '\0') return fallback;
+        char *end = nullptr;
+        const unsigned long long value = std::strtoull(text, &end, 0);
+        return end != nullptr && *end == '\0' ? static_cast<std::uint64_t>(value) : fallback;
+    }
+
+    void Configure() {
+        const char *path = std::getenv("GT4_COREGS3_VRAM");
+        if (path == nullptr || *path == '\0') return;
+        path_ = path;
+        firstVblank_ = 0;
+        lastVblank_ = ~0ull;
+        const char *range = std::getenv("GT4_COREGS3_VRAM_VBLANKS");
+        if (range == nullptr || *range == '\0') range = std::getenv("GT4_COREGS3_CAPTURE_VBLANKS");
+        if (range != nullptr && *range != '\0') {
+            char *end = nullptr;
+            const unsigned long long first = std::strtoull(range, &end, 10);
+            if (end != nullptr && *end == '-') {
+                const unsigned long long last = std::strtoull(end + 1, nullptr, 10);
+                if (last == 0 || last >= first) {
+                    firstVblank_ = first;
+                    lastVblank_ = last == 0 ? ~0ull : last;
+                } else {
+                    std::fprintf(stderr, "[coregs3] GT4_COREGS3_VRAM_VBLANKS=%s is not a-b; refused\n", range);
+                    return;
+                }
+            } else {
+                std::fprintf(stderr, "[coregs3] GT4_COREGS3_VRAM_VBLANKS=%s is not a-b; using every VBlank\n", range);
+            }
+        }
+        const char *blocks = std::getenv("GT4_COREGS3_VRAM_BLOCKS");
+        if (blocks != nullptr && *blocks != '\0') {
+            char *end = nullptr;
+            const unsigned long first = std::strtoul(blocks, &end, 0);
+            if (end == nullptr || *end != '-' || first >= gt4::coregs3::vram::kBlocksTotal) {
+                std::fprintf(stderr, "[coregs3] GT4_COREGS3_VRAM_BLOCKS=%s is not a-b; refused\n", blocks);
+                return;
+            }
+            const unsigned long last = std::strtoul(end + 1, nullptr, 0);
+            if (last < first || last >= gt4::coregs3::vram::kBlocksTotal) {
+                std::fprintf(stderr, "[coregs3] GT4_COREGS3_VRAM_BLOCKS=%s is not an ordered block range; refused\n",
+                             blocks);
+                return;
+            }
+            firstBlock_ = static_cast<std::uint32_t>(first);
+            blockCount_ = static_cast<std::uint32_t>(last - first + 1u);
+        } else {
+            firstBlock_ = gt4::coregs3::vram::kCarFirstBlock;
+            blockCount_ = gt4::coregs3::vram::kCarBlockCount;
+        }
+        const char *passes = std::getenv("GT4_COREGS3_VRAM_PASSES");
+        if (passes != nullptr && *passes != '\0') {
+            // A comma list of PassIds (docs/coregs3/COREGS3-HOOKS.md §17.1: 2 sky, 3 far underlay, 5 course, 7 reflection ...).
+            const char *cursor = passes;
+            while (*cursor != '\0') {
+                char *end = nullptr;
+                const unsigned long value = std::strtoul(cursor, &end, 0);
+                if (end == cursor || value > gt4::coregs3::vram::kMaxPassId) {
+                    std::fprintf(stderr, "[coregs3] GT4_COREGS3_VRAM_PASSES=%s is not a PassId list; refused\n", passes);
+                    return;
+                }
+                passFilter_ = true;
+                passMask_ |= 1ull << value;
+                cursor = end;
+                if (*cursor == ',') ++cursor;
+                else if (*cursor != '\0') {
+                    std::fprintf(stderr, "[coregs3] GT4_COREGS3_VRAM_PASSES=%s is not a PassId list; refused\n", passes);
+                    return;
+                }
+            }
+        }
+        const char *draws = std::getenv("GT4_COREGS3_VRAM_DRAWS");
+        if (draws != nullptr && *draws != '\0' && std::strcmp(draws, "0") == 0) drawWindows_ = false;
+        const char *jobs = std::getenv("GT4_COREGS3_VRAM_JOBS");
+        if (jobs != nullptr && *jobs != '\0' && std::strcmp(jobs, "0") == 0) jobWindows_ = false;
+        maxRecords_ = ParseCount(std::getenv("GT4_COREGS3_VRAM_MAX_FRAMES"), maxRecords_);
+        if (maxRecords_ == 0) maxRecords_ = 1;
+        enabled_ = true;
+        std::fprintf(stderr,
+                     "[coregs3] VRAM sidecar: %s, VBlanks %llu-%llu, blocks 0x%04X..0x%04X (%u B/record), at most %llu "
+                     "records, pass-begin markers %s, per-draw texture windows %s, per-job texture windows %s\n",
+                     path_.c_str(), static_cast<unsigned long long>(firstVblank_),
+                     static_cast<unsigned long long>(lastVblank_), static_cast<unsigned>(firstBlock_),
+                     static_cast<unsigned>(firstBlock_ + blockCount_ - 1u),
+                     blockCount_ * gt4::coregs3::vram::kBlockBytes, static_cast<unsigned long long>(maxRecords_),
+                     passFilter_ ? passes : "all", drawWindows_ ? "on" : "off", jobWindows_ ? "on" : "off");
+    }
+
+    void Write() {
+        if (!enabled_ || written_) return;
+        written_ = true;
+        Report();
+        if (records_.empty()) return;
+        std::FILE *file = std::fopen(path_.c_str(), "wb");
+        if (file == nullptr) {
+            std::fprintf(stderr, "[coregs3] cannot open VRAM sidecar %s\n", path_.c_str());
+            return;
+        }
+        std::uint64_t bytes = 0;
+        for (const Record &record : records_) {
+            gt4::coregs3::vram::Header header;
+            header.vblank = record.vblank;
+            header.first_block = record.first_block;
+            header.block_count = record.block_count;
+            header.kind = record.kind;
+            header.pass = record.pass;
+            header.label = record.label;
+            header.window_count = static_cast<std::uint32_t>(record.windows.size());
+            std::uint8_t encoded[gt4::coregs3::vram::kHeaderBytes];
+            gt4::coregs3::vram::encode_header(encoded, header);
+            bool ok = std::fwrite(encoded, 1, sizeof encoded, file) == sizeof encoded;
+            for (std::size_t index = 0; ok && index < record.windows.size(); ++index) {
+                std::uint8_t windowBytes[gt4::coregs3::vram::kWindowBytes];
+                gt4::coregs3::vram::encode_window(windowBytes, record.windows[index]);
+                ok = std::fwrite(windowBytes, 1, sizeof windowBytes, file) == sizeof windowBytes;
+            }
+            if (!ok || std::fwrite(record.bytes.data(), 1, record.bytes.size(), file) != record.bytes.size()) {
+                std::fprintf(stderr, "[coregs3] VRAM sidecar write failed\n");
+                break;
+            }
+            bytes += sizeof encoded + record.windows.size() * gt4::coregs3::vram::kWindowBytes + record.bytes.size();
+        }
+        std::fclose(file);
+        std::fprintf(stderr,
+                     "[coregs3] VRAM sidecar: %zu records (%llu vblank, %llu pass-begin, %llu draw, %llu job), %llu "
+                     "bytes -> %s\n",
+                     records_.size(), static_cast<unsigned long long>(vblankRecords_),
+                     static_cast<unsigned long long>(markRecords_), static_cast<unsigned long long>(drawRecords_),
+                     static_cast<unsigned long long>(jobRecords_), static_cast<unsigned long long>(bytes),
+                     path_.c_str());
+    }
+
+    bool enabled_ = false;
+    bool written_ = false;
+    std::string path_;
+    std::uint64_t firstVblank_ = 0;
+    std::uint64_t lastVblank_ = ~0ull;
+    std::uint64_t maxRecords_ = 32;
+    std::uint64_t lastDumped_ = ~0ull;
+    std::uint32_t firstBlock_ = gt4::coregs3::vram::kCarFirstBlock;
+    std::uint32_t blockCount_ = gt4::coregs3::vram::kCarBlockCount;
+    bool passFilter_ = false;
+    bool drawWindows_ = true;
+    bool jobWindows_ = true;
+    std::uint64_t passMask_ = 0;
+    std::uint64_t vblankRecords_ = 0;
+    std::uint64_t markRecords_ = 0;
+    std::uint64_t drawRecords_ = 0;
+    std::uint64_t jobRecords_ = 0;
+    std::uint64_t marksOutsideRange_ = 0;
+    std::uint64_t marksFiltered_ = 0;
+    std::uint64_t marksRefusedBound_ = 0;
+    std::uint64_t drawsOutsideRange_ = 0;
+    std::uint64_t drawsFiltered_ = 0;
+    std::uint64_t drawsRefused_ = 0;
+    std::uint64_t drawsRefusedBound_ = 0;
+    std::uint64_t jobsOutsideRange_ = 0;
+    std::uint64_t jobsFiltered_ = 0;
+    std::uint64_t jobsRefused_ = 0;
+    std::uint64_t jobsRefusedBound_ = 0;
+    std::vector<Record> records_;
+};
+
+Coregs3VramDump &coregs3_vram_dump() {
+    static Coregs3VramDump dump;
+    return dump;
+}
 
 namespace priv {
 constexpr std::uint32_t kPage = 0x12000000u;
@@ -375,7 +759,50 @@ std::uint64_t KeyHash(const writeback::TextureKey &k) {
     return hash;
 }
 
+// TASK-090 2D overlay split diagnostics (GT4_COREGS3_2D_DUMP=<folder>): a composed image as a PPM (RGB bytes of each
+// RGBA8 word), named by layer and VBlank. Diagnostic only: it submits, waits and writes a file.
+void DumpSplitLayer(const char *folder, const char *layer, std::uint64_t vblank, std::uint32_t width,
+                    std::uint32_t height, const std::vector<std::uint32_t> &words) {
+    if (folder == nullptr || *folder == '\0' || width == 0 || height == 0) return;
+    char path[1024];
+    std::snprintf(path, sizeof path, "%s\\%s_%llu.ppm", folder, layer, static_cast<unsigned long long>(vblank));
+    std::FILE *file = std::fopen(path, "wb");
+    if (file == nullptr) return;
+    std::fprintf(file, "P6\n%u %u\n255\n", width, height);
+    for (std::uint32_t word : words) {
+        const unsigned char pixel[3] = {static_cast<unsigned char>(word), static_cast<unsigned char>(word >> 8),
+                                        static_cast<unsigned char>(word >> 16)};
+        std::fwrite(pixel, 1, 3, file);
+    }
+    std::fclose(file);
+    // The alpha lane (the split overlay's coverage) next to it, as a PGM.
+    std::snprintf(path, sizeof path, "%s\\%s_alpha_%llu.pgm", folder, layer, static_cast<unsigned long long>(vblank));
+    file = std::fopen(path, "wb");
+    if (file == nullptr) return;
+    std::fprintf(file, "P5\n%u %u\n255\n", width, height);
+    for (std::uint32_t word : words) {
+        const unsigned char alpha = static_cast<unsigned char>(word >> 24);
+        std::fwrite(&alpha, 1, 1, file);
+    }
+    std::fclose(file);
+}
+
 int RowFieldOfDisplayField(bool csrFieldOdd) { return csrFieldOdd ? 0 : 1; }
+
+// TASK-090 2D overlay split diagnostics: whether a layer dump is taken at `vblank` (GT4_COREGS3_2D_DUMP_AT=<a>-<b>,
+// default every VBlank). A dump is 7.7 MB at 3x, so a whole session needs a window.
+bool DumpSplitLayerAt(std::uint64_t vblank) {
+    static const std::pair<long long, long long> range = [] {
+        std::pair<long long, long long> parsed{0, LLONG_MAX};
+        if (const char *text = std::getenv("GT4_COREGS3_2D_DUMP_AT")) {
+            char *end = nullptr;
+            parsed.first = parsed.second = std::strtoll(text, &end, 10);
+            if (end && *end == '-') parsed.second = std::strtoll(end + 1, nullptr, 10);
+        }
+        return parsed;
+    }();
+    return static_cast<long long>(vblank) >= range.first && static_cast<long long>(vblank) <= range.second;
+}
 
 // CPU time of CORE2's stages (microseconds, summed between two [core2] lines).
 struct PhaseTimes {
@@ -493,6 +920,32 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     const float rcasSharpness_ = std::getenv("GT4_CORE2_FSR_SHARPNESS") != nullptr
                                      ? std::exp2(-std::max(0.0f, static_cast<float>(std::atof(std::getenv("GT4_CORE2_FSR_SHARPNESS")))))
                                      : 0.0f;
+    static constexpr std::size_t kNoTargetSlot = static_cast<std::size_t>(-1);
+    // TASK-090 2D overlay split (docs/coregs3/COREGS3-2D-SPLIT.md): only the CoreGS 3.0 present asks for it
+    // (Backend::SetCoregs3Overlay, GT4_COREGS3_2D_OVERLAY=0 is the A/B), and it never runs in a faithful mode. At the
+    // frame's 2D boundary (the first batch into the display target after its present blit) the 3D image is composed as
+    // a checkpoint and the rest of the frame draws into a transparent overlay target; the present draws the world
+    // into the checkpoint and composites the overlay over it.
+    bool splitRequested_ = false;  // SetCoregs3Overlay: the present layer is active
+    gt4::coregs3::split::Rule splitRule_;
+    // TASK-090 3D replace: from the present layer (GT4_COREGS3_REPLACE_3D, default on with the split and the live
+    // world). The checkpoint is then the display clear colour alone: the guest's 3D still runs and reaches the present
+    // target, but the split does not show it, so the present's native world is not drawn over a duplicated 3D image.
+    bool replace3d_ = false;
+    bool replace3dNow_ = true;  // TASK-090 C0: the present layer's per-frame verdict (SetCoregs3Replace3dNow)
+    bool splitFrameActive_ = false;      // this frame's 2D layer is being redirected
+    std::uint64_t splitFrameVblank_ = 0;  // the vblanks_ the split belongs to
+    std::size_t splitOverlayIndex_ = kNoTargetSlot;   // the overlay target slot
+    std::size_t splitDisplayIndex_ = kNoTargetSlot;   // the 3D target the present blit wrote
+    bool splitCheckpoint_ = false;                // the checkpoint compose produced this frame's 3D image
+    bool splitReplaced3d_ = false;                // that checkpoint is the background alone (the 3D replace ran)
+    // The display circuit's geometry at the cut, for the overlay compose (all placements in output pixels).
+    std::uint32_t splitOutWidth_ = 0, splitOutHeight_ = 0, splitOutScale_ = 1;
+    std::uint32_t splitReadX_ = 0, splitReadY_ = 0, splitReadWidth_ = 0, splitReadHeight_ = 0;
+    std::int32_t splitPlaceX_ = 0, splitPlaceY_ = 0;
+    std::uint32_t splitPlaceWidth_ = 0, splitPlaceHeight_ = 0;
+    bool splitPresentScaled_ = false;
+    std::uint32_t splitPresentWidth_ = 0, splitPresentHeight_ = 0;
     // IN-405: the GPU deinterlace history (the old core's rules, IN-381/IN-386/IN-396): which of the four merge images
     // holds which field, by age.
     struct DeinterlaceHistory {
@@ -997,12 +1450,21 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         }
     }
 
+    // TASK-090 2D overlay split: the frame's overlay target is not a source of GS content (it holds RGBA8 coverage
+    // words); a texture or palette read of those pages stays on the 3D target.
+    bool IsSplitOverlayTarget(const Target &t) const {
+        return splitFrameActive_ && splitFrameVblank_ == vblanks_ && splitOverlayIndex_ != kNoTargetSlot &&
+               splitOverlayIndex_ < targets_.size() && &t == &targets_[splitOverlayIndex_];
+    }
+
     // IN-408: the drawn target a CSM1 palette over `span` must be read from on the GPU: exactly one drawn target
     // overlaps it and it is a 32-bit colour target; nullptr otherwise (the readback path).
     Target *ClutSourceTarget(const BlockSpan &span) {
         Target *found = nullptr;
         for (Target &t : targets_) {
-            if (!t.alive || t.drawn.Empty() || !SpansOverlap(TargetSpan(t, t.drawn), span)) continue;
+            if (!t.alive || IsSplitOverlayTarget(t) || t.drawn.Empty() || !SpansOverlap(TargetSpan(t, t.drawn), span)) {
+                continue;
+            }
             if (found || t.cls != FormatClass::Colour32) return nullptr;
             found = &t;
         }
@@ -2080,8 +2542,9 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
                                                  ? 1u
                                                  : 2u;
 
-    // 2.1, 2.2, 2.4: the target a draw writes (`view` from FRAME or ZBUF).
-    Target *DrawTarget(const BufferView &view, const PixelRect &rect) {
+    // 2.1, 2.2, 2.4: the target a draw writes (`view` from FRAME or ZBUF). `skip` leaves one slot out (TASK-090: the
+    // split's overlay target is not a candidate for a batch that must stay in the 3D target).
+    Target *DrawTarget(const BufferView &view, const PixelRect &rect, std::size_t skip = kNoTargetSlot) {
         const FormatClass cls = ClassOf(view.psm);
         if (cls == FormatClass::None) return nullptr;
         // 2.1: the target of this base, class and width. One of another width is discarded when it is old (not drawn
@@ -2089,7 +2552,9 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         // as 640 and as 128 pixels wide in the same frame).
         Target *found = nullptr;
         for (Target &t : targets_) {
-            if (!t.alive || t.cls != cls || t.view.basePointer != view.basePointer) continue;
+            if (!t.alive || (skip != kNoTargetSlot && &t == &targets_[skip]) || t.cls != cls ||
+                t.view.basePointer != view.basePointer)
+                continue;
             if (t.view.bufferWidth != view.bufferWidth) {
                 if (vblanks_ > t.lastDrawVblank + widthGraceVblanks_) {
                     KeepGpuReadContent(t);
@@ -2116,7 +2581,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         if (cls != FormatClass::Colour32 && cls != FormatClass::Colour16) return nullptr;
         Target *found = nullptr;
         for (Target &t : targets_) {
-            if (!t.alive || t.cls != cls || t.view.basePointer != view.basePointer ||
+            if (!t.alive || IsSplitOverlayTarget(t) || t.cls != cls || t.view.basePointer != view.basePointer ||
                 t.view.bufferWidth != view.bufferWidth) {
                 continue;
             }
@@ -4384,7 +4849,17 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
             }
         }
         ScopedUs targetsTimer(clock_, &PhaseTimes::targets);
-        Target *frameTarget = DrawTarget(t.frameView, t.rect);
+        // TASK-090 2D overlay split: where this batch belongs. Activation composes the checkpoint and creates the
+        // overlay target before the batch is drawn; Redirect sends it (and every 2D batch after it) into the overlay;
+        // RefuseSample leaves a framebuffer-sampling 2D batch in the 3D target, counted.
+        const gt4::coregs3::split::Action splitAction = ObserveSplit(batch, t);
+        const bool splitRedirect = splitAction == gt4::coregs3::split::Action::Activate ||
+                                   splitAction == gt4::coregs3::split::Action::Redirect;
+        const std::size_t splitSkip =
+            splitFrameActive_ && splitFrameVblank_ == vblanks_ ? splitOverlayIndex_ : kNoTargetSlot;
+        Target *frameTarget = splitRedirect && splitOverlayIndex_ != kNoTargetSlot
+                                  ? &targets_[splitOverlayIndex_]
+                                  : DrawTarget(t.frameView, t.rect, splitSkip);
         if (!frameTarget) {
             counters.batchesEmpty++;
             return;
@@ -4393,7 +4868,11 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         Target *depthTarget = depthUsed ? DrawTarget(t.zView, t.rect) : nullptr;
         frameTarget = &targets_[frameIndex];  // DrawTarget may have grown the table
         if (depthUsed && !depthTarget) return;
-        if (!ApplyDirty(*frameTarget) || (depthTarget && !ApplyDirty(*depthTarget))) return;
+        if (splitRedirect && splitOverlayIndex_ != kNoTargetSlot) frameTarget = &targets_[splitOverlayIndex_];
+        // The overlay target starts transparent and holds only the 2D draws: an upload into the display buffer's pages
+        // is not overlay content and is never patched into its RGBA8 words.
+        if (!splitRedirect && !ApplyDirty(*frameTarget)) return;
+        if (depthTarget && !ApplyDirty(*depthTarget)) return;
         Target *textureTarget = textureTarget_ >= 0 ? &targets_[static_cast<std::size_t>(textureTarget_)] : nullptr;
         if (textureTarget && textureTarget->alive && !ApplyDirty(*textureTarget)) return;
 
@@ -4406,11 +4885,22 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         draw.vertices = &t.vertices;
         draw.draws = &t.draws;
         draw.forceLinear = forcedBilinear_ == 1 || (forcedBilinear_ == 2 && batch.cls != PrimClass::Sprite);
+        // TASK-090 2D overlay split: this batch writes the overlay target's RGBA8 coverage word through the storage
+        // path (never the ROP or compute-fill paths, which pack GS frame words).
+        draw.splitOverlay = splitRedirect;
+        if (splitRedirect) {
+            namespace gf = gpu::gpufield;
+            if (t.state.fields[gf::DateOn] != 0) stats.splitDateDraws++;
+            if (t.state.fields[gf::Fbmsk] != 0) stats.splitFbmskDraws++;
+            if ((t.state.fields[gf::Fbmsk] & 0x00FFFFFFu) == 0x00FFFFFFu) stats.splitAlphaOnlyDraws++;
+            if (t.state.fields[gf::BlendOn] != 0 && t.state.fields[gf::BlendC] == 1u) stats.splitDestAlphaDraws++;
+        }
         {  // IN-442: an untextured sprite batch without blend, fog or DATE may be a constant fill (Gpu::Draw decides)
             namespace gf = gpu::gpufield;
             const auto &fields = t.state.fields;
-            draw.constantFill = !t.hasTexture && batch.cls == PrimClass::Sprite && fields[gf::BlendOn] == 0 &&
-                                fields[gf::FogOn] == 0 && fields[gf::DateOn] == 0 && (batch.state.env.scanmsk & 2u) == 0;
+            draw.constantFill = !splitRedirect && !t.hasTexture && batch.cls == PrimClass::Sprite &&
+                                fields[gf::BlendOn] == 0 && fields[gf::FogOn] == 0 && fields[gf::DateOn] == 0 &&
+                                (batch.state.env.scanmsk & 2u) == 0;
         }
         draw.scanmsk = static_cast<std::uint32_t>(batch.state.env.scanmsk);
         if (draw.forceLinear && t.hasTexture) stats.forcedBilinearBatches++;
@@ -4506,6 +4996,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
             // it (RGB as PPM, alpha as PGM) once, with its TEX0 and CLAMP; a mipmapped texture with its levels 1..MXL
             // right of level 0 (IN-428).
             static long long dumpTex = -2;
+            static long long dumpFromVblank = 0;
             static std::string dumpDir;
             if (dumpTex == -2) {
                 dumpTex = -1;
@@ -4515,8 +5006,10 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
                         dumpDir = colon + 1;
                     }
                 }
+                if (const char *from = std::getenv("GT4_CORE2_DUMP_TEX_VBLANK")) dumpFromVblank = std::atoll(from);
             }
-            if (dumpTex >= 0 && static_cast<long long>(t.glmBp) == dumpTex) {
+            if (dumpTex >= 0 && static_cast<long long>(t.glmBp) == dumpTex &&
+                static_cast<long long>(vblanks_) >= dumpFromVblank) {
                 dumpTex = -1;
                 std::vector<std::uint32_t> words;
                 std::string error;
@@ -5112,9 +5605,473 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         return true;
     }
 
+    // ---- TASK-090 2D overlay split (docs/coregs3/COREGS3-2D-SPLIT.md) ------------------------------------------------
+
+    // Whether the frame's display layout can be split: one enabled circuit on a progressive frame, no FXAA (a post
+    // pass over the final image). The target itself comes from the stream's present blit, never from DISPFB: during the
+    // frame the display registers still name the buffer being scanned out and flip to the frame's own buffer only at
+    // the end of the frame.
+    bool SplitLayoutUsable() const {
+        if (!splitRequested_ || failed_ || fxaa_) return false;
+        const display::PmodeFields pmode = display::decode_pmode(displayRegs_.pmode);
+        if (pmode.en1 == pmode.en2) return false;  // none, or both (split screen)
+        const display::VideoMode mode = display::detect_video_mode(displayRegs_.smode1, displayRegs_.smode2);
+        if (mode == display::VideoMode::None) return false;
+        return !display::interlaced_flag(mode, displayRegs_.smode2) &&
+               !display::really_interlaced(mode, displayRegs_.syncv);
+    }
+
+    static gt4::coregs3::split::View SplitView(const BufferView &view) {
+        gt4::coregs3::split::View out;
+        out.baseBlock = view.basePointer;
+        out.bufferWidth = view.bufferWidth;
+        out.psm = static_cast<std::uint32_t>(view.psm);
+        out.valid = true;
+        return out;
+    }
+
+    // The view a batch samples, from its TEX0 (a memory texture or a target alike): the refusal is about the GS
+    // memory the framebuffer occupies, not about how the sample resolves on this core.
+    static gt4::coregs3::split::View SplitTextureView(const Batch &batch) {
+        gt4::coregs3::split::View out;
+        const auto psm = memory::decodePsm(tex0::Psm(batch.state.ctx.tex0));
+        if (!psm) return out;
+        out.baseBlock = tex0::Tbp0(batch.state.ctx.tex0);
+        out.bufferWidth = tex0::Tbw(batch.state.ctx.tex0);
+        out.psm = static_cast<std::uint32_t>(*psm);
+        out.valid = true;
+        return out;
+    }
+
+    // The frame's present blit, classified from the measured signature (gt4_coregs3_gs --census prints it as
+    // full-screen-present-blit): a full-screen unblended draw into a CT16 colour target that samples another colour
+    // target. The rectangle it covers is the display buffer's read rectangle.
+    static bool SplitPresentCandidate(const Batch &batch, const writeback::BatchTranslation &t,
+                                      gt4::coregs3::split::PresentCandidate &out) {
+        out = gt4::coregs3::split::PresentCandidate{};
+        if (!t.hasTexture || t.frameView.psm != memory::Psm::Ct16) return false;
+        if (t.rect.Empty() || t.rect.x0 > 0 || t.rect.y0 > 0) return false;
+        const std::int32_t targetWidth =
+            static_cast<std::int32_t>(std::max<std::uint32_t>(t.frameView.bufferWidth, 1u) * 64u) - 1;
+        if (t.rect.x1 < targetWidth) return false;
+        namespace gf = gpu::gpufield;
+        if (t.state.fields[gf::BlendOn] != 0) return false;  // a conversion overwrites the display buffer
+        const gt4::coregs3::split::View texture = SplitTextureView(batch);
+        if (!texture.valid || texture.baseBlock == t.frameView.basePointer) return false;
+        out.view = SplitView(t.frameView);
+        out.x0 = t.rect.x0;
+        out.y0 = t.rect.y0;
+        out.x1 = t.rect.x1;
+        out.y1 = t.rect.y1;
+        out.valid = true;
+        return true;
+    }
+
+    // Looks at one translated batch and returns what the renderer must do with it. On Activate the checkpoint is
+    // composed and the overlay target created; a failure leaves the frame faithful (the rest is not redirected).
+    gt4::coregs3::split::Action ObserveSplit(const Batch &batch, const writeback::BatchTranslation &t) {
+        if (!splitRequested_ || failed_) return gt4::coregs3::split::Action::None;
+        if (!splitRule_.active() && !splitRule_.armed()) {
+            // Diagnostics (GT4_COREGS3_2D_SPLIT_TRACE): the first three batches of each traced frame, with their views.
+            static const std::pair<long long, long long> firstTrace = [] {
+                std::pair<long long, long long> range{-1, -1};
+                if (const char *text = std::getenv("GT4_COREGS3_2D_SPLIT_TRACE")) {
+                    char *end = nullptr;
+                    range.first = range.second = std::strtoll(text, &end, 10);
+                    if (end && *end == '-') range.second = std::strtoll(end + 1, nullptr, 10);
+                }
+                return range;
+            }();
+            static std::uint64_t firstVblank = ~0ull;
+            static int firstCount = 0;
+            if (firstTrace.first >= 0 && static_cast<long long>(vblanks_) >= firstTrace.first &&
+                static_cast<long long>(vblanks_) <= firstTrace.second) {
+                if (firstVblank != vblanks_) {
+                    firstVblank = vblanks_;
+                    firstCount = 0;
+                }
+                if (firstCount < 3) {
+                    ++firstCount;
+                    const gt4::coregs3::split::View frame = SplitView(t.frameView);
+                    std::fprintf(stderr,
+                                 "[core2] split-first vblank=%llu frame=%u/%u/%02x tex=%u/%u/%02x rect=%d,%d,%d,%d "
+                                 "usable=%d\n",
+                                 static_cast<unsigned long long>(vblanks_), frame.baseBlock, frame.bufferWidth,
+                                 frame.psm, SplitTextureView(batch).baseBlock, SplitTextureView(batch).bufferWidth,
+                                 SplitTextureView(batch).psm, t.rect.x0, t.rect.y0, t.rect.x1, t.rect.y1,
+                                 SplitLayoutUsable() ? 1 : 0);
+                }
+            }
+            gt4::coregs3::split::PresentCandidate present;
+            if (!SplitPresentCandidate(batch, t, present)) return gt4::coregs3::split::Action::None;
+            if (!SplitLayoutUsable()) {
+                // A layout the split cannot cut (menus, split screen, FXAA): the present blit and everything after it
+                // stay faithful and are counted, never silently split.
+                stats.splitUnavailableDraws++;
+                return gt4::coregs3::split::Action::None;
+            }
+            gt4::coregs3::split::Batch seen;
+            seen.frame = present.view;
+            if (const char *traceText = std::getenv("GT4_COREGS3_2D_SPLIT_TRACE")) {
+                char *end = nullptr;
+                const long long first = std::strtoll(traceText, &end, 10);
+                long long last = first;
+                if (end && *end == '-') last = std::strtoll(end + 1, nullptr, 10);
+                if (static_cast<long long>(vblanks_) >= first && static_cast<long long>(vblanks_) <= last) {
+                    std::fprintf(stderr,
+                                 "[core2] split-trace vblank=%llu present candidate frame=%u/%u/%02x tex=%u/%u/%02x "
+                                 "rect=%d,%d,%d,%d\n",
+                                 static_cast<unsigned long long>(vblanks_), present.view.baseBlock,
+                                 present.view.bufferWidth, present.view.psm, SplitTextureView(batch).baseBlock,
+                                 SplitTextureView(batch).bufferWidth, SplitTextureView(batch).psm, present.x0,
+                                 present.y0, present.x1, present.y1);
+                }
+            }
+            return splitRule_.Observe(vblanks_, seen, present);  // PresentBlit
+        }
+        gt4::coregs3::split::Batch seen;
+        seen.frame = SplitView(t.frameView);
+        if (t.hasTexture) seen.texture = SplitTextureView(batch);
+        if (t.rect.Empty()) return gt4::coregs3::split::Action::None;
+        seen.x0 = t.rect.x0;
+        seen.y0 = t.rect.y0;
+        seen.x1 = t.rect.x1;
+        seen.y1 = t.rect.y1;
+        // Diagnostics (GT4_COREGS3_2D_SPLIT_TRACE=<first>-<last VBlank>): the batches into the armed split target and
+        // the first batthes of each traced frame, with their views.
+        static const std::pair<long long, long long> splitTrace = [] {
+            std::pair<long long, long long> range{-1, -1};
+            if (const char *text = std::getenv("GT4_COREGS3_2D_SPLIT_TRACE")) {
+                char *end = nullptr;
+                range.first = range.second = std::strtoll(text, &end, 10);
+                if (end && *end == '-') range.second = std::strtoll(end + 1, nullptr, 10);
+            }
+            return range;
+        }();
+        static std::uint64_t traceVblank = ~0ull;
+        static int traceCount = 0;
+        if (splitTrace.first >= 0 && static_cast<long long>(vblanks_) >= splitTrace.first &&
+            static_cast<long long>(vblanks_) <= splitTrace.second) {
+            if (traceVblank != vblanks_) {
+                traceVblank = vblanks_;
+                traceCount = 0;
+            }
+            const bool intoArmed = SameView(seen.frame, splitRule_.view());
+            if (traceCount < 8 && (intoArmed || traceCount == 0)) {
+                ++traceCount;
+                std::fprintf(stderr,
+                             "[core2] split-trace vblank=%llu armed=%d view=%u/%u/%02x frame=%u/%u/%02x tex=%u/%u/%02x "
+                             "rect=%d,%d,%d,%d into_armed=%d\n",
+                             static_cast<unsigned long long>(vblanks_), splitRule_.armed() ? 1 : 0,
+                             splitRule_.view().baseBlock, splitRule_.view().bufferWidth, splitRule_.view().psm,
+                             seen.frame.baseBlock, seen.frame.bufferWidth, seen.frame.psm, seen.texture.baseBlock,
+                             seen.texture.bufferWidth, seen.texture.psm, t.rect.x0, t.rect.y0, t.rect.x1, t.rect.y1,
+                             intoArmed ? 1 : 0);
+            }
+        }
+        const gt4::coregs3::split::Action action =
+            splitRule_.Observe(vblanks_, seen, gt4::coregs3::split::PresentCandidate{});
+        if (action == gt4::coregs3::split::Action::Activate && !ActivateSplit()) {
+            return gt4::coregs3::split::Action::None;
+        }
+        return action;
+    }
+
+    // The target of the split view the present blit wrote: the newest colour target with that base, width and format,
+    // the overlay target excepted.
+    std::size_t SplitTargetIndex(const gt4::coregs3::split::View &view) const {
+        std::size_t found = kNoTargetSlot;
+        for (std::size_t index = 0; index < targets_.size(); ++index) {
+            const Target &c = targets_[index];
+            if (!c.alive || IsSplitOverlayTarget(c) || IsDepthClass(c.cls) || c.view.basePointer != view.baseBlock ||
+                c.view.bufferWidth != view.bufferWidth ||
+                static_cast<std::uint32_t>(c.view.psm) != view.psm) {
+                continue;
+            }
+            if (found == kNoTargetSlot || c.lastDraw > targets_[found].lastDraw) found = index;
+        }
+        return found;
+    }
+
+    // Composes this frame's 3D image (the checkpoint) from the present target through the same merge kernel the VBlank
+    // compose runs for the display circuit: one circuit reading the present blit's rectangle over its 1:1 placement at
+    // the internal scale, then the same present resampling. No deinterlace and no FXAA: refused before the split
+    // starts. Returns false, counted, when the compose cannot run.
+    bool ComposeSplitCheckpoint(std::size_t presentIndex) {
+        Target &present = targets_[presentIndex];
+        // TASK-090 C0: replace only when the present layer says its world covers the course this frame.
+        const bool replace3d = replace3d_ && replace3dNow_;
+        if (replace3d_ && !replace3dNow_) stats.splitReplace3dWithheld++;
+        // TASK-090 3D replace: the checkpoint is the display clear colour alone. The guest's 3D still runs and reaches
+        // this target (no guest change); the split simply does not show it, so the present's native world is not drawn
+        // over a second, misaligned copy of the game's 3D. GT4_COREGS3_REPLACE_3D=0 composes the target as before (A/B).
+        if (!replace3d) {
+            if (!ApplyDirty(present)) return false;
+            // Diagnostics: the present target's own image at the cut, before the checkpoint compose.
+            if (const char *dump = std::getenv("GT4_COREGS3_2D_DUMP"); dump != nullptr && DumpSplitLayerAt(vblanks_)) {
+                std::vector<std::uint32_t> pixels;
+                std::string dumpError;
+                if (gpu_.ReadImage(present.image, present.width * scale_, present.height * scale_, pixels, dumpError)) {
+                    DumpSplitLayer(dump, "present", vblanks_, present.width * scale_, present.height * scale_, pixels);
+                }
+            }
+        }
+        const std::int32_t rx0 = splitRule_.x0(), ry0 = splitRule_.y0();
+        const std::int32_t rx1 = splitRule_.x1(), ry1 = splitRule_.y1();
+        if (rx1 < rx0 || ry1 < ry0) return false;
+        if (!Grow(present, static_cast<std::uint32_t>(rx1 + 1), static_cast<std::uint32_t>(ry1 + 1))) return false;
+        const std::uint32_t readW = static_cast<std::uint32_t>(rx1 - rx0 + 1);
+        const std::uint32_t readH = static_cast<std::uint32_t>(ry1 - ry0 + 1);
+        const std::uint32_t outWidth = readW * scale_;
+        const std::uint32_t outHeight = readH * scale_;
+        if (outWidth == 0 || outHeight == 0) return false;
+        const display::PmodeFields pmode = display::decode_pmode(displayRegs_.pmode);
+        std::uint32_t words[28] = {};
+        words[0] = outWidth;
+        words[1] = outHeight;
+        words[2] = scale_;
+        words[3] = std::uint32_t{background_[0]} | (std::uint32_t{background_[1]} << 8) |
+                   (std::uint32_t{background_[2]} << 16) | (std::min<std::uint32_t>(pmode.alp, 255u) << 24);
+        words[4] = std::min<std::uint32_t>(pmode.alp, 255u);
+        // One circuit: there is no RC2 to merge with, so the displayed image is the circuit's own pixels (the merge
+        // alpha over the background is the source alpha). Forcing MMOD off ignores the mid-frame PMODE value, which can
+        // still be the previous frame's (the game writes the display registers at the end of the frame; the A-Spec race
+        // has MMOD = 1, ALP = 0 at the cut and MMOD = 0 at the VBlank). With 3D replace there is no circuit at all and
+        // every pixel is the background colour.
+        words[5] = 0u;
+        if (!replace3d) {
+            std::uint32_t *w = &words[6];
+            w[0] = 1u;
+            const Psm psm = present.view.psm;
+            w[1] = psm == Psm::Ct24 ? 1u : psm == Psm::Ct16 ? 2u : 0u;
+            w[2] = scale_;
+            w[3] = static_cast<std::uint32_t>(rx0);
+            w[4] = static_cast<std::uint32_t>(ry0);
+            w[5] = readW;
+            w[6] = readH;
+            w[7] = 0;
+            w[8] = 0;
+            w[9] = readW;
+            words[26] = readH;
+        }
+        std::string error;
+        if (const char *dump = std::getenv("GT4_COREGS3_2D_DUMP"); dump != nullptr && DumpSplitLayerAt(vblanks_)) {
+            std::fprintf(stderr,
+                         "[core2] split-checkpoint vblank=%llu present bp=%u bw=%u psm=%02x img=%dx%d out=%ux%u "
+                         "bg=%08x alp=%u mmod=%u replace3d=%d\n",
+                         static_cast<unsigned long long>(vblanks_), present.view.basePointer, present.view.bufferWidth,
+                         static_cast<unsigned>(present.view.psm), present.width, present.height, outWidth, outHeight,
+                         words[3], words[4], words[5], replace3d ? 1 : 0);
+        }
+        const ImageId source = replace3d ? kNoImage : present.image;
+        if (!gpu_.Compose(words, source, kNoImage, outWidth, outHeight, error)) {
+            Fail(error);
+            return false;
+        }
+        if (replace3d) stats.splitReplace3dFrames++;
+        splitReplaced3d_ = replace3d;
+        std::uint32_t presentWidth = presentWidth_, presentHeight = presentHeight_;
+        if (const char *forced = std::getenv("GT4_CORE2_PRESENT_SIZE")) {
+            unsigned w2 = 0, h2 = 0;
+            if (std::sscanf(forced, "%ux%u", &w2, &h2) == 2) {
+                presentWidth = w2;
+                presentHeight = h2;
+            }
+        }
+        const bool presentScaled = presentResample_ && !(performance_ && gpu_.Integrated()) && presentWidth != 0 &&
+                                   presentHeight != 0 &&
+                                   (presentWidth != outWidth || presentHeight != outHeight || rcasSharpness_ > 0.0f);
+        if (presentScaled &&
+            !gpu_.PresentScale(false, outWidth, outHeight, presentWidth, presentHeight, rcasSharpness_, error)) {
+            Fail(error);
+            return false;
+        }
+        if (!gpu_.Submit(false, error)) {
+            Fail(error);
+            return false;
+        }
+        splitOutWidth_ = outWidth;
+        splitOutHeight_ = outHeight;
+        splitOutScale_ = scale_;
+        splitReadX_ = static_cast<std::uint32_t>(rx0);
+        splitReadY_ = static_cast<std::uint32_t>(ry0);
+        splitReadWidth_ = readW;
+        splitReadHeight_ = readH;
+        splitPlaceX_ = 0;
+        splitPlaceY_ = 0;
+        splitPlaceWidth_ = outWidth;
+        splitPlaceHeight_ = outHeight;
+        splitPresentScaled_ = presentScaled;
+        splitPresentWidth_ = presentWidth;
+        splitPresentHeight_ = presentHeight;
+        splitCheckpoint_ = true;
+        stats.splitCheckpoints++;
+        // Diagnostics: the checkpoint image (frame_3d before the world is drawn into it).
+        if (const char *dump = std::getenv("GT4_COREGS3_2D_DUMP"); dump != nullptr && DumpSplitLayerAt(vblanks_)) {
+            std::vector<std::uint32_t> pixels;
+            std::string dumpError;
+            if (gpu_.ReadDisplay(outWidth, outHeight, pixels, dumpError, false, false)) {
+                DumpSplitLayer(dump, "checkpoint", vblanks_, outWidth, outHeight, pixels);
+            }
+        }
+        return true;
+    }
+
+    // The first 2D batch: compose the checkpoint from the present target and create the transparent overlay target the
+    // rest of the frame draws into. A failure refuses the split for this frame (counted) and leaves it faithful.
+    bool ActivateSplit() {
+        // A frame that was never composed (a headless run with no dump, a held VBlank) must not leave its overlay
+        // target behind when the next frame splits.
+        if (splitFrameActive_) RetireSplitOverlay();
+        const gt4::coregs3::split::View &view = splitRule_.view();
+        const std::size_t presentIndex = SplitTargetIndex(view);
+        if (presentIndex == kNoTargetSlot || !ComposeSplitCheckpoint(presentIndex)) {
+            std::fprintf(stderr,
+                         "[core2] 2D overlay split: the first 2D batch at vblank %llu has no present target or no 3D "
+                         "checkpoint; the frame stays faithful\n",
+                         static_cast<unsigned long long>(vblanks_));
+            splitRule_.Refuse();
+            stats.splitRefusedFrames++;
+            return false;
+        }
+        const std::uint32_t width = targets_[presentIndex].width;
+        const std::uint32_t height = targets_[presentIndex].height;
+        const BufferView overlayView{view.baseBlock, view.bufferWidth, targets_[presentIndex].view.psm};
+        Target *overlay = CreateTarget(overlayView, ClassOf(overlayView.psm),
+                                       PixelRect{splitRule_.x0(), splitRule_.y0(), splitRule_.x1(), splitRule_.y1()});
+        if (!overlay || !Grow(*overlay, width, height)) {
+            if (overlay) DestroyTarget(*overlay);
+            splitRule_.Refuse();
+            stats.splitRefusedFrames++;
+            return false;
+        }
+        splitOverlayIndex_ = static_cast<std::size_t>(overlay - targets_.data());
+        splitDisplayIndex_ = presentIndex;
+        splitFrameActive_ = true;
+        splitFrameVblank_ = vblanks_;
+        stats.splitFrames++;
+        return true;
+    }
+
+    // Destroys the frame's overlay target and forgets the split. Its pixels are not GS memory content (the 2D layer is
+    // composed into the overlay image), so it is dropped without a readback.
+    void RetireSplitOverlay() {
+        if (splitOverlayIndex_ != kNoTargetSlot && splitOverlayIndex_ < targets_.size()) {
+            DestroyTarget(targets_[splitOverlayIndex_]);
+        }
+        splitOverlayIndex_ = kNoTargetSlot;
+        splitDisplayIndex_ = kNoTargetSlot;
+        splitFrameActive_ = false;
+        splitCheckpoint_ = false;
+        splitReplaced3d_ = false;
+    }
+
+    // The VBlank's split compose: the 2D layer through the overlay compose and its present resampling, delivered next
+    // to the checkpoint image the present draws the world into.
+    bool ComposeSplitFrame(writeback::GpuFrame &out, std::string &error) {
+        const Target *overlay = splitOverlayIndex_ < targets_.size() ? &targets_[splitOverlayIndex_] : nullptr;
+        if (!splitFrameActive_ || splitFrameVblank_ + 1 != vblanks_ || !splitCheckpoint_ || overlay == nullptr ||
+            !overlay->alive) {
+            return false;
+        }
+        // The checkpoint was composed from the present target as a single circuit over the whole frame. The display
+        // registers are advanced here with the real DBY history (the faithful ComposeGpu would have done it), so the
+        // split path keeps the same history; its circuit may still name the buffer being scanned out (the game flips
+        // DISPFB after the VBlank), which is reported once and does not change the delivered image.
+        const display::DisplayLayout layout = display::compute_layout(displayRegs_, previousDby_);
+        const display::PmodeFields pmode = display::decode_pmode(displayRegs_.pmode);
+        std::array<bool, 2> available{};
+        for (std::size_t i = 0; i < 2; ++i) {
+            const display::CircuitRect &c = layout.circuits[i];
+            available[i] = c.enabled && c.read_width != 0 && c.read_height != 0;
+        }
+        const display::MergePlan plan = display::plan_merge(pmode, layout.circuits[0], layout.circuits[1],
+                                                            available[0], available[1]);
+        static bool phaseReported = false;
+        if (!phaseReported && layout.valid && plan.outcome == display::MergeOutcome::Composite &&
+            plan.use_rc1 != plan.use_rc2) {
+            const display::CircuitRect &shown = plan.use_rc1 ? layout.circuits[0] : layout.circuits[1];
+            const auto shownPsm = memory::decodePsm(shown.psm);
+            if (!shownPsm || memory::blockOfPage(shown.fbp) != splitRule_.view().baseBlock ||
+                shown.fbw != splitRule_.view().bufferWidth ||
+                static_cast<std::uint32_t>(*shownPsm) != splitRule_.view().psm) {
+                std::fprintf(stderr,
+                             "[core2] 2D overlay split: the VBlank display circuit shows buffer %u/%u/%02x, the split "
+                             "composed %u/%u/%02x (the GS scanout is one stream frame behind; the present shows the "
+                             "split image)\n",
+                             shown.fbp, shown.fbw, static_cast<unsigned>(shown.psm), splitRule_.view().baseBlock,
+                             splitRule_.view().bufferWidth, splitRule_.view().psm);
+                phaseReported = true;
+            }
+        }
+        std::uint32_t push[11] = {splitOutWidth_, splitOutHeight_, splitOutScale_, splitReadX_, splitReadY_,
+                                  splitReadWidth_, splitReadHeight_, static_cast<std::uint32_t>(splitPlaceX_),
+                                  static_cast<std::uint32_t>(splitPlaceY_), splitPlaceWidth_, splitPlaceHeight_};
+        if (!gpu_.ComposeOverlay(push, overlay->image, splitOutWidth_, splitOutHeight_, error)) return false;
+        if (splitPresentScaled_ &&
+            !gpu_.PresentScaleOverlay(splitOutWidth_, splitOutHeight_, splitPresentWidth_, splitPresentHeight_,
+                                      rcasSharpness_, error)) {
+            return false;
+        }
+        if (!gpu_.Submit(false, error)) return false;
+        out = writeback::GpuFrame{};
+        out.valid = true;
+        out.width = splitPresentScaled_ ? splitPresentWidth_ : splitOutWidth_;
+        out.height = splitPresentScaled_ ? splitPresentHeight_ : splitOutHeight_;
+        out.image = splitPresentScaled_ ? gpu_.PresentImage() : gpu_.DisplayImage();
+        out.presentScaled = splitPresentScaled_;
+        out.overlay = splitPresentScaled_ ? gpu_.OverlayPresentImage() : gpu_.OverlayImage();
+        out.replaced3d = splitReplaced3d_;
+        // Diagnostics: the composed 2D layer (RGBA8 words; alpha is the coverage).
+        if (const char *dump = std::getenv("GT4_COREGS3_2D_DUMP"); dump != nullptr && DumpSplitLayerAt(vblanks_)) {
+            std::vector<std::uint32_t> pixels;
+            std::string dumpError;
+            if (gpu_.ReadOverlayImage(out.width, out.height, pixels, dumpError)) {
+                DumpSplitLayer(dump, "overlay", vblanks_, out.width, out.height, pixels);
+            }
+        }
+        return true;
+    }
+
     bool ComposeGpu(writeback::GpuFrame &out) {
         out = writeback::GpuFrame{};
         if (failed_ || !gpu_.Ready()) return false;
+        // TASK-090 2D overlay split: this frame's 3D image was composed at the 2D boundary (the checkpoint); the VBlank
+        // composes the 2D layer next to it and delivers both. The checkpoint is not this VBlank's compose.
+        if (splitFrameActive_ && splitFrameVblank_ + 1 == vblanks_ && splitCheckpoint_) {
+            std::string splitError;
+            if (ComposeSplitFrame(out, splitError)) {
+                counters.presentationFrames++;
+                counters.gpuComposedFrames++;
+                counters.scaledComposedFrames++;
+                composedVblank_ = vblanks_;
+                lastFrame_ = out;
+                RetireSplitOverlay();
+                return true;
+            }
+            std::fprintf(stderr, "[core2] 2D overlay split: the VBlank compose refused the frame (%s); presenting the 3D image only\n",
+                         splitError.empty() ? "no overlay target" : splitError.c_str());
+            stats.splitRefusedFrames++;
+            RetireSplitOverlay();
+            // The display image holds the checkpoint (the 3D image without the 2D layer): present it alone rather than
+            // composing the overlay target as if it were the scene.
+            if (gpu_.Ready()) {
+                std::string error;
+                if (!gpu_.Submit(false, error)) {
+                    Fail(error);
+                    return false;
+                }
+                out.valid = true;
+                out.width = splitPresentScaled_ ? splitPresentWidth_ : splitOutWidth_;
+                out.height = splitPresentScaled_ ? splitPresentHeight_ : splitOutHeight_;
+                out.image = splitPresentScaled_ ? gpu_.PresentImage() : gpu_.DisplayImage();
+                out.presentScaled = splitPresentScaled_;
+                composedVblank_ = vblanks_;
+                lastFrame_ = out;
+                return true;
+            }
+            return false;
+        }
         if (composedVblank_ == vblanks_ && lastFrame_.valid) {
             out = lastFrame_;  // already composed (and deinterlaced) this VBlank
             return true;
@@ -5350,11 +6307,32 @@ void PrintCore2Stats(const Core2Counters &c, const Core2GpuStats &g, std::uint64
     std::fprintf(stderr, "[core2] points=%llu point_quads=%llu\n", (unsigned long long)g.points, (unsigned long long)g.pointQuads);
 }
 
+// TASK-090 2D overlay split: the session's split counters, printed with the F8/report line and at exit (the backend is
+// never destroyed, so the final totals would otherwise be lost on a run shorter than the 600-VBlank report).
+void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
+    if (c.splitFrames == 0 && c.splitRefusedFrames == 0 && c.splitUnavailableDraws == 0) return;
+    std::fprintf(stderr,
+                 "[coregs3] 2d split frames=%llu batches=%llu checkpoints=%llu replace3d=%llu refused_frames=%llu dropped_frames=%llu "
+                 "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu | overlay "
+                 "composes=%llu merges=%llu merge_px=%.2fM refusals=%llu | fbmsk_masked=%llu alpha_only_skipped=%llu | "
+                 "approximated date=%llu dst_alpha=%llu\n",
+                 (unsigned long long)c.splitFrames, (unsigned long long)c.splitBatches,
+                 (unsigned long long)c.splitCheckpoints, (unsigned long long)c.splitReplace3dFrames,
+                 (unsigned long long)c.splitRefusedFrames, (unsigned long long)c.splitDroppedFrames, (unsigned long long)c.splitRefusedSamples,
+                 (unsigned long long)c.splitLayoutChanges, (unsigned long long)c.splitUnavailableDraws,
+                 (unsigned long long)c.splitReplace3dWithheld,
+                 (unsigned long long)g.overlayComposes, (unsigned long long)g.overlayMerges,
+                 static_cast<double>(g.overlayMergePixels) / 1.0e6, (unsigned long long)g.overlayRefusals,
+                 (unsigned long long)c.splitFbmskDraws, (unsigned long long)c.splitAlphaOnlyDraws,
+                 (unsigned long long)c.splitDateDraws, (unsigned long long)c.splitDestAlphaDraws);
+}
+
 }  // namespace
 
 Renderer::Renderer() : impl_(std::make_unique<Impl>()) {}
 Renderer::~Renderer() {
     PrintCore2Stats(impl_->stats, impl_->gpu_.Stats(), impl_->vblanks_, impl_->gpu_.BarrierReport(), impl_->frontEnd_.Clut());
+    PrintSplitStats(impl_->stats, impl_->gpu_.Stats());
 }
 
 void Renderer::SetScale(std::uint32_t scale, float shift) {
@@ -5391,6 +6369,14 @@ bool Renderer::Init(const gpu::VulkanHandles &handles, std::string &error) {
     std::fprintf(stderr, "[core2] texture cache budget %llu MiB (%s GPU)\n",
                  static_cast<unsigned long long>(impl_->textureBudget_ >> 20),
                  impl_->gpu_.Integrated() ? "integrated" : "discrete");
+    // TASK-090 2D overlay split: the backend is never destroyed, so the session's split totals are printed at exit
+    // (stderr, after the game's own shutdown). The renderer lives as long as the process.
+    static std::atomic<const void *> splitOwner{nullptr};
+    splitOwner.store(impl_.get(), std::memory_order_release);
+    std::atexit([] {
+        const auto *s = static_cast<const Impl *>(splitOwner.load(std::memory_order_acquire));
+        if (s != nullptr) PrintSplitStats(s->stats, s->gpu_.Stats());
+    });
     return true;
 }
 
@@ -5530,6 +6516,21 @@ std::size_t Renderer::ReadFifo(void *destination, std::size_t byteCount) {
     return data.size();
 }
 
+void Renderer::Coregs3Snapshot(std::uint32_t kind, std::uint32_t pass, std::uint32_t label, std::uint64_t vblank,
+                               const gt4::coregs3::vram::Window *windows, std::uint32_t window_count) {
+    Impl &s = *impl_;
+    // The GS stream's owner calls this at the marker's position, so the CPU shadow memory here is the content the
+    // marked pass or draw samples: every GS command the EE posted before the marker has executed, none posted after it.
+    const std::uint8_t *memory = s.memory_.Local().bytes().data();
+    if (kind == gt4::coregs3::vram::kRecordDrawTexture) {
+        coregs3_vram_dump().MaybeDrawTextures(label, vblank, windows, window_count, memory);
+    } else if (kind == gt4::coregs3::vram::kRecordJobTexture) {
+        coregs3_vram_dump().MaybeJobTextures(label, vblank, windows, window_count, memory);
+    } else {
+        coregs3_vram_dump().MaybeMark(pass, vblank, memory);
+    }
+}
+
 void Renderer::Flush() {
     Impl &s = *impl_;
     ScopedUs vblankTimer(s.clock_, &PhaseTimes::vblank);
@@ -5537,6 +6538,21 @@ void Renderer::Flush() {
     s.frontEnd_.VBlank(&kEverything, 1);
     s.frontEnd_.FlushBatch(FlushReason::VBlank);
     ++s.vblanks_;
+    // TASK-090 2D overlay split: the frame that just ended keeps its split for the compose that follows this VBlank
+    // (engaged by vblanks_ + 1); a split left over from an earlier frame — no compose ran for it — is dropped here.
+    if (s.splitFrameActive_ && s.splitFrameVblank_ + 1 != s.vblanks_) {
+        s.RetireSplitOverlay();
+        s.stats.splitDroppedFrames++;
+    }
+    {
+        gt4::coregs3::split::Counters taken;
+        s.splitRule_.TakeCounters(taken);
+        s.stats.splitBatches += taken.redirected;
+        s.stats.splitRefusedSamples += taken.refusedSamples;
+        s.stats.splitLayoutChanges += taken.layoutChanges;
+    }
+    // TASK-090 CoreGS 3.0: the SLM sidecar of this VBlank (a no-op unless GT4_COREGS3_VRAM is set).
+    coregs3_vram_dump().MaybeDump(s.vblanks_, s.memory_.Local().bytes().data());
     if (s.displayRegs_.smode2 & 1u) {
         ++s.counters.vblanksInterlaced;
     } else {
@@ -5564,6 +6580,7 @@ void Renderer::Flush() {
         for (const Target &t : s.targets_) s.stats.liveTargets += t.alive ? 1u : 0u;
         s.stats.targetSlots = s.targets_.size();
         PrintCore2Stats(s.stats, s.gpu_.Stats(), s.vblanks_, s.gpu_.BarrierReport(), s.frontEnd_.Clut());
+        PrintSplitStats(s.stats, s.gpu_.Stats());
         if (s.d1Stats_) s.PrintD1Classes();
         const PhaseTimes &p = s.times_;
         const double f = 600.0 * 1000.0;  // microseconds over 600 VBlanks -> milliseconds per VBlank
@@ -5753,6 +6770,28 @@ void Renderer::SetFxaa(bool enabled) { impl_->fxaa_ = enabled; }
 
 void Renderer::SetForcedBilinear(std::uint32_t mode) { impl_->forcedBilinear_ = mode; }
 
+void Renderer::SetCoregs3Replace3dNow(bool allowed) { impl_->replace3dNow_ = allowed; }
+
+void Renderer::SetCoregs3Overlay(bool enabled, bool replace3d) {
+    Impl &s = *impl_;
+    // The A/B: GT4_COREGS3_2D_OVERLAY=0 keeps today's path (the world over the full composed image) byte for byte.
+    const char *overlay = std::getenv("GT4_COREGS3_2D_OVERLAY");
+    const bool allowed = overlay == nullptr || std::strcmp(overlay, "0") != 0;
+    s.splitRequested_ = enabled && allowed;
+    // The present layer decides 3D replace (GT4_COREGS3_REPLACE_3D, default on with the split and the live world); it
+    // is meaningful only while the split asks for a checkpoint.
+    s.replace3d_ = s.splitRequested_ && replace3d;
+    if (!s.splitRequested_) s.RetireSplitOverlay();
+    std::fprintf(stderr, "[core2] 2D overlay split %s%s, base 3D replace %s\n", s.splitRequested_ ? "on" : "off",
+                 enabled && !allowed ? " (GT4_COREGS3_2D_OVERLAY=0)" : "", s.replace3d_ ? "on" : "off");
+}
+
+bool Renderer::CompositeCoregs3Overlay(const writeback::GpuFrame &frame) {
+    Impl &s = *impl_;
+    if (!frame.valid || frame.overlay == 0 || s.failed_ || !s.gpu_.Ready()) return false;
+    return s.gpu_.CompositeOverlay(frame.image, frame.width, frame.height, frame.presentScaled, s.failure_);
+}
+
 void Renderer::SetPresentSize(std::uint32_t width, std::uint32_t height) {
     impl_->presentWidth_ = width;
     impl_->presentHeight_ = height;
@@ -5762,6 +6801,52 @@ const std::uint8_t *Renderer::Slm() {
     impl_->frontEnd_.FlushBatch(FlushReason::Transfer);
     impl_->ReadbackAll();
     return impl_->memory_.Local().bytes().data();
+}
+
+const std::uint8_t *Renderer::Coregs3Slm() const { return impl_->memory_.Local().bytes().data(); }
+
+bool Renderer::Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const {
+    const auto &env = impl_->frontEnd_.Registers().Env();
+    state.dimx = env.dimx;
+    state.dthe = static_cast<std::uint32_t>(env.dthe & 1u);
+    state.colclamp = static_cast<std::uint32_t>(env.colclamp & 1u);
+    // The layout of 13.2 for the current registers; the previous DBY values are only read for the change flags, so a
+    // copy keeps this query side-effect free.
+    auto previous = impl_->previousDby_;
+    const display::DisplayLayout layout = display::compute_layout(impl_->displayRegs_, previous);
+    const display::CircuitRect *rect = nullptr;
+    for (const display::CircuitRect &circuit : layout.circuits)
+        if (circuit.enabled) { rect = &circuit; break; }
+    state.native_width = rect != nullptr ? rect->display_width : 0;
+    state.native_height = rect != nullptr ? rect->display_height : 0;
+    return rect != nullptr;
+}
+
+bool Renderer::Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0,
+                                   std::uint32_t y0, std::uint32_t width, std::uint32_t height,
+                                   gt4::hw::coregs3::RenderTargetImage &out) const {
+    const Impl &s = *impl_;
+    if (s.failed_ || width == 0 || height == 0) return false;
+    const BufferView view{bp, bw, static_cast<Psm>(psm)};
+    if (ClassOf(view.psm) != FormatClass::Colour32) return false;
+    const PixelRect footprint{static_cast<std::int32_t>(x0), static_cast<std::int32_t>(y0),
+                              static_cast<std::int32_t>(x0 + width - 1), static_cast<std::int32_t>(y0 + height - 1)};
+    const Target *found = nullptr;
+    for (const Target &t : s.targets_) {
+        if (!t.alive || s.IsSplitOverlayTarget(t) || t.cls != FormatClass::Colour32 ||
+            t.view.basePointer != view.basePointer || t.view.bufferWidth != view.bufferWidth) {
+            continue;
+        }
+        if (!found || t.lastDraw > found->lastDraw) found = &t;
+    }
+    // Drawn in the VBlank just flushed (the counter moved on at its end), its drawn area covers the rectangle, and no
+    // upload made GS memory newer than the image: otherwise the memory decode stays the texture.
+    if (!found || found->image == kNoImage || !found->dirty.empty() || found->lastDrawVblank + 1 < s.vblanks_) return false;
+    if (!Contains(Union(found->valid, found->drawn), footprint)) return false;
+    if (!s.gpu_.ImageHandles(found->image, out.image, out.view, out.scale)) return false;
+    out.native_width = found->width;
+    out.native_height = found->height;
+    return true;
 }
 
 const writeback::Counters &Renderer::GetCounters() const { return impl_->counters; }

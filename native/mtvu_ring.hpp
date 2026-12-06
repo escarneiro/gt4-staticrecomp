@@ -1,4 +1,4 @@
-// TASK-011 step 1: single-producer/single-consumer byte ring for the MTVU worker (docs/MTVU-PLAN.md section 5).
+// TASK-011 step 1: single-producer/single-consumer byte ring for the MTVU worker (docs/runtime/MTVU-PLAN.md section 5).
 //
 // Pure host code: no guest state, no Vulkan, no donor headers. Records are framed as a 16-byte header followed
 // by the payload padded to 16 bytes. A record that does not fit before the end of the buffer is preceded by a

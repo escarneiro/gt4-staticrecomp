@@ -3,7 +3,7 @@
 Date: 2026-10-21. Status: Accepted (owner, 2026-10-21: "proceed with the plan"; scope change in AGENTS.md, PR #52).
 Supersedes, in [0055](0055-native-widescreen-video.md), only the sentence "No translated game patch, guessed
 memory write or forced camera projection." The rest of 0055 stays as written. Design:
-[ULTRAWIDE-NATIVE-STUDY](../ULTRAWIDE-NATIVE-STUDY.md) (TASK-080).
+[ULTRAWIDE-NATIVE-STUDY](../features/ULTRAWIDE-NATIVE-STUDY.md) (TASK-080).
 
 **Context.** 0055 relied on the game's own Screen setting (4:3 or 16:9) and refused any host change to the game's
 camera. The owner now wants other display ratios (16:10, phones near 19.5:9, 21:9, 32:9) in this repository, without
@@ -55,7 +55,7 @@ immediates into C++ constants, and after the dispatched entry of `RaceDisplay::r
 | ELF word 0x0033EF98 | rear-view mirror placement after the `jal` at 0x0033EF70 (RacePS2Base render path): the mirror is 260 x width / divisor frame pixels wide, centred | | old 0x24080280 `addiu t0,zero,640` -> new 0x8C087F04 `lw t0,0x7F04(zero)` | same |
 
 The ELF words live in `scripts/aspect_elf_patch.py` (the only copy of the table besides this page). The re-translated
-library is profile `aspect` (`docs/inputs/slice217-ee-libraries.json`): the slice208 coverage recipe (accepted seed set,
+library is profile `aspect` (`pins/slice217-ee-libraries.json`): the slice208 coverage recipe (accepted seed set,
 translator, clang-cl 23.1.2) on the patched derivative of the pinned ELF; the translator's analysis is unchanged (138,813
 entries) and only `unit_008F` and `unit_00A7` differ from slice208, each by the one patched line.
 
@@ -70,11 +70,11 @@ and the same block (`scripts/spec2_aspect_patch.py`, `tests/python/test_spec2_as
 | 0x001EB65C, the mirror placement after the `jal` at 0x001EB634 (the same sequence as v2.00's 0x0033EF78..0x0033EF98) | 0x0033EF98 | 0x24080280 `addiu t0,zero,640` -> 0x8C087F04 `lw t0,0x7F04(zero)` |
 
 Translated with the pinned translator and the pinned S8c entry seeds (`private/slice405-spec2-aspect-producer`), the units
-are byte-identical to the pinned Spec II translation (`docs/inputs/spec2-ee-generated.json`) except `unit_0031` and
+are byte-identical to the pinned Spec II translation (`pins/spec2-ee-generated.json`) except `unit_0031` and
 `unit_003A`, one line each. The host already fills the block for both targets at every guest VBlank, with the original
 constants at 16:9.
 
-**2D overlays over the race view (TASK-095, 2026-11-04; `docs/ULTRAWIDE-OVERLAYS.md`).** The pre-race screens (the menu
+**2D overlays over the race view (TASK-095, 2026-11-04; `docs/features/ULTRAWIDE-OVERLAYS.md`).** The pre-race screens (the menu
 context) and the pause menu, pit menu and results (strobe movies, one renderer) are drawn over the race; each sets its
 0..640 x 480..0 canvas through a direct call of the ortho function, and the strobe text is sized by the text style parser.
 Re-does PR #177 (Luan Antony), whose canvas maths had no call site. The race monitor is left as the game draws it.

@@ -17,7 +17,7 @@ enum class Category : std::size_t {
 #ifdef GT4_VU0_AOT
   vu0_aot,  // generated VU0 execution (VU0 AOT overlay only, slice 160)
 #endif
-  // TASK-084 step 0 (slice260, docs/FRAME-COST-STUDY.md section 6): the pacer's sleep and the run-loop scopes, so the
+  // TASK-084 step 0 (slice260, docs/runtime/FRAME-COST-STUDY.md section 6): the pacer's sleep and the run-loop scopes, so the
   // F8 interval separates work from sleep and splits ee_dispatch/unattributed. Printed in the legacy lines.
   pacing_wait, run_due_events, kernel_service, guest_idle, syscall_dispatch,
 #ifdef GT4_MTVU_RUNTIME

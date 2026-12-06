@@ -1,6 +1,6 @@
 // TASK-134 P1d: the clock of the F7/F8 scopes. The scopes read it twice each, thousands of times per VBlank, on the EE and
 // on the VU1 worker; through std::chrono::steady_clock that cost 11% of the worker's CPU in the George V Paris profile
-// (docs/GAME-CODE-OPTIMIZATION-STUDY.md section 8). On a CPU with an invariant TSC this reads the TSC directly and scales
+// (docs/runtime/GAME-CODE-OPTIMIZATION-STUDY.md section 8). On a CPU with an invariant TSC this reads the TSC directly and scales
 // it to microseconds with one multiplication. It only times reports: nothing in the game or the pacing reads it.
 // GT4_PERF_CLOCK=steady selects the old clock (A/B), and so does a CPU without an invariant TSC.
 #pragma once

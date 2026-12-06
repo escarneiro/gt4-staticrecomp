@@ -33,10 +33,34 @@ set(GT4_SHADER_DIR "${SHADERS}" CACHE PATH "Isolated qualified shader directory"
 # Qualified private capsules are named relative to the assets checkout. In the main checkout this is GT4_ROOT;
 # a worktree passes -DGT4_ASSETS_ROOT=<main checkout> and never links the main private/ directory.
 get_filename_component(GT4_PRIVATE_BASE "${GT4_ASSETS_ROOT}" ABSOLUTE)
+# The port, shaders, runtime capsule and license guard are recognised by name: the name chooses their pin file, their
+# file list and the features they carry. By default the name is the folder's path under <assets root>/private/. A
+# *_PIN setting gives that name explicitly (a folder name such as slice262-frame-cost-runtime), so the folder itself can
+# live anywhere (the Linux cross build passes private/deps folders). Every content check is unchanged: only how the
+# name is found differs.
+set(GT4_PORT_PIN "" CACHE STRING "Pin name of GT4_PORT_DIR (default: its folder under private/)")
+set(GT4_SHADER_PIN "" CACHE STRING "Pin name of GT4_SHADER_DIR (default: its folder under private/)")
+set(GT4_PERF_RUNTIME_PIN "" CACHE STRING "Pin name of GT4_PERF_RUNTIME_SOURCE (default: its folder under private/)")
+set(GT4_LICENSE_GUARD_PIN "" CACHE STRING "Pin name of GT4_LICENSE_GUARD_SOURCE (default: its folder under private/)")
+function(gt4_pin_identity out pin path)  # the path the name checks compare: private/<pin>, else the folder itself
+    if(pin)
+        if(NOT pin MATCHES "^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9._-]+)?$")
+            message(FATAL_ERROR "Pin name '${pin}' must be a folder name under private/")
+        endif()
+        set(${out} "${GT4_PRIVATE_BASE}/private/${pin}" PARENT_SCOPE)
+    else()
+        get_filename_component(absolute "${path}" ABSOLUTE)
+        set(${out} "${absolute}" PARENT_SCOPE)
+    endif()
+endfunction()
+gt4_pin_identity(GT4_PERF_RUNTIME_ID "${GT4_PERF_RUNTIME_PIN}" "${GT4_PERF_RUNTIME_SOURCE}")
+if(NOT GT4_PERF_RUNTIME_SOURCE)
+    set(GT4_PERF_RUNTIME_ID "")
+endif()
 # TASK-084 (slice260..269) and TASK-100 S8b (slice277): license guard capsules. They keep the slice191 profile
 # (GS stream + MTVU + VU1/VU0 AOT) and add the TASK-084 instrumentation and optimisation switches. Each capsule pins
-# its own manifest docs/inputs/<capsule name>.json; the license guard capsule of the same profile pins
-# docs/inputs/<its name>.json. Only the Spec II build selects a slice27x guard capsule (slice277, TASK-100 S8b: the
+# its own manifest pins/<capsule name>.json; the license guard capsule of the same profile pins
+# pins/<its name>.json. Only the Spec II build selects a slice27x guard capsule (slice277, TASK-100 S8b: the
 # per-target Manager add/body shift for the Spec II demo loaders); v2.00 keeps its slice262 capsule.
 # And TASK-082 (slice375 on): the same guard plus the frame skip hook.
 set(GT4_TASK084_GUARD_RE "^private/slice(2[67]|3[789])[0-9]-[a-z0-9-]*license-guard-runtime$")
@@ -53,28 +77,30 @@ if(GT4_PERF_RUNTIME_SOURCE)
     endif()
     get_filename_component(PORT "${GT4_PORT_DIR}" ABSOLUTE)
     get_filename_component(SHADERS "${GT4_SHADER_DIR}" ABSOLUTE)
+    gt4_pin_identity(PORT_ID "${GT4_PORT_PIN}" "${PORT}")
+    gt4_pin_identity(SHADERS_ID "${GT4_SHADER_PIN}" "${SHADERS}")
     set(GT4_PERF_ASYNC_PORT OFF)
     set(GT4_PERF_PACING_PORT OFF)
     set(GT4_GS_STREAM_PORT OFF)
     # slice200-port is the slice191 adapter with a --portable-check entry point (main.cpp only).
-    if((PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice191-gs-stream-port" OR
-        PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port") AND
-       SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
+    if((PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice191-gs-stream-port" OR
+        PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port") AND
+       SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
         # TASK-035 (slice191): the slice153 pacing port with the GS stream seam in gs.cpp
         # (prepare_external_vulkan.py --gs-stream-hooks); needs the slice191 runtime capsule.
         set(GT4_PERF_QUALIFIED_PORT ON)
         set(GT4_PERF_ASYNC_PORT ON)
         set(GT4_PERF_PACING_PORT ON)
         set(GT4_GS_STREAM_PORT ON)
-    elseif(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/port" AND
-       SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/shaders")
+    elseif(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/port" AND
+       SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice143-performance-candidate/shaders")
         set(GT4_PERF_QUALIFIED_PORT ON)
-    elseif(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-port" AND
-           SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-shaders")
+    elseif(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-port" AND
+           SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice152-gs-async-shaders")
         set(GT4_PERF_QUALIFIED_PORT ON)
         set(GT4_PERF_ASYNC_PORT ON)
-    elseif(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-port" AND
-           SHADERS STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
+    elseif(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-port" AND
+           SHADERS_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice153-pacing-shaders")
         set(GT4_PERF_QUALIFIED_PORT ON)
         set(GT4_PERF_ASYNC_PORT ON)
         set(GT4_PERF_PACING_PORT ON)
@@ -90,7 +116,7 @@ endif()
 set(GT4_VULKAN_HEADERS "${GT4_ASSETS_ROOT}/private/tooling/pcsx2-slice101-source/3rdparty/vulkan/include" CACHE PATH
     "Khronos Vulkan headers for the donor-derived backend")
 set(VULKAN_HEADERS "${GT4_VULKAN_HEADERS}")
-# TASK-074 side tool (scripts/windows-cross, docs/linux/WINDOWS-CROSS.md): a Windows test build cross-compiled on Linux, for
+# TASK-074 side tool (scripts/windows-cross, docs/history/linux/WINDOWS-CROSS.md): a Windows test build cross-compiled on Linux, for
 # wine. The slice200 port's main.cpp (TASK-059: --portable-check and the windowless exit flush) was edited by hand and
 # cannot be derived from this repository; with this option the port's main.cpp may instead equal the slice191 pin (the
 # prepare_external_vulkan.py derivation it was edited from). Every other input keeps its pin. Never for a release.
@@ -103,12 +129,12 @@ if(GT4_EE_PROFILE STREQUAL "production")
     set(expected_game_library_hash "c837d13dae027f377aecdb0c39834ede2e9463eabf7f767fda6a3c5a0762de1f")
 elseif(GT4_EE_PROFILE STREQUAL "baseline" OR GT4_EE_PROFILE STREQUAL "recovered"
        OR GT4_EE_PROFILE STREQUAL "observation")
-    file(READ "${GT4_ROOT}/docs/inputs/slice118-ee-libraries.json" candidate_manifest)
+    file(READ "${GT4_ROOT}/pins/slice118-ee-libraries.json" candidate_manifest)
     if(GT4_EE_PROFILE STREQUAL "observation")
         if(NOT GT4_SHAPE_RUNTIME_SOURCE)
             message(FATAL_ERROR "Observation profile requires verified runtime overlays")
         endif()
-        set(observation_library_manifest "${GT4_ROOT}/docs/inputs/slice131-observation-library.json")
+        set(observation_library_manifest "${GT4_ROOT}/pins/slice131-observation-library.json")
         file(READ "${observation_library_manifest}" observation_library)
         string(JSON library_path GET "${observation_library}" profile path)
         string(JSON expected_game_library_hash GET "${observation_library}" profile sha256)
@@ -134,52 +160,52 @@ elseif(GT4_EE_PROFILE STREQUAL "baseline" OR GT4_EE_PROFILE STREQUAL "recovered"
     set(PORT "${GT4_ROOT}/${port_path}")
     set(SHADERS "${GT4_ROOT}/${shader_path}")
 elseif(GT4_EE_PROFILE STREQUAL "coverage")
-    # TASK-014 slice208: the accepted explicit-seed library. Pinned by docs/inputs/slice208-ee-libraries.json; the
+    # TASK-014 slice208: the accepted explicit-seed library. Pinned by pins/slice208-ee-libraries.json; the
     # library is built from the slice208 producer directory and is not the production library.
-    file(READ "${GT4_ROOT}/docs/inputs/slice208-ee-libraries.json" coverage_manifest)
+    file(READ "${GT4_ROOT}/pins/slice208-ee-libraries.json" coverage_manifest)
     string(JSON library_path GET "${coverage_manifest}" profiles coverage path)
     string(JSON expected_game_library_hash GET "${coverage_manifest}" profiles coverage sha256)
     if(NOT library_path MATCHES "^private/slice208-ee-entries-producer/game-build/ps2game\.lib$")
         message(FATAL_ERROR "Coverage library must be the slice208 producer library")
     endif()
     set(GAME_LIBRARY "${GT4_ASSETS_ROOT}/${library_path}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/docs/inputs/slice208-ee-libraries.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/pins/slice208-ee-libraries.json")
 elseif(GT4_EE_PROFILE STREQUAL "aspect")
     # TASK-080 P2 slice217: the slice208 coverage library re-translated from the ELF patch table derivative
     # (scripts/aspect_elf_patch.py: race HUD constants become loads from the HUD parameter block that
-    # native/display_aspect.cpp fills). Pinned by docs/inputs/slice217-ee-libraries.json.
-    file(READ "${GT4_ROOT}/docs/inputs/slice217-ee-libraries.json" aspect_manifest)
+    # native/display_aspect.cpp fills). Pinned by pins/slice217-ee-libraries.json.
+    file(READ "${GT4_ROOT}/pins/slice217-ee-libraries.json" aspect_manifest)
     string(JSON library_path GET "${aspect_manifest}" profiles aspect path)
     string(JSON expected_game_library_hash GET "${aspect_manifest}" profiles aspect sha256)
     if(NOT library_path MATCHES "^private/slice217-ee-aspect-producer/game-build/ps2game\.lib$")
         message(FATAL_ERROR "Aspect library must be the slice217 producer library")
     endif()
     set(GAME_LIBRARY "${GT4_ASSETS_ROOT}/${library_path}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/docs/inputs/slice217-ee-libraries.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/pins/slice217-ee-libraries.json")
 elseif(GT4_EE_PROFILE STREQUAL "flare")
     # TASK-117 (rc6): the TASK-080 P2 rows plus the flare-limits redirects and helpers in the zero padding
     # (scripts/flare_limits_elf_patch.py; native/flare_limits.cpp fills the block). Pinned by
-    # docs/inputs/slice299-ee-libraries.json.
-    file(READ "${GT4_ROOT}/docs/inputs/slice299-ee-libraries.json" flare_manifest)
+    # pins/slice299-ee-libraries.json.
+    file(READ "${GT4_ROOT}/pins/slice299-ee-libraries.json" flare_manifest)
     string(JSON library_path GET "${flare_manifest}" profiles flare path)
     string(JSON expected_game_library_hash GET "${flare_manifest}" profiles flare sha256)
     if(NOT library_path MATCHES "^private/slice299-ee-flare-producer/game-build/ps2game\.lib$")
         message(FATAL_ERROR "Flare library must be the slice299 producer library")
     endif()
     set(GAME_LIBRARY "${GT4_ASSETS_ROOT}/${library_path}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/docs/inputs/slice299-ee-libraries.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/pins/slice299-ee-libraries.json")
 elseif(GT4_EE_PROFILE STREQUAL "spec2")
     # TASK-100 S4/S8c: the Spec II library, translated from the derived SCUS_974.36 (scripts/spec2_elf_patch.py,
     # scripts/spec2_ee_generate.py and the S8c seed generator scripts/spec2_entry_seeds.py). Plain translation: no
-    # aspect patch. Pinned by docs/inputs/spec2-ee-libraries.json.
-    file(READ "${GT4_ROOT}/docs/inputs/spec2-ee-libraries.json" spec2_manifest)
+    # aspect patch. Pinned by pins/spec2-ee-libraries.json.
+    file(READ "${GT4_ROOT}/pins/spec2-ee-libraries.json" spec2_manifest)
     string(JSON library_path GET "${spec2_manifest}" profiles spec2 path)
     string(JSON expected_game_library_hash GET "${spec2_manifest}" profiles spec2 sha256)
     if(NOT library_path MATCHES "^private/slice278-spec2-ee-producer/game-build/ps2game\\.lib$")
         message(FATAL_ERROR "Spec II library must be the slice278 producer library (S8c reseed)")
     endif()
     set(GAME_LIBRARY "${GT4_ASSETS_ROOT}/${library_path}")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/docs/inputs/spec2-ee-libraries.json")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_ROOT}/pins/spec2-ee-libraries.json")
 else()
     message(FATAL_ERROR "Unknown GT4_EE_PROFILE; no permissive AOT library selection")
 endif()
@@ -191,7 +217,7 @@ if(NOT GT4_TARGET STREQUAL "spec2" AND GT4_EE_PROFILE STREQUAL "spec2")
     message(FATAL_ERROR "GT4_EE_PROFILE=spec2 is only valid with -DGT4_TARGET=spec2")
 endif()
 # TASK-134: the same translated units, built with this executable's compiler, SSE4.1 and a profile. Same check as the pinned
-# libraries: the configure takes the path and its hash together. docs/inputs/sliceNNN-*.json record the hash of a release.
+# libraries: the configure takes the path and its hash together. pins/sliceNNN-*.json record the hash of a release.
 set(GT4_EE_LIBRARY "" CACHE FILEPATH "EE library rebuilt from the profile's units (needs GT4_EE_LIBRARY_SHA256)")
 set(GT4_EE_LIBRARY_SHA256 "" CACHE STRING "SHA-256 of GT4_EE_LIBRARY")
 if(GT4_EE_LIBRARY)
@@ -202,7 +228,7 @@ if(GT4_EE_LIBRARY)
     set(expected_game_library_hash "${GT4_EE_LIBRARY_SHA256}")
 endif()
 if(NOT EXISTS "${GAME_LIBRARY}")
-    message(FATAL_ERROR "Missing private AOT game library; see docs/BUILD.md")
+    message(FATAL_ERROR "Missing private AOT game library; see docs/history/upstream/BUILD.md")
 endif()
 file(SHA256 "${GAME_LIBRARY}" game_library_hash)
 if(NOT game_library_hash STREQUAL expected_game_library_hash)
@@ -307,33 +333,34 @@ endif()
 # TASK-017 (slice205 v1, slice206 v2): license demo guard capsule (scripts/prepare_license_guard.py). Replaces the donor
 # dispatch.cpp (guard at both license loaders' demo-input calls, native/license_guard.*), kernel.cpp (halt
 # dump, off unless GT4_HALT_DUMP=1) and iop/cdvdfsv.cpp (FSV read trace, off unless GT4_FSV_TRACE=1). Every derived
-# file must match both the capsule receipt and its reviewed pin docs/inputs/sliceNNN-license-guard-runtime.json.
+# file must match both the capsule receipt and its reviewed pin pins/sliceNNN-license-guard-runtime.json.
 set(GT4_LICENSE_GUARD_SOURCE "" CACHE PATH "Verified TASK-017 license guard capsule: dispatch.cpp, kernel.cpp, cdvdfsv.cpp")
 set(GT4_LICENSE_GUARD_ENABLED OFF)
 if(GT4_LICENSE_GUARD_SOURCE)
     if(GT4_SHAPE_RUNTIME_SOURCE)
         message(FATAL_ERROR "The license guard capsule and the observation capsule both replace dispatch.cpp")
     endif()
-    if(GT4_PERF_RUNTIME_SOURCE MATCHES "slice181-license-runtime$|slice204-halt-runtime$")
+    if(GT4_PERF_RUNTIME_ID MATCHES "slice181-license-runtime$|slice204-halt-runtime$")
         message(FATAL_ERROR "The license guard capsule already carries the slice181 and slice204 overlays")
     endif()
     get_filename_component(guard_capsule "${GT4_LICENSE_GUARD_SOURCE}" ABSOLUTE)
-    file(RELATIVE_PATH guard_relative "${GT4_PRIVATE_BASE}" "${guard_capsule}")
-    if(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice205-license-guard-runtime")
-        set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice205-license-guard-runtime.json")
-    elseif(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice206-license-guard-runtime")
-        set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice206-license-guard-runtime.json")
-    elseif(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice212c-license-guard-runtime")
+    gt4_pin_identity(guard_id "${GT4_LICENSE_GUARD_PIN}" "${guard_capsule}")
+    file(RELATIVE_PATH guard_relative "${GT4_PRIVATE_BASE}" "${guard_id}")
+    if(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice205-license-guard-runtime")
+        set(guard_pin_path "${GT4_ROOT}/pins/slice205-license-guard-runtime.json")
+    elseif(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice206-license-guard-runtime")
+        set(guard_pin_path "${GT4_ROOT}/pins/slice206-license-guard-runtime.json")
+    elseif(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice212c-license-guard-runtime")
         # TASK-080 P1: the slice206 guard plus the race camera aspect hook (native/display_aspect.hpp).
-        set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice212c-license-guard-runtime.json")
-    elseif(guard_capsule STREQUAL "${GT4_PRIVATE_BASE}/private/slice217-license-guard-runtime")
+        set(guard_pin_path "${GT4_ROOT}/pins/slice212c-license-guard-runtime.json")
+    elseif(guard_id STREQUAL "${GT4_PRIVATE_BASE}/private/slice217-license-guard-runtime")
         # TASK-080 P2: as slice212c, and the RaceDisplay::render marker also runs the HUD canvas hook (a0 = this).
-        set(guard_pin_path "${GT4_ROOT}/docs/inputs/slice217-license-guard-runtime.json")
+        set(guard_pin_path "${GT4_ROOT}/pins/slice217-license-guard-runtime.json")
     elseif(guard_relative MATCHES "${GT4_TASK084_GUARD_RE}")
         # TASK-084 (slice260..269) and TASK-100 S8b (slice277): the slice217 guard plus the kernel frame counters
         # (--frame-counters); its pin file carries the same name as the capsule.
-        get_filename_component(guard_name "${guard_capsule}" NAME)
-        set(guard_pin_path "${GT4_ROOT}/docs/inputs/${guard_name}.json")
+        get_filename_component(guard_name "${guard_id}" NAME)
+        set(guard_pin_path "${GT4_ROOT}/pins/${guard_name}.json")
     else()
         message(FATAL_ERROR "Unknown license guard capsule; expected private/slice205-, slice206-, slice212c-, slice217- or a slice26x/slice27x license guard runtime")
     endif()
@@ -473,7 +500,11 @@ target_compile_options(mtvu_perf_fixture PRIVATE /W4)
 target_link_libraries(mtvu_journal_fixture PRIVATE gt4_mtvu_journal)
 target_compile_options(mtvu_journal_fixture PRIVATE /W4)
 # TASK-011 step 2: worker runtime (EE shadow, worker dispatch, journal drain). Linked into the slice170 runtime only.
-add_library(gt4_mtvu_runtime STATIC mtvu_runtime.cpp)
+# TASK-090: the VU1 tap lives with the worker that emits PATH1 (coregs3_tap.cpp); an unconfigured tap is one branch.
+# TASK-090 S1: the `.gt4gs` PATH2/PATH3 recorder lives next to it (coregs3_gsstream.cpp), written from the same EE
+# acceptance points; the file is written at shutdown from a preallocated ring.
+add_library(gt4_mtvu_runtime STATIC mtvu_runtime.cpp coregs3/coregs3_tap.cpp coregs3/coregs3_gsstream.cpp)
+target_include_directories(gt4_mtvu_runtime PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/coregs3")
 target_link_libraries(gt4_mtvu_runtime PUBLIC gt4_mtvu_journal gt4_mtvu_measure gt4_perf_probe gt4_quickfix)
 target_compile_options(gt4_mtvu_runtime PRIVATE /W4)
 # TASK-035: GS stream protocol, shared-memory transport and .gscap v2 files (MIT, no donor or renderer code), the
@@ -489,12 +520,35 @@ target_compile_definitions(gt4_gs_stream_client PRIVATE _CRT_SECURE_NO_WARNINGS)
 target_compile_options(gt4_gs_stream_client PRIVATE /W4)
 # TASK-038: users of the client (window.cpp through ps2runtime_vulkan) see GT4_GS_STREAM_CLIENT.
 target_compile_definitions(gt4_gs_stream_client INTERFACE GT4_GS_STREAM_CLIENT)
+# TASK-090 CoreGS 3.0, phase 1: the scene snapshot, the bounded VIF decoder, the capture format, the measured vertex
+# transform, the offline car renderer and the live frame ring (native/coregs3/). Defined before the HWR backend so the
+# backend may read the ring in `GT4_COREGS3=present` (its own targets and resources are untouched). The hooks themselves
+# are only linked into the game when GT4_COREGS3 is ON, because they need an EE library built from the units
+# scripts/coregs3_units.py instruments.
+add_library(gt4_coregs3 STATIC
+    coregs3/coregs3_scene.cpp coregs3/coregs3_chain.cpp coregs3/coregs3_vif.cpp coregs3/coregs3_shape.cpp
+    coregs3/coregs3_render.cpp coregs3/coregs3_vertex.cpp coregs3/coregs3_lighting.cpp coregs3/coregs3_png.cpp
+    coregs3/coregs3_gif.cpp coregs3/coregs3_timeline.cpp coregs3/coregs3_presentation.cpp
+    coregs3/coregs3_host_clock.cpp coregs3/coregs3_present.cpp
+    coregs3/coregs3_sampler.cpp coregs3/coregs3_tap_file.cpp coregs3/coregs3_reflection.cpp
+    coregs3/coregs3_vram.cpp coregs3/coregs3_world.cpp coregs3/coregs3_gsstream_file.cpp
+    coregs3/coregs3_gsdecode.cpp coregs3/coregs3_wet_composite.cpp coregs3/coregs3_live_world.cpp)
+target_include_directories(gt4_coregs3 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/coregs3")
+target_compile_options(gt4_coregs3 PRIVATE /W4)
 # TASK-027 (CoreGS 2.0, development branch only): GT4_HW_GS=ON builds the HWR libraries, tools and tests (native/hw_gs)
 # and lets the GS stream seam accept GT4_RENDERER=hw. In that mode the same hooks that feed gt4-gs.exe in pcsx2 mode
 # feed the in-process HWR backend (native/hw_gs/hw_gs_stream_sink.cpp); no GS process is started. With GT4_HW_GS=OFF
 # (the default and every release build) the client still refuses any value other than donor or pcsx2.
 if(GT4_HW_GS)
     add_subdirectory(hw_gs)
+    # TASK-090 CoreGS 3.0: the native car-texture decoder (native/coregs3/coregs3_texture.cpp) reuses the HWR local
+    # memory, CLUT and replacement pieces. Those libraries exist only in a GT4_HW_GS build, so the unit joins
+    # gt4_coregs3 only here; the decoder's fixture and tool below are added under the same condition. The per-frame
+    # texture table (coregs3_texture_frame.cpp) calls the decoder and is guarded by the same condition and define.
+    target_sources(gt4_coregs3 PRIVATE coregs3/coregs3_texture.cpp coregs3/coregs3_texture_frame.cpp
+                   coregs3/coregs3_hud.cpp)
+    target_link_libraries(gt4_coregs3 PUBLIC gt4_hw_core hw_gs_replace hw_gs_lod)
+    target_compile_definitions(gt4_coregs3 PUBLIC GT4_COREGS3_TEXTURES)
     target_link_libraries(gt4_gs_stream_client PUBLIC gt4_hw_stream_sink)
     target_compile_definitions(gt4_gs_stream_client PRIVATE GT4_GS_STREAM_HW)
 endif()
@@ -516,23 +570,23 @@ endif()
 target_compile_options(gt4_perf_probe PRIVATE /W4)
 if(GT4_PERF_RUNTIME_SOURCE)
     get_filename_component(perf_source "${GT4_PERF_RUNTIME_SOURCE}" ABSOLUTE)
-    file(RELATIVE_PATH perf_relative "${GT4_PRIVATE_BASE}" "${perf_source}")
+    file(RELATIVE_PATH perf_relative "${GT4_PRIVATE_BASE}" "${GT4_PERF_RUNTIME_ID}")
     if(NOT perf_relative MATCHES "^private/[^/]+$")
         message(FATAL_ERROR "Performance sources require an immediate private capsule")
     endif()
-    set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice143-performance-runtime.json")
+    set(perf_manifest_path "${GT4_ROOT}/pins/slice143-performance-runtime.json")
     if(perf_relative STREQUAL "private/slice149-vu-split-runtime")
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU split requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice149-vu-split-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice149-vu-split-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT)
     endif()
     if(perf_relative STREQUAL "private/slice151-vu1-aot-runtime")
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU1 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice151-vu1-aot-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice151-vu1-aot-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT)
     endif()
     # Slice154: the same VU1 AOT measurement profile with per-program flag elision.
@@ -540,7 +594,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU1 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice154-vu1-flags-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice154-vu1-flags-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT)
     endif()
     # Slice155: the VU1 flag-elision profile with the full static entry table (same measurement profile).
@@ -548,7 +602,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU1 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice155-vu1-full-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice155-vu1-full-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT)
     endif()
     # Slice156: quick fixes on the slice155 profile, plus the GS CRT override in hw.cpp.
@@ -556,7 +610,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU1 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice156-quickfix-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice156-quickfix-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT)
     endif()
 
@@ -565,7 +619,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU1 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice157-vu1-all-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice157-vu1-all-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT)
     endif()
     # Slice164: the slice157 all-entries profile; the 480p switch lives in the host (window.cpp), so the
@@ -574,7 +628,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU1 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice164-quickfix3-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice164-quickfix3-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT)
     endif()
     # Slice158: the slice157 all-entries profile with the 480p CRT table rewrite (no hw.cpp).
@@ -582,7 +636,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU1 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice158-quickfix2-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice158-quickfix2-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT)
     endif()
     # Slice160: the slice157 VU1 profile plus the VU0 AOT overlay (VU0 table for the VCALLMS entries).
@@ -590,7 +644,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU0 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice160-vu0-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice160-vu0-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT GT4_VU0_AOT)
     endif()
     # Slice181 (TASK-017): the slice160 VU0 profile plus the FSV read trace in iop/cdvdfsv.cpp (GT4_FSV_TRACE).
@@ -598,7 +652,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU0 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice181-license-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice181-license-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT GT4_VU0_AOT)
     endif()
     # Slice204 (TASK-017): the slice181 profile plus the halt forensic dump in kernel.cpp (GT4_HALT_DUMP).
@@ -606,7 +660,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "VU0 AOT requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice204-halt-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice204-halt-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT GT4_VU0_AOT)
     endif()
     # Slice169 (TASK-011 step 0): the slice160 profile plus counting hooks (native/mtvu_measure.hpp) in
@@ -615,7 +669,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
         if(GT4_PERF_FRAME_ONLY)
             message(FATAL_ERROR "MTVU measurement requires detailed timing, not frame-only")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice169-mtvu-measure-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice169-mtvu-measure-runtime.json")
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT GT4_VU0_AOT)
         target_compile_definitions(ps2runtime_vulkan PUBLIC GT4_MTVU_MEASURE)
         target_link_libraries(ps2runtime_vulkan PUBLIC gt4_mtvu_measure)
@@ -638,19 +692,19 @@ if(GT4_PERF_RUNTIME_SOURCE)
             message(FATAL_ERROR "MTVU requires detailed timing, not frame-only")
         endif()
         if(perf_relative STREQUAL "private/slice172-mtvu-runtime")
-            set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice172-mtvu-runtime.json")
+            set(perf_manifest_path "${GT4_ROOT}/pins/slice172-mtvu-runtime.json")
         elseif(perf_relative STREQUAL "private/slice178-main-runtime")
-            set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice178-main-runtime.json")
+            set(perf_manifest_path "${GT4_ROOT}/pins/slice178-main-runtime.json")
         elseif(perf_relative STREQUAL "private/slice191-gs-stream-runtime")
-            set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice191-gs-stream-runtime.json")
+            set(perf_manifest_path "${GT4_ROOT}/pins/slice191-gs-stream-runtime.json")
             target_link_libraries(ps2runtime_vulkan PUBLIC gt4_gs_stream_client)
         elseif(perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
             # TASK-084: same profile as slice191; the manifest is named after the capsule itself.
-            get_filename_component(perf_capsule_name "${perf_source}" NAME)
-            set(perf_manifest_path "${GT4_ROOT}/docs/inputs/${perf_capsule_name}.json")
+            get_filename_component(perf_capsule_name "${GT4_PERF_RUNTIME_ID}" NAME)
+            set(perf_manifest_path "${GT4_ROOT}/pins/${perf_capsule_name}.json")
             target_link_libraries(ps2runtime_vulkan PUBLIC gt4_gs_stream_client)
         else()
-            set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice170-mtvu-runtime.json")
+            set(perf_manifest_path "${GT4_ROOT}/pins/slice170-mtvu-runtime.json")
         endif()
         target_compile_definitions(gt4_perf_probe PUBLIC GT4_PERF_VU_SPLIT GT4_VU1_AOT GT4_VU0_AOT)
         target_compile_definitions(ps2runtime_vulkan PUBLIC GT4_MTVU_RUNTIME)
@@ -671,46 +725,46 @@ if(GT4_PERF_RUNTIME_SOURCE)
            NOT perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
             message(FATAL_ERROR "The GS async adapter requires a VU1 AOT runtime capsule (slice151, slice154, slice155, slice156, slice157, slice158, slice160, slice164, slice169, slice170, slice172, slice178-main, slice191-gs-stream, slice181, slice204 or a slice26x/slice27x frame-cost capsule)")
         endif()
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice152-gs-async-runtime.json")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice152-gs-async-runtime.json")
         if(GT4_PERF_PACING_PORT)
-            set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice153-pacing-runtime.json")
+            set(perf_manifest_path "${GT4_ROOT}/pins/slice153-pacing-runtime.json")
             if(perf_relative STREQUAL "private/slice154-vu1-flags-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice154-vu1-flags-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice154-vu1-flags-runtime.json")
             elseif(perf_relative STREQUAL "private/slice155-vu1-full-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice155-vu1-full-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice155-vu1-full-runtime.json")
             elseif(perf_relative STREQUAL "private/slice156-quickfix-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice156-quickfix-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice156-quickfix-runtime.json")
             elseif(perf_relative STREQUAL "private/slice157-vu1-all-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice157-vu1-all-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice157-vu1-all-runtime.json")
             elseif(perf_relative STREQUAL "private/slice160-vu0-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice160-vu0-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice160-vu0-runtime.json")
             elseif(perf_relative STREQUAL "private/slice158-quickfix2-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice158-quickfix2-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice158-quickfix2-runtime.json")
             elseif(perf_relative STREQUAL "private/slice164-quickfix3-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice164-quickfix3-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice164-quickfix3-runtime.json")
             elseif(perf_relative STREQUAL "private/slice169-mtvu-measure-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice169-mtvu-measure-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice169-mtvu-measure-runtime.json")
             elseif(perf_relative STREQUAL "private/slice170-mtvu-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice170-mtvu-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice170-mtvu-runtime.json")
             elseif(perf_relative STREQUAL "private/slice172-mtvu-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice172-mtvu-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice172-mtvu-runtime.json")
             elseif(perf_relative STREQUAL "private/slice178-main-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice178-main-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice178-main-runtime.json")
             elseif(perf_relative STREQUAL "private/slice191-gs-stream-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice191-gs-stream-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice191-gs-stream-runtime.json")
             elseif(perf_relative STREQUAL "private/slice181-license-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice181-license-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice181-license-runtime.json")
             elseif(perf_relative STREQUAL "private/slice204-halt-runtime")
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice204-halt-runtime.json")
+                set(perf_manifest_path "${GT4_ROOT}/pins/slice204-halt-runtime.json")
             elseif(perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
-                get_filename_component(perf_capsule_name "${perf_source}" NAME)
-                set(perf_manifest_path "${GT4_ROOT}/docs/inputs/${perf_capsule_name}.json")
+                get_filename_component(perf_capsule_name "${GT4_PERF_RUNTIME_ID}" NAME)
+                set(perf_manifest_path "${GT4_ROOT}/pins/${perf_capsule_name}.json")
             endif()
         endif()
     endif()
     # TASK-059 (slice200): the --portable-check port (slice200-port) pins its own main.cpp.
-    if(PORT STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port" AND NOT perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
-        set(perf_manifest_path "${GT4_ROOT}/docs/inputs/slice200-gs-stream-runtime.json")
+    if(PORT_ID STREQUAL "${GT4_PRIVATE_BASE}/private/slice200-port" AND NOT perf_relative MATCHES "${GT4_FRAME_CAPSULE_RE}")
+        set(perf_manifest_path "${GT4_ROOT}/pins/slice200-gs-stream-runtime.json")
     endif()
     file(READ "${perf_manifest_path}" perf_manifest)
     execute_process(COMMAND git -C "${DONOR}" rev-parse HEAD OUTPUT_VARIABLE perf_donor_head
@@ -732,7 +786,7 @@ if(GT4_PERF_RUNTIME_SOURCE)
             file(SHA256 "${${directory}}/${input_name}" actual_input_hash)
             if(GT4_WINDOWS_CROSS_TEST AND directory STREQUAL "PORT" AND input_name STREQUAL "main.cpp" AND
                NOT actual_input_hash STREQUAL input_hash)
-                file(READ "${GT4_ROOT}/docs/inputs/slice191-gs-stream-runtime.json" cross_port_manifest)
+                file(READ "${GT4_ROOT}/pins/slice191-gs-stream-runtime.json" cross_port_manifest)
                 string(JSON input_hash GET "${cross_port_manifest}" inputs PORT main.cpp)
             endif()
             if(NOT actual_input_hash STREQUAL input_hash)
@@ -778,6 +832,13 @@ if(GT4_PERF_RUNTIME_SOURCE)
     endif()
     string(JSON expected_receipt_hash GET "${perf_manifest}" receipt_sha256)
     file(SHA256 "${perf_source}/runtime.json" actual_receipt_hash)
+    if(GT4_WINDOWS_CROSS_TEST AND NOT actual_receipt_hash STREQUAL expected_receipt_hash)
+        # TASK-074: the receipt pins were taken on a CRLF checkout; a Linux receipt is the same text with LF line ends.
+        file(READ "${perf_source}/runtime.json" cross_receipt)
+        string(REPLACE "\r\n" "\n" cross_receipt "${cross_receipt}")
+        string(REPLACE "\n" "\r\n" cross_receipt "${cross_receipt}")
+        string(SHA256 actual_receipt_hash "${cross_receipt}")
+    endif()
     if(NOT actual_receipt_hash STREQUAL expected_receipt_hash)
         message(FATAL_ERROR "Performance derivation receipt differs")
     endif()
@@ -813,7 +874,7 @@ endif()
 # VU1 AOT: compile the emitted table into the runtime. Only valid with the VU1 AOT capsule.
 set(GT4_VU1_GENERATED_DIR "" CACHE PATH "Fresh tools/vu_recomp generator output (vu1_generated.cpp) for the VU1 AOT capsule")
 if(GT4_VU1_GENERATED_DIR)
-    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_SOURCE MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_ID MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
         message(FATAL_ERROR "GT4_VU1_GENERATED_DIR requires a VU1 AOT runtime capsule (slice151, 154, 155, 156, 157, 158, 160, 164, 169, 170, 172, 178-main, 191-gs-stream or a slice26x/slice27x frame-cost capsule)")
     endif()
     foreach(generated_file IN ITEMS vu1_generated.cpp manifest.json)
@@ -831,7 +892,7 @@ if(GT4_VU1_GENERATED_DIR)
     # Suppressed for generated sources only, so warnings in hand-written code stay visible.
     set_source_files_properties("${GT4_VU1_GENERATED_DIR}/vu1_generated.cpp" ${vu1_generated_parts}
         PROPERTIES COMPILE_OPTIONS "-Wno-unused-label")
-elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_SOURCE MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_ID MATCHES "slice151-vu1-aot-runtime$|slice154-vu1-flags-runtime$|slice155-vu1-full-runtime$|slice156-quickfix-runtime$|slice157-vu1-all-runtime$|slice158-quickfix2-runtime$|slice160-vu0-runtime$|slice164-quickfix3-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
     message(FATAL_ERROR "The VU1 AOT capsule requires GT4_VU1_GENERATED_DIR")
 endif()
 
@@ -839,7 +900,7 @@ endif()
 # slice160 capsule, which also overlays the VU1 table, so GT4_VU1_GENERATED_DIR is required as well.
 set(GT4_VU0_GENERATED_DIR "" CACHE PATH "Fresh tools/vu_recomp generator output (vu0_generated.cpp) for the VU0 AOT capsule")
 if(GT4_VU0_GENERATED_DIR)
-    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_SOURCE MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+    if(NOT GT4_PERF_RUNTIME_SOURCE OR NOT GT4_PERF_RUNTIME_ID MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
         message(FATAL_ERROR "GT4_VU0_GENERATED_DIR requires the VU0 AOT runtime capsule (slice160, 169, 170, 172, 178-main, 191-gs-stream or a slice26x/slice27x frame-cost capsule)")
     endif()
     if(NOT GT4_VU1_GENERATED_DIR)
@@ -853,7 +914,7 @@ if(GT4_VU0_GENERATED_DIR)
     file(GLOB vu0_generated_parts CONFIGURE_DEPENDS "${GT4_VU0_GENERATED_DIR}/vu0_generated_*.cpp")
     list(SORT vu0_generated_parts)
     target_sources(ps2runtime_vulkan PRIVATE "${GT4_VU0_GENERATED_DIR}/vu0_generated.cpp" ${vu0_generated_parts})
-elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_SOURCE MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
+elseif(GT4_PERF_RUNTIME_SOURCE AND GT4_PERF_RUNTIME_ID MATCHES "slice160-vu0-runtime$|slice169-mtvu-measure-runtime$|slice170-mtvu-runtime$|slice172-mtvu-runtime$|slice178-main-runtime$|slice191-gs-stream-runtime$|slice181-license-runtime$|slice204-halt-runtime$|slice26[0-9]-[a-z0-9-]+-runtime$|slice27[0-9]-[a-z0-9-]+-runtime$")
     message(FATAL_ERROR "The VU0 AOT capsule requires GT4_VU0_GENERATED_DIR")
 endif()
 # TASK-134: the donor's runtime headers with exact faster forms of fp::add, fp::mul and vfix (scripts/prepare_fast_headers.py). The
@@ -892,11 +953,11 @@ target_include_directories(vulkan_async_stress PRIVATE "${PORT}")
 target_link_libraries(vulkan_async_stress PRIVATE ps2runtime_vulkan user32)
 target_compile_options(vulkan_async_stress PRIVATE /W4)
 # TASK-075 (slice210): SDL3 gamepads (zlib). Official SDL 3.4.18 VC development package and win32-x64 runtime, extracted
-# to private/tooling/sdl3-3.4.18 (not committed). docs/inputs/slice210-sdl3.json pins the import library, SDL3.dll and
+# to private/tooling/sdl3-3.4.18 (not committed). pins/slice210-sdl3.json pins the import library, SDL3.dll and
 # the licence; configure fails when they differ. The header-only interface target carries the include path.
 set(GT4_SDL3_ROOT "${GT4_ASSETS_ROOT}/private/tooling/sdl3-3.4.18" CACHE PATH "Verified SDL3 3.4.18 package folder")
 get_filename_component(GT4_SDL3_ROOT "${GT4_SDL3_ROOT}" ABSOLUTE)
-file(READ "${GT4_ROOT}/docs/inputs/slice210-sdl3.json" sdl3_manifest)
+file(READ "${GT4_ROOT}/pins/slice210-sdl3.json" sdl3_manifest)
 string(JSON sdl3_version GET "${sdl3_manifest}" version)
 if(NOT sdl3_version STREQUAL "3.4.18")
     message(FATAL_ERROR "The SDL3 pin must be version 3.4.18")
@@ -905,11 +966,11 @@ foreach(sdl3_entry IN ITEMS lib runtime license)
     string(JSON sdl3_relative GET "${sdl3_manifest}" files "${sdl3_entry}" path)
     string(JSON sdl3_expected GET "${sdl3_manifest}" files "${sdl3_entry}" sha256)
     if(NOT EXISTS "${GT4_SDL3_ROOT}/${sdl3_relative}")
-        message(FATAL_ERROR "Missing SDL3 file ${sdl3_relative}; see docs/BUILD.md slice 210")
+        message(FATAL_ERROR "Missing SDL3 file ${sdl3_relative}; see docs/history/upstream/BUILD.md slice 210")
     endif()
     file(SHA256 "${GT4_SDL3_ROOT}/${sdl3_relative}" sdl3_actual)
     if(NOT sdl3_actual STREQUAL sdl3_expected)
-        message(FATAL_ERROR "SDL3 ${sdl3_relative} differs from docs/inputs/slice210-sdl3.json")
+        message(FATAL_ERROR "SDL3 ${sdl3_relative} differs from pins/slice210-sdl3.json")
     endif()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT4_SDL3_ROOT}/${sdl3_relative}")
 endforeach()
@@ -979,10 +1040,20 @@ endif()
 # unchanged with `main` renamed, and game_main.cpp calls it: with an ELF argument exactly as before, without one (a double click)
 # after the standalone rules of standalone.cpp built the command line and environment the launcher would have passed.
 set_source_files_properties("${PORT}/main.cpp" PROPERTIES COMPILE_DEFINITIONS "main=gt4_donor_main")
-add_executable(gt4vulkan "${PORT}/main.cpp" game_main.cpp standalone.cpp window.cpp ${GT4VULKAN_RESOURCES})
+add_executable(gt4vulkan "${PORT}/main.cpp" game_main.cpp standalone.cpp window.cpp crash_dump.cpp
+               ${GT4VULKAN_RESOURCES})
 # TASK-159: the host side of the call that scripts/camera360_units.py adds to the translated chase camera. An EE library built
 # from those units needs it; one built from the plain units leaves it unused.
 target_sources(gt4vulkan PRIVATE camera_360_hook.cpp fov_adjust_hook.cpp)
+# TASK-090: the host side of the observe-only hooks scripts/coregs3_units.py adds. Only a build whose EE library carries
+# those calls needs (and must define) this, so it stays behind GT4_COREGS3.
+# The tap entry points are called from the MTVU runtime whatever the switch says (an unconfigured tap is one branch), so
+# the small core library is always linked; only the hooks themselves need the instrumented EE library.
+target_link_libraries(gt4vulkan PRIVATE gt4_coregs3)
+if(GT4_COREGS3)
+    target_sources(gt4vulkan PRIVATE coregs3/coregs3_hooks.cpp)
+    target_compile_definitions(gt4vulkan PRIVATE GT4_COREGS3_HOOKS)
+endif()
 # TASK-095: the same for the 2D overlay ortho calls and the strobe text (native/display_aspect.hpp).
 target_sources(gt4vulkan PRIVATE display_aspect_hook.cpp)
 if(GT4_TARGET STREQUAL "spec2")
@@ -1076,6 +1147,158 @@ target_compile_options(wheel_fixture PRIVATE /W4)
 add_test(NAME native_wheel COMMAND $<TARGET_FILE:wheel_fixture>)
 add_executable(shape_observer_fixture shape_observer_fixture.cpp shape_observer.cpp)
 target_compile_options(shape_observer_fixture PRIVATE /W4)
+
+# TASK-090 CoreGS 3.0 fixtures and tools. The library itself (gt4_coregs3) is defined before the HWR backend above.
+add_executable(coregs3_fixture coregs3/coregs3_fixture.cpp)
+target_link_libraries(coregs3_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_fixture PRIVATE /W4)
+add_test(NAME native_coregs3 COMMAND $<TARGET_FILE:coregs3_fixture>)
+# TASK-090: the measured VU1 vertex transform (docs/coregs3/COREGS3-HOOKS.md §10.2), on hand-checked pairs and synthetic cases.
+add_executable(coregs3_vertex_fixture coregs3/coregs3_vertex_fixture.cpp)
+target_link_libraries(coregs3_vertex_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_vertex_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_vertex COMMAND $<TARGET_FILE:coregs3_vertex_fixture>)
+# TASK-090: the measured VU1 diffuse lighting formula (coregs3_lighting.hpp) on hand-authored normals and blocks, with
+# the truncation convention, the per-lane C3/C4, the matrix-M independence and the fallback statuses.
+add_executable(coregs3_lighting_fixture coregs3/coregs3_lighting_fixture.cpp)
+target_link_libraries(coregs3_lighting_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_lighting_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_lighting COMMAND $<TARGET_FILE:coregs3_lighting_fixture>)
+# TASK-090: the seven measured per-item VU1 lighting programs (coregs3_lighting.hpp) on hand-authored data, with the
+# expected colours taken from the project's own AOT fragments (round 14 evidence).
+add_executable(coregs3_lighting_families_fixture coregs3/coregs3_lighting_families_fixture.cpp)
+target_link_libraries(coregs3_lighting_families_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_lighting_families_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_lighting_families COMMAND $<TARGET_FILE:coregs3_lighting_families_fixture>)
+# TASK-090: the variable-FPS presentation timeline (frames, timestamps, object identity, pairing, alpha).
+add_executable(coregs3_live_world_fixture coregs3/coregs3_live_world_fixture.cpp)
+target_link_libraries(coregs3_live_world_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_live_world_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_live_world COMMAND $<TARGET_FILE:coregs3_live_world_fixture>)
+
+add_executable(coregs3_timeline_fixture coregs3/coregs3_timeline_fixture.cpp)
+target_link_libraries(coregs3_timeline_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_timeline_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_timeline COMMAND $<TARGET_FILE:coregs3_timeline_fixture>)
+# TASK-090: the live presentation clock, the rigid interpolation rules and their fallbacks
+# (native/coregs3/coregs3_presentation.hpp), on hand-authored cameras/objects with known mid-interval answers.
+add_executable(coregs3_presentation_fixture coregs3/coregs3_presentation_fixture.cpp)
+target_link_libraries(coregs3_presentation_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_presentation_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_presentation COMMAND $<TARGET_FILE:coregs3_presentation_fixture>)
+# TASK-090: the host presentation clock (native/coregs3/coregs3_host_clock.hpp): display period, due ticks, stale,
+# skipped and late ticks, no instant twice, no backwards show time.
+add_executable(coregs3_host_clock_fixture coregs3/coregs3_host_clock_fixture.cpp)
+target_link_libraries(coregs3_host_clock_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_host_clock_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_host_clock COMMAND $<TARGET_FILE:coregs3_host_clock_fixture>)
+# TASK-090 texture round 15: the measured model UV convention (signed 16-bit / 4096, no V flip) and the PACKED GIF
+# RGBAQ/ST/UV/A+D decode of the VU1 tap parser, on hand-authored packets.
+add_executable(coregs3_texture_fixture coregs3/coregs3_texture_fixture.cpp)
+target_link_libraries(coregs3_texture_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_texture_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_texture COMMAND $<TARGET_FILE:coregs3_texture_fixture>)
+# TASK-090 texture milestone: the measured car-pass sampler (coregs3_sampler.hpp) on hand-authored T4/T8/CT32 textures
+# and UVs (MODULATE exact 8-bit, linear/nearest, the four wrap modes, alpha test pass/fail with KEEP, normal/additive
+# blends, FBMSK) plus a render integration test with a hand-authored textured quad.
+add_executable(coregs3_sampler_fixture coregs3/coregs3_sampler_fixture.cpp)
+target_link_libraries(coregs3_sampler_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_sampler_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_sampler COMMAND $<TARGET_FILE:coregs3_sampler_fixture>)
+# TASK-090 reflection milestone: the pinned texgen formula (hand-authored inputs pinned against the real AOT fragment),
+# every formula/binding refusal, and a two-draw render integration that exercises the destination alpha test, the
+# additive blend, ZBUF's no-write, FBMSK and the vertex fog.
+add_executable(coregs3_reflection_fixture coregs3/coregs3_reflection_fixture.cpp)
+target_link_libraries(coregs3_reflection_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_reflection_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_reflection COMMAND $<TARGET_FILE:coregs3_reflection_fixture>)
+# TASK-090 track M1: the VIF sign rule, the MODE 2/STROW delta chain, the descriptor/aux world shape layout, the world
+# matrix source rule, the world item selection and a small sky+course render, all on hand-authored data.
+add_executable(coregs3_track_fixture coregs3/coregs3_track_fixture.cpp)
+target_link_libraries(coregs3_track_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_track_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_track COMMAND $<TARGET_FILE:coregs3_track_fixture>)
+# TASK-090 S1: the `.gt4gs` version 1 writer and reader (round trip, every bound/refusal, the reader's malformed
+# variants). The writer source is compiled into the fixture directly because gt4_mtvu_runtime carries the donor worker.
+add_executable(coregs3_gsstream_fixture coregs3/coregs3_gsstream_fixture.cpp coregs3/coregs3_gsstream.cpp)
+target_link_libraries(coregs3_gsstream_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_gsstream_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_gsstream COMMAND $<TARGET_FILE:coregs3_gsstream_fixture>
+         "${CMAKE_CURRENT_BINARY_DIR}/coregs3_gsstream_work")
+# TASK-090 S2: the `.gt4gs` packet census (PACKED/REGLIST/IMAGE, A+D, sprite runs, the 12.4 screen map, the split
+# packet, the full-screen rule, the V -> V-1 attribution and the wet-composite signature recogniser). The writer source is
+# compiled in directly, as in the S1 fixture.
+add_executable(coregs3_gsdecode_fixture coregs3/coregs3_gsdecode_fixture.cpp coregs3/coregs3_gsstream.cpp)
+target_link_libraries(coregs3_gsdecode_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_gsdecode_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_gsdecode COMMAND $<TARGET_FILE:coregs3_gsdecode_fixture>
+         "${CMAKE_CURRENT_BINARY_DIR}/coregs3_gsdecode_work")
+# TASK-090 S2: the offline wet-road composite and post-multiply arithmetic on a hand-authored source, destination alpha
+# and sprite pair (MODULATE, Cs*Ad+Cd, As, half-open rectangles, the refusals).
+add_executable(coregs3_wet_composite_fixture coregs3/coregs3_wet_composite_fixture.cpp)
+target_link_libraries(coregs3_wet_composite_fixture PRIVATE gt4_coregs3)
+target_compile_options(coregs3_wet_composite_fixture PRIVATE /W4)
+add_test(NAME native_coregs3_wet_composite COMMAND $<TARGET_FILE:coregs3_wet_composite_fixture>)
+# TASK-090 CoreGS 3.0: the native car-texture decoder (native/coregs3/coregs3_texture.cpp) needs the HWR memory, CLUT
+# and replacement libraries, so its fixture and offline tool exist only in a GT4_HW_GS build.
+if(GT4_HW_GS)
+    add_executable(coregs3_texture_decode_fixture coregs3/coregs3_texture_decode_fixture.cpp)
+    target_link_libraries(coregs3_texture_decode_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_texture_decode_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_texture_decode COMMAND $<TARGET_FILE:coregs3_texture_decode_fixture>)
+    # TASK-090 track textures: the tapped-state decode path (TEX0/TEX1/CLAMP/TEX2, CLD 0 with the TEX2 palette load,
+    # the load classes, CSA, the explicit refusals and the record-path agreement).
+    add_executable(coregs3_texture_state_fixture coregs3/coregs3_texture_state_fixture.cpp)
+    target_link_libraries(coregs3_texture_state_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_texture_state_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_texture_state COMMAND $<TARGET_FILE:coregs3_texture_state_fixture>)
+    # TASK-090 pass textures: the `.gt4vram` version 2 record format (kind/pass, the legacy v1 header, every malformed
+    # variant), the pass-mark channel, and the per-pass texture binding (two passes, the same record, different images).
+    add_executable(coregs3_pass_texture_fixture coregs3/coregs3_pass_texture_fixture.cpp)
+    target_link_libraries(coregs3_pass_texture_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_pass_texture_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_pass_textures COMMAND $<TARGET_FILE:coregs3_pass_texture_fixture>)
+    add_executable(coregs3_car_pair_memory_fixture coregs3/coregs3_car_pair_memory_fixture.cpp)
+    target_link_libraries(coregs3_car_pair_memory_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_car_pair_memory_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_car_pair_memory COMMAND $<TARGET_FILE:coregs3_car_pair_memory_fixture>)
+    # TASK-090 C0: the target copy's candidate rule (CT32 only) and its nearest-at-native-centre read.
+    add_executable(coregs3_target_copy_fixture coregs3/coregs3_target_copy_fixture.cpp)
+    target_compile_options(coregs3_target_copy_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_target_copy COMMAND $<TARGET_FILE:coregs3_target_copy_fixture>)
+    # TASK-090 wet reflection: the reflection pass's selection rule, its per-job-record + CLD = 0/TEX2 texture binding,
+    # and a render integration that pins the destination-alpha-only write (RGB unchanged), ZBUF's no-write and the
+    # counted depth rejection.
+    add_executable(coregs3_wet_reflection_fixture coregs3/coregs3_wet_reflection_fixture.cpp)
+    target_link_libraries(coregs3_wet_reflection_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_wet_reflection_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_wet_reflection COMMAND $<TARGET_FILE:coregs3_wet_reflection_fixture>)
+    # TASK-090 S3: the first native HUD layer. The stream's host->local uploads build the local memory, a T4 + CT32
+    # CSM1 texture decodes through the measured record path, the speed panel selects the PATH2 digits and the PATH1
+    # plate quad with the job-merged scissor, and the raster pins MODULATE, the normal blend, the CT16 model and the
+    # named refusals.
+    add_executable(coregs3_hud_fixture coregs3/coregs3_hud_fixture.cpp)
+    target_link_libraries(coregs3_hud_fixture PRIVATE gt4_coregs3)
+    target_compile_options(coregs3_hud_fixture PRIVATE /W4)
+    add_test(NAME native_coregs3_hud COMMAND $<TARGET_FILE:coregs3_hud_fixture>)
+
+    add_executable(gt4_coregs3_texture tools/coregs3_texture_main.cpp)
+    target_link_libraries(gt4_coregs3_texture PRIVATE gt4_coregs3)
+    target_compile_options(gt4_coregs3_texture PRIVATE /W4)
+endif()
+# The offline milestone tool (docs/coregs3/COREGS3-PLAN.md §4 step 1c): a capture in, a native PNG out.
+add_executable(gt4_coregs3_render tools/coregs3_render_main.cpp)
+target_link_libraries(gt4_coregs3_render PRIVATE gt4_coregs3)
+target_compile_options(gt4_coregs3_render PRIVATE /W4)
+# The VU1 tap analysis (plan step 1d): what the microcode produced, and the fit of the transform it applied.
+add_executable(gt4_coregs3_tap tools/coregs3_tap_main.cpp)
+target_link_libraries(gt4_coregs3_tap PRIVATE gt4_coregs3)
+target_compile_options(gt4_coregs3_tap PRIVATE /W4)
+# TASK-090 S1: the `.gt4gs` PATH2/PATH3 stream tool (stats/list/dump-frame) and the G-PASS pass-record control.
+add_executable(gt4_coregs3_gs tools/coregs3_gs_main.cpp)
+target_link_libraries(gt4_coregs3_gs PRIVATE gt4_coregs3)
+target_compile_options(gt4_coregs3_gs PRIVATE /W4)
+option(GT4_COREGS3 "Link the CoreGS 3.0 observe-only capture hooks (needs an EE library from scripts/coregs3_units.py)" OFF)
 add_executable(perf_accounting_fixture perf_accounting_fixture.cpp)
 target_compile_options(perf_accounting_fixture PRIVATE /W4)
 add_executable(fpu_chop_fixture fpu_chop_fixture.cpp)
@@ -1145,7 +1368,7 @@ if(GT4_SHAPE_RUNTIME_SOURCE)
     if(NOT observation_relative MATCHES "^private/[^/]+$" OR observation_relative MATCHES "\\.\\.")
         message(FATAL_ERROR "Observation sources must be an isolated private capsule")
     endif()
-    file(READ "${GT4_ROOT}/docs/inputs/slice130-shape-runtime.json" observation_manifest)
+    file(READ "${GT4_ROOT}/pins/slice130-shape-runtime.json" observation_manifest)
     file(GLOB observation_files CONFIGURE_DEPENDS RELATIVE "${observation_source}" "${observation_source}/*")
     list(SORT observation_files)
     if(NOT observation_files STREQUAL "dispatch.cpp;kernel.cpp;runtime-overlay.json;system.cpp")
@@ -1161,7 +1384,7 @@ if(GT4_SHAPE_RUNTIME_SOURCE)
         list(APPEND observation_overlays "${observation_source}/${source}")
     endforeach()
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${observation_overlays}
-        "${observation_source}/runtime-overlay.json" "${GT4_ROOT}/docs/inputs/slice130-shape-runtime.json")
+        "${observation_source}/runtime-overlay.json" "${GT4_ROOT}/pins/slice130-shape-runtime.json")
     if(GT4_EE_PROFILE STREQUAL "observation")
         target_sources(gt4vulkan PRIVATE ${observation_overlays} shape_observer.cpp shape_observer_adapter.cpp
                        shape_capture_control.cpp shape_capture_export.cpp)

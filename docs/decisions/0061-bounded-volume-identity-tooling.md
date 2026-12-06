@@ -7,7 +7,7 @@ Adopt an original, tested RoFS leaf-enumeration/selected-extraction tool into
 public tooling, with whole-ISO verification, frozen catalogue hashes, bounded
 decoding and fresh ignored output. Do not import the unlicensed GT4FS reader,
 run a bulk extractor, weaken pins or move private SpecDB experiments into the
-runtime. See [contract](../VOLUME-READER.md) and [evidence](../inputs/slice120-car-identity.json).
+runtime. See [contract](../runtime/VOLUME-READER.md) and [evidence](../../pins/slice120-car-identity.json).
 
 Offline Ford Ka '01 identity is confirmed by matching USA SpecDB tables and
 two independent selected-row decoders. This does not establish a menu/LOD

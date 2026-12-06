@@ -1,4 +1,4 @@
-//! The Gran Turismo 4 Spec II 1.10 identities, read from the same `docs/inputs` files the Python tools use (embedded at
+//! The Gran Turismo 4 Spec II 1.10 identities, read from the same `pins` files the Python tools use (embedded at
 //! compile time, so there is one source). TASK-100 owns `spec2-iso.json`, `spec2-elf.json`, `spec2-beta.json` and
 //! `spec2-patches.json`; `spec2-variants.json` (TASK-101) names the known disc images.
 
@@ -8,12 +8,12 @@ use serde::Deserialize;
 
 use crate::pins::Identity;
 
-const ISO_JSON: &str = include_str!("../../../../docs/inputs/spec2-iso.json");
-const ELF_JSON: &str = include_str!("../../../../docs/inputs/spec2-elf.json");
-const BETA_JSON: &str = include_str!("../../../../docs/inputs/spec2-beta.json");
-const VARIANTS_JSON: &str = include_str!("../../../../docs/inputs/spec2-variants.json");
+const ISO_JSON: &str = include_str!("../../../../pins/spec2-iso.json");
+const ELF_JSON: &str = include_str!("../../../../pins/spec2-elf.json");
+const BETA_JSON: &str = include_str!("../../../../pins/spec2-beta.json");
+const VARIANTS_JSON: &str = include_str!("../../../../pins/spec2-variants.json");
 /// The 35 injector words, the same file `scripts/spec2_elf_patch.py` reads.
-const PATCHES_JSON: &str = include_str!("../../../../docs/inputs/spec2-patches.json");
+const PATCHES_JSON: &str = include_str!("../../../../pins/spec2-patches.json");
 
 /// One word the Spec II plugin injector writes into guest RAM at boot, applied ahead of translation
 /// (`spec2_elf::apply_patches`). `old` is checked first.
@@ -134,7 +134,7 @@ struct PatchJson {
 }
 
 impl Spec2Pins {
-    /// The pins of Spec II 1.10 from the embedded `docs/inputs` files.
+    /// The pins of Spec II 1.10 from the embedded `pins` files.
     pub fn embedded() -> Result<Spec2Pins, String> {
         let iso: IsoJson = serde_json::from_str(ISO_JSON).map_err(|error| format!("spec2-iso.json: {error}"))?;
         let elf: ElfJson = serde_json::from_str(ELF_JSON).map_err(|error| format!("spec2-elf.json: {error}"))?;

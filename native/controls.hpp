@@ -1,6 +1,6 @@
 #pragma once
 // Input bindings for the PS2 pad: logical inputs, host sources, the strict
-// TOML-subset reader (docs/CONTROLS.md) and the pure value readers used by
+// TOML-subset reader (docs/features/CONTROLS.md) and the pure value readers used by
 // host_io.cpp. This header has no Windows dependency so controls_fixture can
 // test the mapping on any host.
 
@@ -111,7 +111,7 @@ public:
 // Built-in bindings: the XInput map and the keyboard map of slice 157 and earlier.
 const ControlMap &default_controls();
 
-// Parses the TOML subset described in docs/CONTROLS.md. Inputs listed in the file
+// Parses the TOML subset described in docs/features/CONTROLS.md. Inputs listed in the file
 // replace their defaults; unlisted inputs keep them; `[]` unbinds an input.
 ControlMap parse_controls(std::string_view text, const std::string &source_name);
 

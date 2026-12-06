@@ -8,6 +8,7 @@
 #pragma once
 
 #include "hw_gs_options.hpp"
+#include "../coregs3/coregs3_vram.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -47,7 +48,7 @@ struct Stats {
   std::uint64_t faults = 0;             // out-of-range reads and writes
 
   // M6 interface: presentation decisions, auxiliary passes and the per-pass CPU budget of the last
-  // frame (docs/COREGS2-ROADMAP.md requirements 1, 2 and 4). GPU timestamps are a later step; there is
+  // frame (docs/gs/COREGS2-ROADMAP.md requirements 1, 2 and 4). GPU timestamps are a later step; there is
   // no field here that could be mistaken for one.
   std::uint64_t held_presents = 0;      // re-presented images (no new frame this VBlank)
   std::uint64_t dropped_frames = 0;     // frame ends replaced before they reached the display
@@ -66,13 +67,19 @@ struct Stats {
   std::uint32_t present_downscale_levels = 0;  // IN-375: 2x2 box steps before the final blit (upscaled frames)
   std::uint32_t present_source_width = 0, present_source_height = 0;  // the presented frame (scaled size)
 
-  // TASK-174: how frames reach the display and what that costs the GS thread (session totals; docs/PRESENTATION-ONE-QUEUE.md).
+  // TASK-174: how frames reach the display and what that costs the GS thread (session totals; docs/gs/PRESENTATION-ONE-QUEUE.md).
   const char *present_path = "";          // "rendering_queue", "own_queue" (IN-516) or "shared_queue" (TASK-174)
   std::uint64_t present_requests = 0;     // presentations asked of the path; each ends as one of the four below
   std::uint64_t presents_shown = 0;       // vkQueuePresentKHR returned VK_SUCCESS or VK_SUBOPTIMAL_KHR
   std::uint64_t presents_not_shown = 0;   // the presentation side was behind: no free slot, picture or swapchain image in time
   std::uint64_t presents_failed = 0;      // an acquire or present error (out of date, surface lost)
   std::uint64_t presents_left_out = 0;    // left out by the display latency control (IN-521)
+  // TASK-090 host clock (GT4_COREGS3=present above 60 Hz): one picture per presentation tick handed to the display at
+  // its scheduled time, the ticks whose scheduled time had already passed when handed over, and the ticks the delivery
+  // path could not take (a picture slot still held or the presenter queue full).
+  std::uint64_t host_clock_pictures = 0;
+  std::uint64_t host_clock_late = 0;
+  std::uint64_t host_clock_dropped = 0;
   double gs_present_step_us = 0;          // GS thread: the whole presentation step
   double gs_present_wait_us = 0;          // GS thread: inside its fence waits, acquire, queue submit and present calls there
   double gs_queue_lock_wait_us = 0;       // GS thread: waiting for the shared queue's lock (all its submissions)
@@ -200,6 +207,19 @@ public:
 
   void flush();       // submits recorded work, never waits
   void next_frame(); // headless frame boundary
+  // TASK-090 live timeline: once per guest VBlank, hands the newest captured frame to the CoreGS 3.0 present layer's
+  // presentation timeline (no-op unless GT4_COREGS3=present). The layer draws the presentation ticks that became due
+  // when it is handed a composed image (windowed end_frame or a headless dump), not here.
+  // `worker_vblank` is the GS worker's VBlank count after this VBlank's increment (the stamp its VU1 jobs carry).
+  void coregs3_guest_frame(std::uint64_t worker_vblank);
+  // TASK-090 pass textures: the K7 pass-begin / K1 draw SLM snapshots, called in GS stream order
+  // (native/coregs3/coregs3_vram.hpp).
+  void coregs3_snapshot(std::uint32_t kind, std::uint32_t pass, std::uint32_t label, std::uint64_t vblank,
+                        const gt4::coregs3::vram::Window *windows, std::uint32_t window_count);
+  // TASK-090 live world: copies one VU1 job's texture/palette windows into the in-memory live store before the job
+  // executes (coregs3_live_world.hpp). Called on the GS worker; no-op unless the live world is active.
+  void coregs3_live_textures(std::uint64_t job, std::uint64_t vblank, const gt4::coregs3::vram::Window *windows,
+                             std::uint32_t window_count);
   // Field of the VBlank being closed (CSR.FIELD from the VSYNC record; chapters 12.4, 13.3, 13.4). Set before
   // present() and before a scanout dump so the field offset and the deinterlacer use this VBlank's field.
   void set_display_field(bool odd);

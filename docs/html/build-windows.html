@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows build · GT4Recomp</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="../index.html">GT4<span>Recomp</span> docs</a>
+  <nav>
+    <a href="play.html">Play</a>
+    <a href="controls.html">Controls</a>
+    <a href="settings.html">Settings</a>
+    <a href="build-linux.html">Build on Linux</a>
+    <a href="build-windows.html">Windows build</a>
+    <a href="release.html">Releases</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="pins.html">Pins</a>
+    <a href="reference.html">Reference</a>
+  </nav>
+</header>
+<main>
+<h1>Windows build, made on Linux</h1>
+<p class="lead">Both Windows games (<code>gt4vulkan.exe</code> and <code>gt4vulkan-spec2.exe</code>), the launcher and
+the release packages are cross-compiled on Linux with clang-cl and lld-link against the MSVC runtime and Windows SDK,
+fetched with <a href="https://github.com/Jake-Shadle/xwin">xwin</a>. No Windows machine is needed; wine runs the
+result for a first check.</p>
+
+<h2>Before you start</h2>
+<ul>
+  <li>The Linux inputs: <code>scripts/linux/bootstrap.sh</code> and, for Spec II,
+    <code>scripts/linux/spec2-inputs.sh</code> (<a href="build-linux.html">Build on Linux</a>). The Windows games
+    are built from the same <code>private/deps</code>.</li>
+  <li><code>clang-cl</code>, <code>lld-link</code> and <code>llvm-rc</code> (LLVM 23; the scripts use the
+    <code>-23</code> suffix, <code>GT4_LLVM_SUFFIX</code> changes it), <code>glslangValidator</code>, and docker for
+    the installer.</li>
+  <li>The Windows tools, once: <code>scripts/windows-cross/tooling.sh</code>. Running it accepts Microsoft's licence
+    for the CRT and SDK packages (<code>xwin --accept-license</code>).</li>
+</ul>
+
+<h2>Build both games</h2>
+<pre><code>scripts/windows-cross/tooling.sh            # once
+scripts/windows-cross/prepare-inputs.sh     # the Windows port; every private/deps input checked against its pin
+scripts/windows-cross/build.sh ee v200   &amp;&amp; scripts/windows-cross/build.sh game v200
+scripts/windows-cross/build.sh ee spec2  &amp;&amp; scripts/windows-cross/build.sh game spec2</code></pre>
+<p><code>ee</code> builds the game code library (<code>ps2game.lib</code>) from the release units in
+<code>private/deps</code>; <code>game</code> builds the executable. Each takes one or two minutes.</p>
+
+<h2>Run under wine</h2>
+<p>The game loads <code>SDL3.dll</code> and <code>shaders/</code> from its own folder; link them in, then start it with
+its own wine prefix (never <code>~/.wine</code>):</p>
+<pre><code>W=private/windows-cross-build
+for b in build spec2-build; do
+    ln -sfn ../tooling/sdl3-3.4.18/runtime/SDL3.dll $W/$b/SDL3.dll
+    ln -sfn ../../deps/shaders $W/$b/shaders
+done
+export WINEPREFIX=$PWD/$W/wine
+w() { winepath -w "$1"; }
+
+GT4_FORCE_480P=1 GT4_FORCE_WIDESCREEN=1 GT4_DISPLAY_ASPECT=auto GT4_PRESENT_MODE=fifo \
+GT4_RENDERER=hw GT4_HW_CORE=2 GT4_HW_SCALE=3 GT4_FRAME_SKIP=1 \
+wine $W/build/gt4vulkan.exe "$(w private/deps/ee-producer/SCUS_973.28.elf)" \
+    --window --ntsc --disc "$(w /path/to/GT4.iso)" --memcard "$(w /path/to/card-copy.ps2)"</code></pre>
+<p>For Spec II use <code>$W/spec2-build/gt4vulkan-spec2.exe</code>, the ELF
+<code>private/deps/spec2/elf/SCUS_974.36</code> and the Spec II disc. Without <code>--window</code> and with
+<code>--frames N</code> the game runs headless and stops after N frames; to save frames there
+(<code>GT4_HW_DUMP_DIR</code>), create the folder first.</p>
+<div class="note">Wine is not Windows. It does not test Windows-only behaviour such as XInput, WebView2 (the launcher
+stops at its "WebView2 missing" message) or the drivers' own quirks. It does show that both games boot, play the intro
+and reach their menus on Vulkan.</div>
+
+<h2>How the inputs are found</h2>
+<p>The Windows CMake recipe (<code>native/CMakeLists.txt</code>) recognises four inputs by a <em>pin name</em> that
+chooses their pin file, their expected files and the features they carry: the port, the shaders, the runtime capsule
+and the license guard. <code>build.sh</code> passes the <code>private/deps</code> folders with those names:</p>
+<table>
+  <tr><th>Input</th><th>Folder</th><th>Pin name</th></tr>
+  <tr><td>Port</td><td><code>windows-cross-build/port</code></td><td><code>GT4_PORT_PIN=slice200-port</code></td></tr>
+  <tr><td>Shaders</td><td><code>deps/shaders</code></td><td><code>GT4_SHADER_PIN=slice153-pacing-shaders</code></td></tr>
+  <tr><td>Runtime capsule</td><td><code>deps/frame-cost-runtime</code>; Spec II <code>deps/spec2/iop-runtime</code></td>
+    <td><code>GT4_PERF_RUNTIME_PIN=slice262-frame-cost-runtime</code>; <code>slice276-spec2-iop-runtime</code></td></tr>
+  <tr><td>License guard</td><td><code>deps/frameskip-guard-runtime</code></td>
+    <td><code>GT4_LICENSE_GUARD_PIN=slice376-frame-render-license-guard-runtime</code></td></tr>
+</table>
+<p>The other inputs (memory card, video, sound and wheel capsules, VU tables, VU0 images) are passed straight from
+<code>private/deps</code>. The port is the only Windows-only input: the GS-stream port as Windows text (CRLF), with the
+slice191 <code>main.cpp</code> (<code>GT4_WINDOWS_CROSS_TEST</code>). The runtime capsule receipts are pinned as CRLF
+too; the cross build compares the CRLF form of the Linux receipt.</p>
+
+<h2>Where everything goes</h2>
+<pre><code>private/windows-cross-build/
+  port/                    the Windows port (prepare-inputs.sh)
+  tooling/                 msvc-sysroot, msvc-redist, xwin, rust, sdl3-3.4.18, vulkan-sdk-cross, webview2
+  ee-build/ build/         GT4 v2.00: ps2game.lib, gt4vulkan.exe
+  spec2-ee-build/ spec2-build/   Spec II
+  launcher-target/ launcher-target-portable/   the launcher (launcher.sh)
+  wine/                    the wine prefix
+private/release/windows/   the release packages (package.sh), beside the Linux AppImages</code></pre>
+
+<h2>Limits</h2>
+<ul>
+  <li>The CRT and SDK come from xwin, not Visual Studio; the games are plain Release builds without PGO.</li>
+  <li>The executables are not byte-identical to upstream's Windows releases; each release of this fork pins its own
+    (<code>pins/wincross-&lt;version&gt;-*.json</code>, see <a href="release.html">Releases</a>).</li>
+</ul>
+</main>
+<footer class="site">Sources: <code>scripts/windows-cross/</code>, <code>native/CMakeLists.txt</code>. The record of
+how this was built and tested: <code>docs/history/</code>.</footer>
+</body>
+</html>

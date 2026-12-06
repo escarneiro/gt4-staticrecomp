@@ -400,7 +400,7 @@ Recycle Bin quota (ask); users editing the view (digest check).
 
 ## Owner decisions (2026-10-16)
 
-1. The mod manager is **not in release 1.0.0**; it is planned for **1.1.0**. It is tracked in TASKS.md only
+1. The mod manager is **not in release 1.0.0**; it is planned for **1.1.0**. It is tracked in docs/history/upstream/TASKS.md only
    (not in the README task table). The launcher's Mods tab stays hidden in 1.0.0.
 2. Priority: the mod higher in the list wins a texture conflict.
 3. TASK-040 is folded into TASK-050.

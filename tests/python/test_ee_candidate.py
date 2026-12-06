@@ -54,13 +54,13 @@ class CandidateControls(unittest.TestCase):
             assets = Path(folder) / 'assets'
             runtime = Path(folder) / 'candidate'
             paths = probe_tests.ProbeTests().make_workspace(assets)
-            (runtime / 'docs/inputs').mkdir(parents=True)
+            (runtime / 'pins').mkdir(parents=True)
             (runtime / 'private/build').mkdir(parents=True)
             runner = runtime / 'private/build/candidate.exe'
             runner.write_bytes(b'candidate binary')
             shader = runtime / 'private/build/display.spv'
             shader.write_bytes(b'candidate shader')
-            manifest = runtime / 'docs/inputs/candidate.json'
+            manifest = runtime / 'pins/candidate.json'
             evidence = {'runtime': dict(probe_tests.file_pin(runner), path='private/build/candidate.exe'),
                         'runtime_dependencies': [dict(probe_tests.file_pin(shader), path='private/build/display.spv')]}
             manifest.write_text(json.dumps(evidence))
@@ -91,7 +91,7 @@ class CandidateControls(unittest.TestCase):
             play_folder.mkdir(parents=True)
             card = play_folder / 'card.ps2'
             card.write_bytes(b'owner data')
-            manifest = runtime / 'docs/inputs/candidate.json'
+            manifest = runtime / 'pins/candidate.json'
             manifest.parent.mkdir(parents=True)
             manifest.write_text('{}')
             with patch.object(play, 'ROOT', runtime), patch.object(play, 'run_probe',

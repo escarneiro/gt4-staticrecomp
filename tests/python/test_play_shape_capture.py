@@ -14,7 +14,7 @@ import play_shape_capture as capture
 
 class ManualCaptureLauncherTests(unittest.TestCase):
     def prepare(self, root, qualified=True):
-        inputs = root / 'docs/inputs'
+        inputs = root / 'pins'
         inputs.mkdir(parents=True)
         manifest = inputs / 'slice136-keyboard-input.json'
         manifest.write_text(json.dumps({'profile': 'observation', 'capture_activation_implemented': qualified,
@@ -41,7 +41,7 @@ class ManualCaptureLauncherTests(unittest.TestCase):
             with patch.object(capture, 'ROOT', root), patch.object(capture, 'play') as play, \
                     patch.object(sys, 'argv', ['capture', '--assets-root', str(root)]):
                 self.assertEqual(capture.main(), 0)
-            play.assert_called_once_with(root, root / 'docs/inputs/slice136-keyboard-input.json', capture_shapes=True)
+            play.assert_called_once_with(root, root / 'pins/slice136-keyboard-input.json', capture_shapes=True)
 
     def test_capture_holds_save_lock_and_releases_after_probe_failure(self):
         with tempfile.TemporaryDirectory() as folder:

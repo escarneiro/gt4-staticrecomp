@@ -26,12 +26,12 @@ import prepare_perf_runtime as perf  # noqa: E402
 CLANG_CL = Path('C:/Program Files/LLVM/bin/clang-cl.exe')
 ASSETS = Path(os.environ.get('GT4_ASSETS_ROOT', 'C:/Antigravity/gt4-staticrecomp'))
 DONOR_SRC = ASSETS / 'private/references/ps2-web-recomp/runtime/src'
-PIN = json.loads((ROOT / 'docs/inputs/slice217-license-guard-runtime.json').read_text(encoding='utf-8'))
-PIN_212C = json.loads((ROOT / 'docs/inputs/slice212c-license-guard-runtime.json').read_text(encoding='utf-8'))
-PIN_206 = json.loads((ROOT / 'docs/inputs/slice206-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN = json.loads((ROOT / 'pins/slice217-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN_212C = json.loads((ROOT / 'pins/slice212c-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN_206 = json.loads((ROOT / 'pins/slice206-license-guard-runtime.json').read_text(encoding='utf-8'))
 # TASK-100 S8b: slice277 pins the current guard overlay (per-target Manager add and body shift); slice217/212c/206
 # keep the earlier overlay text and its aspect profile.
-PIN_S8B = json.loads((ROOT / 'docs/inputs/slice277-license-guard-runtime.json').read_text(encoding='utf-8'))
+PIN_S8B = json.loads((ROOT / 'pins/slice277-license-guard-runtime.json').read_text(encoding='utf-8'))
 DONOR_EXCERPT = (
     '#include "ps2/generated.hpp"\n'
     '#include "ps2/system.hpp"\n'
@@ -119,9 +119,9 @@ class DisplayAspectDerivationTests(unittest.TestCase):
     def test_cmake_accepts_the_capsule_and_registers_the_fixture(self):
         cmake = source('native/CMakeLists.txt')
         self.assertIn('private/slice212c-license-guard-runtime', cmake)
-        self.assertIn('docs/inputs/slice212c-license-guard-runtime.json', cmake)
+        self.assertIn('pins/slice212c-license-guard-runtime.json', cmake)
         self.assertIn('private/slice217-license-guard-runtime', cmake)
-        self.assertIn('docs/inputs/slice217-license-guard-runtime.json', cmake)
+        self.assertIn('pins/slice217-license-guard-runtime.json', cmake)
         self.assertIn('display_aspect.cpp', cmake)
         self.assertIn('add_test(NAME native_display_aspect COMMAND $<TARGET_FILE:display_aspect_fixture>)',
                       source('CMakeLists.txt'))
@@ -184,7 +184,7 @@ class DisplayAspectLauncherTests(unittest.TestCase):
                          ('slice214-pcsx2.json', 'private/slice214-build/build/gt4vulkan.exe'))
         self.assertEqual(probe.PERF_PROFILES['pcsx2-slice212b'],
                          ('slice212b-pcsx2.json', 'private/slice212b-build/build/gt4vulkan.exe'))
-        manifest = json.loads((ROOT / 'docs/inputs' / name).read_text(encoding='utf-8'))
+        manifest = json.loads((ROOT / 'pins' / name).read_text(encoding='utf-8'))
         self.assertEqual(manifest['measurement_mode'], 'pcsx2')
         self.assertEqual(manifest['runtime']['path'], runtime)
         self.assertEqual(manifest['slice'], 240)
@@ -195,18 +195,18 @@ class DisplayAspectLauncherTests(unittest.TestCase):
         self.assertIn(name, probe.VU0_AOT_MANIFESTS)
         # slice218 = the slice217 recipe (capsule, EE library profile "aspect", port, shaders, gt4-gs) with the TASK-080
         # addendum host code (GT4_OUTPUT_SIZE, GT4_MONITOR, DPI awareness): only the executable changes.
-        base = json.loads((ROOT / 'docs/inputs/slice217-pcsx2.json').read_text(encoding='utf-8'))
+        base = json.loads((ROOT / 'pins/slice217-pcsx2.json').read_text(encoding='utf-8'))
         for key in ('card_seeds', 'gs_stream', 'vu1_aot', 'vu0_aot', 'source_capsule', 'frozen_game_library',
                     'license_guard_capsule', 'license_guard_receipt_sha256', 'license_guard_source_sha256',
                     'ee_library', 'port_capsule', 'shader_capsule', 'memcard_capsule', 'memcard_capsule_sha256'):
             self.assertEqual(manifest[key], base[key], key)
         self.assertNotEqual(manifest['runtime']['sha256'], base['runtime']['sha256'])
         # slice217 itself = the slice215 recipe with the P2 capsule and the re-translated library.
-        older = json.loads((ROOT / 'docs/inputs/slice215-pcsx2.json').read_text(encoding='utf-8'))
+        older = json.loads((ROOT / 'pins/slice215-pcsx2.json').read_text(encoding='utf-8'))
         self.assertNotEqual(base['frozen_game_library'], older['frozen_game_library'])
 
     def test_protocol_1_3_is_documented(self):
-        doc = source('docs/GS-STREAM-PROTOCOL.md')
+        doc = source('docs/gs/GS-STREAM-PROTOCOL.md')
         self.assertTrue(doc.startswith('# GS stream protocol, version 1.3 (normative)'))
         self.assertIn('display_aspect', doc)
         header = source('native/gs_stream/gs_stream_protocol.h')

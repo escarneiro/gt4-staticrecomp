@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+#include "../../coregs3/coregs3_vram.hpp"
+#include "../coregs3/hw_coregs3_post.hpp"
 #include "../writeback/hw_gs_writeback.hpp"
 
 namespace hwgs::core2 {
@@ -122,6 +124,30 @@ struct Core2Counters {
     std::uint64_t drawnPagesMissed = 0;        // IN-508: stores left out because the write shares no page with the drawn area
     std::uint64_t uploadChecks = 0;            // GT4_CORE2_UPLOAD_CHECK: fast uploads compared with the generic path
     std::uint64_t uploadCheckMismatches = 0;   // ... of which differed (also printed per upload)
+    // TASK-090 2D overlay split (CoreGS 3.0 present only; docs/coregs3/COREGS3-2D-SPLIT.md): frames whose 2D layer was split
+    // from the 3D image, 2D batches redirected into the overlay target, checkpoints composed, frames and batches
+    // refused (no present blit, another layout, a batch sampling the split framebuffer), and the present composite.
+    std::uint64_t splitFrames = 0;
+    std::uint64_t splitBatches = 0;
+    std::uint64_t splitCheckpoints = 0;
+    std::uint64_t splitRefusedFrames = 0;
+    std::uint64_t splitDroppedFrames = 0;  // split frames whose VBlank compose never ran (held present): no overlay delivered
+    // TASK-090 3D replace: split checkpoints composed as the display clear colour alone (the base 3D is not shown;
+    // the guest's 3D still runs). GT4_COREGS3_REPLACE_3D=0 keeps the old checkpoint (A/B).
+    std::uint64_t splitReplace3dFrames = 0;
+    std::uint64_t splitReplace3dWithheld = 0;  // TASK-090 C0: frames that kept the base 3D (the native world incomplete)
+    std::uint64_t splitRefusedSamples = 0;
+    std::uint64_t splitLayoutChanges = 0;
+    std::uint64_t splitUnavailableDraws = 0;  // display-target draws of a layout the split cannot cut (menus, both circuits)
+    // The 2D draws the split approximates, each counted: a destination-alpha test reads the overlay's coverage instead of
+    // the 3D image's alpha and a blend factored by destination alpha never sees the 3D destination. FBMSK is mapped onto
+    // the overlay's RGB lanes; a draw that protects every RGB lane (a full-screen alpha-only write, the night B-Spec
+    // panel does it after the HUD) has no visible content and is dropped and counted. The measured A-Spec panel has none
+    // (docs/coregs3/COREGS3-2D-SPLIT.md §6, §8.7).
+    std::uint64_t splitDateDraws = 0;
+    std::uint64_t splitFbmskDraws = 0;       // redirected draws with an FBMSK mask (applied per RGB lane)
+    std::uint64_t splitAlphaOnlyDraws = 0;   // ... of which protect every RGB lane: dropped (no visible content)
+    std::uint64_t splitDestAlphaDraws = 0;
 };
 
 class Renderer {
@@ -144,6 +170,11 @@ public:
     void ClearVram();
     std::size_t ReadFifo(void *destination, std::size_t byteCount);
     void Flush();
+    // TASK-090 pass textures: the observe-only SLM snapshots (native/coregs3/coregs3_vram.hpp): a K7 pass-begin
+    // full-range copy or a K1 draw's texture parts. Called in GS stream order by the GS worker (or synchronously on the
+    // EE when the GS worker thread is off); a no-op unless GT4_COREGS3_VRAM is set.
+    void Coregs3Snapshot(std::uint32_t kind, std::uint32_t pass, std::uint32_t label, std::uint64_t vblank,
+                         const gt4::coregs3::vram::Window *windows, std::uint32_t window_count);
 
     bool ComposeFrameGpu(writeback::GpuFrame &out);
     bool ReadGpuFrame(const writeback::GpuFrame &frame, std::vector<std::uint32_t> &pixels);
@@ -157,9 +188,32 @@ public:
     void SetPresentSize(std::uint32_t width, std::uint32_t height);
     // IN-433: 0 textures filtered as the game asks, 1 bilinear on every textured draw, 2 on all but sprites.
     void SetForcedBilinear(std::uint32_t mode);
+    // TASK-090 2D overlay split: the CoreGS 3.0 present layer asks for the frame's 3D image and its 2D layer as two
+    // images (docs/coregs3/COREGS3-2D-SPLIT.md). False/enabled only from the present path; GT4_COREGS3_2D_OVERLAY=0 is the A/B
+    // and leaves the faithful behavior byte for byte.
+    void SetCoregs3Overlay(bool enabled, bool replace3d);
+    // TASK-090 C0: the present layer's per-frame verdict. With 3D replace on, a frame whose native world does not cover
+    // the course keeps the base 3D under the native layer instead of a hole (counted as withheld).
+    void SetCoregs3Replace3dNow(bool allowed);
+    // Composites the frame's 2D layer (GpuFrame::overlay) over the image the present drew into. False (counted) when
+    // the frame has no overlay or the composite cannot run.
+    bool CompositeCoregs3Overlay(const writeback::GpuFrame &frame);
 
     // The shadow memory after writing every target's drawn area back (a host read of the whole memory).
     const std::uint8_t *Slm();
+    // TASK-090 live world: the CPU shadow local memory as the GS stream's owner sees it, without the flush/readback the
+    // public Slm() performs. Only a caller on the stream-owning thread (the per-job snapshot) may use it.
+    const std::uint8_t *Coregs3Slm() const;
+    // TASK-090 live post chain: the GS dither registers and the native display size at this point, for the faithful CT16
+    // model of the live present. Only a caller on the stream-owning thread (the backend's VBlank flush) may use it.
+    bool Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const;
+    // TASK-090 C0: the 32-bit colour target at (bp, bw) the game drew in the last VBlank, when GS memory holds nothing
+    // newer over the rectangle (x0, y0, width, height): the texture CORE2 itself would sample from that target (3.2).
+    // The present layer copies it into its atlas instead of decoding the stale memory words. Only a caller on the
+    // stream-owning thread, after the VBlank's compose was submitted, may use it.
+    bool Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
+                             std::uint32_t width, std::uint32_t height,
+                             gt4::hw::coregs3::RenderTargetImage &out) const;
     const writeback::Counters &GetCounters() const;
     const Core2Counters &Core2Stats() const;
     bool Failed() const;

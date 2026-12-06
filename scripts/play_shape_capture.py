@@ -12,7 +12,7 @@ def main():
     parser.add_argument('--assets-root', type=Path, required=True)
     options = parser.parse_args()
     try:
-        play(options.assets_root, ROOT / 'docs/inputs' / CAPTURE_MANIFEST,
+        play(options.assets_root, ROOT / 'pins' / CAPTURE_MANIFEST,
              capture_shapes=True)
         return 0
     except (OSError, ValueError, KeyError, StopIteration) as error:

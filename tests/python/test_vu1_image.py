@@ -134,11 +134,11 @@ class EntryPolicyTests(unittest.TestCase):
 
 
 class PinnedControlTests(unittest.TestCase):
-    @unittest.skipUnless((ROOT / 'docs/inputs/slice155-vu1-image.json').exists() and
+    @unittest.skipUnless((ROOT / 'pins/slice155-vu1-image.json').exists() and
                          (ROOT / 'private/slice155-vu1-image/vu1_image.bin').exists(),
                          'private slice155 image not present')
     def test_built_image_matches_its_pin(self):
-        pins = json.loads((ROOT / 'docs/inputs/slice155-vu1-image.json').read_text(encoding='utf-8'))
+        pins = json.loads((ROOT / 'pins/slice155-vu1-image.json').read_text(encoding='utf-8'))
         self.assertEqual(image_tool.sha256_file(ROOT / 'private/slice155-vu1-image/vu1_image.bin'), pins['image']['sha256'])
 
     @unittest.skipUnless((ROOT / 'private/slice154-vu1-flags-gen/manifest.json').exists() and

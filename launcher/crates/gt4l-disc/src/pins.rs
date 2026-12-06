@@ -1,5 +1,5 @@
 //! The disc, CORE and ELF identities that setup verifies against. They are read from the same JSON
-//! files the Python tools use (`docs/inputs/`), embedded at compile time, so there is one source.
+//! files the Python tools use (`pins/`), embedded at compile time, so there is one source.
 
 use std::collections::BTreeMap;
 
@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::elf::NativePolicy;
 
-const DISC_JSON: &str = include_str!("../../../../docs/inputs/usa-v2.00.json");
-const NATIVE_JSON: &str = include_str!("../../../../docs/inputs/usa-v2.00-native.json");
+const DISC_JSON: &str = include_str!("../../../../pins/usa-v2.00.json");
+const NATIVE_JSON: &str = include_str!("../../../../pins/usa-v2.00-native.json");
 
 /// Byte length and SHA-256 of a file or image.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -61,7 +61,7 @@ struct NativeJson {
 }
 
 impl Pins {
-    /// The pins of the qualified USA v2.00 disc, from the embedded `docs/inputs` files.
+    /// The pins of the qualified USA v2.00 disc, from the embedded `pins` files.
     pub fn embedded() -> Result<Pins, String> {
         let disc: DiscJson = serde_json::from_str(DISC_JSON).map_err(|error| format!("usa-v2.00.json: {error}"))?;
         let native: NativeJson =

@@ -35,6 +35,6 @@ Production MSVC and its contracts/checkpoints remain preserved.
 
 ## Evidence
 
-`docs/reverse-engineering/slice110-external-menu-pilot.md` and manifest
-`docs/inputs/slice110-external-menu-pilot.json` record controls, pins,
+`docs/history/reverse-engineering/slice110-external-menu-pilot.md` and manifest
+`pins/slice110-external-menu-pilot.json` record controls, pins,
 and results. The menu will only be marked confirmed after observed screens and input.

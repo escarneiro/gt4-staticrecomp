@@ -210,7 +210,7 @@ inline constexpr HookAddresses kV200Hooks = {
 
 // Spec II (SCUS-97436, GT4 Online Public Beta lineage), filled by S8 (2026-10-23). The image is a different build of
 // the same game, so the guest *structures* keep their shapes while every address moved; each value below was located
-// in the Spec II ELF and then confirmed against a runtime RAM dump of the menus (see docs/SPEC2-PLAN.md, S8).
+// in the Spec II ELF and then confirmed against a runtime RAM dump of the menus (see docs/features/SPEC2-PLAN.md, S8).
 //
 // Option chain (Confirmed by the translated initMonitor at 0x26BDB0 and by the RAM dump):
 //   word at 0x664EDC          owner pointer (the game-data object)

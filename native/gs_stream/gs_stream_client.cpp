@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Game-side GS stream backend; see gs_stream_client.hpp and docs/GS-STREAM-PROTOCOL.md section 7.
+// Game-side GS stream backend; see gs_stream_client.hpp and docs/gs/GS-STREAM-PROTOCOL.md section 7.
 #include "gs_stream_client.hpp"
 #include "gs_stream_sink.hpp"
 
@@ -84,7 +84,7 @@ constexpr std::uint64_t kGifChunkBytes =
     (proto::kDefaultCommandCapacity / 2 - sizeof(proto::RecordHeader) - sizeof(proto::GifPayload)) & ~std::uint64_t(15);
 constexpr std::uint32_t kReadFifoQwordsPerRequest = static_cast<std::uint32_t>(proto::kDefaultResponseCapacity / 16);
 // TASK-116 step 1: the flare visibility table the night race reads back once per frame: 64x8 PSMCT32 = 2048 bytes = 128
-// qwords (docs/GS-READBACK-STUDY.md section 1.1). Unique among every readback measured in the P0 probe (car icons 256
+// qwords (docs/gs/GS-READBACK-STUDY.md section 1.1). Unique among every readback measured in the P0 probe (car icons 256
 // and 768, thumbnail 512, loading picture 26,880), so the size is the allow-list key.
 constexpr std::uint32_t kFlareReadbackQwords = 128;
 constexpr std::uint32_t kFlareReadbackBytes = kFlareReadbackQwords * 16;
@@ -436,7 +436,7 @@ class Client {
   // into `out` and queues this frame's READ_FIFO behind the journal (no drain, no wait). The first readback of a scene
   // (no cache yet) waits as today, so the game never starts from a blank table.
   // TASK-117: in Performance mode the table is answered as zeros instead: the VU1 scales every light flare and the sun
-  // by its own pixel (docs/GS-READBACK-STUDY.md 1.1), so an all-zero table draws none of them and the same-frame result
+  // by its own pixel (docs/gs/GS-READBACK-STUDY.md 1.1), so an all-zero table draws none of them and the same-frame result
   // cannot be one frame late. The READ_FIFO is still queued, so the journal keeps deferring the download exactly as in
   // step 1; only the bytes the guest receives change. GT4_GS_HIDE_FLARES=0 restores the step-1 look.
   void local_flare_readback(std::uint8_t *out) {
@@ -1402,7 +1402,7 @@ std::string format_frame_summary(const FrameCosts &costs) {
   if (costs.gs_cpu_thread_ms >= 0.0)
     std::snprintf(gs, sizeof gs, "GS process CPU thread %.2f ms/frame", costs.gs_cpu_thread_ms);
   // TASK-084 step 0: the critical path is the EE frame's wall time minus the pacer's sleep, the study's formula
-  // (docs/FRAME-COST-STUDY.md section 6 item 2). The old "EE CPU + waits" double-counted the CPU spent inside waits.
+  // (docs/runtime/FRAME-COST-STUDY.md section 6 item 2). The old "EE CPU + waits" double-counted the CPU spent inside waits.
   if (costs.frame_wall_ms < 0.0) {
     std::snprintf(line, sizeof line,
                   "[gs-ipc] summary: EE critical path Unknown (frame wall not measured); EE waits %.2f ms/frame (VU1 "

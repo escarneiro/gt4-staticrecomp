@@ -86,7 +86,7 @@ class ControlTests(unittest.TestCase):
     def test_private_image_matches_the_pin(self):
         self.assertEqual(image_tool.main(['check', '--image', str(PRIVATE_IMAGE)]), 0)
         digest = hashlib.sha256(PRIVATE_IMAGE.read_bytes()).hexdigest()
-        self.assertEqual(digest, json.loads((ROOT / 'docs/inputs/slice160-vu0-image.json').read_text(encoding='utf-8'))['image']['sha256'])
+        self.assertEqual(digest, json.loads((ROOT / 'pins/slice160-vu0-image.json').read_text(encoding='utf-8'))['image']['sha256'])
 
     @unittest.skipUnless(PRIVATE_ELF.exists(), 'pinned reconstructed ELF not present')
     def test_private_elf_upload_matches_the_doc_hash(self):

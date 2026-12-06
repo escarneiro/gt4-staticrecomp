@@ -11,7 +11,7 @@ import pycdlib
 
 
 CHUNK_SIZE = 1024 * 1024
-DEFAULT_MANIFEST = Path(__file__).resolve().parents[1] / "docs/inputs/usa-v2.00.json"
+DEFAULT_MANIFEST = Path(__file__).resolve().parents[1] / "pins/usa-v2.00.json"
 
 
 def fingerprint(stream):

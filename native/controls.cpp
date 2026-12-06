@@ -448,7 +448,7 @@ const ControlMap &default_controls() {
     };
     // Pad sources use the XInput names, which name the physical positions: SDL3 (TASK-075) reads the same
     // positions on every pad (A = SOUTH, B = EAST, X = WEST, Y = NORTH).
-    // Keyboard keys are the TASK-076 layout (docs/CONTROLS.md, keyboard-default): several keys per button.
+    // Keyboard keys are the TASK-076 layout (docs/features/CONTROLS.md, keyboard-default): several keys per button.
     set("dpad_up", {button(xinput::dpad_up), key(vk_up), key('E')});
     set("dpad_right", {button(xinput::dpad_right), key('D'), key(vk_right)});
     set("dpad_down", {button(xinput::dpad_down), key(vk_down)});
