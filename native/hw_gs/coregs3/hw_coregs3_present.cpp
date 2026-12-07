@@ -2647,7 +2647,7 @@ struct PresentLayer::Impl {
       std::fprintf(stderr,
                    "[coregs3] car table: VBlank %llu draws %u items %u unique %zu live records %zu missing %u live "
                    "tap %d textured %llu reflected %llu no_texture %llu refused %llu stream_job_images %llu moved %llu "
-                   "key_fallback %llu exact_tex0 %llu passthrough_emitted %llu\n",
+                   "key_fallback %llu exact_tex0 %llu passthrough_emitted %llu unlit_emitted %llu\n",
                    static_cast<unsigned long long>(b.frame.vblank), car_draws_seen, car_items_seen, addresses.size(),
                    b.car_live_records.size(), car_missing_records, live_tap ? 1 : 0,
                    static_cast<unsigned long long>(texture_counters.items_textured),
@@ -2658,7 +2658,8 @@ struct PresentLayer::Impl {
                    static_cast<unsigned long long>(texture_counters.tap_items_paired_moved),
                    static_cast<unsigned long long>(texture_counters.tap_items_pair_key_fallback),
                    static_cast<unsigned long long>(texture_counters.tap_items_pair_exact_tex0),
-                   static_cast<unsigned long long>(texture_counters.car_passthrough_emitted));
+                   static_cast<unsigned long long>(texture_counters.car_passthrough_emitted),
+                   static_cast<unsigned long long>(texture_counters.car_unlit_emitted));
     b.car_draws.reserve(b.frame.draws.size());
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
@@ -4865,6 +4866,12 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 Audi S4 wheels and mirrors: car items of an unmodelled lighting program take their emitted RGBA
+  // (GT4_COREGS3_CAR_EMITTED_UNLIT=0 keeps the decoded colour, as before).
+  {
+    const char *unlit = std::getenv("GT4_COREGS3_CAR_EMITTED_UNLIT");
+    gt4::coregs3::set_car_unlit_emitted_colour(unlit == nullptr || std::strcmp(unlit, "0") != 0);
+  }
   // TASK-090 Audi S4 tail lights: ALPHA 0x48 (Cs * As + Cd, the lamp glow) is a measured blend family
   // (GT4_COREGS3_CAR_BLEND_ADD_AS=0 refuses it, as before: the lamp then draws as an opaque lit colour).
   {

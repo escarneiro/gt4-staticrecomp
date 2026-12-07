@@ -97,6 +97,7 @@ struct TextureFrameCounters {
   std::uint64_t tap_items_pair_key_fallback = 0;  // re-pack items whose stream matched only the other key
   std::uint64_t tap_items_pair_exact_tex0 = 0;    // car items moved past an earlier key match to the exact-TEX0 stream
   std::uint64_t car_passthrough_emitted = 0;      // car 0x0080 pass-through items given their stream's emitted RGBA
+  std::uint64_t car_unlit_emitted = 0;            // car items of an unmodelled lighting program given the emitted RGBA
   std::uint64_t tap_records = 0;            // tap records walked
   std::uint64_t tap_state_writes = 0;       // A+D writes applied to the tracked state
   // TASK-090 track textures: the world passes (sky/far-underlay/course) bind the GS state the tap measured, not the
@@ -336,5 +337,11 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
 // keeps the decoded colour, the behaviour before this fix. One process-wide setting.
 void set_car_passthrough_emitted_colour(bool enabled) noexcept;
 bool car_passthrough_emitted_colour() noexcept;
+// TASK-090 (Audi S4 white wheels and mirrors, docs/linux/L5-COREGS3.md): a car item whose VU1 program has no lighting
+// model (light_program_of_item == none: the S4's wheel program 0x0960 and trim program 0x0748, both lit on the VU1)
+// takes its paired stream's emitted RGBA too, as the world's unmodelled programs do; without it the item kept its decoded
+// colour (white, alpha 255). GT4_COREGS3_CAR_EMITTED_UNLIT=0 keeps the decoded colour. One process-wide setting.
+void set_car_unlit_emitted_colour(bool enabled) noexcept;
+bool car_unlit_emitted_colour() noexcept;
 
 }  // namespace gt4::coregs3

@@ -54,7 +54,10 @@ Open, roughly by visibility:
   (car position runs, uploaded car matrices) and the 350z's white rear-window slab (car 0x0080 items take their emitted
   colour); the E55's black rear window and sky band (not in the replay frames) and its frame 4750 (+2% since the slab
   fix) are open;
-- white tail and brake lights (the lamp glow's ALPHA 0x48 was refused): fixed 2026-12-07;
+- white tail and brake lights (the lamp glow's ALPHA 0x48 was refused) and the S4's white wheels and mirrors
+  (unmodelled car programs 0x0960/0x0748): fixed 2026-12-07; the headlight flares are not drawn (the flares pass is
+  hidden with the 3D);
+- `hw_cache_equals_writeback` fails about 1 run in 12 (CoreGS 2.0 CTest, not followed);
 - Citta di Aria's course was invisible (program 0x0B48 excluded): fixed 2026-12-07; Tokyo still excludes 0x10A8 and
   Tsukuba 0x0E60/0x0B28 (smaller missing scenery);
 - wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);

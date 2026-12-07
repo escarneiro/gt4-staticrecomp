@@ -614,15 +614,19 @@ std::vector<std::uint8_t> make_car_stream_rgba(const std::array<std::array<std::
 
 // A car item running the 0x0080 pass-through program takes its paired stream's emitted RGBA when the switch is on; a lit
 // item (0x0B08) never does, and with the switch off neither does.
-void check_car_passthrough_emitted(bool enabled, bool passthrough) {
+// program: 0 the 0x0080 pass-through, 1 the lit 0x0B08, 2 the unmodelled wheel program 0x0960 (Audi S4).
+void check_car_passthrough_emitted(bool enabled, int program_kind) {
+  const bool passthrough = program_kind == 0;
+  const bool unlit = program_kind == 2;
   set_car_passthrough_emitted_colour(enabled);
+  set_car_unlit_emitted_colour(enabled);
   FrameSnapshot frame;
   frame.vblank = 3250;
   const std::vector<std::uint8_t> packet = make_world_packet(4);
   frame.packets = packet;
   CapturedDraw draw = make_draw(182u, kPassCars, packet, 0x01AF3A90u);
   draw.items[0].run_valid = 1;
-  draw.items[0].run_itop = passthrough ? 0x04000010u : 0x04000161u;  // dispatch 0x0080 or 0x0B08
+  draw.items[0].run_itop = passthrough ? 0x04000010u : unlit ? 0x0400012Cu : 0x04000161u;  // 0x0080, 0x0960, 0x0B08
   draw.items[0].run_mscal = 0x140003C6u;
   draw.items[0].texture_record = 0;
   frame.draws.push_back(draw);
@@ -660,16 +664,20 @@ void check_car_passthrough_emitted(bool enabled, bool passthrough) {
   require(table.draws.size() == 1 && table.draws[0].size() == 1 && counters.tap_items_paired == 1,
           "the car item pairs with its stream");
   const std::vector<std::uint32_t> &rgba = table.draws[0][0].vertex_rgba;
-  if (enabled && passthrough) {
-    require(rgba.size() == 4 && counters.car_passthrough_emitted == 1, "the pass-through item carries the emitted RGBA");
+  if (enabled && (passthrough || unlit)) {
+    require(rgba.size() == 4, "the pass-through or unmodelled item carries the emitted RGBA");
+    require(passthrough ? counters.car_passthrough_emitted == 1 && counters.car_unlit_emitted == 0
+                        : counters.car_unlit_emitted == 1 && counters.car_passthrough_emitted == 0,
+            "counted under its own rule");
     require(rgba[0] == (49u | (48u << 8) | (48u << 16) | (128u << 24)) &&
                 rgba[1] == (64u | (63u << 8) | (62u << 16) | (128u << 24)),
             "vertex for vertex, as R | G << 8 | B << 16 | A << 24");
   } else {
-    require(rgba.empty() && counters.car_passthrough_emitted == 0,
-            passthrough ? "with the switch off the decoded colour is kept" : "a lit item keeps its own lighting");
+    require(rgba.empty() && counters.car_passthrough_emitted == 0 && counters.car_unlit_emitted == 0,
+            program_kind == 1 ? "a lit item keeps its own lighting" : "with the switch off the decoded colour is kept");
   }
   set_car_passthrough_emitted_colour(true);
+  set_car_unlit_emitted_colour(true);
 }
 
 int main() {
@@ -680,9 +688,11 @@ int main() {
     check_render();
     check_car_second_pass(true);
     check_car_second_pass(false);
-    check_car_passthrough_emitted(true, true);
-    check_car_passthrough_emitted(false, true);
-    check_car_passthrough_emitted(true, false);
+    check_car_passthrough_emitted(true, 0);
+    check_car_passthrough_emitted(false, 0);
+    check_car_passthrough_emitted(true, 1);
+    check_car_passthrough_emitted(true, 2);
+    check_car_passthrough_emitted(false, 2);
     std::printf("coregs3 wet reflection fixture: OK\n");
     return 0;
   } catch (const std::exception &error) {

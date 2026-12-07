@@ -1314,6 +1314,39 @@ GT-R, 350z, E55 and Citta di Aria replays stay within run-to-run noise (-32..+23
 `private/evidence/lights/tail-fix-sheet.png` (Seattle 1900, SS5 1700; CoreGS 2.0, before, after). CTest 297
 (`native_coregs3_sampler`: 0x48 is the family, the blend result, the switch).
 
+### Audi S4 white wheels and mirrors: unmodelled car lighting programs (2026-12-07)
+
+After the tail-light fix the owner saw white spots on the S4: the wheels and the side mirrors
+(`private/s4_ss5.rec`, card `private/evidence/mycard_pcsx.ps2`). Reproduced headless: the wheels were solid white discs,
+the mirrors white.
+
+Cause (Confirmed, `gt4_coregs3_tap rgba` on the capture `private/evidence/lights/cap2100`): the S4 draws its wheels with
+VU1 program 0x0960 (draws 7-10) and some trim, the mirrors among it, with 0x0748 (draw 11, items of 12 and 22). Neither
+has a lighting model, so those items kept their decoded colour (255,255,255, alpha 255) while the VU1 emitted lit colours
+(the wheels 2..56, the 0x0748 items 9..94 and 70..225). What they are (recompiled program, `private/deps/vu1-gen`):
+0x0960 rotates the normal at TOPS+0x80 by rows 209..211 and lights it with rows 201..205; 0x0748 jumps to an
+integer-to-float pre-pass at 0x1878 (positions ITOF0, UVs ITOF12, TOPS+0x80 ITOF0) ahead of its lighting. The GT-R, 350z
+and E55 do not use them. Bisected with `GT4_COREGS3_CAR_SKIP` (the wheel spot is draw 54 of the synchronous run);
+`GT4_COREGS3_CAR_TEXTURES=0` showed the tyres' lit colour itself was white.
+
+Fix: as the world already does for its unmodelled programs, a car item whose program has no lighting model
+(`light_program_of_item == none`) takes the RGBA its paired stream emitted (`coregs3_texture_frame.cpp`, counted as
+`unlit_emitted` on the car table debug line). A/B `GT4_COREGS3_CAR_EMITTED_UNLIT=0`.
+
+Results (SS5, reference, before and after run together, MAE against CoreGS 2.0): side views 1800 4927 -> 4522 and 1900
+4639 -> 4038, rear views 1300/1400/1700/2100/2200 110-150 lower; three front views 32-48 higher (the headlight flares
+CoreGS 2.0 draws are not drawn by CoreGS 3.0: the flares pass is hidden with the 3D, an open item); menus identical. The
+GT-R, 350z, E55 and Citta di Aria replays within noise. Sheet `private/evidence/lights/wheels-sheet.png` (VBlanks 1800,
+2000; CoreGS 2.0, before, after). CTest 297 (`native_coregs3_wet_reflection`: a 0x0960 item carries its stream's RGBA,
+not with the switch off).
+
+Replay timing (Confirmed): this recording's loading screens take a host-dependent time. Six replays at once, or the
+synchronous build (`GT4_COREGS3_ASYNC_BUILD=0`), reach the race about 200 VBlanks earlier or show another camera at the
+same VBlank. Compare runs only when they were made under the same load (here: reference, before and after started
+together). Also seen: `hw_cache_equals_writeback` fails about 1 run in 12, with or without this change (not followed).
+
+Open: the headlight flares (the flares pass draws them in the 3D part of the frame, which the 3D replace hides).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
