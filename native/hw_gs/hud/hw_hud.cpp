@@ -12,6 +12,7 @@
 #endif
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <utility>
@@ -204,6 +205,13 @@ std::vector<std::string> fit_name(const std::string &raw, int columns) {
   return lines;
 }
 
+namespace {
+std::atomic<const char *> g_renderer_name{nullptr};
+}  // namespace
+
+void set_renderer_name(const char *name) noexcept { g_renderer_name.store(name, std::memory_order_relaxed); }
+const char *renderer_name() noexcept { return g_renderer_name.load(std::memory_order_relaxed); }
+
 std::vector<Line> hud_lines(Mode mode, ReportLine report, const SessionFacts &facts, const FrameWindow &frames, const SystemReading &system) {
   std::vector<Line> lines;
   if (mode == Mode::off) return lines;
@@ -220,7 +228,7 @@ std::vector<Line> hud_lines(Mode mode, ReportLine report, const SessionFacts &fa
   std::snprintf(size, sizeof size, "[%ux%u]", facts.output_width, facts.output_height);
   std::string output = size;
   if (system.refresh_hz != 0) output += " " + std::to_string(system.refresh_hz) + "Hz";
-  std::string renderer = "CoreGS 2.0";
+  std::string renderer = facts.renderer.empty() ? std::string("CoreGS 2.0") : facts.renderer;
   if (!facts.scale.empty()) renderer += "  " + facts.scale + "x";
   lines.push_back(Line{{Segment{renderer, kWhite}}, Segment{output, kDim}});
 

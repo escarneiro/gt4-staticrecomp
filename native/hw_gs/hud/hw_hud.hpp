@@ -72,6 +72,7 @@ struct SessionFacts {
   std::string gpu_name;
   std::string cpu_name;  // the processor's brand string; empty when not known (then there is no processor line)
   std::string scale;  // the render scale's multiplier as text ("3"); empty when not known
+  std::string renderer;  // the renderer line's name ("CoreGS 3.0"); empty means "CoreGS 2.0"
   std::uint32_t output_width = 0, output_height = 0;
 };
 
@@ -117,6 +118,11 @@ struct Line {
 inline constexpr int kColumns = 36;
 inline constexpr int kFpsColumns = 10;
 std::vector<Line> hud_lines(Mode mode, ReportLine report, const SessionFacts &facts, const FrameWindow &frames, const SystemReading &system);
+
+// The renderer the HUD names, process wide: CoreGS 3.0's present layer sets it when it takes over the picture (it can be
+// refused after the HUD exists), and clears it with null. `name` must be a string literal (it is kept, not copied).
+void set_renderer_name(const char *name) noexcept;
+const char *renderer_name() noexcept;  // null: the default ("CoreGS 2.0")
 
 class Canvas {
 public:

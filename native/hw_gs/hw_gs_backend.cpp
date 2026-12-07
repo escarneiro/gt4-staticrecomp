@@ -20,6 +20,7 @@
 #include "coregs3/hw_coregs3_present.hpp"
 #include "coregs3_present.hpp"
 #include "coregs3_live_world.hpp"
+#include "hud/hw_hud.hpp"
 #include "hud/hw_hud_layer.hpp"
 #include "writeback/hw_gs_vulkan_device_table.hpp"
 #include "writeback/hw_gs_present_scheduler.hpp"
@@ -2070,7 +2071,11 @@ bool Backend::init(const Options &options, std::string &error) {
     if (!s.coregs3_present->init(config, present_error)) {
       std::fprintf(stderr, "[coregs3] live present refused: %s\n", present_error.c_str());
       s.coregs3_present.reset();
+      gt4::hw::hud::set_renderer_name(nullptr);
     } else {
+      // The HUD names the renderer that makes the picture: the 3D replace draws the frame's 3D, otherwise CoreGS 3.0
+      // presents CoreGS 2.0's 3D.
+      gt4::hw::hud::set_renderer_name(s.coregs3_present->replace_3d() ? "CoreGS 3.0" : "CoreGS 3.0 (2.0 3D)");
       // TASK-090 2D overlay split: the present layer wants the frame's 3D image and its 2D layer separately. A no-op
       // for every other mode (the faithful renderers never set it), and GT4_COREGS3_2D_OVERLAY=0 is the A/B. The 3D
       // replace decision is the present layer's (GT4_COREGS3_REPLACE_3D): with it, the checkpoint has no base 3D.

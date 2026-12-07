@@ -244,6 +244,17 @@ void text_checks() {
   check(text_of(lines[0]) == "AMD Radeon RX 9060 XT" && lines[0].right.text.empty(), "the card");
   check(text_of(lines[1]) == "AMD Ryzen 7 5700X 8-Core Processor", "the processor");
   check(text_of(lines[2]) == "CoreGS 2.0  3x" && lines[2].right.text == "[3440x1440] 144Hz", "the renderer, the scale, the output and the refresh rate");
+  {
+    // CoreGS 3.0's present layer names itself (set_renderer_name, copied into the facts by the layer).
+    SessionFacts named = facts;
+    named.renderer = "CoreGS 3.0";
+    const std::vector<Line> named_lines = hud_lines(Mode::full, ReportLine::hidden, named, frames, reading);
+    check(named_lines.size() == 8 && text_of(named_lines[2]) == "CoreGS 3.0  3x", "the renderer line names CoreGS 3.0");
+    set_renderer_name("CoreGS 3.0");
+    check(renderer_name() != nullptr && std::string(renderer_name()) == "CoreGS 3.0", "the process-wide name is kept");
+    set_renderer_name(nullptr);
+    check(renderer_name() == nullptr, "a refused present clears the name");
+  }
   check(text_of(lines[3]) == "FPS:    59.94 [ 58.20  60.50]", "the FPS line");
   check(text_of(lines[4]) == "Frame:  16.68 [ 16.53  17.18] ms", "the frame time line");
   check(text_of(lines[5]) == "CPU:    31.2%", "the CPU line says CPU, not EE");

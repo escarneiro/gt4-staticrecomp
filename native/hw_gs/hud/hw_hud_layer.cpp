@@ -383,6 +383,7 @@ void Layer::record(VkCommandBuffer cmd, std::uint32_t slot, VkImage target_image
   const auto record_start = std::chrono::steady_clock::now();
   const bool text_due = now >= next_text_ms_;
   SessionFacts facts = facts_;
+  if (const char *name = renderer_name()) facts.renderer = name;
   facts.output_width = extent.width;
   facts.output_height = extent.height;
   FrameWindow frames;
