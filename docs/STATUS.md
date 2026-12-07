@@ -50,6 +50,9 @@ Open, roughly by visibility:
   there; the flicker when the 60 FPS mode leaves frames out is fixed;
 - the player's rear window: fixed 2026-12-07 (the car pairing gave the glass's alpha-only pass the colour pass's
   streams); the glass is still somewhat darker than CoreGS 2.0, and the window base item draws where the GS does not;
+- the owner's car bugs (2026-12-07): the GT-R's black body and the 350z's miniature car and transparent hood are fixed
+  (car position runs, uploaded car matrices); the 350z's white rear-window slab (program 0x0080 lighting on a car item)
+  and the E55's black rear window and sky band (not in the replay frames) are open;
 - wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);
 - after the finish, the 3D layer is drawn over the result screens;
 - two frames of the previous shot after each pre-race camera cut;

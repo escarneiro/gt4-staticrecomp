@@ -9,6 +9,8 @@
 //   - the world matrix source rule (the PGL pre-call valid/value condition, the captured packet, the carried VU0 block,
 //     the last uploaded packet, and the missing/NaN refusal);
 //   - the world item selection rule (main view vs mirror, no-state, the unmeasured programs);
+//   - the car pass's position run (a qword-0 V3-16 list continued by STMOD 2 V3-8/V3-16 UNPACKs, the GT-R body) and
+//     the car matrix source (an uploading draw takes the captured packet), each with its A/B switch off;
 //   - a small two-draw sky+course render through the offline rasteriser with the world options.
 #include "coregs3_render.hpp"
 #include "coregs3_scene.hpp"
@@ -1034,6 +1036,127 @@ void check_world_integer_lanes() {
   require(std::fabs(float_mesh.vertices[0].position[0] + 1203.89f) < 1e-3f, "the stored float is used");
 }
 
+// TASK-090 (GT-R body): the car pass's position run. A V3-16 list at qword 0 continued by V3-8/V3-16 UNPACKs that
+// tile from where it ends, all under STMOD 2 (the measured GT-R layout, shortened), is one 6-vertex list; the strip table
+// covers all six. A continuation that leaves a gap, or one under a different STMOD, is left out and counted; the switch
+// off reads only the qword-0 UNPACK.
+std::vector<std::uint8_t> make_car_run_packet(std::uint32_t second_qword, std::uint32_t second_mode) {
+  std::vector<std::uint8_t> packet;
+  put_u32(packet, unpack(2, 0, 1, 0xC0, true, false));  // descriptor V3-32 x1
+  for (int word = 0; word < 3; ++word) put_u32(packet, 0);
+  put_stmod(packet, 2);
+  put_strow(packet, 0, 0, 0, 0);
+  put_u32(packet, unpack(2, 1, 2, 0x00, true, false));  // V3-16 x2: (100, -200, 300), then +(1, 1, 1)
+  put_u16(packet, 100);
+  put_u16(packet, static_cast<std::uint16_t>(-200));
+  put_u16(packet, 300);
+  put_u16(packet, 1);
+  put_u16(packet, 1);
+  put_u16(packet, 1);
+  put_stmod(packet, second_mode);
+  put_u32(packet, unpack(2, 2, 2, second_qword, true, false));  // V3-8 x2 deltas (-1, 2, -3), (4, -5, 6)
+  put_u8(packet, 0xFF);
+  put_u8(packet, 2);
+  put_u8(packet, 0xFD);
+  put_u8(packet, 4);
+  put_u8(packet, 0xFB);
+  put_u8(packet, 6);
+  put_u16(packet, 0);  // padding to a whole word
+  put_stmod(packet, 2);
+  put_u32(packet, unpack(2, 1, 2, second_qword + 2, true, false));  // V3-16 x2 deltas (10, 10, 10), (0, 0, 0)
+  for (int lane = 0; lane < 3; ++lane) put_u16(packet, 10);
+  for (int lane = 0; lane < 3; ++lane) put_u16(packet, 0);
+  put_stmod(packet, 0);
+  put_stmask(packet, 0x3F3F3F3Fu);
+  put_u32(packet, 0x10000000u | unpack(0, 2, 3, 0x40, true, true));  // masked V1-8 strip table: 2 strips of 3 vertices
+  put_u8(packet, 2);
+  put_u8(packet, 3);
+  put_u8(packet, 3);
+  put_u8(packet, 0);
+  return packet;
+}
+
+void check_car_position_run() {
+  set_car_position_continuations(true);
+  const std::vector<std::uint8_t> bytes = make_car_run_packet(0x02, 2);
+  const VifPacket packet = decode_packet(bytes.data(), bytes.size());
+  require(packet.ok, "car run packet decodes");
+  CarPositionRun run = car_position_run(packet);
+  require(run.vectors == 6 && run.continuations.size() == 2 && run.broken == 0,
+          "the V3-8 and V3-16 continuations extend the qword-0 list to six vertices");
+
+  CapturedDraw draw;
+  draw.pass = kPassCars;
+  draw.item_count = 1;
+  draw.items[0].packet_offset = 0;
+  draw.items[0].packet_bytes = static_cast<std::uint32_t>(bytes.size());
+  Mesh mesh;
+  std::string error;
+  require(build_mesh(bytes.data(), bytes.size(), draw, MeshOptions{}, mesh, error), "the car mesh builds over the run");
+  require(mesh.vertices.size() == 6 && mesh.strip_starts.size() == 2, "six vertices in the two strips of the table");
+  require(mesh.vertices[2].has_raw_position && mesh.vertices[2].raw_position[0] == 100 &&
+              mesh.vertices[2].raw_position[1] == -197 && mesh.vertices[2].raw_position[2] == 298,
+          "the first V3-8 vertex is the row sum (101,-199,301) + (-1,2,-3)");
+  require(mesh.vertices[5].raw_position[0] == 114 && mesh.vertices[5].raw_position[1] == -192,
+          "the last V3-16 continuation vertex keeps accumulating");
+
+  const std::vector<std::uint8_t> gap = make_car_run_packet(0x03, 2);
+  run = car_position_run(decode_packet(gap.data(), gap.size()));
+  require(run.vectors == 2 && run.continuations.empty() && run.broken == 2, "a gap leaves the continuations out");
+  const std::vector<std::uint8_t> mixed = make_car_run_packet(0x02, 0);
+  run = car_position_run(decode_packet(mixed.data(), mixed.size()));
+  require(run.vectors == 2 && run.broken == 2, "a continuation under another STMOD is left out");
+  require(!build_mesh(mixed.data(), mixed.size(), draw, MeshOptions{}, mesh, error),
+          "the strip table then no longer fits and the draw is refused, as before the fix");
+
+  set_car_position_continuations(false);
+  run = car_position_run(packet);
+  require(run.vectors == 2 && run.continuations.empty(), "the switch off reads only the qword-0 UNPACK");
+  require(!build_mesh(bytes.data(), bytes.size(), draw, MeshOptions{}, mesh, error), "and the draw is refused");
+  set_car_position_continuations(true);
+}
+
+// TASK-090 (GT-R body, 350z): a car draw that uploads its own matrix takes the captured packet; one that does not keeps
+// the pre-call VU0 block. GT4_COREGS3_CAR_MATRIX=vu0 (set_car_matrix_from_packet(false)) restores the VU0 block always.
+void check_car_matrix_source() {
+  CapturedDraw draw;
+  draw.cmd_value = float_bits(0.5f);
+  for (std::uint32_t column = 0; column < 3; ++column) draw.vf[column][column] = float_bits(8.0f);  // a stale block
+  draw.vf[3][0] = float_bits(70.0f);
+  draw.vf[3][3] = float_bits(1.0f);
+  draw.matrix_packet_valid = 1;
+  draw.matrix_packet[1][0] = float_bits(1.0f);
+  draw.matrix_packet[2][1] = float_bits(2.0f);
+  draw.matrix_packet[3][2] = float_bits(3.0f);
+  draw.matrix_packet[4][0] = float_bits(4.0f);
+  draw.matrix_packet[4][3] = float_bits(1.0f);
+  draw.pgl[0] = 0x01020001u;          // valid 1, flag 1
+  draw.pgl[8] = float_bits(0.0f);     // the pre-call value differs from the Cmd value: the upload runs
+
+  set_car_matrix_from_packet(true);
+  DrawMatrix matrix = draw_matrix(draw);
+  require(matrix.valid, "the packet matrix is valid");
+  require(std::fabs(matrix.upload.column[0][0] - 1.0f) < 1e-6f && std::fabs(matrix.upload.column[3][0] - 4.0f) < 1e-6f,
+          "an uploading car draw takes the packet, not the stale VU0 block");
+  require(std::fabs(matrix.integer_positions.column[1][1] - 2.0f * kModelPositionUnitsPerMetre) < 1e-3f &&
+              std::fabs(matrix.integer_positions.column[3][0] - 4.0f) < 1e-6f,
+          "integer positions scale the packet's linear columns by the position units only");
+  require(std::fabs(matrix.float_positions.column[2][2] - 3.0f) < 1e-6f, "float positions use the packet unchanged");
+
+  CapturedDraw carried = draw;
+  carried.pgl[8] = draw.cmd_value;  // no upload: the carried VU0 block
+  carried.pgl[0] = 0x01020000u;
+  matrix = draw_matrix(carried);
+  require(std::fabs(matrix.upload.column[0][0] - 4.0f) < 1e-6f, "a car draw without an upload keeps the VU0 block (8 * 0.5)");
+
+  set_car_matrix_from_packet(false);
+  matrix = draw_matrix(draw);
+  require(std::fabs(matrix.upload.column[0][0] - 4.0f) < 1e-6f &&
+              std::fabs(matrix.upload.column[3][0] - 70.0f) < 1e-6f,
+          "the switch off uses the VU0 block for every draw");
+  set_car_matrix_from_packet(true);
+}
+
 int main() {
   try {
     check_vif_sign_rule();
@@ -1046,6 +1169,8 @@ int main() {
     check_world_body_family();
     check_world_family_status();
     check_world_matrix_source();
+    check_car_position_run();
+    check_car_matrix_source();
     check_world_selection();
     check_world_render();
     std::printf("coregs3 track fixture: OK\n");

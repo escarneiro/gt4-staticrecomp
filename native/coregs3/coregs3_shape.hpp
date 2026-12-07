@@ -159,6 +159,24 @@ const char *channel_role_name(ChannelRole role) noexcept;
 // The role rule's strip-table test, exposed so a diagnostic tool reports exactly what build_mesh treats as the table.
 bool classify_strip_table(bool tops, std::uint32_t destination, ChannelFormat format) noexcept;
 
+// TASK-090 (GT-R body, docs/linux/L5-COREGS3.md): the car pass's position run of one item. Most car items upload their
+// positions with one V3-16 UNPACK at TOPS qword 0; some (the Nismo GT-R's body, draw 113 of the gtr.rec replay) split
+// the list into continuation UNPACKs that tile the VU1 memory from there (V3-16 x16 at 0x00, V3-8 x9 at 0x10, V3-16 x8
+// at 0x19, V3-8 x8 at 0x21, V3-16 x22 at 0x29: 63 vertices, the count of the item's normals, UVs and strip table). The
+// VU1 program reads one integer list either way, so the run is the first position UNPACK plus every following
+// position_aux UNPACK that starts where the run ends, all MODE 0 and integer (V3-8/V3-16). `commands` lists the
+// accepted continuation commands; `broken` counts position_aux UNPACKs that did not continue the run (left out).
+struct CarPositionRun {
+  std::uint32_t vectors = 0;                // the positions UNPACKs plus the accepted continuations
+  std::vector<std::uint32_t> continuations;  // command indices of the accepted continuation UNPACKs
+  std::uint32_t broken = 0;                 // position_aux UNPACKs that did not continue the run
+};
+CarPositionRun car_position_run(const VifPacket &packet) noexcept;
+// The A/B switch of the continuation rule (GT4_COREGS3_CAR_POSITION_RUN=0 turns it off: only the qword-0 UNPACK is a
+// position channel, the behaviour before this fix). One process-wide setting, so the mesh and the texture pairing agree.
+void set_car_position_continuations(bool enabled) noexcept;
+bool car_position_continuations() noexcept;
+
 // Decodes one strip-table byte list into strip vertex counts. Returns false with `error` when the list is malformed
 // (empty with a nonzero count, a value that is not a multiple of three, or a total that is not `vertices`).
 bool decode_strip_table(const std::vector<std::uint8_t> &bytes, std::uint32_t vertices,

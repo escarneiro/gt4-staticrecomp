@@ -227,14 +227,19 @@ void print_ndc_stats(const FrameSnapshot &frame) {
   }
 }
 
-void print_channel_scan(const FrameSnapshot &frame) {
+// The first four draws, or with only_draw >= 0 (--list --draw <sequence>) that one draw.
+void print_channel_scan(const FrameSnapshot &frame, int only_draw) {
   std::printf("frame %u vblank %llu draws %u textures %u materials %u packets %zu\n", frame.index,
               static_cast<unsigned long long>(frame.vblank), frame.draw_count, frame.texture_count,
               frame.material_count, frame.packets.size());
   std::printf("camera valid 0x%x camera 0x%08X\n", frame.camera.valid, frame.camera.camera);
   std::uint32_t shown = 0;
   for (const CapturedDraw &draw : frame.draws) {
-    if (shown++ >= 4) break;
+    if (only_draw >= 0) {
+      if (static_cast<int>(draw.sequence) != only_draw) continue;
+    } else if (shown++ >= 4) {
+      break;
+    }
     const DrawMatrix matrix = draw_matrix(draw);
     std::printf("draw %u pass %s call %s caller %08X shape 0x%08X items %u value %08X\n", draw.sequence,
                 pass_name(draw.pass), call_site_name(draw.call_site), draw.caller_ra, draw.shape, draw.item_count,
@@ -267,6 +272,22 @@ void print_channel_scan(const FrameSnapshot &frame) {
       std::printf("\n");
     }
     std::printf("  matrix_packet valid %u\n", draw.matrix_packet_valid);
+    {
+      // TASK-090 car transform: the world rule's matrix source for this draw, and whether the uploaded packet equals the
+      // pre-call VU0 block's upload bit for bit (a differing packet means the VU0 block is not what the VU1 read).
+      VertexColumns world_columns;
+      const WorldMatrixSource world_source = world_matrix_columns(draw, false, VertexColumns{}, world_columns);
+      std::uint32_t differing = 0;
+      for (std::uint32_t column = 0; column < 4; ++column)
+        for (std::uint32_t lane = 0; lane < 4; ++lane) {
+          std::uint32_t upload_bits = 0;
+          std::memcpy(&upload_bits, &matrix.upload.column[column][lane], sizeof upload_bits);
+          differing += draw.matrix_packet_valid != 0 && draw.matrix_packet[1 + column][lane] != upload_bits;
+        }
+      std::printf("  matrix check: world source %s, packet lanes differing from the VU0 upload %u of 16, pgl0 %08X "
+                  "pgl8 %08X cmd %08X\n",
+                  world_matrix_source_name(world_source), differing, draw.pgl[0], draw.pgl[8], draw.cmd_value);
+    }
     for (std::uint32_t row = 0; row < 8; ++row)
       std::printf("    q%u %10.4f %10.4f %10.4f %10.4f\n", row, as_float(draw.matrix_packet[row][0]),
                   as_float(draw.matrix_packet[row][1]), as_float(draw.matrix_packet[row][2]),
@@ -281,6 +302,42 @@ void print_channel_scan(const FrameSnapshot &frame) {
                   channel.vectors, channel_role_name(channel.role));
     }
     for (const std::string &item_error : scan.errors) std::printf("    error: %s\n", item_error.c_str());
+    // The car pass's position run of every item whose positions continue past qword 0 (car_position_run), with the
+    // MODE of each position UNPACK.
+    for (std::uint32_t index = 0; index < draw.item_count; ++index) {
+      const CapturedItem &item = draw.items[index];
+      if (item.packet_bytes == 0 || item.packet_offset > frame.packets.size() ||
+          item.packet_bytes > frame.packets.size() - item.packet_offset)
+        continue;
+      const VifPacket packet = decode_packet(frame.packets.data() + item.packet_offset, item.packet_bytes);
+      if (!packet.ok) continue;
+      const CarPositionRun run = car_position_run(packet);
+      bool any_mode = false;
+      std::uint32_t last_qword = 0;
+      for (const VifCommand &entry : packet.commands)
+        if (entry.unpack && entry.tops && entry.destination < 0x40u &&
+            (entry.format == ChannelFormat::v3_8 || entry.format == ChannelFormat::v3_16 ||
+             entry.format == ChannelFormat::v3_32)) {
+          any_mode = any_mode || entry.mode != 0;
+          last_qword = std::max(last_qword, entry.destination + entry.vectors);
+        }
+      if (run.continuations.empty() && run.broken == 0 && !any_mode) continue;
+      // Lanes of the decoded VU image over the position region that do not fit a signed 16-bit value.
+      std::uint32_t wide = 0;
+      std::vector<VifVector> lanes;
+      if (read_vu_vectors(packet.packed.data(), 0, std::min<std::uint32_t>(last_qword, 0x40u), lanes))
+        for (const VifVector &vector : lanes)
+          for (std::uint32_t lane = 0; lane < 3; ++lane) {
+            const std::int32_t value = static_cast<std::int32_t>(vector.v[lane]);
+            wide += value < -32768 || value > 32767;
+          }
+      std::printf("    item %u position run %u vectors, %zu continuations, %u left out, %u wide lanes; modes", index,
+                  run.vectors, run.continuations.size(), run.broken, wide);
+      for (const VifCommand &entry : packet.commands)
+        if (entry.unpack && entry.tops && entry.destination < 0x40u)
+          std::printf(" q%03X:%s/%u", entry.destination, channel_format_name(entry.format), entry.mode);
+      std::printf("\n");
+    }
     Mesh mesh;
     std::string mesh_error;
     MeshOptions options;
@@ -757,7 +814,7 @@ int main(int argc, char **argv) {
                     frame.environment.words[0], frame.environment.words[1], frame.environment.words[2],
                     frame.environment.words[3], frame.environment.words[84], frame.environment.words[98]);
     }
-    if (!frames.empty()) print_channel_scan(frames.back());
+    if (!frames.empty()) print_channel_scan(frames.back(), only_draw);
     return 0;
   }
 

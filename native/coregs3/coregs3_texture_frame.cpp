@@ -417,6 +417,21 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         counts[draw_index][channel.item] += channel.vectors;
       if (!options.world_channels && channel.role == ChannelRole::uv) has_uv[draw_index][channel.item] = true;
     }
+    if (!options.world_channels && car_position_continuations()) {
+      // The car pass's position run (car_position_run, the count build_mesh draws): an item whose list continues past
+      // the qword-0 UNPACK pairs with the stream of its whole list.
+      for (std::uint32_t item = 0; item < draw.item_count; ++item) {
+        const CapturedItem &captured = draw.items[item];
+        if (captured.packet_bytes == 0 || captured.packet_offset > frame.packets.size() ||
+            captured.packet_bytes > frame.packets.size() - captured.packet_offset)
+          continue;
+        const std::shared_ptr<const VifPacket> packet =
+            decode_packet_shared(frame.packets.data() + captured.packet_offset, captured.packet_bytes);
+        if (!packet->ok) continue;
+        const CarPositionRun run = car_position_run(*packet);
+        if (!run.continuations.empty()) counts[draw_index][item] = run.vectors;
+      }
+    }
     if (options.world_channels) {
       // The world path pairs the tap by the item's descriptor vertex count (the true list length) and accepts the
       // V2-8/continuation UV arrays the scan reports.

@@ -1173,6 +1173,61 @@ followed.
 Tool additions for this: `gt4_coregs3_tap rgba` prints each item's record TEX0 against the paired stream's TEX0 and
 last TEX2, and the draw's jobs; `gt4_coregs3_tap uv` prints the emitted positions of items with 8 vertices or fewer.
 
+### The owner's car bugs: GT-R body, 350z miniature car (2026-12-07)
+
+The owner played three cars under CoreGS 3.0 (`GT4_COREGS3=present`, `GT4_COREGS3_REPLACE_3D_MIN_COVERAGE=0`) and
+recorded one short drive each on `private/evidence/play-card.ps2`: `private/gtr.rec` (Nissan PENNZOIL Nismo GT-R, Tokyo
+R246), `private/350z.rec` (Opera Performance 350z, Tsukuba), `private/e55.rec` (Mercedes E55 AMG, Tokyo R246). Every
+bug reproduces headless (`coregs3-speed.sh` with `REPLAY=`, frames every 250 VBlanks from 1500; CoreGS 2.0 references
+`private/evidence/cars/<car>-ref`, before `<car>-scan`, after `<car>-fix2`).
+
+GT-R, the body black (Confirmed, two causes):
+- The body draws were refused whole. Draw 113 (61 items, program 0x0B08) and draw 119 (23 items, the 0x1058 body
+  reflection) each hold one item whose positions are split into five UNPACKs under STMOD 2: V3-16 x16 at qword 0x00,
+  V3-8 x9 at 0x10, V3-16 x8 at 0x19, V3-8 x8 at 0x21, V3-16 x22 at 0x29 (63 vertices, the count of its normals, UVs and
+  strip table). The car path read only the qword-0 UNPACK, so `build_mesh` failed ("strip table covers 63 vertices, the
+  item has 16") and the whole draw was refused (`refused_draws` 4808 over the replay), leaving only the reflection over
+  black. Fix: `car_position_run` (`coregs3_shape.cpp`): the qword-0 V3-16 list plus every position_aux UNPACK that starts
+  where the run ends, all under the same STMOD (0 or 2), integer (V3-8/V3-16); a MODE 2 run whose 32-bit row sums do not
+  fit 16 bits is left out whole (none in these captures). The car texture pairing counts the same run. A/B
+  `GT4_COREGS3_CAR_POSITION_RUN=0`. After it: `refused_draws` 0.
+- Then the body drew as a miniature car at the right rear wheel: draw 113 uploads its own matrix (PGL valid 1, flag 1,
+  value 0 against Cmd value 2.3e-4: the world's `packet` rule), but the car path always built its transform from the
+  pre-call VU0 block, which still held the previous draw's (the last wheel's) matrix, scaled by this draw's value. Fix:
+  `draw_matrix` uses the captured 0xC1 packet when `world_matrix_columns` says the draw uploads (the packet already carries
+  the upload factor: integer positions scale its linear columns by 4096, float positions use it as is). A/B
+  `GT4_COREGS3_CAR_MATRIX=vu0`. On the draws whose VU0 block is current the packet equals the block to four decimals.
+
+350z: the miniature car stuck to the right rear wheel and the transparent hood are the same stale-matrix fault (Confirmed:
+`CAR_MATRIX=vu0` alone brings VBlank 4000 back from 7848 to 8367; `CAR_POSITION_RUN=0` alone leaves it at 7844).
+
+Mean absolute error against CoreGS 2.0 (16-bit scale, whole frame; the sky and buildings dominate it):
+
+| Car | VBlanks | before | after |
+|---|---|---|---|
+| GT-R | 3250-5250 | 3923-10165 | 2669-8820 (10-35% lower each frame) |
+| 350z | 3000-4250 | 4067-8362 | 3803-7848 (5-8% lower) |
+| E55 | 3500-6250 | 3466-6319 | unchanged (within 25) |
+
+Sheets: `private/evidence/cars/cars-fix2-sheet.png` (CoreGS 2.0, before, after: GT-R 3500 and 4250, 350z 3250 and
+4000), `gtr-fix-sheet.png` (the body with only the position run: the miniature car).
+
+Still open:
+- 350z white slab over the rear window (VBlank 3250, pixel 320,282: ours 255,255,255, CoreGS 2.0 48,48,64). The hatch
+  glass is three single-item draws (181 tint, 182 a 0x0080 pass with FBMSK `FF000000` and blend `0x44`, 183 the
+  additive reflection); skipping 183 gives 37,39,53. Cause (Confirmed by `gt4_coregs3_tap rgba`, capture
+  `private/evidence/cars/z-cap3250`): item 182 runs dispatch 0x0080, which the lighting table treats as passthrough
+  (the V4-8 colour unchanged: 255), but the VU1 emitted RGB 49..64 per vertex for it, so on this car item the program
+  lights the colour with its carried 9-qword block. Next: derive that formula from the tap, as for the other families.
+- E55 (black rear window, black band across the sky, dark smear over the horizon): not reproduced in the 21 replay
+  frames; the frames differ from CoreGS 2.0 mostly in the sky and building tones. Needs the frame the owner saw.
+- `gt4_coregs3_tap fit` reports large errors (rms 787 px) on every draw of these captures, also the correct ones: not
+  usable as the position check here (Unknown why).
+
+Diagnostics added: `GT4_COREGS3_CAR_DEBUG=<seq>` now prints why a car draw is refused before it gets a range, and the
+state of untextured items; `gt4_coregs3_render <capture> --list --draw <n>` lists any draw (was the first four), with each
+item's position run (pieces, STMOD, lanes wider than 16 bits) and the draw's matrix source (`matrix check`).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

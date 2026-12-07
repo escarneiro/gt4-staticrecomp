@@ -5,6 +5,7 @@
 #include "coregs3_reflection.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <array>
 #include <cmath>
 #include <cstring>
@@ -1066,15 +1067,35 @@ WorldMatrixSource WorldMatrixTracker::for_draw(const CapturedDraw &draw, VertexC
   return source;
 }
 
+namespace {
+std::atomic<bool> g_car_matrix_from_packet{true};
+}  // namespace
+
+void set_car_matrix_from_packet(bool enabled) noexcept { g_car_matrix_from_packet.store(enabled); }
+bool car_matrix_from_packet() noexcept { return g_car_matrix_from_packet.load(); }
+
 DrawMatrix draw_matrix(const CapturedDraw &draw) {
   DrawMatrix matrix;
   // The capture stores the Cmd's float `value` as raw bits; the guest upload scales the linear columns by it, and the
   // metre transform also converts the position encoding's units (coregs3_vertex.hpp, docs/coregs3/COREGS3-HOOKS.md §10.2).
   Float32 cmd_value = 0.0f;
   std::memcpy(&cmd_value, &draw.cmd_value, sizeof cmd_value);
-  matrix.upload = vertex_columns_from_vu0_upload(draw.vf, cmd_value);
-  matrix.integer_positions = vertex_columns_from_vu0_metres(draw.vf, cmd_value, PositionEncoding::integer_16);
-  matrix.float_positions = vertex_columns_from_vu0_metres(draw.vf, cmd_value, PositionEncoding::float_32);
+  VertexColumns packet;
+  if (car_matrix_from_packet() &&
+      world_matrix_columns(draw, false, VertexColumns{}, packet) == WorldMatrixSource::packet) {
+    // The uploaded packet already carries the upload factor on its linear columns (packet = VU0 upload), so the metre
+    // transform of integer positions scales them by the position units only, and float positions use it unchanged.
+    matrix.upload = packet;
+    matrix.float_positions = packet;
+    matrix.integer_positions = packet;
+    for (std::uint32_t column = 0; column < 3; ++column)
+      for (std::uint32_t lane = 0; lane < 4; ++lane)
+        matrix.integer_positions.column[column][lane] = packet.column[column][lane] * kModelPositionUnitsPerMetre;
+  } else {
+    matrix.upload = vertex_columns_from_vu0_upload(draw.vf, cmd_value);
+    matrix.integer_positions = vertex_columns_from_vu0_metres(draw.vf, cmd_value, PositionEncoding::integer_16);
+    matrix.float_positions = vertex_columns_from_vu0_metres(draw.vf, cmd_value, PositionEncoding::float_32);
+  }
   // The row-major form is the uploaded 0xC1 matrix: rows 0-2 are the shape-scaled linear columns, row 3 the
   // translation. The flat-shading normal rotation and the timeline use it.
   const VertexRows rows = vertex_rows(matrix.upload);

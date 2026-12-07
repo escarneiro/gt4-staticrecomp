@@ -2709,6 +2709,15 @@ struct PresentLayer::Impl {
                                : gt4::coregs3::binding_status_name(gt4::coregs3::check_binding(binding)));
           }
         }
+        if (!texture_usable && static_cast<std::int64_t>(draw.sequence) == car_debug_sequence)
+          std::fprintf(stderr,
+                       "[coregs3] car debug vblank %llu draw %llu item %u: untextured (texture %d from_tap %d prim_known "
+                       "%d) test %08llX alpha %08llX fbmsk %08X zmsk %u prim %02X blend %d date %d zwrite %d flags %08X\n",
+                       static_cast<unsigned long long>(b.frame.vblank), static_cast<unsigned long long>(draw.sequence),
+                       index, binding.texture != nullptr ? 1 : 0, sample.from_tap ? 1 : 0, sample.prim_known ? 1 : 0,
+                       static_cast<unsigned long long>(sample.test), static_cast<unsigned long long>(sample.alpha),
+                       sample.fbmsk, sample.zmsk, static_cast<unsigned>(sample.prim), item.blend ? 1 : 0,
+                       item.date ? 1 : 0, item.depth_write ? 1 : 0, flags);
         if (texture_usable) {
           const gt4::coregs3::SampledTexture &sampler = *binding.texture;
           const bool placed_before =
@@ -2838,7 +2847,17 @@ struct PresentLayer::Impl {
         continue;
       }
       const CarDrawState &car_state = fb.car_draws[draw_index++];
+      // GT4_COREGS3_CAR_DEBUG=<sequence> (0 = every draw): why a car draw is refused before it gets a range.
+      const auto report_refusal = [&](const char *reason) {
+        if (car_debug_sequence < 0 ||
+            (car_debug_sequence != 0 && static_cast<std::int64_t>(draw.sequence) != car_debug_sequence))
+          return;
+        std::fprintf(stderr, "[coregs3] car debug vblank %llu draw %llu refused: %s\n",
+                     static_cast<unsigned long long>(fb.frame.vblank), static_cast<unsigned long long>(draw.sequence),
+                     reason);
+      };
       if (!matrix.valid) {
+        report_refusal("no valid matrix");
         ++refused;
         continue;
       }
@@ -2853,6 +2872,7 @@ struct PresentLayer::Impl {
           override != nullptr &&
           (override->source != gt4::coregs3::TransformSource::captured_newer || build_behind);
       if (blend_override && !finite_rows(override->matrix)) {
+        report_refusal("override matrix not finite");
         ++refused;
         continue;
       }
@@ -2861,6 +2881,7 @@ struct PresentLayer::Impl {
       if (!gt4::coregs3::build_mesh(fb.frame.packets.data(), fb.frame.packets.size(), draw, gt4::coregs3::MeshOptions{},
                                     mesh, mesh_error) ||
           mesh.indices.empty()) {
+        report_refusal(mesh_error.empty() ? "empty mesh" : mesh_error.c_str());
         ++refused;
         continue;
       }
@@ -4822,6 +4843,22 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 car transform: a car draw that uploads its own matrix uses the packet (GT4_COREGS3_CAR_MATRIX=vu0 keeps the
+  // pre-call VU0 block for every draw, as before).
+  {
+    const char *matrix = std::getenv("GT4_COREGS3_CAR_MATRIX");
+    if (matrix != nullptr && std::strcmp(matrix, "vu0") != 0 && std::strcmp(matrix, "packet") != 0) {
+      error = std::string("GT4_COREGS3_CAR_MATRIX=") + matrix + " is not packet or vu0";
+      return false;
+    }
+    gt4::coregs3::set_car_matrix_from_packet(matrix == nullptr || std::strcmp(matrix, "vu0") != 0);
+  }
+  // TASK-090 GT-R body: car position lists continued past the qword-0 UNPACK (GT4_COREGS3_CAR_POSITION_RUN=0 reads only
+  // the qword-0 UNPACK, as before; such an item's draw is then refused whole).
+  {
+    const char *position_run = std::getenv("GT4_COREGS3_CAR_POSITION_RUN");
+    gt4::coregs3::set_car_position_continuations(position_run == nullptr || std::strcmp(position_run, "0") != 0);
+  }
   // TASK-090 speed work: decoded VIF packets by content across builds (GT4_COREGS3_VIF_CACHE=0 decodes every request).
   {
     const char *vif_cache = std::getenv("GT4_COREGS3_VIF_CACHE");

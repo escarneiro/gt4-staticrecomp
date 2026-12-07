@@ -5,6 +5,7 @@
 #include "coregs3_world.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 
@@ -700,6 +701,64 @@ bool classify_strip_table(bool tops, std::uint32_t destination, ChannelFormat fo
   return classify(tops, destination, format) == ChannelRole::strip_table;
 }
 
+namespace {
+std::atomic<bool> g_car_position_continuations{true};
+}  // namespace
+
+void set_car_position_continuations(bool enabled) noexcept { g_car_position_continuations.store(enabled); }
+bool car_position_continuations() noexcept { return g_car_position_continuations.load(); }
+
+CarPositionRun car_position_run(const VifPacket &packet) noexcept {
+  CarPositionRun run;
+  const bool continuations = car_position_continuations();
+  // The run stays open after an integer V3-16 UNPACK at qword 0; `next` is the qword its continuation must start at and
+  // `mode` the STMOD every piece must share (0, or 2: the row accumulation the measured GT-R body uses).
+  std::uint32_t next = 0;
+  std::uint32_t mode = 0;
+  bool open = false;
+  for (std::uint32_t index = 0; index < packet.commands.size(); ++index) {
+    const VifCommand &entry = packet.commands[index];
+    if (!entry.unpack) continue;
+    const ChannelRole role = classify(entry.tops, entry.destination, entry.format);
+    if (role == ChannelRole::positions) {
+      run.vectors += entry.vectors;
+      open = entry.format == ChannelFormat::v3_16 && (entry.mode == 0 || entry.mode == 2) && entry.destination == 0 &&
+             run.vectors == entry.vectors;
+      mode = entry.mode;
+      next = entry.destination + entry.vectors;
+      continue;
+    }
+    if (role != ChannelRole::position_aux) continue;
+    const bool integer = entry.format == ChannelFormat::v3_8 || entry.format == ChannelFormat::v3_16;
+    if (continuations && open && integer && entry.mode == mode && entry.destination == next) {
+      run.vectors += entry.vectors;
+      run.continuations.push_back(index);
+      next += entry.vectors;
+    } else {
+      ++run.broken;
+      open = false;
+    }
+  }
+  // The car path reads the lanes as signed 16-bit values (as the qword-0 V3-16 list). A MODE 0 lane is the
+  // sign-extended element, so that is exact; a MODE 2 lane is the 32-bit row sum, exact only while it fits 16 bits.
+  // A run with a wider lane is left out whole (counted), never truncated.
+  if (!run.continuations.empty() && mode == 2) {
+    std::vector<VifVector> lanes;
+    bool fits = read_vu_vectors(packet.packed.data(), 0, next, lanes);
+    for (const VifVector &vector : lanes)
+      for (std::uint32_t lane = 0; lane < 3 && fits; ++lane) {
+        const std::int32_t value = static_cast<std::int32_t>(vector.v[lane]);
+        fits = value >= -32768 && value <= 32767;
+      }
+    if (!fits) {
+      run.vectors -= next - packet.commands[run.continuations.front()].destination;
+      run.broken += static_cast<std::uint32_t>(run.continuations.size());
+      run.continuations.clear();
+    }
+  }
+  return run;
+}
+
 bool decode_strip_table(const std::vector<std::uint8_t> &bytes, std::uint32_t vertices,
                         std::vector<std::uint32_t> &lengths, std::string &error) {
   lengths.clear();
@@ -871,10 +930,17 @@ bool build_mesh(const std::uint8_t *packets, std::size_t packet_bytes, const Cap
       items.push_back(std::move(data));
       continue;
     }
-    // The original car-pass path, unchanged: per-channel role decoding with the channels' own vector counts.
-    for (const VifCommand &entry : packet.commands) {
+    // The original car-pass path: per-channel role decoding with the channels' own vector counts. The position
+    // continuations of car_position_run are read as positions too (they extend the qword-0 V3-16 list).
+    const CarPositionRun position_run = car_position_run(packet);
+    for (std::uint32_t command = 0; command < packet.commands.size(); ++command) {
+      const VifCommand &entry = packet.commands[command];
       if (!entry.unpack) continue;
-      const ChannelRole role = classify(entry.tops, entry.destination, entry.format);
+      ChannelRole role = classify(entry.tops, entry.destination, entry.format);
+      if (role == ChannelRole::position_aux &&
+          std::find(position_run.continuations.begin(), position_run.continuations.end(), command) !=
+              position_run.continuations.end())
+        role = ChannelRole::positions;
       const std::uint8_t *image = entry.tops ? packet.packed.data() : packet.window.data();
       std::vector<VifVector> vectors;
       if (!read_vu_vectors(image, entry.destination * 16u, entry.vectors, vectors)) {
