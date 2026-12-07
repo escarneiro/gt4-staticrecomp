@@ -607,7 +607,8 @@ std::vector<std::uint8_t> make_car_stream_rgba(const std::array<std::array<std::
     put_packed_tag(tap, 0x3C, {0x1u},
                    {{static_cast<std::uint64_t>(rgba[vertex][0]) | (static_cast<std::uint64_t>(rgba[vertex][1]) << 32),
                      static_cast<std::uint64_t>(rgba[vertex][2]) | (static_cast<std::uint64_t>(rgba[vertex][3]) << 32)}});
-    put_packed_tag(tap, 0x3C, {0x4u}, {{0x0100ull | (0x0100ull << 32), 0ull}});
+    // The fourth vertex is kicked with ADC (PACKED XYZ2 bit 47): the GS draws nothing for its triangle.
+    put_packed_tag(tap, 0x3C, {0x4u}, {{0x0100ull | (0x0100ull << 32), vertex == 3 ? (1ull << 47) : 0ull}});
   }
   return tap;
 }
@@ -680,6 +681,60 @@ void check_car_passthrough_emitted(bool enabled, int program_kind) {
   set_car_unlit_emitted_colour(true);
 }
 
+// TASK-090 (pace car hood camera): a car item's binding carries its paired stream's ADC flags when the switch is on (the
+// live car path then leaves out the ADC triangles the GS could not have drawn); with the switch off it carries none.
+void check_car_adc_flags(bool enabled) {
+  set_car_adc_cull(enabled);
+  FrameSnapshot frame;
+  frame.vblank = 4500;
+  const std::vector<std::uint8_t> packet = make_world_packet(4);
+  frame.packets = packet;
+  CapturedDraw draw = make_draw(112u, kPassCars, packet, 0x01AF3A90u);
+  draw.items[0].run_valid = 1;
+  draw.items[0].run_itop = 0x04000161u;
+  draw.items[0].run_mscal = 0x140003C6u;
+  draw.items[0].texture_record = 0;
+  frame.draws.push_back(draw);
+  CapturedTexture record;
+  record.address = 0x01B17348u;
+  const std::uint64_t tex0 = tex0_word(0x3F28u, 0x2FEFu, 1u);
+  std::memcpy(record.bytes, &tex0, sizeof tex0);
+  frame.textures.push_back(record);
+  std::vector<TapFileRecord> tap_records;
+  TapFileRecord source;
+  source.kind = kTapKindSource;
+  source.job = 184145u;
+  source.vblank = frame.vblank;
+  source.address = 0x01AF3A90u;
+  tap_records.push_back(source);
+  const std::array<std::array<std::uint8_t, 4>, 4> colours = {
+      {{60, 60, 60, 128}, {60, 60, 60, 128}, {60, 60, 60, 128}, {60, 60, 60, 128}}};
+  const std::vector<std::uint8_t> tap = make_car_stream_rgba(colours);
+  TapFileRecord gif;
+  gif.kind = kTapKindGif;
+  gif.job = 184145u;
+  gif.vblank = frame.vblank;
+  gif.offset = 0;
+  gif.bytes = static_cast<std::uint32_t>(tap.size());
+  tap_records.push_back(gif);
+  TextureFrameOptions options;
+  options.use_tap = true;
+  FrameTextureTable table;
+  TextureFrameCounters counters;
+  std::string error;
+  SlmImage image = make_image(0x80404040u);
+  require(build_frame_texture_table(frame, image, tap.data(), tap_records, options, table, counters, error),
+          "the ADC car table builds");
+  require(table.draws.size() == 1 && table.draws[0].size() == 1 && counters.tap_items_paired == 1,
+          "the car item pairs with its stream");
+  const std::vector<std::uint8_t> &adc = table.draws[0][0].vertex_adc;
+  if (enabled)
+    require(adc == std::vector<std::uint8_t>{0, 0, 0, 1}, "the binding carries the stream's ADC flag per vertex");
+  else
+    require(adc.empty(), "with the switch off the binding carries no ADC flags");
+  set_car_adc_cull(true);
+}
+
 int main() {
   try {
     check_selection();
@@ -693,6 +748,8 @@ int main() {
     check_car_passthrough_emitted(true, 1);
     check_car_passthrough_emitted(true, 2);
     check_car_passthrough_emitted(false, 2);
+    check_car_adc_flags(true);
+    check_car_adc_flags(false);
     std::printf("coregs3 wet reflection fixture: OK\n");
     return 0;
   } catch (const std::exception &error) {

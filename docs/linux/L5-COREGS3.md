@@ -1347,6 +1347,34 @@ together). Also seen: `hw_cache_equals_writeback` fails about 1 run in 12, with 
 
 Open: the headlight flares (the flares pass draws them in the 3D part of the frame, which the 3D replace hides).
 
+### The pace car's hood camera: grey slab over the road, ADC triangles (2026-12-07)
+
+The owner ran a Family Cup at the Nurburgring Nordschleife in the GT pace car (Nissan Skyline) with the hood camera
+(`private/pacecar_nurburgring.rec`, card `private/evidence/mycard_pcsx.ps2`): two grey bars blocked the road and the
+car's own hood was missing. Reproduced headless from VBlank 4000 (CoreGS 2.0 `private/evidence/pace/pace-ref`).
+
+Cause (Confirmed): the pixel probe and the draw's coverage show draw 112, the pace car's own body seen from inside, over
+two thirds of the screen (192,409 pixels). The VU1 kicks the triangles of the body wrapped around the eye with ADC and
+the GS draws nothing for them; the car path ignored ADC, so the GPU drew their visible part. Ruled out: the GPU's near
+plane at w = 1 (`gl_Position.z = 1`; moving it to w = 1/16 in all three vertex shaders changed nothing).
+
+Fix: a car item's binding carries its stream's ADC flags (`TextureBinding::vertex_adc`), and the live car path leaves out
+an ADC triangle when the GS could not have drawn it: a corner at or behind the eye, or outside the GS's 4096-unit
+coordinate window (2048/320 = 6.4 screen half-widths, 2048/224 = 9.14 half-heights, from the captured projection rows),
+counted as `adc culled`. Leaving out every ADC triangle also fixed the hood but removed geometry the GS draws (an
+opponent's interior seen through its windscreen, chase frames +10..+125); the window rule leaves the chase frames
+unchanged (measured rules: behind the eye only: no effect; beyond 2 or 4 half-widths: same result as the window).
+A/B `GT4_COREGS3_CAR_ADC=0`.
+
+Results (MAE against CoreGS 2.0, fix and switch-off run together): hood-camera frames 4000-5500 2.6-3.6 times closer
+(18069 -> 5068, 18100 -> 5098, 17295 -> 6532, 15321 -> 4615, 14919 -> 4121); every chase and menu frame within 3.
+GT-R, 350z, E55 within noise (two frames 142 and 151 closer); Citta di Aria unchanged (same-load triple
+`aria-ref3/-off3/-on3`). Sheet `private/evidence/pace/hood-fix-sheet.png` (VBlank 4500; CoreGS 2.0, before, after).
+CTest 297 (`native_coregs3_wet_reflection`: the binding carries the stream's ADC flags, not with the switch off).
+
+Also seen in this recording, open: the pace car's wheels drawn as a black-and-white block pattern, and the roof light
+bar's glow missing (the flares pass).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

@@ -343,5 +343,13 @@ bool car_passthrough_emitted_colour() noexcept;
 // colour (white, alpha 255). GT4_COREGS3_CAR_EMITTED_UNLIT=0 keeps the decoded colour. One process-wide setting.
 void set_car_unlit_emitted_colour(bool enabled) noexcept;
 bool car_unlit_emitted_colour() noexcept;
+// TASK-090 (pace car hood camera, docs/linux/L5-COREGS3.md): a car item's binding carries its paired stream's per-vertex
+// ADC flags (TextureBinding::vertex_adc), and the live car path leaves out a triangle the VU1 kicked with ADC when the
+// GS could not have drawn it (a corner behind the eye or outside the GS coordinate window). From the hood camera the
+// car's own body wraps around the eye; the VU1 drops those triangles whole, while the GPU clips and draws their visible
+// part (a grey slab across the road). GT4_COREGS3_CAR_ADC=0 draws
+// them, the behaviour before this fix. One process-wide setting.
+void set_car_adc_cull(bool enabled) noexcept;
+bool car_adc_cull() noexcept;
 
 }  // namespace gt4::coregs3

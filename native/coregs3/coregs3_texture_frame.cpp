@@ -1310,6 +1310,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
       if (options.world_channels && matched && binding.vertex_fog.empty())
         binding.vertex_fog = streams[chosen].fog;
+      if (!options.world_channels && matched && car_adc_cull()) binding.vertex_adc = streams[chosen].adc;
       if (!options.world_channels && matched) {
         const LightProgram program = light_program_of_item(item);
         if (car_passthrough_emitted_colour() && program == LightProgram::passthrough) {
@@ -1560,11 +1561,14 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
 namespace {
 std::atomic<bool> g_car_passthrough_emitted_colour{true};
 std::atomic<bool> g_car_unlit_emitted_colour{true};
+std::atomic<bool> g_car_adc_cull{true};
 }  // namespace
 
 void set_car_passthrough_emitted_colour(bool enabled) noexcept { g_car_passthrough_emitted_colour.store(enabled); }
 bool car_passthrough_emitted_colour() noexcept { return g_car_passthrough_emitted_colour.load(); }
 void set_car_unlit_emitted_colour(bool enabled) noexcept { g_car_unlit_emitted_colour.store(enabled); }
 bool car_unlit_emitted_colour() noexcept { return g_car_unlit_emitted_colour.load(); }
+void set_car_adc_cull(bool enabled) noexcept { g_car_adc_cull.store(enabled); }
+bool car_adc_cull() noexcept { return g_car_adc_cull.load(); }
 
 }  // namespace gt4::coregs3

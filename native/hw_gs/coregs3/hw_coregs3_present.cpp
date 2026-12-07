@@ -791,6 +791,9 @@ struct PresentLayer::Impl {
     const std::vector<std::uint8_t> *fog = nullptr;  // the reflection item's per-vertex fog, mesh order
     // A 0x0080 pass-through item's emitted RGBA (its paired stream, mesh order; car_passthrough_emitted_colour).
     const std::vector<std::uint32_t> *emitted_rgba = nullptr;
+    // The paired stream's per-vertex ADC flags (mesh order; car_adc_cull): a triangle whose kick vertex carries ADC was
+    // not drawn by the GS.
+    const std::vector<std::uint8_t> *adc = nullptr;
   };
   struct CarDrawState {
     std::uint64_t sequence = 0;
@@ -858,7 +861,8 @@ struct PresentLayer::Impl {
   std::vector<std::uint8_t> car_tap_data;
   std::vector<gt4::coregs3::TapFileRecord> car_tap_records;
   std::vector<CarRange> car_ranges;
-  std::uint64_t car_emitted_missing = 0;  // pass-through vertices past their emitted RGBA (decoded colour kept)
+  std::uint64_t car_emitted_missing = 0;
+  std::uint64_t car_adc_culled = 0;  // car triangles left out because the VU1 kicked them with ADC (not drawn by the GS)  // pass-through vertices past their emitted RGBA (decoded colour kept)
 
   VkShaderModule car_vertex_module = VK_NULL_HANDLE;
   VkShaderModule car_fragment_module = VK_NULL_HANDLE;
@@ -2688,6 +2692,7 @@ struct PresentLayer::Impl {
         if (binding.reflection) flags |= kCarFlagCountReflection;
         if (binding.reflection && !binding.vertex_fog.empty()) item.fog = &binding.vertex_fog;
         if (!binding.vertex_rgba.empty()) item.emitted_rgba = &binding.vertex_rgba;
+        if (!binding.vertex_adc.empty()) item.adc = &binding.vertex_adc;
         // The offline car rasteriser validates each item's binding before it samples (coregs3_sampler.hpp check_binding
         // for the base items, coregs3_reflection.hpp check_reflection_binding for the reflection pass) and keeps the
         // opaque lit-colour prefetch for an item outside the measured subset. The live path must refuse the same items;
@@ -2818,6 +2823,7 @@ struct PresentLayer::Impl {
     vertices.clear();
     car_ranges.clear();
     car_emitted_missing = 0;
+    car_adc_culled = 0;
     refused = 0;
     unlit_draws = 0;
     unlit_vertices = 0;
@@ -2983,6 +2989,36 @@ struct PresentLayer::Impl {
           open_range(item, encoding);
         }
         const std::uint32_t first_item_vertex = first_vertex[item];
+        if (item_state.adc != nullptr) {
+          // The strip's kick vertex is the triangle's highest index; the GS drew nothing for it when the VU1 set ADC.
+          const std::uint32_t kick =
+              std::max({mesh.indices[triangle], mesh.indices[triangle + 1], mesh.indices[triangle + 2]}) -
+              first_item_vertex;
+          if (kick < item_state.adc->size() && (*item_state.adc)[kick] != 0) {
+            // An ADC triangle is left out when the GS could not have drawn it: a corner at or behind the eye, or outside
+            // the GS's 4096-unit coordinate window. The VU1 projection centres the screen at 2048 with scales 320 (x)
+            // and -224 (y) (the captured projection rows), so the window spans 2048/320 = 6.4 screen half-widths
+            // and 2048/224 = 9.14 half-heights. From the hood camera the car's own body wraps around the eye: its
+            // triangles reach far outside, the VU1 drops them whole and the GPU would draw their visible part (a grey
+            // slab). The other ADC triangles stay, as in the world path: leaving them all out also removed geometry the
+            // GS draws (the interior through an opponent's windscreen, chase camera; Hypothesis: the VU1 re-emits it).
+            constexpr float kGsWindowHalfWidths = 2048.0f / 320.0f;
+            constexpr float kGsWindowHalfHeights = 2048.0f / 224.0f;
+            bool drop = false;
+            for (std::uint32_t corner = 0; corner < 3 && !drop; ++corner) {
+              const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[triangle + corner]];
+              const float *c = current.push.columns;
+              const float w = c[3] * source.position[0] + c[7] * source.position[1] + c[11] * source.position[2] + c[15];
+              const float x = c[0] * source.position[0] + c[4] * source.position[1] + c[8] * source.position[2] + c[12];
+              const float y = c[1] * source.position[0] + c[5] * source.position[1] + c[9] * source.position[2] + c[13];
+              drop = !(w > 0.0f) || std::fabs(x) > kGsWindowHalfWidths * w || std::fabs(y) > kGsWindowHalfHeights * w;
+            }
+            if (drop) {
+              ++car_adc_culled;
+              continue;
+            }
+          }
+        }
         for (std::uint32_t corner = 0; corner < 3; ++corner) {
           const std::uint32_t source_index = mesh.indices[triangle + corner];
           const gt4::coregs3::MeshVertex &source = mesh.vertices[source_index];
@@ -4573,14 +4609,15 @@ struct PresentLayer::Impl {
       std::fprintf(stderr,
                    "[coregs3] car draw vblank %llu: ranges %zu reflection ranges %zu reflection vertices %llu reflection "
                    "samples %llu (entered %llu date failed %llu) world samples %llu atlas refused %u binding refused %u emitted "
-                   "missing %llu\n",
+                   "missing %llu adc culled %llu\n",
                    static_cast<unsigned long long>(frame.vblank), car_ranges.size(), reflection_ranges,
                    static_cast<unsigned long long>(reflection_vertices),
                    static_cast<unsigned long long>(last_reflection_samples),
                    static_cast<unsigned long long>(last_reflection_entered),
                    static_cast<unsigned long long>(last_reflection_date_failed),
                    static_cast<unsigned long long>(last_world_samples), fb.car_atlas_refused, fb.car_binding_refused,
-                   static_cast<unsigned long long>(car_emitted_missing));
+                   static_cast<unsigned long long>(car_emitted_missing),
+                   static_cast<unsigned long long>(car_adc_culled));
     }
     destroy_target_view();
     return true;
@@ -4866,6 +4903,12 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 pace car hood camera: car triangles the VU1 kicked with ADC are left out (GT4_COREGS3_CAR_ADC=0 draws them,
+  // as before).
+  {
+    const char *adc = std::getenv("GT4_COREGS3_CAR_ADC");
+    gt4::coregs3::set_car_adc_cull(adc == nullptr || std::strcmp(adc, "0") != 0);
+  }
   // TASK-090 Audi S4 wheels and mirrors: car items of an unmodelled lighting program take their emitted RGBA
   // (GT4_COREGS3_CAR_EMITTED_UNLIT=0 keeps the decoded colour, as before).
   {
