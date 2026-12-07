@@ -2692,7 +2692,9 @@ struct PresentLayer::Impl {
         // opaque lit-colour prefetch for an item outside the measured subset. The live path must refuse the same items;
         // in the measured b.frame that is the five items carrying ALPHA 0x48, `(Cs-0)*As+Cd`, an equation the offline
         // sampler refuses (the blend is neither the normal 0x44 nor the additive 0x58 form). Sampling them would write
-        // the texture unblended, which is what made the lamp bars and the far-car trim differ.
+        // the texture unblended, which is what made the lamp bars and the far-car trim differ. (Since the Audi S4 tail
+        // lights, 0x48 is the measured `additive_source` family and is drawn blended; GT4_COREGS3_CAR_BLEND_ADD_AS=0
+        // refuses it again.)
         bool texture_usable = binding.texture != nullptr;
         if (texture_usable) {
           const bool accepted =
@@ -4863,6 +4865,12 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 Audi S4 tail lights: ALPHA 0x48 (Cs * As + Cd, the lamp glow) is a measured blend family
+  // (GT4_COREGS3_CAR_BLEND_ADD_AS=0 refuses it, as before: the lamp then draws as an opaque lit colour).
+  {
+    const char *glow = std::getenv("GT4_COREGS3_CAR_BLEND_ADD_AS");
+    gt4::coregs3::set_blend_additive_source(glow == nullptr || std::strcmp(glow, "0") != 0);
+  }
   // TASK-090 Citta di Aria: the course rule selects program 0x0B48 (GT4_COREGS3_WORLD_0B48=0 excludes it, as before).
   {
     const char *aria = std::getenv("GT4_COREGS3_WORLD_0B48");

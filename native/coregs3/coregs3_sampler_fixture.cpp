@@ -232,6 +232,16 @@ void check_alpha_test_and_blends() {
   require(blend_family(additive) == BlendFamily::additive, "A0 B2 C1 D1 is the measured additive family");
   blend_fragment(decode_blend_equation(additive), source, destination, blended);
   require(blended == std::array<std::uint8_t, 4>{255, 255, 255, 128}, "additive blend doubles and clamps");
+  // Additive by source alpha (ALPHA 0x48, the lamp glow): A Cs, B 0, C As, D Cd. At As = 64 half the source is added.
+  const std::uint64_t additive_source = 0ull | (2ull << 2) | (0ull << 4) | (1ull << 6);
+  require(additive_source == 0x48u, "the lamp glow's ALPHA word is 0x48");
+  require(blend_family(additive_source) == BlendFamily::additive_source, "A0 B2 C0 D1 is the additive-by-As family");
+  blend_fragment(decode_blend_equation(additive_source), std::array<std::uint8_t, 4>{200, 100, 50, 64}, destination,
+                 blended);
+  require(blended == std::array<std::uint8_t, 4>{200, 200, 225, 64}, "Cs * As / 128 + Cd, clamped");
+  set_blend_additive_source(false);
+  require(blend_family(additive_source) == BlendFamily::other, "with its switch off 0x48 is not a measured family");
+  set_blend_additive_source(true);
   // 16-bit channel values stay 16-bit in the merge.
   require(frame_fbmsk(0xFF000000ull << 32) == 0xFF000000u, "FRAME.FBMSK is bits 32-63");
   require(zbuf_zmsk(1ull << 32) == 1u, "ZBUF.ZMSK is bit 32");

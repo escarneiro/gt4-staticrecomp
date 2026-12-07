@@ -1292,6 +1292,28 @@ Results (MAE against CoreGS 2.0):
 Still open: Tokyo R246 still excludes 0x10A8 (900-2,200 items per replay) and Tsukuba 0x0E60 and 0x0B28 (up to 12,858
 and 572): the next course programs to admit the same way.
 
+### Audi S4 tail and brake lights drawn white (2026-12-07)
+
+The owner drove the Audi S4 at night on Seattle and Special Stage Route 5 (`private/s4_seattle.rec`,
+`private/s4_ss5.rec`, card `private/evidence/mycard_pcsx.ps2`): the tail lights were solid white, and the brake lights
+by day too. Reproduced headless (`private/evidence/lights/<track>-ref`, before `-scan`, after `-fix`, a frame every
+100 VBlanks from 1000). Seattle VBlank 1900, pixel 250,354: ours 251,251,251, CoreGS 2.0 232,48,48.
+
+Cause (Confirmed): the last layer over the lamp is the glow, draw 76 item 0: textured, PRIM 0x7C, ALPHA 0x48
+(`(Cs - 0) * As + Cd`, additive by source alpha), FBMSK `FF000000`. The car binding check accepted only the normal and
+the Ad-additive families, so it refused the item (`refused_blend`) and the live path drew its lit colour opaque, with
+no texture and no blend: the white lamp. Leaving the item out (`GT4_COREGS3_CAR_SKIP=76`) gives 39,21,23.
+
+Fix: `additive_source` (A Cs, B 0, C As, D Cd) is a measured blend family (`coregs3_sampler.cpp blend_family`), so
+the item is sampled and blended; the live shader and the offline `blend_fragment` already take the whole equation.
+A/B `GT4_COREGS3_CAR_BLEND_ADD_AS=0` (off: the lamp is 251,251,251 again).
+
+Results (MAE against CoreGS 2.0): every rear-view race frame closer, Seattle 1700-2700 by 58-74 each (4982 -> 4912 at
+1900), SS5 1500-1900 by 43-71; front views and menus unchanged. Lamp pixel 229,25,27 (CoreGS 2.0 232,48,48). The
+GT-R, 350z, E55 and Citta di Aria replays stay within run-to-run noise (-32..+23). Sheet
+`private/evidence/lights/tail-fix-sheet.png` (Seattle 1900, SS5 1700; CoreGS 2.0, before, after). CTest 297
+(`native_coregs3_sampler`: 0x48 is the family, the blend result, the switch).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

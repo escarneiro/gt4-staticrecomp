@@ -1,6 +1,7 @@
 // TASK-090 CoreGS 3.0: the measured car-pass texture sampler. See coregs3_sampler.hpp for the subset and the refusals.
 #include "coregs3_sampler.hpp"
 
+#include <atomic>
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -345,13 +346,24 @@ BlendFamily blend_family(std::uint64_t alpha_register) noexcept {
   if (equation.a == 0u && equation.b == 1u && equation.c == 0u && equation.d == 1u) return BlendFamily::normal;
   // Additive as measured on the car pass: A Cs, B zero, C Ad, D Cd.
   if (equation.a == 0u && equation.b == 2u && equation.c == 1u && equation.d == 1u) return BlendFamily::additive;
+  // Additive by source alpha: A Cs, B zero, C As, D Cd (the lamp glow, ALPHA 0x48).
+  if (blend_additive_source() && equation.a == 0u && equation.b == 2u && equation.c == 0u && equation.d == 1u)
+    return BlendFamily::additive_source;
   return BlendFamily::other;
 }
+
+namespace {
+std::atomic<bool> g_blend_additive_source{true};
+}  // namespace
+
+void set_blend_additive_source(bool enabled) noexcept { g_blend_additive_source.store(enabled); }
+bool blend_additive_source() noexcept { return g_blend_additive_source.load(); }
 
 const char *blend_family_name(BlendFamily family) noexcept {
   switch (family) {
     case BlendFamily::normal: return "normal";
     case BlendFamily::additive: return "additive";
+    case BlendFamily::additive_source: return "additive_source";
     case BlendFamily::other: return "other";
   }
   return "unknown";

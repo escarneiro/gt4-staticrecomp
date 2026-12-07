@@ -251,8 +251,14 @@ AlphaTestResult alpha_test_ate_only(std::uint64_t test, std::uint32_t fragment_a
 const char *alpha_test_result_name(AlphaTestResult result) noexcept;
 
 // Blend families the car pass measured. `normal` = A Cs, B Cd, C As, D Cd; `additive` = A Cs, B 0, C Ad, D Cd.
-enum class BlendFamily : std::uint32_t { normal = 0, additive = 1, other = 2 };
+// TASK-090 (Audi S4 tail lights, docs/linux/L5-COREGS3.md): additive_source is ALPHA 0x48, A Cs, B 0, C As, D Cd: the
+// car lamps' glow layer (Seattle and Special Stage Route 5 at night, the brake lights by day). Before it was a measured
+// family the item was refused and drawn as an opaque lit colour (a white lamp). GT4_COREGS3_CAR_BLEND_ADD_AS=0
+// (set_blend_additive_source(false)) makes it `other` again. One process-wide setting.
+enum class BlendFamily : std::uint32_t { normal = 0, additive = 1, other = 2, additive_source = 3 };
 BlendFamily blend_family(std::uint64_t alpha_register) noexcept;
+void set_blend_additive_source(bool enabled) noexcept;
+bool blend_additive_source() noexcept;
 const char *blend_family_name(BlendFamily family) noexcept;
 
 // Decodes one ALPHA register write into its (A, B, C, D) selectors and FIX, so a caller can report the equation.
