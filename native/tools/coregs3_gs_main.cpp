@@ -29,6 +29,7 @@
 #include "coregs3_gsstream.hpp"
 #include "coregs3_gsstream_file.hpp"
 #include "coregs3_scene.hpp"
+#include "hw_clut.hpp"
 
 #include <algorithm>
 #include <cstdio>
@@ -701,6 +702,132 @@ void command_batches(const char *path, std::uint64_t vblank, bool with_vertices)
               static_cast<unsigned long long>(uploads_listed));
 }
 
+// TASK-090 rear window: which bytes each named CT32 upload leaves in the given blocks. Each upload is written into its
+// own empty GS memory (host->local, CT32 only) and one FNV-1a hash per requested block is printed, "-" when the upload
+// does not touch the block. Uploads with equal hashes left the same bytes there. With --hex the block's 64 words follow.
+void command_upload_blocks(const char *path, const std::vector<std::uint32_t> &sequences,
+                           const std::vector<std::uint32_t> &blocks, bool hex) {
+  std::vector<std::uint8_t> data;
+  GsStreamFileHeader header;
+  std::vector<GsStreamFileRecord> records;
+  if (!load_stream(path, data, header, records)) std::exit(1);
+  GsStreamCensus census;
+  std::vector<GsDecodeBatch> batches;
+  std::vector<GsDecodeImageUpload> uploads;
+  std::string error;
+  if (!census_gs_stream(data, header, records, census, batches, uploads, error)) {
+    std::fprintf(stderr, "gt4_coregs3_gs: %s\n", error.c_str());
+    std::exit(1);
+  }
+  std::vector<std::uint8_t> memory(16384u * 256u);
+  std::vector<std::uint8_t> touched(16384u);
+  for (const std::uint32_t sequence : sequences) {
+    const GsDecodeImageUpload *found = nullptr;
+    for (const GsDecodeImageUpload &upload : uploads)
+      if (upload.sequence == sequence) found = &upload;
+    if (found == nullptr || found->trxdir != 0 || found->dpsm != 0) {
+      std::printf("seq %u: no CT32 host->local upload with that sequence\n", sequence);
+      continue;
+    }
+    std::fill(memory.begin(), memory.end(), 0);
+    std::fill(touched.begin(), touched.end(), 0);
+    const std::size_t pixels = std::min<std::size_t>(found->data.size() / 4u,
+                                                     static_cast<std::size_t>(found->rrw) * found->rrh);
+    for (std::size_t index = 0; index < pixels; ++index) {
+      const std::uint32_t x = found->dsax + static_cast<std::uint32_t>(index % found->rrw);
+      const std::uint32_t y = found->dsay + static_cast<std::uint32_t>(index / found->rrw);
+      hwgs::clut::PixelLocation location;
+      if (!hwgs::clut::LocatePixel(0, found->dbp, found->dbw, x, y, location)) continue;
+      std::memcpy(memory.data() + location.PhysicalByte(), found->data.data() + index * 4u, 4u);
+      touched[location.block] = 1;
+    }
+    std::printf("seq %u vblank %llu dbp %04X %ux%u:", sequence, static_cast<unsigned long long>(found->vblank),
+                found->dbp, found->rrw, found->rrh);
+    for (const std::uint32_t block : blocks) {
+      if (block >= touched.size() || touched[block] == 0) {
+        std::printf(" %04X:-", block);
+        continue;
+      }
+      std::uint64_t hash = 1469598103934665603ull;
+      for (std::uint32_t byte = 0; byte < 256u; ++byte) {
+        hash ^= memory[block * 256u + byte];
+        hash *= 1099511628211ull;
+      }
+      std::printf(" %04X:%08llX", block, static_cast<unsigned long long>(hash & 0xFFFFFFFFull));
+    }
+    std::printf("\n");
+    if (!hex) continue;
+    for (const std::uint32_t block : blocks) {
+      if (block >= touched.size() || touched[block] == 0) continue;
+      std::printf("  block %04X:", block);
+      for (std::uint32_t word = 0; word < 64u; ++word) {
+        std::uint32_t value = 0;
+        std::memcpy(&value, memory.data() + block * 256u + word * 4u, 4u);
+        std::printf("%s%08X", word % 16u == 0 ? "\n   " : " ", value);
+      }
+      std::printf("\n");
+    }
+  }
+}
+
+// TASK-090 rear window: the CT32 CSM1 palette entries a T4 texture samples (CSA group of the 256-entry bank at CBP),
+// after each named upload, with every CT32 upload of the stream up to it applied in order.
+void command_upload_palettes(const char *path, const std::vector<std::uint32_t> &sequences,
+                             const std::vector<std::uint32_t> &palettes) {
+  std::vector<std::uint8_t> data;
+  GsStreamFileHeader header;
+  std::vector<GsStreamFileRecord> records;
+  if (!load_stream(path, data, header, records)) std::exit(1);
+  GsStreamCensus census;
+  std::vector<GsDecodeBatch> batches;
+  std::vector<GsDecodeImageUpload> uploads;
+  std::string error;
+  if (!census_gs_stream(data, header, records, census, batches, uploads, error)) {
+    std::fprintf(stderr, "gt4_coregs3_gs: %s\n", error.c_str());
+    std::exit(1);
+  }
+  std::vector<std::uint8_t> memory(16384u * 256u);
+  for (const GsDecodeImageUpload &upload : uploads) {
+    if (upload.trxdir != 0 || upload.dpsm != 0) continue;
+    const std::size_t pixels =
+        std::min<std::size_t>(upload.data.size() / 4u, static_cast<std::size_t>(upload.rrw) * upload.rrh);
+    for (std::size_t index = 0; index < pixels; ++index) {
+      hwgs::clut::PixelLocation location;
+      if (!hwgs::clut::LocatePixel(0, upload.dbp, upload.dbw, upload.dsax + static_cast<std::uint32_t>(index % upload.rrw),
+                                   upload.dsay + static_cast<std::uint32_t>(index / upload.rrw), location))
+        continue;
+      std::memcpy(memory.data() + location.PhysicalByte(), upload.data.data() + index * 4u, 4u);
+    }
+    if (std::find(sequences.begin(), sequences.end(), upload.sequence) == sequences.end()) continue;
+    std::printf("after seq %u (vblank %llu):\n", upload.sequence, static_cast<unsigned long long>(upload.vblank));
+    for (std::size_t pair = 0; pair + 1 < palettes.size(); pair += 2) {
+      const std::uint32_t cbp = palettes[pair], csa = palettes[pair + 1];
+      std::printf("  cbp %04X csa %u:", cbp, csa);
+      for (std::uint32_t entry = csa * 16u; entry < csa * 16u + 16u; ++entry) {
+        std::uint32_t x = 0, y = 0;
+        hwgs::clut::CsmEntryPosition(entry, true, x, y);
+        hwgs::clut::PixelLocation location;
+        std::uint32_t value = 0;
+        if (hwgs::clut::LocatePixel(0, cbp, 1, x, y, location))
+          std::memcpy(&value, memory.data() + location.PhysicalByte(), 4u);
+        std::printf(" %08X", value);
+      }
+      std::printf("\n");
+    }
+  }
+}
+
+std::vector<std::uint32_t> parse_list(const char *text, int base) {
+  std::vector<std::uint32_t> values;
+  for (const char *cursor = text; *cursor != '\0';) {
+    char *end = nullptr;
+    values.push_back(static_cast<std::uint32_t>(std::strtoul(cursor, &end, base)));
+    if (end == cursor) break;
+    cursor = *end == ',' ? end + 1 : end;
+  }
+  return values;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -710,7 +837,9 @@ int main(int argc, char **argv) {
                  "       gt4_coregs3_gs --list <file.gt4gs>\n"
                  "       gt4_coregs3_gs --dump-frame <index> <file.gt4gs>\n"
                  "       gt4_coregs3_gs --check-pass <file.gt4gs> <capture.gt4scene>\n"
-                 "       gt4_coregs3_gs --batches <file.gt4gs> [--vblank N] [--vertices]\n");
+                 "       gt4_coregs3_gs --batches <file.gt4gs> [--vblank N] [--vertices]\n"
+                 "       gt4_coregs3_gs --upload-blocks <file.gt4gs> <seq,...> <hex block,...> [--hex]\n"
+                 "       gt4_coregs3_gs --upload-palettes <file.gt4gs> <seq,...> <hex cbp:csa,...>\n");
     return 2;
   }
   const std::string command = argv[1];
@@ -743,6 +872,28 @@ int main(int argc, char **argv) {
       else if (std::string(argv[index]) == "--vertices") with_vertices = true;
     }
     command_batches(argv[2], vblank, with_vertices);
+  } else if (command == "--upload-palettes") {
+    if (argc < 5) {
+      std::fprintf(stderr, "gt4_coregs3_gs: --upload-palettes needs a .gt4gs, sequences and cbp,csa pairs\n");
+      return 2;
+    }
+    std::vector<std::uint32_t> pairs;
+    for (const char *cursor = argv[4]; *cursor != '\0';) {  // "2FEF:0,314F:6": CBP in hex, CSA in decimal
+      char *end = nullptr;
+      pairs.push_back(static_cast<std::uint32_t>(std::strtoul(cursor, &end, 16)));
+      if (*end != ':') break;
+      cursor = end + 1;
+      pairs.push_back(static_cast<std::uint32_t>(std::strtoul(cursor, &end, 10)));
+      cursor = *end == ',' ? end + 1 : end;
+    }
+    command_upload_palettes(argv[2], parse_list(argv[3], 10), pairs);
+  } else if (command == "--upload-blocks") {
+    if (argc < 5) {
+      std::fprintf(stderr, "gt4_coregs3_gs: --upload-blocks needs a .gt4gs, sequences and blocks\n");
+      return 2;
+    }
+    command_upload_blocks(argv[2], parse_list(argv[3], 10), parse_list(argv[4], 16),
+                          argc > 5 && std::string(argv[5]) == "--hex");
   } else {
     std::fprintf(stderr, "gt4_coregs3_gs: unknown command %s\n", command.c_str());
     return 2;

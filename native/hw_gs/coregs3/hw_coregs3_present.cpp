@@ -691,6 +691,12 @@ struct PresentLayer::Impl {
     if (mask == kCarPassMask) {
       if (car_pair_memory.items.size() > 65536) car_pair_memory.items.clear();  // a bound, never reached in a race
       options.car_pair_memory = &car_pair_memory;
+      // GT4_COREGS3_CAR_PAIR_EXACT=0: the first key match, as before the rear-window fix (A/B only).
+      static const bool pair_exact = [] {
+        const char *text = std::getenv("GT4_COREGS3_CAR_PAIR_EXACT");
+        return text == nullptr || std::strcmp(text, "0") != 0;
+      }();
+      options.car_pair_exact_tex0 = pair_exact;
     }
     const auto call_start = std::chrono::steady_clock::now();
     if (timing.on)
@@ -2638,7 +2644,7 @@ struct PresentLayer::Impl {
       std::fprintf(stderr,
                    "[coregs3] car table: VBlank %llu draws %u items %u unique %zu live records %zu missing %u live "
                    "tap %d textured %llu reflected %llu no_texture %llu refused %llu stream_job_images %llu moved %llu "
-                   "key_fallback %llu\n",
+                   "key_fallback %llu exact_tex0 %llu\n",
                    static_cast<unsigned long long>(b.frame.vblank), car_draws_seen, car_items_seen, addresses.size(),
                    b.car_live_records.size(), car_missing_records, live_tap ? 1 : 0,
                    static_cast<unsigned long long>(texture_counters.items_textured),
@@ -2647,7 +2653,8 @@ struct PresentLayer::Impl {
                    static_cast<unsigned long long>(texture_counters.records_refused),
                    static_cast<unsigned long long>(texture_counters.stream_job_images),
                    static_cast<unsigned long long>(texture_counters.tap_items_paired_moved),
-                   static_cast<unsigned long long>(texture_counters.tap_items_pair_key_fallback));
+                   static_cast<unsigned long long>(texture_counters.tap_items_pair_key_fallback),
+                   static_cast<unsigned long long>(texture_counters.tap_items_pair_exact_tex0));
     b.car_draws.reserve(b.frame.draws.size());
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;

@@ -1129,6 +1129,50 @@ paths; the wedge pixel 285,300 is (80,88,96) against (91,103,107).
   uploads of those palettes in the GS stream before VBlank 8112 (none in its last frame) and compare their bytes with
   what the decode used.
 
+### The player's rear window: cause found and fixed (2026-12-07)
+
+The palette hypothesis above is refuted, and the cause is the car pairing. Fix on by default; A/B switch
+`GT4_COREGS3_CAR_PAIR_EXACT=0`.
+
+Palettes (refuted). The game uploads four different texture sets into the same blocks (0x2FC0-0x347F) every frame, one
+per car, and the set in memory when the player's car draws (after GS upload 1271; VU1 jobs 1094527/1094531 come after
+it) has exactly the palettes we decode (0x314E CSA 4: `0010109D`/`80171717`; 0x2FEF CSA 0: `4B101008`...; 0x314F CSA 6:
+alpha 0x50). New tools: `gt4_coregs3_gs --upload-blocks <gs> <seq,...> <blocks>` (a hash per block per upload) and
+`--upload-palettes <gs> <seq,...> <cbp:csa,...>` (the palette group after each upload).
+
+Cause (Confirmed). The GS's own pixel history (`gt4_coregs3_tap pixel <tap> <first job> <last job> <x> <y>`: every
+tapped primitive over a pixel with its state) shows that one VU1 job draws the glass twice: draw 161 blends colour
+(PRIM 0x7C, FBMSK `FF000000`), then draw 162 writes **only alpha** (PRIM 0x3C, FBMSK `00FFFFFF`, ZMSK 1) with the same
+geometry, vertex counts and TBP0/PSM, only the palettes (CBP/CSA) differ. The alpha pass leaves Ad = 0x50 under the
+glass, and the reflection that follows (`0x58`, Cs x Ad + Cd) adds the environment map at 80/128: the grey. The car
+pairing matched an item to the first stream of its frame with the same vertex count and TBP0/PSM, so draw 162's items
+0-4 took draw 161's streams and drew as a second colour blend (the black: the tinted texture modulated by the black lit
+colour), and Ad stayed the base's 0 or 0x80 (no reflection, or DATE rejecting it: the wedge).
+
+Fix: among the streams that match the key, the car pairing prefers the first whose whole sampling TEX0 (CLD ignored)
+equals the item's record; without one the first key match stays (`coregs3_texture_frame.cpp`, counted as
+`exact_tex0` on the car textures line).
+
+Results:
+- `native_coregs3_wet_reflection` adds the rule: two car draws of one job whose streams differ only in CBP and FBMSK;
+  the second item takes the alpha-only stream, and with the switch off the first match. CTest 296 + 1 skipped.
+- High Speed Ring, VBlank 8112: all six items of draw 162 alpha-only, as in the GS. The window is no longer black: pixel
+  330,300 (0,0,0) -> (45,53,59), CoreGS 2.0 (64,72,80); the wedge 285,300 (91,103,107) -> (59,71,73), CoreGS 2.0
+  (80,88,96). Mean difference over the window region (230..430 x 240..340) against CoreGS 2.0: 86.0 -> 54.6. Sheet
+  `private/evidence/speed/rw-fix-sheet.png` (CoreGS 2.0, before, after).
+- Tokyo replay (VBlanks 3300-3311): the same fault on the player's car (black glass, the seats showing); the change
+  is confined to its rear-window box (about 4,690 pixels a frame), where the mean difference against CoreGS 2.0 drops
+  from 101-106 to 61-64. With the switch off the frames equal the earlier runs (0-1 pixels). Sheet
+  `private/evidence/speed/pairx-tokyo-sheet.png`.
+- Speed: not measured (one TEX0 comparison per candidate stream).
+
+Still open: the glass is darker than CoreGS 2.0 (about 20 per channel at 330,300). The pixel history also shows that
+the window base item (156:11, palette 0x314E) does not cover 330,300 in the GS, while ours draws it there; not yet
+followed.
+
+Tool additions for this: `gt4_coregs3_tap rgba` prints each item's record TEX0 against the paired stream's TEX0 and
+last TEX2, and the draw's jobs; `gt4_coregs3_tap uv` prints the emitted positions of items with 8 vertices or fewer.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

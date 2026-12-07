@@ -1218,6 +1218,14 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
               if (stream_key == memory->keys[slot]) return true;
             return false;
           };
+          // TASK-090 rear window: a second pass over the same geometry in one VU1 job (High Speed Ring, the player's
+          // rear glass: draw 161 blends colour, draw 162 writes only alpha) emits streams with the same vertex counts
+          // and TBP0/PSM, differing only in the palette (CBP/CSA). The first key match is then the earlier pass's
+          // stream, and the item ran under its FRAME/PRIM/ZBUF. A key match whose whole sampling TEX0 (CLD ignored)
+          // equals the record's is preferred; without one the first key match stays.
+          const std::uint64_t record_tex0 =
+              has_record ? vram::read_u64(frame.textures[item.texture_record].bytes, 0) & ~(7ull << 61) : 0;
+          bool exact_found = false;
           const auto search = [&](bool fallback) {
             for (auto it = std::lower_bound(candidates_of_count.begin(), candidates_of_count.end(), cursor);
                  it != candidates_of_count.end(); ++it) {
@@ -1233,6 +1241,14 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
               if (!matched) {
                 chosen = stream;
                 matched = true;
+              }
+              if (options.car_pair_exact_tex0 && has_record && !exact_found && streams[stream].texture.tex0_known &&
+                  (streams[stream].texture.tex0 & ~(7ull << 61)) == record_tex0) {
+                exact_found = true;
+                if (chosen != stream) {
+                  chosen = stream;
+                  counters.tap_items_pair_exact_tex0 += 1;
+                }
               }
               ++candidates;
             }

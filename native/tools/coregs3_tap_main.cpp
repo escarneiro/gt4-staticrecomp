@@ -183,6 +183,7 @@ struct Tex0Binding {
   bool valid = false;
   std::uint32_t tbp0 = 0;
   std::uint32_t psm = 0;
+  std::uint64_t word = 0;  // the whole TEX0 (CBP, CPSM, CSA ... for the palette comparison)
 };
 
 Tex0Binding tex0_binding(std::uint64_t qword) {
@@ -190,6 +191,7 @@ Tex0Binding tex0_binding(std::uint64_t qword) {
   binding.valid = true;
   binding.tbp0 = word_field(qword, 0, 13);
   binding.psm = word_field(qword, 20, 25);
+  binding.word = qword;
   return binding;
 }
 
@@ -516,6 +518,11 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
     std::fprintf(stderr, "gt4_coregs3_tap: no tapped job carries draw %u's VIF packets\n", draw_sequence);
     return 1;
   }
+  if (compare_rgba) {
+    std::printf("  jobs:");
+    for (const std::uint64_t job : jobs) std::printf(" %llu", static_cast<unsigned long long>(job));
+    std::printf("\n");
+  }
 
   // The tapped vertex records of those jobs, in tap order, each with the TEX0 the GS had bound when it started. A record
   // with no vertices is a state record: its A+D TEX0 writes are what the next vertex record is bound with. This mirrors
@@ -523,9 +530,11 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
   struct Stream {
     Tex0Binding bound;
     std::vector<GifVertex> vertices;
+    std::uint64_t tex2 = 0;  // the last TEX2 write before the stream (0: none in the job so far)
   };
   std::vector<Stream> streams;
   Tex0Binding bound;
+  std::uint64_t bound_tex2 = 0;
   for (const TapRecord &record : records) {
     if (record.kind != kTapKindGif) continue;
     if (std::find(jobs.begin(), jobs.end(), record.job) == jobs.end()) continue;
@@ -537,9 +546,10 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
     if (packet.vertices.empty()) {
       for (const GifRegisterWrite &write : packet.ad_writes)
         if (write.address == 0x06u || write.address == 0x07u) bound = tex0_binding(write.data);
+        else if (write.address == 0x16u || write.address == 0x17u) bound_tex2 = write.data;  // TEX2: a palette load
       continue;
     }
-    streams.push_back(Stream{bound, packet.vertices});
+    streams.push_back(Stream{bound, packet.vertices, bound_tex2});
   }
 
   // Per item: its vertex count (the same role rule build_mesh uses, via scan_channels) and its TEX0 binding.
@@ -606,6 +616,15 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
   }
 
   if (compare_rgba) {
+    // The record's TEX0 (what the live car path decodes with) against the TEX0 the paired stream emitted.
+    for (const UvItem &item : items)
+      if (item.mapped && item.has_texture) {
+        const std::uint64_t tapped = streams[item.stream].bound.word;
+        std::printf("  item %u tex0 record %016llX tapped %016llX last tex2 %016llX%s\n", item.item,
+                    static_cast<unsigned long long>(item.tex0.word), static_cast<unsigned long long>(tapped),
+                    static_cast<unsigned long long>(streams[item.stream].tex2),
+                    (item.tex0.word & ~(7ull << 61)) == (tapped & ~(7ull << 61)) ? "" : "  DIFFERS");
+      }
     LightCounters counters;
     shade_mesh_items(*draw, mesh, counters, nullptr);
     for (const ShapeChannel &channel : scan.channels)
@@ -725,6 +744,13 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
                 item.item, item.first, item.first + item.count - 1, item_compared, bound.tbp0, bound.psm,
                 std::sqrt(item_sum_u / item_compared), item_worst_u, std::sqrt(item_sum_v / item_compared),
                 item_worst_v);
+    // Small items: the emitted window positions (12.4, before XYOFFSET), Z, ADC and PRIM of each vertex.
+    if (item.count <= 8u)
+      for (std::uint32_t index = 0; index < item.count; ++index) {
+        const GifVertex &gif = stream.vertices[index];
+        std::printf("    v%u x %.4f y %.4f z %u adc %d prim %03X\n", index, gif.x / 16.0, gif.y / 16.0, gif.z,
+                    gif.adc ? 1 : 0, gif.prim);
+      }
   }
   std::printf("draw %u: %zu mesh vertices, %u UV vertices compared", draw_sequence, mesh.vertices.size(), compared);
   if (compared != 0) {
@@ -1401,6 +1427,130 @@ int command_gate(const char *tap_path, const char *capture_path, int frame_index
   return totals.crossing == 0 && totals.strip_start_adc == totals.strip_start_vertices && totals.gated != 0 ? 0 : 1;
 }
 
+// TASK-090 rear window: the GS's own pixel history from the tap. Every GIF record of the jobs first..last is walked in
+// transfer order with its A+D state (XYOFFSET, TEST, ALPHA, FRAME, ZBUF, TEX0); triangles, strips, fans and sprites are
+// assembled as the GS does (an ADC vertex enters the queue without drawing), and each primitive whose window area holds
+// pixel (px, py) is printed with the state it was drawn under and its interpolated Z.
+int command_pixel(const char *path, std::uint64_t first_job, std::uint64_t last_job, double px, double py) {
+  std::vector<std::uint8_t> data;
+  std::vector<TapRecord> records;
+  std::string error;
+  if (!load_tap(path, data, records, error)) {
+    std::fprintf(stderr, "gt4_coregs3_tap: %s\n", error.c_str());
+    return 1;
+  }
+  std::uint64_t xyoffset = 0, test = 0, alpha = 0, frame = 0, zbuf = 0, tex0 = 0;
+  const auto apply = [&](const GifRegisterWrite &write) {
+    switch (write.address) {
+      case 0x18: xyoffset = write.data; break;
+      case 0x47: test = write.data; break;
+      case 0x42: alpha = write.data; break;
+      case 0x4C: frame = write.data; break;
+      case 0x4E: zbuf = write.data; break;
+      case 0x06: tex0 = write.data; break;
+      default: break;
+    }
+  };
+  std::uint32_t hits = 0, in_range = 0, assembled = 0;
+  double box[4] = {1e9, -1e9, 1e9, -1e9};
+  for (std::size_t index = 0; index < records.size(); ++index) {
+    const TapRecord &record = records[index];
+    if (record.kind != kTapKindGif || record.job < first_job || record.job > last_job) continue;
+    ++in_range;
+    const GifPacket packet = parse_gif(data.data() + record.offset, record.bytes);
+    if (!packet.ok) continue;
+    for (std::uint32_t write = 0; write < packet.ad_writes_at_first_vertex && write < packet.ad_writes.size(); ++write)
+      apply(packet.ad_writes[write]);
+    if (px < 0.0) {  // listing mode: one line per record with the state its vertices run under
+      std::uint32_t drawn = 0;
+      for (const GifVertex &vertex : packet.vertices) drawn += vertex.adc ? 0u : 1u;
+      std::printf("rec %zu job %llu tag prim %03X vertices %zu drawn %u fbmsk %08X test %05llX alpha %02llX zmsk %u "
+                  "tex0 %016llX\n",
+                  index, static_cast<unsigned long long>(record.job), packet.tags.empty() ? 0u : packet.tags.front().prim,
+                  packet.vertices.size(), drawn, static_cast<unsigned>(frame >> 32),
+                  static_cast<unsigned long long>(test & 0x7FFFFu), static_cast<unsigned long long>(alpha & 0xFFu),
+                  static_cast<unsigned>((zbuf >> 32) & 1u), static_cast<unsigned long long>(tex0));
+      for (std::size_t write = packet.ad_writes_at_first_vertex; write < packet.ad_writes.size(); ++write)
+        apply(packet.ad_writes[write]);
+      continue;
+    }
+    const double ofx = static_cast<double>(xyoffset & 0xFFFFu) / 16.0;
+    const double ofy = static_cast<double>((xyoffset >> 32) & 0xFFFFu) / 16.0;
+    std::vector<const GifVertex *> queue;
+    std::uint32_t current_prim = 0xFFFFFFFFu;
+    std::uint32_t kicked = 0;
+    for (std::size_t vertex_index = 0; vertex_index < packet.vertices.size(); ++vertex_index) {
+      const GifVertex &vertex = packet.vertices[vertex_index];
+      // The PRIM in force: the vertex's own when the parser recorded one, else the record's (single) GIF tag PRIM.
+      const std::uint32_t prim = vertex.prim != 0u ? vertex.prim : (packet.tags.empty() ? 0u : packet.tags.front().prim);
+      if (prim != current_prim) {
+        queue.clear();
+        current_prim = prim;
+        kicked = 0;
+      }
+      queue.push_back(&vertex);
+      ++kicked;
+      const std::uint32_t type = current_prim & 7u;
+      const GifVertex *triangle[3] = {nullptr, nullptr, nullptr};
+      bool sprite = false;
+      if (type == 3u && kicked % 3u == 0u) {
+        triangle[0] = queue[queue.size() - 3]; triangle[1] = queue[queue.size() - 2]; triangle[2] = queue.back();
+      } else if (type == 4u && kicked >= 3u) {
+        triangle[0] = queue[queue.size() - 3]; triangle[1] = queue[queue.size() - 2]; triangle[2] = queue.back();
+      } else if (type == 5u && kicked >= 3u) {
+        triangle[0] = queue[queue.size() - kicked]; triangle[1] = queue[queue.size() - 2]; triangle[2] = queue.back();
+      } else if (type == 6u && kicked % 2u == 0u) {
+        triangle[0] = queue[queue.size() - 2]; triangle[1] = queue.back();
+        sprite = true;
+      } else {
+        continue;
+      }
+      if (vertex.adc) continue;
+      const auto wx = [&](const GifVertex *v) { return v->x / 16.0 - ofx; };
+      const auto wy = [&](const GifVertex *v) { return v->y / 16.0 - ofy; };
+      ++assembled;
+      for (const GifVertex *corner : triangle)
+        if (corner != nullptr) {
+          box[0] = std::min(box[0], wx(corner)); box[1] = std::max(box[1], wx(corner));
+          box[2] = std::min(box[2], wy(corner)); box[3] = std::max(box[3], wy(corner));
+        }
+      double z = 0.0;
+      bool covers = false;
+      if (sprite) {
+        const double x0 = std::min(wx(triangle[0]), wx(triangle[1])), x1 = std::max(wx(triangle[0]), wx(triangle[1]));
+        const double y0 = std::min(wy(triangle[0]), wy(triangle[1])), y1 = std::max(wy(triangle[0]), wy(triangle[1]));
+        covers = px >= x0 && px < x1 && py >= y0 && py < y1;
+        z = triangle[1]->z;
+      } else {
+        const double ax = wx(triangle[0]), ay = wy(triangle[0]), bx = wx(triangle[1]), by = wy(triangle[1]);
+        const double cx = wx(triangle[2]), cy = wy(triangle[2]);
+        const double area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+        if (area == 0.0) continue;
+        const double w0 = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area;
+        const double w1 = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+        const double w2 = 1.0 - w0 - w1;
+        covers = w0 >= 0.0 && w1 >= 0.0 && w2 >= 0.0;
+        z = w0 * triangle[0]->z + w1 * triangle[1]->z + w2 * triangle[2]->z;
+      }
+      if (!covers) continue;
+      ++hits;
+      std::printf("rec %zu job %llu vblank %llu v%zu prim %03X fbp %03X fbmsk %08X test %05llX alpha %02llX zbuf-zmsk %u "
+                  "tex0 %016llX z %.0f rgba %u,%u,%u,%u\n",
+                  index, static_cast<unsigned long long>(record.job), static_cast<unsigned long long>(record.vblank),
+                  vertex_index, current_prim, static_cast<unsigned>(frame & 0x1FFu),
+                  static_cast<unsigned>(frame >> 32), static_cast<unsigned long long>(test & 0x7FFFFu),
+                  static_cast<unsigned long long>(alpha & 0xFFu), static_cast<unsigned>((zbuf >> 32) & 1u),
+                  static_cast<unsigned long long>(tex0), z, vertex.r, vertex.g, vertex.b, vertex.a);
+    }
+    for (std::size_t write = packet.ad_writes_at_first_vertex; write < packet.ad_writes.size(); ++write)
+      apply(packet.ad_writes[write]);
+  }
+  std::printf("%u primitive(s) over (%.1f, %.1f); last XYOFFSET %016llX, records in range %u\n", hits, px, py,
+              static_cast<unsigned long long>(xyoffset), in_range);
+  std::printf("%u primitive(s) assembled, window x %.1f..%.1f y %.1f..%.1f\n", assembled, box[0], box[1], box[2], box[3]);
+  return 0;
+}
+
 }  // namespace
 
 int main(int argc, char **argv) {
@@ -1411,13 +1561,22 @@ int main(int argc, char **argv) {
                  "       gt4_coregs3_tap fit-all <tap.gt4tap> <capture.gt4scene> <frame>\n"
                  "       gt4_coregs3_tap gate <tap.gt4tap> <capture.gt4scene> <frame> [--verbose]\n"
                  "       gt4_coregs3_tap map <tap.gt4tap> <capture.gt4scene> <frame>\n"
-                 "       gt4_coregs3_tap uv <tap.gt4tap> <capture.gt4scene> <draw>\n");
+                 "       gt4_coregs3_tap uv <tap.gt4tap> <capture.gt4scene> <draw>\n"
+                 "       gt4_coregs3_tap pixel <tap.gt4tap> <first job> <last job> <x> <y>\n");
     return 2;
   }
   const std::string command = argv[1];
   if (command == "stats") {
     command_stats(argv[2]);
     return 0;
+  }
+  if (command == "pixel") {
+    if (argc < 7) {
+      std::fprintf(stderr, "gt4_coregs3_tap: pixel needs <tap> <first job> <last job> <x> <y>\n");
+      return 2;
+    }
+    return command_pixel(argv[2], std::strtoull(argv[3], nullptr, 10), std::strtoull(argv[4], nullptr, 10),
+                         std::atof(argv[5]), std::atof(argv[6]));
   }
   if (command == "fit-all") {
     if (argc < 5) {

@@ -95,6 +95,7 @@ struct TextureFrameCounters {
   std::uint64_t tap_items_ambiguous = 0;    // pairings with more than one candidate vertex record
   std::uint64_t tap_items_paired_moved = 0;  // car items paired with their previous key across a texture re-pack
   std::uint64_t tap_items_pair_key_fallback = 0;  // re-pack items whose stream matched only the other key
+  std::uint64_t tap_items_pair_exact_tex0 = 0;    // car items moved past an earlier key match to the exact-TEX0 stream
   std::uint64_t tap_records = 0;            // tap records walked
   std::uint64_t tap_state_writes = 0;       // A+D writes applied to the tracked state
   // TASK-090 track textures: the world passes (sky/far-underlay/course) bind the GS state the tap measured, not the
@@ -309,6 +310,10 @@ struct TextureFrameOptions {
   GifParseCache *parse_cache = nullptr;
   // TASK-090 C0: the car pairing's memory across texture re-packs (see CarPairMemory); null pairs by the record only.
   CarPairMemory *car_pair_memory = nullptr;
+  // TASK-090 rear window: among the car streams that match an item's key (vertex count, TBP0, PSM), prefer the one whose
+  // whole sampling TEX0 equals the record's (a second pass over the same geometry differs only in its palette). False
+  // keeps the first key match (A/B switch GT4_COREGS3_CAR_PAIR_EXACT=0).
+  bool car_pair_exact_tex0 = true;
   // TASK-090 C0 (docs/linux/L5-COREGS3.md): the live store's job records by full job id. A paired item decodes against
   // the snapshot of the job that emitted its paired stream (the GS memory at the moment that job drew it); without this
   // map the offline per-job sidecar records (`job_textures`, by the job's low 32 bits) serve the same purpose.

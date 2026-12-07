@@ -48,8 +48,8 @@ Open, roughly by visibility:
 - at race starts with every car in view the layer is still heavy: the GS worker is the bottleneck (headless start
   53.8 VBlanks/s, was 40.3 on 2026-12-06; CoreGS 2.0 alone about 158); the background build about 22 ms wall per frame
   there; the flicker when the 60 FPS mode leaves frames out is fixed;
-- the player's rear window: black glass and a bright reflection wedge (our lighting is correct; the wedge is the
-  reflection item without DATE; hypothesis under test: stale palette data for the glass textures);
+- the player's rear window: fixed 2026-12-07 (the car pairing gave the glass's alpha-only pass the colour pass's
+  streams); the glass is still somewhat darker than CoreGS 2.0, and the window base item draws where the GS does not;
 - wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);
 - after the finish, the 3D layer is drawn over the result screens;
 - two frames of the previous shot after each pre-race camera cut;

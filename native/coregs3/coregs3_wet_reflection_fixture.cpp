@@ -10,6 +10,10 @@
 //   * the render integration: a main-view reflection quad with FRAME.FBMSK 0x00FFFFFF writes destination alpha only
 //     (RGB byte-identical to the same quad drawn without the mask), writes no depth (ZBUF.ZMSK = 1), and a quad at a
 //     larger view depth than the course is counted as depth-rejected.
+// It also pins the car pairing's second-pass rule (TASK-090 rear window): two car draws of one VU1 job whose streams
+// share the vertex count and TBP0/PSM and differ only in the palette (CBP) bind each item to the stream with its own
+// TEX0, so the second draw runs under the second stream's alpha-only FRAME; with the switch off the first key match
+// (the earlier pass's stream) is kept.
 #include "coregs3_gif.hpp"
 #include "coregs3_render.hpp"
 #include "coregs3_scene.hpp"
@@ -482,12 +486,108 @@ void check_render() {
 
 }  // namespace
 
+// ---- The car pairing's second pass (TASK-090 rear window) ----
+
+// One car stream of the job: TEX0 (the given palette CBP, CLD 0 as the VU1 writes it), FRAME (the given FBMSK), then
+// four XYZ2 vertices with STQ.
+std::vector<std::uint8_t> make_car_stream(std::uint32_t cbp, std::uint32_t fbmsk) {
+  std::vector<std::uint8_t> tap;
+  const float uvs[4][2] = {{0.25f, 0.25f}, {0.75f, 0.25f}, {0.75f, 0.75f}, {0.25f, 0.75f}};
+  std::vector<std::array<std::uint64_t, 2>> stq;
+  for (const auto &uv : uvs) {
+    const std::uint64_t lo = static_cast<std::uint64_t>(float_bits(uv[0])) |
+                             (static_cast<std::uint64_t>(float_bits(uv[1])) << 32);
+    stq.push_back({lo, static_cast<std::uint64_t>(float_bits(1.0f))});
+  }
+  put_packed_tag(tap, 0x3C, std::vector<std::uint32_t>(stq.size(), 0x2u), stq);
+  std::vector<std::array<std::uint64_t, 2>> writes;
+  writes.push_back(ad_write(0x06u, tex0_word(0x3F28u, cbp, 0u)));
+  writes.push_back(ad_write(0x14u, 0ull));
+  writes.push_back(ad_write(0x08u, 0ull));
+  writes.push_back(ad_write(0x47u, 0x0005000Cull));
+  writes.push_back(ad_write(0x42u, 0x44ull));
+  writes.push_back(ad_write(0x4Cu, (static_cast<std::uint64_t>(fbmsk) << 32) | 0x000A00D2ull));
+  writes.push_back(ad_write(0x18u, 0x0000720800006C08ull));
+  put_packed_tag(tap, 0x3C, std::vector<std::uint32_t>(writes.size(), 0xEu), writes);
+  std::vector<std::array<std::uint64_t, 2>> vertices;
+  for (int index = 0; index < 4; ++index) vertices.push_back({0x0100ull | (0x0100ull << 32), 0ull});
+  put_packed_tag(tap, 0x3C, std::vector<std::uint32_t>(vertices.size(), 0x4u), vertices);
+  return tap;
+}
+
+void check_car_second_pass(bool exact) {
+  FrameSnapshot frame;
+  frame.vblank = 8112;
+  const std::vector<std::uint8_t> packet = make_world_packet(4);
+  frame.packets = packet;
+  // Two passes over the same geometry: the colour pass (palette 0x2FEF, FBMSK FF000000) and the alpha-only pass
+  // (palette 0x314F, FBMSK 00FFFFFF). The records carry CLD 1, as the 40-byte records do.
+  const std::uint32_t cbp[2] = {0x2FEFu, 0x314Fu};
+  const std::uint32_t fbmsk[2] = {0xFF000000u, 0x00FFFFFFu};
+  const std::uint32_t address[2] = {0x01AFF600u, 0x01AFF700u};
+  std::vector<std::uint8_t> tap;
+  std::vector<TapFileRecord> tap_records;
+  for (int pass = 0; pass < 2; ++pass) {
+    CapturedDraw draw = make_draw(161u + static_cast<std::uint32_t>(pass), kPassCars, packet, address[pass]);
+    draw.items[0].texture_record = static_cast<std::uint32_t>(frame.textures.size());
+    frame.draws.push_back(draw);
+    CapturedTexture record;
+    record.address = 0x01B17348u + static_cast<std::uint32_t>(pass) * 0x28u;
+    const std::uint64_t tex0 = tex0_word(0x3F28u, cbp[pass], 1u);
+    std::memcpy(record.bytes, &tex0, sizeof tex0);
+    frame.textures.push_back(record);
+    TapFileRecord source;
+    source.kind = kTapKindSource;
+    source.job = 1094531u;
+    source.vblank = frame.vblank;
+    source.address = address[pass];
+    tap_records.push_back(source);
+  }
+  for (int pass = 0; pass < 2; ++pass) {
+    const std::vector<std::uint8_t> stream = make_car_stream(cbp[pass], fbmsk[pass]);
+    TapFileRecord gif;
+    gif.kind = kTapKindGif;
+    gif.job = 1094531u;
+    gif.vblank = frame.vblank;
+    gif.offset = tap.size();
+    gif.bytes = static_cast<std::uint32_t>(stream.size());
+    tap.insert(tap.end(), stream.begin(), stream.end());
+    tap_records.push_back(gif);
+  }
+
+  TextureFrameOptions options;
+  options.use_tap = true;
+  options.car_pair_exact_tex0 = exact;
+  FrameTextureTable table;
+  TextureFrameCounters counters;
+  std::string error;
+  SlmImage image = make_image(0x80404040u);
+  require(build_frame_texture_table(frame, image, tap.data(), tap_records, options, table, counters, error),
+          "the car pairing table builds");
+  require(table.draws.size() == 2 && table.draws[0].size() == 1 && table.draws[1].size() == 1, "two car items");
+  require(counters.tap_items_paired == 2, "both car items pair with a tapped stream");
+  const SampleState &first = table.draws[0][0].state;
+  const SampleState &second = table.draws[1][0].state;
+  require(first.frame_known && first.fbmsk == 0xFF000000u, "the colour pass keeps its own stream");
+  if (exact) {
+    require(second.frame_known && second.fbmsk == 0x00FFFFFFu,
+            "the second pass runs under its own (alpha-only) stream, found by its whole TEX0");
+    require(counters.tap_items_pair_exact_tex0 == 1, "the move past the earlier key match is counted");
+  } else {
+    require(second.frame_known && second.fbmsk == 0xFF000000u,
+            "with the switch off the first key match (the earlier pass's stream) is kept");
+    require(counters.tap_items_pair_exact_tex0 == 0, "nothing is counted with the switch off");
+  }
+}
+
 int main() {
   try {
     check_selection();
     check_binding(true);
     check_binding(false);
     check_render();
+    check_car_second_pass(true);
+    check_car_second_pass(false);
     std::printf("coregs3 wet reflection fixture: OK\n");
     return 0;
   } catch (const std::exception &error) {
