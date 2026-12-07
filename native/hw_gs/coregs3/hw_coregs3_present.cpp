@@ -500,6 +500,45 @@ bool range_can_discard(const WorldPush &push, bool car, const Vertex *vertices, 
   return gt4::coregs3::alpha_test_can_fail(push.test | 1u, span);  // the stage tests on the flag, not on TEST.ATE
 }
 
+// TASK-090 C3: the route of one world or car range (coregs3_present.hpp's AttachRoute): through the colour attachment
+// (plain, add, subtract) or the first reason it stays on the storage-image path. `state`: the item uses the GS state (a
+// world item always; a car item when textured or untextured-state, else the offline prefetch write ignores blend, DATE
+// and FBMSK). C4: an alpha-tested item can discard on the attachment path (KEEP and ZB_ONLY discard the colour, FB_ONLY
+// writes it; the depth comes from the pre-pass), except RGB_ONLY, which keeps the destination alpha lane. C5: a blend
+// goes there when the fixed-function blend gives the GS result exactly: A and B never Cd, C never Ad (unless A == B, the
+// term is then 0), and the post chain not run per fragment (the storage path undoes it on Cd).
+gt4::coregs3::present::AttachRoute attach_route(const WorldPush &push, bool car, bool state, bool may_discard,
+                                                bool depth_write, bool depth_prepass, bool fragment_post) {
+  using gt4::coregs3::present::AttachRoute;
+  if (car && state && (push.flags & kCarFlagDate) != 0) return AttachRoute::date;
+  if (may_discard && depth_write && !depth_prepass) return AttachRoute::unpaired;
+  AttachRoute route = AttachRoute::plain;
+  if ((push.flags & (car ? kCarFlagBlend : kWorldFlagBlend)) != 0) {
+    if (!state) return AttachRoute::blend_state;
+    if (fragment_post) return AttachRoute::blend_post;
+    const std::uint32_t equation = push.flags >> 8u;
+    const std::uint32_t a = equation & 3u, b = (equation >> 2) & 3u, c = (equation >> 4) & 3u, d = (equation >> 6) & 3u;
+    if (a == 1u || b == 1u || (c == 1u && a != b)) return AttachRoute::blend_dst;
+    if (d != 1u) route = AttachRoute::plain;              // nothing reads the destination
+    else if (a == b || a == 0u) route = AttachRoute::add;  // Cd + (Cs * C >> 7), or Cd
+    else route = AttachRoute::subtract;                    // Cd - (Cs * C >> 7), the GS floor of the negative term
+  }
+  // FBMSK in whole bytes: the pipeline's colour write mask, for an unblended item.
+  if (state && push.fbmsk != 0) {
+    if (route == AttachRoute::plain && push.fbmsk == 0xFF000000u) route = AttachRoute::mask_rgb;
+    else if (route == AttachRoute::plain && push.fbmsk == 0x00FFFFFFu) route = AttachRoute::mask_alpha;
+    else return AttachRoute::fbmsk;
+  }
+  // AFAIL RGB_ONLY: under the RGB mask the alpha byte is never written anyway; unmasked, the two-draw split.
+  const std::uint32_t afail = static_cast<std::uint32_t>(push.test >> 12) & 3u;
+  if (may_discard && (push.flags & kWorldFlagAlphaTest) != 0 && (push.flags & kWorldFlagAlphaFailKeep) == 0 &&
+      afail == 3u) {
+    if (route == AttachRoute::plain) return AttachRoute::rgb_only;
+    if (route != AttachRoute::mask_rgb) return AttachRoute::afail_rgb;
+  }
+  return route;
+}
+
 struct PresentLayer::Impl {
   PresentConfig config;
   bool initialised = false;
@@ -528,14 +567,22 @@ struct PresentLayer::Impl {
   VkRenderPass attach_pass = VK_NULL_HANDLE;
   VkShaderModule car_attach_fragment_module = VK_NULL_HANDLE;
   VkShaderModule world_attach_fragment_module = VK_NULL_HANDLE;
-  VkPipeline car_attach_pipeline = VK_NULL_HANDLE;
-  VkPipeline car_attach_nodepth_pipeline = VK_NULL_HANDLE;
-  VkPipeline world_attach_pipeline = VK_NULL_HANDLE;
+  // [0] depth write, [1] none (ZMSK, or the colour after a pre-pass); [route] plain, add, subtract, mask_rgb, mask_alpha
+  // (C5; rgb_only draws mask_rgb then mask_alpha). The depth
+  // pre-pass pipelines of the attachment pass (C4) write no colour.
+  VkPipeline car_attach[2][5] = {};
+  VkPipeline world_attach[2][5] = {};
+  VkPipeline car_attach_depth = VK_NULL_HANDLE;
+  VkPipeline world_attach_depth = VK_NULL_HANDLE;
   VkImageView pending_attach_view = VK_NULL_HANDLE;
   VkFramebuffer pending_attach_framebuffer = VK_NULL_HANDLE;
-  // The attachment pipelines' colour state: every channel written, no blend (set up with attach_pass).
-  VkPipelineColorBlendAttachmentState attach_blend_attachment{};
-  VkPipelineColorBlendStateCreateInfo attach_blend_state{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+  // The attachment pipelines' colour states (set up with attach_pass), indexed as the routes: [0] written, no blend; [1]
+  // Cd + source; [2] Cd - source (the alpha lane takes the source As in both); [3] RGB only; [4] alpha only; [5] nothing
+  // written (the depth pre-pass).
+  static constexpr int kAttachColourStates = 5;
+  static constexpr int kAttachDepthState = 5;
+  VkPipelineColorBlendAttachmentState attach_blend_attachments[6] = {};
+  VkPipelineColorBlendStateCreateInfo attach_blend_states[6] = {};
   VkPipeline pipeline = VK_NULL_HANDLE;
   VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
   VkDescriptorSet descriptor_set = VK_NULL_HANDLE;
@@ -971,7 +1018,13 @@ struct PresentLayer::Impl {
     world_sky_pipeline = VK_NULL_HANDLE;
     world_vertex_module = VK_NULL_HANDLE;
     world_fragment_module = VK_NULL_HANDLE;
-    for (VkPipeline *attach : {&car_attach_pipeline, &car_attach_nodepth_pipeline, &world_attach_pipeline}) {
+    for (int write = 0; write < 2; ++write)
+      for (int route = 0; route < kAttachColourStates; ++route)
+        for (VkPipeline *attach : {&car_attach[write][route], &world_attach[write][route]}) {
+          if (*attach != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, *attach, nullptr);
+          *attach = VK_NULL_HANDLE;
+        }
+    for (VkPipeline *attach : {&car_attach_depth, &world_attach_depth}) {
       if (*attach != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, *attach, nullptr);
       *attach = VK_NULL_HANDLE;
     }
@@ -1349,11 +1402,28 @@ struct PresentLayer::Impl {
         error = "vkCreateRenderPass failed for the CoreGS 3.0 colour attachment pass";
         return false;
       }
-      attach_blend_attachment = VkPipelineColorBlendAttachmentState{};
-      attach_blend_attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-                                               VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
-      attach_blend_state.attachmentCount = 1;
-      attach_blend_state.pAttachments = &attach_blend_attachment;
+      for (int state = 0; state < 6; ++state) {
+        VkPipelineColorBlendAttachmentState &attachment = attach_blend_attachments[state];
+        attachment = VkPipelineColorBlendAttachmentState{};
+        const VkColorComponentFlags rgb = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
+        attachment.colorWriteMask = state == kAttachDepthState ? 0u
+                                    : state == 3              ? rgb
+                                    : state == 4              ? VK_COLOR_COMPONENT_A_BIT
+                                                              : rgb | VK_COLOR_COMPONENT_A_BIT;
+        if (state == 1 || state == 2) {
+          attachment.blendEnable = VK_TRUE;
+          attachment.srcColorBlendFactor = VK_BLEND_FACTOR_ONE;
+          attachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE;
+          attachment.colorBlendOp = state == 1 ? VK_BLEND_OP_ADD : VK_BLEND_OP_REVERSE_SUBTRACT;
+          attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+          attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO;
+          attachment.alphaBlendOp = VK_BLEND_OP_ADD;
+        }
+        attach_blend_states[state] = VkPipelineColorBlendStateCreateInfo{
+            VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
+        attach_blend_states[state].attachmentCount = 1;
+        attach_blend_states[state].pAttachments = &attachment;
+      }
     }
 
     VkPipelineShaderStageCreateInfo stages[2]{};
@@ -1500,16 +1570,19 @@ struct PresentLayer::Impl {
           error = "vkCreateGraphicsPipelines failed for the CoreGS 3.0 textured car stage";
           return false;
         }
-        if (attach_enabled && pass < 2) {
-          // TASK-090 C2: the same colour stage writing the colour attachment (no blend: the final word's bytes).
-          car_stages[1].module = car_attach_fragment_module;
+        if (attach_enabled) {
+          // TASK-090 C2-C5: the same stages in the attachment pass: the colour stage per blend route, and the depth
+          // pre-pass with nothing written to the colour attachment.
           info.renderPass = attach_pass;
-          info.pColorBlendState = &attach_blend_state;
-          VkPipeline &attach = pass == 0 ? car_attach_pipeline : car_attach_nodepth_pipeline;
-          if (gt4_hwd_vkCreateGraphicsPipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &attach) !=
-              VK_SUCCESS) {
-            error = "vkCreateGraphicsPipelines failed for the CoreGS 3.0 car colour attachment stage";
-            return false;
+          for (int route = 0; route < (pass == 2 ? 1 : kAttachColourStates); ++route) {
+            if (pass < 2) car_stages[1].module = car_attach_fragment_module;
+            info.pColorBlendState = &attach_blend_states[pass == 2 ? kAttachDepthState : route];
+            VkPipeline &attach = pass == 2 ? car_attach_depth : car_attach[pass][route];
+            if (gt4_hwd_vkCreateGraphicsPipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &attach) !=
+                VK_SUCCESS) {
+              error = "vkCreateGraphicsPipelines failed for the CoreGS 3.0 car colour attachment stage";
+              return false;
+            }
           }
         }
       }
@@ -1719,7 +1792,7 @@ struct PresentLayer::Impl {
   // push constant. `depth_test` is false only for the sky background (no depth test, no depth write); `depth_write` is
   // false for the colour draw after a depth pre-pass; `fragment` is the colour stage or the depth pre-pass stage.
   bool make_world_pipeline(VkPipeline &pipeline, bool depth_test, bool depth_write, VkShaderModule fragment,
-                           std::string &error, bool attach = false) {
+                           std::string &error, const VkPipelineColorBlendStateCreateInfo *attach = nullptr) {
     VkPipelineShaderStageCreateInfo stages[2]{};
     stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -1782,9 +1855,9 @@ struct PresentLayer::Impl {
     pipeline_info.pDynamicState = &dynamic;
     pipeline_info.layout = pipeline_layout;
     pipeline_info.renderPass = render_pass;
-    if (attach) {  // TASK-090 C2
+    if (attach != nullptr) {  // TASK-090 C2: the attachment pass, with this colour state
       pipeline_info.renderPass = attach_pass;
-      pipeline_info.pColorBlendState = &attach_blend_state;
+      pipeline_info.pColorBlendState = attach;
     }
     if (gt4_hwd_vkCreateGraphicsPipelines(config.device, VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &pipeline) !=
         VK_SUCCESS) {
@@ -1792,6 +1865,20 @@ struct PresentLayer::Impl {
       return false;
     }
     return true;
+  }
+
+  // TASK-090 C2-C5: the world stages in the attachment pass (see car_attach).
+  bool make_world_attach_pipelines(std::string &error) {
+    if (!make_shader(hwgs::shaders::coregs3_world_fragment_attach_words,
+                     hwgs::shaders::coregs3_world_fragment_attach_word_count, world_attach_fragment_module, error))
+      return false;
+    for (int write = 0; write < 2; ++write)
+      for (int route = 0; route < kAttachColourStates; ++route)
+        if (!make_world_pipeline(world_attach[write][route], true, write == 0, world_attach_fragment_module, error,
+                                 &attach_blend_states[route]))
+          return false;
+    return make_world_pipeline(world_attach_depth, true, true, world_depth_fragment_module, error,
+                               &attach_blend_states[kAttachDepthState]);
   }
 
   // The decoded-texture atlas: one storage image the world fragment stage samples with imageLoad.
@@ -1900,11 +1987,7 @@ struct PresentLayer::Impl {
         !make_world_pipeline(world_sky_pipeline, false, false, world_fragment_module, error) ||
         !make_world_pipeline(world_nodepth_pipeline, true, false, world_fragment_module, error) ||
         !make_world_pipeline(world_depth_pipeline, true, true, world_depth_fragment_module, error) ||
-        (attach_enabled && (!make_shader(hwgs::shaders::coregs3_world_fragment_attach_words,
-                                         hwgs::shaders::coregs3_world_fragment_attach_word_count,
-                                         world_attach_fragment_module, error) ||
-                            !make_world_pipeline(world_attach_pipeline, true, true, world_attach_fragment_module,
-                                                 error, true))))
+        (attach_enabled && !make_world_attach_pipelines(error)))
       return false;
     if (!create_world_vertex_buffer(kInitialWorldVertexBytes, error)) return false;
     if (!create_atlas(error)) return false;
@@ -2663,6 +2746,26 @@ struct PresentLayer::Impl {
                          static_cast<unsigned long long>(sample.alpha), sample.fbmsk, sample.zmsk,
                          static_cast<unsigned>(sample.prim), sample.fog_colour, item.blend ? 1 : 0,
                          item.date ? 1 : 0, item.depth_write ? 1 : 0);
+          if (static_cast<std::int64_t>(draw.sequence) == car_debug_sequence && sampler.rgba != nullptr) {
+            // The decoded texels' channel ranges (level 0), and the histogram of their alpha in eight bins.
+            std::array<std::uint32_t, 4> low{255, 255, 255, 255}, high{0, 0, 0, 0};
+            std::array<std::uint32_t, 8> alpha_bins{};
+            const std::size_t texels = static_cast<std::size_t>(sampler.width) * sampler.height;
+            for (std::size_t texel = 0; texel < texels; ++texel)
+              for (int lane = 0; lane < 4; ++lane) {
+                const std::uint32_t value = sampler.rgba[texel * 4 + lane];
+                low[lane] = std::min(low[lane], value);
+                high[lane] = std::max(high[lane], value);
+                if (lane == 3) ++alpha_bins[std::min<std::uint32_t>(value / 32u, 7u)];
+              }
+            std::fprintf(stderr,
+                         "[coregs3] car debug vblank %llu draw %llu item %u texels: R %u..%u G %u..%u B %u..%u A %u..%u "
+                         "alpha bins/32 %u %u %u %u %u %u %u %u\n",
+                         static_cast<unsigned long long>(b.frame.vblank), static_cast<unsigned long long>(draw.sequence),
+                         index, low[0], high[0], low[1], high[1], low[2], high[2], low[3], high[3], alpha_bins[0],
+                         alpha_bins[1], alpha_bins[2], alpha_bins[3], alpha_bins[4], alpha_bins[5], alpha_bins[6],
+                         alpha_bins[7]);
+          }
         } else if (static_cast<std::int64_t>(draw.sequence) == car_debug_sequence) {
           std::fprintf(stderr, "[coregs3] car debug vblank %llu draw %llu item %u: no texture (binding %s) refl %d test %08llX "
                                "alpha %08llX fbmsk %08X zmsk %u prim %02X\n",
@@ -3867,6 +3970,15 @@ struct PresentLayer::Impl {
       range.push.fbmsk = test.fbmsk;
       const CarStateFlags state = car_state_flags(test.test, test.alpha, test.prim, test.zmsk, alpha_fail_keep);
       range.push.flags = state.flags | kCarFlagUntexturedState;
+      if ((test.prim & (1u << 6)) != 0 && (range.push.flags & kCarFlagBlend) == 0) {
+        // TASK-090 C5 tests: every equation blends here, as the world stage packs them (the car stage blends only the
+        // measured families); the fragment stages share the blend arithmetic.
+        const gt4::coregs3::BlendEquation equation = gt4::coregs3::decode_blend_equation(test.alpha);
+        const std::uint32_t packed = (equation.a & 3u) | ((equation.b & 3u) << 2) | ((equation.c & 3u) << 4) |
+                                     ((equation.d & 3u) << 6) | ((equation.fix & 0xFFu) << 8);
+        range.push.flags |= kCarFlagBlend | (packed << 8u);
+        range.blend = true;
+      }
       range.textured = false;
       range.blend = state.blend;
       range.date = state.date;
@@ -4105,6 +4217,11 @@ struct PresentLayer::Impl {
     bool in_attach = false;
     VkPipeline bound_pipeline = VK_NULL_HANDLE;
     std::uint64_t attach_draws = 0, attach_switches = 0;
+    // TASK-090 C3: every range's route, counted whether the attachment path is on or not.
+    using gt4::coregs3::present::AttachRoute;
+    std::uint64_t routes[static_cast<std::size_t>(AttachRoute::count)] = {};
+    const bool fragment_post = ((post_words[1] >> 22) & 3u) != 0u;
+    const auto attachable = [](AttachRoute route) { return route <= AttachRoute::rgb_only; };
     const auto use_attach = [&](bool want) {
       if (want == in_attach) return;
       gt4_hwd_vkCmdEndRenderPass(command);
@@ -4135,8 +4252,9 @@ struct PresentLayer::Impl {
       gt4_hwd_vkCmdBindVertexBuffers(command, 0, 1, &world_vertex_buffer, &world_offset);
       gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, world_sky_pipeline);
       bound_pipeline = world_sky_pipeline;
-      const auto draw_world_range = [&](const WorldRange &range) {
+      const auto draw_world_range = [&](const WorldRange &range, std::uint32_t extra_flags = 0) {
         WorldPush push = range.push;
+        push.flags |= extra_flags;  // TASK-090 C5: the alpha half of an rgb_only split discards every failure
         // The presentation timeline's matrix for this object: at 60 Hz it is the captured one (byte-identical), between
         // ticks it is the interpolated one, in the same row-major upload space draw_matrix.row produces.
         for (const gt4::coregs3::DrawTransform &candidate : transforms) {
@@ -4153,7 +4271,10 @@ struct PresentLayer::Impl {
         ++last_world_draw_calls;
       };
       for (const WorldRange &range : fb.world_ranges)
-        if (range.sky) draw_world_range(range);
+        if (range.sky) {
+          draw_world_range(range);
+          ++routes[static_cast<std::size_t>(AttachRoute::sky)];
+        }
       // TASK-090 C0: a range that can discard draws its depth pre-pass first, then its colour with depth write off.
       const auto bind_world = [&](VkPipeline selected) {
         if (selected == bound_pipeline) return;
@@ -4176,24 +4297,52 @@ struct PresentLayer::Impl {
           continue;
         }
         if (!depth_prepass || !range.may_discard) {
-          // TASK-090 C2: an opaque range (no discard, blend or FBMSK) goes through the colour attachment.
-          const bool attach = attach_enabled && !range.may_discard && (range.push.flags & kWorldFlagBlend) == 0 &&
-                              range.push.fbmsk == 0;
+          const AttachRoute route =
+              attach_route(range.push, false, true, range.may_discard, true, depth_prepass, fragment_post);
+          ++routes[static_cast<std::size_t>(route)];
+          const bool attach = attach_enabled && attachable(route);
           use_attach(attach);
-          bind_world(attach ? world_attach_pipeline : world_pipeline);
+          // (rgb_only needs a discard: never on this branch.)
+          bind_world(attach ? world_attach[0][static_cast<int>(route)] : world_pipeline);
           draw_world_range(range);
           attach_draws += attach ? 1u : 0u;
           ++index;
           continue;
         }
-        use_attach(false);
         std::size_t end = index + 1;
         if (opaque_cutout(range))
           while (end < ranges_in.size() && !ranges_in[end].sky && opaque_cutout(ranges_in[end])) ++end;
-        bind_world(world_depth_pipeline);
+        // TASK-090 C4: the run goes through the attachment pass when every range in it can.
+        bool attach = attach_enabled;
+        for (std::size_t run = index; run < end; ++run) {
+          const AttachRoute route =
+              attach_route(ranges_in[run].push, false, true, true, true, depth_prepass, fragment_post);
+          ++routes[static_cast<std::size_t>(route)];
+          attach = attach && attachable(route);
+        }
+        use_attach(attach);
+        bind_world(attach ? world_attach_depth : world_depth_pipeline);
         for (std::size_t run = index; run < end; ++run) draw_world_range(ranges_in[run]);
-        bind_world(world_nodepth_pipeline);
-        for (std::size_t run = index; run < end; ++run) draw_world_range(ranges_in[run]);
+        for (std::size_t run = index; run < end; ++run) {
+          const WorldRange &item = ranges_in[run];
+          if (!attach) {
+            bind_world(world_nodepth_pipeline);
+            draw_world_range(item);
+            continue;
+          }
+          const AttachRoute route = attach_route(item.push, false, true, true, true, depth_prepass, fragment_post);
+          if (route == AttachRoute::rgb_only) {
+            // RGB from every fragment that is not discarded, then the alpha byte from the passing ones.
+            bind_world(world_attach[1][static_cast<int>(AttachRoute::mask_rgb)]);
+            draw_world_range(item);
+            bind_world(world_attach[1][static_cast<int>(AttachRoute::mask_alpha)]);
+            draw_world_range(item, kWorldFlagAlphaFailKeep);
+            continue;
+          }
+          bind_world(world_attach[1][static_cast<int>(route)]);
+          draw_world_range(item);
+        }
+        attach_draws += attach ? 2u * (end - index) : 0u;
         prepass_draws += end - index;
         index = end;
       }
@@ -4205,8 +4354,30 @@ struct PresentLayer::Impl {
       // ZBUF.ZMSK rule (the reflection and the alpha-only glass/shadow items use the no-write pipeline). The reflection
       // ranges' written fragments are counted by the fragment stage itself (kCarFlagCountReflection), which is the
       // offline control's own definition.
+      // TASK-090 diagnostic (measurement only, off by default): GT4_COREGS3_CAR_SKIP=<seq>[:<item>],... leaves those car
+      // ranges undrawn, to see which layer makes a pixel.
+      static const std::vector<std::pair<std::uint64_t, std::int64_t>> car_skip = [] {
+        std::vector<std::pair<std::uint64_t, std::int64_t>> list;
+        if (const char *text = std::getenv("GT4_COREGS3_CAR_SKIP")) {
+          std::string spec(text);
+          std::size_t start = 0;
+          while (start < spec.size()) {
+            const std::size_t end = std::min(spec.find(',', start), spec.size());
+            const std::string entry = spec.substr(start, end - start);
+            const std::size_t colon = entry.find(':');
+            list.emplace_back(std::strtoull(entry.c_str(), nullptr, 10),
+                              colon == std::string::npos ? -1 : std::strtoll(entry.c_str() + colon + 1, nullptr, 10));
+            start = end + 1;
+          }
+        }
+        return list;
+      }();
       for (std::size_t range_index = 0; range_index < car_ranges.size(); ++range_index) {
         const CarRange &range = car_ranges[range_index];
+        bool skipped = false;
+        for (const auto &[sequence, item] : car_skip)
+          skipped = skipped || (range.sequence == sequence && (item < 0 || range.item == static_cast<std::uint32_t>(item)));
+        if (skipped) continue;
         // TASK-090 C0: a depth-writing range that can discard draws its depth pre-pass first, then its colour on the
         // no-write pipeline.
         const bool prepass = depth_prepass && range.depth_write && range.may_discard;
@@ -4215,21 +4386,32 @@ struct PresentLayer::Impl {
           gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
           bound_pipeline = selected;
         };
-        // TASK-090 C2: an opaque range (no discard, blend, DATE or FBMSK) goes through the colour attachment.
-        const bool attach = attach_enabled && !prepass && !range.may_discard &&
-                            (range.push.flags & (kCarFlagBlend | kCarFlagDate)) == 0 && range.push.fbmsk == 0;
+        const bool state = (range.push.flags & (kWorldFlagTextured | kCarFlagUntexturedState)) != 0;
+        const AttachRoute route = attach_route(range.push, true, state, range.may_discard, range.depth_write,
+                                               depth_prepass, fragment_post);
+        ++routes[static_cast<std::size_t>(route)];
+        const bool attach = attach_enabled && attachable(route);
         use_attach(attach);
         WorldPush push = range.push;
         for (int word = 0; word < 4; ++word) push.post[word] = post_words[word];
         gt4_hwd_vkCmdPushConstants(command, pipeline_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
                                    0, sizeof push, &push);
         if (prepass) {
-          bind_car(car_depth_pipeline);
+          bind_car(attach ? car_attach_depth : car_depth_pipeline);
           gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
           ++prepass_draws;
         }
-        if (attach)
-          bind_car(range.depth_write ? car_attach_pipeline : car_attach_nodepth_pipeline);
+        if (attach && route == AttachRoute::rgb_only) {
+          // TASK-090 C5: RGB from every fragment that is not discarded, then the alpha byte from the passing ones (a
+          // discarding item never writes depth in its colour draw).
+          bind_car(car_attach[1][static_cast<int>(AttachRoute::mask_rgb)]);
+          gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
+          push.flags |= kWorldFlagAlphaFailKeep;
+          gt4_hwd_vkCmdPushConstants(command, pipeline_layout,
+                                     VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
+          bind_car(car_attach[1][static_cast<int>(AttachRoute::mask_alpha)]);
+        } else if (attach)
+          bind_car(car_attach[range.depth_write && !prepass ? 0 : 1][static_cast<int>(route)]);
         else
           bind_car(range.depth_write && !prepass ? car_pipeline : car_nodepth_pipeline);
         gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
@@ -4238,6 +4420,7 @@ struct PresentLayer::Impl {
     } else {
       use_attach(false);
       gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
+      routes[static_cast<std::size_t>(AttachRoute::legacy)] += ranges.size();
       for (const DrawRange &range : ranges) {
         // The car fragment stage reads the post word too, so the push covers the whole struct for both stages.
         WorldPush push{};
@@ -4252,6 +4435,8 @@ struct PresentLayer::Impl {
     gt4::coregs3::present::mutable_counters().depth_prepass_draws += prepass_draws;
     gt4::coregs3::present::mutable_counters().attach_draws += attach_draws;
     gt4::coregs3::present::mutable_counters().attach_switches += attach_switches;
+    for (std::size_t route = 0; route < static_cast<std::size_t>(AttachRoute::count); ++route)
+      if (routes[route] != 0) gt4::coregs3::present::mutable_counters().attach_routes[route] += routes[route];
     if (attach_switches != 0) {
       // TASK-090 C2: the colour attachment writes reach whatever reads the image next (the post pass, the composite).
       VkMemoryBarrier written{VK_STRUCTURE_TYPE_MEMORY_BARRIER};

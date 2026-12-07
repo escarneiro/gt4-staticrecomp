@@ -19,6 +19,7 @@
 // attachable as CoreGS 2.0 creates its display image then; one more scene switches between the two paths repeatedly.
 
 #include "coregs3/hw_coregs3_present.hpp"
+#include "coregs3_present.hpp"
 #include "hw_gs_vulkan_loader.hpp"
 #include "writeback/hw_gs_vulkan_device_table.hpp"
 
@@ -46,6 +47,13 @@ constexpr std::uint64_t kTestOpaque = kZGequal | kAlphaGreaterZero;
 constexpr std::uint64_t kDateZero = (1ull << 14);                              // DATE on, DATM 0: pass when alpha MSB 0
 constexpr std::uint32_t kPrimBlend = 1u << 6;                                  // PRIM.ABE
 constexpr std::uint64_t kAlphaMix = 0x44;  // A = Cs, B = Cd, C = As, D = Cd: (Cs - Cd) * As + Cd
+// TASK-090 C5: equations the colour attachment represents exactly.
+constexpr std::uint64_t kAlphaAdd = 0x48;                             // Cs * As + Cd
+constexpr std::uint64_t kAlphaSubtractFix = 0x62 | (0x40ull << 32);  // (0 - Cs) * FIX + Cd, FIX 0x40
+constexpr std::uint64_t kAlphaNoDestination = 0x28 | (0x40ull << 32);  // Cs * FIX + Cs
+constexpr std::uint64_t kAlphaKeepDestination = 0x40;                 // (Cs - Cs) * As + Cd
+// TASK-090 C4: ATE on, ATST GREATER, AREF 0, with TEST.AFAIL.
+constexpr std::uint64_t afail(std::uint64_t mode) { return kAlphaGreaterZero | (mode << 12); }
 
 struct Rect {
   std::uint32_t x0, y0, x1, y1;  // pixels x0..x1-1, y0..y1-1
@@ -93,8 +101,23 @@ struct Reference {
         const std::size_t at = static_cast<std::size_t>(y) * kSize + x;
         const std::uint32_t old = colour[at];
         const int as = static_cast<int>(word >> 24);
-        // Alpha test: ATE with ATST GREATER and AREF 0 (the scenes' only form); AFAIL KEEP writes nothing.
-        if ((range.test & 1u) != 0 && !(as > 0)) continue;
+        // Alpha test (ATST, AREF) and TEST.AFAIL: KEEP nothing, FB_ONLY colour without depth, ZB_ONLY depth without
+        // colour, RGB_ONLY colour without the alpha lane and without depth.
+        std::uint32_t afail_mask = 0;
+        bool write_colour = true, write_depth = range.zmsk == 0;
+        if ((range.test & 1u) != 0) {
+          const int atst = static_cast<int>((range.test >> 1) & 7u), aref = static_cast<int>((range.test >> 4) & 0xFFu);
+          const bool pass = atst == 1 || (atst == 2 && as < aref) || (atst == 3 && as <= aref) ||
+                            (atst == 4 && as == aref) || (atst == 5 && as >= aref) || (atst == 6 && as > aref) ||
+                            (atst == 7 && as != aref);
+          if (!pass) {
+            const int afail = static_cast<int>((range.test >> 12) & 3u);
+            if (afail == 0) continue;
+            write_depth = afail == 2 && write_depth;
+            write_colour = afail != 2;
+            if (afail == 3) afail_mask = 0xFF000000u;
+          }
+        }
         if (((range.test >> 14) & 1u) != 0) {
           const bool msb = (old >> 31) != 0;
           const bool datm = ((range.test >> 15) & 1u) != 0;
@@ -112,8 +135,9 @@ struct Reference {
           }
           result = mixed | (static_cast<std::uint32_t>(as) << 24);
         }
-        colour[at] = (old & range.fbmsk) | (result & ~range.fbmsk);
-        if (range.zmsk == 0) depth[at] = z;
+        const std::uint32_t mask = range.fbmsk | afail_mask;
+        if (write_colour) colour[at] = (old & mask) | (result & ~mask);
+        if (write_depth) depth[at] = z;
       }
   }
 };
@@ -188,6 +212,71 @@ std::vector<Scene> scenes() {
     s.add(Rect{16, 16, 48, 48}, 3.0f, 0x8000C000u);                                       // opaque nearer
     s.add(right, 2.0f, 0x00FFFFFFu);                                                      // cutout: no colour, no depth
     s.add(Rect{20, 36, 60, 44}, 2.5f, 0x80C0C0C0u);                                       // opaque, behind the cutout
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"cutout FB_ONLY: colour without depth"};
+    s.add(left, 4.0f, 0x800000FFu);
+    s.add(right, 2.0f, 0x00FFFF00u, kZGequal | afail(1));        // fails: colour written, no depth
+    s.add(Rect{20, 20, 44, 44}, 3.0f, 0x80FF00FFu);              // behind it, still drawn over it
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"cutout ZB_ONLY: depth without colour"};
+    s.add(right, 2.0f, 0x00FFFF00u, kZGequal | afail(2));        // fails: depth written, no colour
+    s.add(left, 4.0f, 0x800000FFu);                              // hidden where the cutout wrote depth
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"cutout RGB_ONLY: colour without the alpha lane"};
+    s.add(left, 4.0f, 0x800000FFu);
+    s.add(right, 2.0f, 0x00FFFF00u, kZGequal | afail(3));        // fails: RGB written, alpha kept, no depth
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"blend add, saturating"};
+    s.add(left, 3.0f, 0x80606060u);
+    s.add(right, 3.0f, 0x80C04020u, kZGequal, kPrimBlend, kAlphaAdd, 0, 1);
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"blend subtract with FIX, odd values"};
+    s.add(left, 3.0f, 0x80F0A010u);
+    s.add(right, 3.0f, 0x30310F63u, kZGequal, kPrimBlend, kAlphaSubtractFix, 0, 1);
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"blend independent of the destination"};
+    s.add(left, 3.0f, 0x80F0A010u);
+    s.add(right, 3.0f, 0x30C1310Fu, kZGequal, kPrimBlend, kAlphaNoDestination, 0, 1);
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"blend A == B keeps the destination colour"};
+    s.add(left, 3.0f, 0x80F0A010u);
+    s.add(right, 3.0f, 0x30C1310Fu, kZGequal, kPrimBlend, kAlphaKeepDestination, 0, 1);
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"cutout run then additive glow"};
+    s.add(Rect{4, 4, 60, 60}, 5.0f, 0x80202020u);
+    s.add(left, 3.0f, 0x00FFFFFFu);                              // KEEP cutout (fails)
+    s.add(right, 4.0f, 0x80303030u, kZGequal, kPrimBlend, kAlphaAdd, 0, 1);
+    s.add(Rect{16, 16, 48, 48}, 2.0f, 0x8000A0A0u);
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"FBMSK FF000000: the alpha byte kept"};
+    s.add(left, 3.0f, 0x80112233u);
+    s.add(right, 2.0f, 0x10AABBCCu, kTestOpaque, 0, 0, 0xFF000000u);
+    s.add(Rect{30, 4, 60, 30}, 2.5f, 0x00C0C0C0u, kZGequal);  // alpha 0 written: then the mask keeps it at 0
+    s.add(Rect{30, 4, 60, 30}, 2.0f, 0x80405060u, kTestOpaque, 0, 0, 0xFF000000u);
+    out.push_back(std::move(s));
+  }
+  {
+    Scene s{"FBMSK 00FFFFFF: only the alpha byte"};
+    s.add(left, 3.0f, 0x80112233u);
+    s.add(right, 2.0f, 0x00AABBCCu, kZGequal, 0, 0, 0x00FFFFFFu, 1);  // alpha 0 into the base's colour, no depth
     out.push_back(std::move(s));
   }
   {
@@ -490,6 +579,11 @@ int main() {
   const char *path = attach ? "attach " : "storage";
   for (Scene &scene : scenes()) {
     std::vector<std::uint32_t> pixels;
+    // TASK-090 C3: the routes this scene's ranges took (the counters are cumulative: the difference).
+    namespace present = gt4::coregs3::present;
+    constexpr std::size_t kRoutes = static_cast<std::size_t>(present::AttachRoute::count);
+    std::uint64_t before[kRoutes];
+    for (std::size_t route = 0; route < kRoutes; ++route) before[route] = present::counters().attach_routes[route].load();
     if (!target.clear(error) ||
         !layer.draw_raster_test(scene.ranges, reinterpret_cast<std::uint64_t>(target.image), kSize, kSize, submit,
                                 error) ||
@@ -510,8 +604,13 @@ int main() {
           want = scene.reference.colour[at];
         }
       }
+    std::string routes;
+    for (std::size_t route = 0; route < kRoutes; ++route) {
+      const std::uint64_t taken = present::counters().attach_routes[route].load() - before[route];
+      if (taken != 0) routes += " " + std::string(present::kAttachRouteNames[route]) + "=" + std::to_string(taken);
+    }
     if (wrong == 0) {
-      std::printf("ok   %s %s\n", path, scene.name);
+      std::printf("ok   %s %s [%s ]\n", path, scene.name, routes.c_str());
     } else {
       std::printf("FAIL %s %s: %u pixels differ, first (%u,%u) got %08X want %08X\n", path, scene.name, wrong,
                   first_x, first_y, got, want);

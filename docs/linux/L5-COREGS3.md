@@ -1072,6 +1072,63 @@ Next: C3 (supported or fallback classification, with counters per reason), C4 (a
 path: a discard in the attachment variant leaves no colour, and the depth pre-pass already handles their depth), C5
 (the blend modes fixed-function blending represents exactly).
 
+### Milestones C3-C5: routes, cutouts and exact blends on the attachment path (2026-12-07, opt-in)
+
+All under `GT4_COREGS3_ATTACH=1`; off, nothing changes.
+
+- **C3, routes.** `attach_route` (`hw_coregs3_present.cpp`) gives every world and car range one route: through the
+  colour attachment (`plain`, `add`, `subtract`, `mask_rgb`, `mask_alpha`, `rgb_only`) or the first reason it stays on
+  the storage path (`sky`, `legacy`, `date`, `fbmsk`, `afail_rgb`, `unpaired`, `blend_dst`, `blend_post`,
+  `blend_state`). Counted whether the switch is on or not: `[coregs3] attach routes: ...` on the present report.
+- **C4, cutouts.** An alpha-tested item draws its depth pre-pass and its colour inside the attachment pass (pre-pass
+  pipelines with no colour written). KEEP and ZB_ONLY discard the colour, FB_ONLY writes it; a run of opaque cutouts
+  still shares one pre-pass.
+- **C5, exact blends and masks.** In the attachment variant a blended item returns only its source term
+  (`attach_blend_source`) and the fixed-function blend applies it: `Cd + |T|` (A = Cs, B = 0, or A = B), `Cd - |T|`
+  (A = 0, B = Cs; T is the GS floor of the negative product, so the result is exact), or the whole result when D is
+  not Cd. The UNORM clamps give COLCLAMP; the alpha lane takes As. Only when A and B never read Cd, C is not Ad (unless
+  A = B), and the post chain is not run per fragment. FBMSK `FF000000` and `00FFFFFF` (no blend) use the pipeline's
+  colour write mask. AFAIL RGB_ONLY without a blend is two draws: RGB from every fragment, then the alpha byte from the
+  passing ones (the forced-KEEP flag).
+
+Results:
+- `native_coregs3_raster`: 19 scenes (new: FB_ONLY, ZB_ONLY and RGB_ONLY cutouts; add with saturation, subtract with
+  FIX on odd values, a blend without the destination, A = B; FBMSK `FF000000` and `00FFFFFF`; a cutout run followed by
+  an additive glow). The test packs every blend equation for the car stage, as the world stage does. With the
+  interlock 19 of 19 on both paths (RX 6600, lavapipe); without it every attachment-path scene passes and the storage
+  path fails 10-11. Each scene prints the routes it took.
+- Real frames (Tokyo replay, VBlanks 3300-3311): within 1-3 pixels of the storage path and of earlier runs.
+- Routes over that replay: plain 82,411, mask_alpha 1,215 (69% through the attachment); left on the storage path:
+  `blend_dst` 26,817 (22%: all the normal blend `0x44`, including the glass with FBMSK `FF000000`, and the additive
+  with Ad `0x58`), `date` 9,932 (8%), `sky` 486, `blend_state` 81. No `add` or `subtract` equation occurs there.
+  Attachment draws 93,105, switches 11,515 (C2: 60,228 and 21,379).
+- Speed (B-1, two runs each): storage 91.6 and 92.2 VBlanks/s, attachment 88.4 and 89.2 (about 3% slower here,
+  the pass switches). The path stays opt-in.
+- What remains needs a destination read: `0x44` and `0x58` round with the GS's `>> 7`, which fixed-function blending
+  does not reproduce, and DATE reads the destination alpha. On the attachment path that means the pixel interlock or
+  ordered attachment access (`VK_EXT_rasterization_order_attachment_access`); not done.
+
+Diagnostics (off by default, measurement only): `GT4_COREGS3_CAR_SKIP=<seq>[:<item>],...` leaves those car ranges
+undrawn; with `GT4_COREGS3_CAR_DEBUG=<seq>` each item also prints its decoded texels' channel ranges and an alpha
+histogram.
+
+### The player's rear window, continued (2026-12-07, open)
+
+High Speed Ring (`private/hsr2-race.rec`), VBlank 8112, pixel 330,300: CoreGS 2.0 (64,72,80), ours (0,0,0) on both
+paths; the wedge pixel 285,300 is (80,88,96) against (91,103,107).
+- Layers over the black pixel: the body base (156:11), glass 1 (161:1, `0x44`, FBMSK `FF000000`), glass 2 (162:1,
+  same), the DATE reflection (164:0), an item behind (165:25).
+- Skipping the reflections (164, 165) turns the wedge black: the wedge is reflection item 164:1, the one without
+  DATE. Skipping both glass layers leaves 330,300 black: in our render they add almost nothing.
+- Lit colours equal the GS's (`gt4_coregs3_tap rgba`, capture draws 59, 64 and 65): base RGB 17..39, glass 1 52..69,
+  glass 2 0, all with vertex alpha 128.
+- The decoded textures do not fit the GS's grey (Hypothesis: stale palettes): all three items sample the T4 texture
+  at TBP 0x3010 through different palettes (CBP 0x314E CSA 4, 0x2FEF CSA 0, 0x314F CSA 6). Glass 1 decodes dark
+  (R 8..40, A 75..128), glass 2 bright (A 1..80), and the bright texture is the one modulated by the black lighting.
+  CSA is handled (texture-state fixture). Our texture memory is the per-job snapshot; the next step is to find the
+  uploads of those palettes in the GS stream before VBlank 8112 (none in its last frame) and compare their bytes with
+  what the decode used.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

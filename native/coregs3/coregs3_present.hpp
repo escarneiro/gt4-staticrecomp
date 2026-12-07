@@ -12,6 +12,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -25,6 +26,33 @@ namespace gt4::coregs3::present {
 
 // A small ring, as the plan's §5.5 asks (default 8): the renderer claims the newest frame and the publisher keeps going.
 inline constexpr std::uint32_t kRingFrames = 8;
+
+// TASK-090 C3: the route of every world and car range drawn by a tick. The first three go through the native colour
+// attachment (GT4_COREGS3_ATTACH=1): no blend, or a GS blend the fixed-function blend represents exactly (C5): the
+// destination plus (add) or minus (subtract) a source-only term. The others name why a range stays on the storage-image
+// path, the first reason that applies in this order. Counted whether the attachment path is on or not.
+enum class AttachRoute : std::uint8_t {
+  plain,       // no blend, or a blend independent of the destination
+  add,         // Cd + ((Cs - 0) * C >> 7) (or A == B: Cd)
+  subtract,    // Cd - ((0 - Cs) * C >> 7)
+  mask_rgb,    // plain with FBMSK 0xFF000000 (or AFAIL RGB_ONLY under it): the write mask keeps the alpha byte
+  mask_alpha,  // plain with FBMSK 0x00FFFFFF: only the alpha byte written
+  rgb_only,    // plain with AFAIL RGB_ONLY: RGB from every fragment, then alpha from the passing ones (two draws)
+  sky,         // the world's sky background (no depth test)
+  legacy,      // the untextured legacy car path (GT4_COREGS3_CAR_TEXTURES=0)
+  date,        // DATE reads the destination alpha
+  fbmsk,       // FRAME.FBMSK keeps destination bits that are not whole bytes the write mask expresses, or with a blend
+  afail_rgb,   // AFAIL RGB_ONLY with a blend or an alpha-only mask
+  unpaired,    // can discard and write depth, but the depth pre-pass is off
+  blend_dst,   // the blend reads Cd in A or B, or Ad as the factor
+  blend_post,  // the post chain runs per fragment: the blend must undo it on Cd
+  blend_state, // a car item without the GS state (texture refused) carries a blend
+  count
+};
+inline constexpr const char *kAttachRouteNames[] = {
+    "plain", "add",       "subtract", "mask_rgb",  "mask_alpha", "rgb_only",   "sky",        "legacy",
+    "date",  "fbmsk",     "afail_rgb", "unpaired", "blend_dst",  "blend_post", "blend_state"};
+static_assert(sizeof(kAttachRouteNames) / sizeof(kAttachRouteNames[0]) == static_cast<std::size_t>(AttachRoute::count));
 
 // Set by the hooks' configure_from_environment() when GT4_COREGS3=present. False in the ref build (no hooks linked), so
 // the renderer stays inert there and `off|shadow` are unchanged.
@@ -196,6 +224,7 @@ struct Counters {
   // TASK-090 C2: draws through the native colour attachment, and render pass switches between the two paths.
   std::atomic<std::uint64_t> attach_draws{0};
   std::atomic<std::uint64_t> attach_switches{0};
+  std::atomic<std::uint64_t> attach_routes[static_cast<std::size_t>(AttachRoute::count)]{};  // C3, per tick range
   std::atomic<std::uint64_t> world_refused_draws{0};
   std::atomic<std::uint64_t> world_excluded_itop{0};
   std::atomic<std::uint64_t> world_excluded_shape{0};

@@ -1215,6 +1215,18 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(load(p.depth_prepass_draws)),
                  static_cast<unsigned long long>(load(p.attach_draws)),
                  static_cast<unsigned long long>(load(p.attach_switches)));
+  {
+    // TASK-090 C3: every drawn range's route (attachment or the reason it stays on the storage path).
+    std::uint64_t routed = 0;
+    for (const auto &route : p.attach_routes) routed += load(route);
+    if (routed != 0) {
+      std::fprintf(out, "[coregs3] attach routes:");
+      for (std::size_t route = 0; route < static_cast<std::size_t>(present::AttachRoute::count); ++route)
+        std::fprintf(out, " %s %llu", present::kAttachRouteNames[route],
+                     static_cast<unsigned long long>(load(p.attach_routes[route])));
+      std::fprintf(out, "\n");
+    }
+  }
   // Per-family and per-status lighting detail of the live layer (coregs3_lighting.hpp programs). Cumulative since the
   // process start; a draw may appear in more than one family because the capture mixes programs inside a draw.
   for (std::uint32_t program = 0; program < kLightProgramCount; ++program) {

@@ -79,6 +79,25 @@ const uint kFlagLinear = 32u;          // TEX1 linear: the GS bilinear
 
 // One channel of the GS ALPHA blend, the car stage's blend_channel (coregs3_sampler.cpp's blend_fragment):
 // ((A - B) * C) >> 7 + D with COLCLAMP. `equation` packs a(0-1), b(2-3), c(4-5), d(6-7) and FIX (8-15).
+#if COREGS3_ATTACH
+// TASK-090 C5: the source side of a GS blend the colour attachment represents exactly (the CPU routes only these here:
+// A and B never Cd, C never Ad unless A == B). With D = Cd the fixed-function blend adds (A = Cs) or subtracts (A = 0) the
+// returned |((A - B) * C) >> 7| from the destination, and the UNORM clamps give the GS COLCLAMP; otherwise nothing
+// depends on the destination and the whole result is returned.
+uint attach_blend_source(uint cs, uint as, uint equation) {
+    const uint a = equation & 3u;
+    const uint b = (equation >> 2) & 3u;
+    const uint c = (equation >> 4) & 3u;
+    const uint d = (equation >> 6) & 3u;
+    const uint fix = (equation >> 8) & 0xFFu;
+    const int factor = c == 0u ? int(as) : c == 2u ? int(fix) : 0;
+    const int av = a == 0u ? int(cs) : 0;
+    const int bv = b == 0u ? int(cs) : 0;
+    const int term = ((av - bv) * factor) >> 7;
+    if (d == 1u) return uint(clamp(abs(term), 0, 255));
+    return uint(clamp(term + (d == 0u ? int(cs) : 0), 0, 255));
+}
+#endif
 int blend_channel(uint cs, uint cd, uint as, uint ad, uint equation) {
     const uint a = equation & 3u;
     const uint b = (equation >> 2) & 3u;
@@ -233,7 +252,17 @@ void main() {
 #if COREGS3_INTERLOCK
     beginInvocationInterlockARB();
 #endif
+#if COREGS3_ATTACH
     if ((flags & kFlagBlend) != 0u) {
+        const uint equation = flags >> 8u;
+        result = uvec4(attach_blend_source(result.x, result.w, equation),
+                       attach_blend_source(result.y, result.w, equation),
+                       attach_blend_source(result.z, result.w, equation), result.w);
+    }
+    if (false) {
+#else
+    if ((flags & kFlagBlend) != 0u) {
+#endif
         old_word = imageLoad(display_image, ivec2(gl_FragCoord.xy)).x;
         old_read = true;
         const uint equation = flags >> 8u;
@@ -251,7 +280,12 @@ void main() {
     result = post_epilogue(result, world.post, uvec2(gl_FragCoord.xy));
     uint word = result.x | (result.y << 8) | (result.z << 16) | (result.w << 24);
     const uint fbmsk = world.state.z | (keep_alpha_lane ? 0xFF000000u : 0u);
+#if COREGS3_ATTACH
+    // TASK-090 C5: the attachment path masks whole bytes with the pipeline's colour write mask; nothing is read here.
+    if (false) {
+#else
     if (fbmsk != 0u) {
+#endif
         const uint old = old_read ? old_word : imageLoad(display_image, ivec2(gl_FragCoord.xy)).x;
         word = (old & fbmsk) | (word & ~fbmsk);
     }

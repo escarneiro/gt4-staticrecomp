@@ -48,7 +48,8 @@ Open, roughly by visibility:
 - at race starts with every car in view the layer is still heavy: the GS worker is the bottleneck (headless start
   53.8 VBlanks/s, was 40.3 on 2026-12-06; CoreGS 2.0 alone about 158); the background build about 22 ms wall per frame
   there; the flicker when the 60 FPS mode leaves frames out is fixed;
-- the player's rear window: black glass and a bright reflection wedge (our lighting is correct; cause open);
+- the player's rear window: black glass and a bright reflection wedge (our lighting is correct; the wedge is the
+  reflection item without DATE; hypothesis under test: stale palette data for the glass textures);
 - wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);
 - after the finish, the 3D layer is drawn over the result screens;
 - two frames of the previous shot after each pre-race camera cut;
@@ -57,7 +58,9 @@ Open, roughly by visibility:
 - depth-written blended layers that overlap themselves (not measured);
 - milestone C: C1 synthetic raster tests done (2026-12-06; without pixel interlock 4 of 8 scenes fail: overlapping
   draws unordered); C2 opaque items through a native colour attachment, opt-in `GT4_COREGS3_ATTACH=1` (2026-12-06:
-  9 of 9 scenes without the interlock, real frames within noise, speed unchanged); C3-C5 next;
+  9 of 9 scenes without the interlock, real frames within noise, speed unchanged); C3-C5 done (2026-12-07: routes counted,
+  cutouts and exact blends/masks on the attachment, 69% of ranges there; the `0x44`/`0x58` blends and DATE need a
+  destination read; about 3% slower on the RX 6600, stays opt-in);
 - milestones D-F: independence from the VU1 tap, the real VU1/GS skip, caches.
 
 The branch is pushed to the fork (`fork/task/090-linux`) when the owner asks.

@@ -112,6 +112,25 @@ uint fog_mix(uint c, uint fc, int f) {
 // One channel of the GS ALPHA blend (coregs3_sampler.cpp's blend_fragment): ((A - B) * C) >> 7 + D, arithmetic shift,
 // COLCLAMP to 0..255. `equation` packs a(0-1), b(2-3), c(4-5), d(6-7) and FIX (8-15); the selectors are 0 = source,
 // 1 = destination; C is 0 = As, 1 = Ad, else FIX.
+#if COREGS3_ATTACH
+// TASK-090 C5: the source side of a GS blend the colour attachment represents exactly (the CPU routes only these here:
+// A and B never Cd, C never Ad unless A == B). With D = Cd the fixed-function blend adds (A = Cs) or subtracts (A = 0) the
+// returned |((A - B) * C) >> 7| from the destination, and the UNORM clamps give the GS COLCLAMP; otherwise nothing
+// depends on the destination and the whole result is returned.
+uint attach_blend_source(uint cs, uint as, uint equation) {
+    const uint a = equation & 3u;
+    const uint b = (equation >> 2) & 3u;
+    const uint c = (equation >> 4) & 3u;
+    const uint d = (equation >> 6) & 3u;
+    const uint fix = (equation >> 8) & 0xFFu;
+    const int factor = c == 0u ? int(as) : c == 2u ? int(fix) : 0;
+    const int av = a == 0u ? int(cs) : 0;
+    const int bv = b == 0u ? int(cs) : 0;
+    const int term = ((av - bv) * factor) >> 7;
+    if (d == 1u) return uint(clamp(abs(term), 0, 255));
+    return uint(clamp(term + (d == 0u ? int(cs) : 0), 0, 255));
+}
+#endif
 int blend_channel(uint cs, uint cd, uint as, uint ad, uint equation) {
     const uint a = equation & 3u;
     const uint b = (equation >> 2) & 3u;
@@ -254,6 +273,14 @@ void main() {
 #if !COREGS3_DEPTH_ONLY
     if (write) {
         if (gs_state && (flags & kFlagBlend) != 0u) {
+#if COREGS3_ATTACH
+            const uint equation = world.state.w >> 8u;
+            result.x = attach_blend_source(result.x, result.w, equation);
+            result.y = attach_blend_source(result.y, result.w, equation);
+            result.z = attach_blend_source(result.z, result.w, equation);
+        }
+        if (false) {
+#endif
             if (!old_read) {
                 old_word = imageLoad(display_image, at).x;
                 old_read = true;
@@ -283,7 +310,10 @@ void main() {
                                                    (word >> 24) & 0xFFu), world.post, uvec2(at));
             word = post.x | (post.y << 8) | (post.z << 16) | (word & 0xFF000000u);
             const uint fbmsk = world.state.z | (keep_alpha_lane ? 0xFF000000u : 0u);
+#if !COREGS3_ATTACH
+            // (The attachment path masks whole bytes with the pipeline's colour write mask: TASK-090 C5.)
             if (fbmsk != 0u) word = (old_word & fbmsk) | (word & ~fbmsk);
+#endif
         }
         if ((flags & kFlagCountReflection) != 0u) atomicAdd(counters.reflection_fragments, 1u);
 #if COREGS3_ATTACH
