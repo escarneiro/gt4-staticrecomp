@@ -15,11 +15,11 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 
 | What | Where |
 |---|---|
-| Where the fork stands and what is open | `docs/STATUS.md` (keep it current at the end of each task) |
+| Where the fork stood (not updated after each change; recent work is in the journal and the commit messages) | `docs/STATUS.md` |
 | Every docs folder, its lifecycle, and the project's vocabulary (slice, L1-L5, milestones, pins, tap ...) | `docs/README.md` |
 | Linux port: plan and per-step records | `docs/history/linux/` (plan, L1, L2, L4); CoreGS 3.0 on Linux: `docs/linux/L5-COREGS3.md` |
 | Linux build from a clean checkout | `docs/html/build-linux.html` |
-| CoreGS 3.0 on Linux (TASK-090): every fix, measurement and open item | `docs/linux/L5-COREGS3.md` |
+| CoreGS 3.0 on Linux (TASK-090): fixes and measurements up to 2026-12-07 (later ones: the journal and the commit messages) | `docs/linux/L5-COREGS3.md` |
 | CoreGS 3.0 design (upstream) and its handoff | `docs/coregs3/COREGS3-PLAN.md`, `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md` (read before editing native graphics or MTVU) |
 | User and developer docs (build, Windows build, releases, architecture, pins) | `docs/index.html`, `docs/html/` |
 | Windows builds made on Linux | `docs/html/build-windows.html` |
@@ -73,10 +73,10 @@ byte-identical to the gt4-decomp target), plus the Spec II target (SCUS-97436, `
   Every visual or speed change is measured headless against a reference (below) and reported with numbers and a sheet.
 - **One variable per candidate.** Keep an A/B switch (an environment variable) for every behaviour change, so the
   previous behaviour can be compared in one run. Do not stack untested changes.
-- **Documentation is part of the work.** Record each fix in the relevant `docs/linux/*.md` (what, cause marked
-  Confirmed / High confidence / Hypothesis / Unknown, fix, measured result, sheet path), append the day's journal, and
-  update the open items in `docs/STATUS.md`. Journals and `docs/linux` records are dated records: add to them, never
-  rewrite them.
+- **Documentation.** After a change, append the day's journal (`docs/journal/YYYY-MM-DD.md`) and write a full commit
+  message (what, cause marked Confirmed / High confidence / Hypothesis / Unknown, fix, A/B switch, measured result,
+  sheet path). Nothing else under `docs/` is written for a change: no records in `docs/linux/`, no `docs/STATUS.md`
+  updates (owner, 2026-12-07). Journals are dated records: add to them, never rewrite them.
 - **Keep `private/` small.** At the end of every task run `python3 scripts/dev/private_tidy.py` (a dry run: read what it
   would delete), then the same command with `--apply`. It keeps every `private/` entry a build configuration, a pinned
   manifest or a tracked script names, every top-level file (cards, recordings) and everything listed in `private/KEEP`;
@@ -153,7 +153,8 @@ CoreGS 2.0.
   14400 and 14550).
 - `GT4_COREGS3_PRESENT_TIMING=1` prints the build and tick phase times; `GT4_COREGS3_ASYNC_BUILD=0` builds inline
   (deterministic); `GT4_COREGS3_WORLD_PROBE=<first>-<last>:<x>,<y>` names the world items over one pixel.
-- `docs/linux/L5-COREGS3.md` documents the CoreGS 3.0 switches next to the fix each one compares.
+- Each CoreGS 3.0 switch is named in the commit message of the fix it compares (switches up to 2026-12-07 also in
+  `docs/linux/L5-COREGS3.md`).
 
 Windows release builds: `docs/html/build-windows.html` (`scripts/windows-cross/*.sh`; run under wine with
 `WINEPREFIX=private/windows-cross-build/wine`, never `~/.wine`).
