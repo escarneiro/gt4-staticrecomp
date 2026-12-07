@@ -1375,6 +1375,16 @@ CTest 297 (`native_coregs3_wet_reflection`: the binding carries the stream's ADC
 Also seen in this recording, open: the pace car's wheels drawn as a black-and-white block pattern, and the roof light
 bar's glow missing (the flares pass).
 
+The pace car's wheels (investigated, open): at VBlank 2750 the top textured layer over a wheel is draw 37 item 0,
+TEX0 `0000000598007EC0`: a 64x64 PSMCT32 texture at TBP 0x3EC0 (TBW 1), blend `0x44`, which the game renders on the GPU
+(car textures are otherwise paletted). The job snapshot's decode of it is noise (texels 1..255 in every channel and
+alpha), and a target copy replaces it with CoreGS 2.0's target at 0x3EC0 as it stands after the frame
+(`Renderer::Coregs3RenderTarget`: the most recently drawn target at that base pointer). Hypothesis: as with the
+environment map at 0x2BC0, the game renders this image into one shared place per car just before drawing it, so the
+frame-end target is not the pace car's. The comment at the car table build says the GS worker writes CT32 targets back
+before each job's snapshot, but `SnapshotJobTextures` / `coregs3_live_textures` read CoreGS 2.0's local memory as it
+stands, with no writeback: a per-job target writeback (or a per-job target copy) is the next step.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
