@@ -14,7 +14,7 @@
 //       S/Q against the shape's u and T/Q against its v (the measured signed 16-bit / 4096 convention, no V flip). Exit
 //       code 1 when an item cannot be paired, has no UV channel, or a residual is above 1e-6.
 //
-//   gt4_coregs3_tap rgba <tap.gt4tap> <capture.gt4scene> <draw> [--carry <earlier draw>] [--from <first tapped record>]
+//   gt4_coregs3_tap rgba <tap.gt4tap> <capture.gt4scene> <draw> [--carry <earlier draw> | --find-source] [--from <first tapped record>]
 //       the lighting gate: the same pairing as `uv`, then per item the RGBA of the per-item programs
 //       (shade_mesh_items, what the live car path draws) against the tapped RGBAQ, with the worst lane difference.
 //
@@ -38,6 +38,13 @@
 #include <vector>
 
 namespace {
+
+// A raw 32-bit lane as the float it holds.
+float lane_float(std::uint32_t bits) {
+  float value = 0.0f;
+  std::memcpy(&value, &bits, sizeof value);
+  return value;
+}
 
 using namespace gt4::coregs3;
 
@@ -646,22 +653,119 @@ int command_uv(const char *tap_path, const char *capture_path, std::uint32_t dra
     for (const MeshVertex &vertex : mesh.vertices) without_colour += vertex.has_color ? 0u : 1u;
     std::printf("draw %u: %zu mesh vertices, %u without a decoded colour\n", draw_sequence, mesh.vertices.size(),
                 without_colour);
-    if (carry_sequence >= 0) {
-      const CapturedDraw *carry = nullptr;
-      for (const CapturedDraw &candidate : frame.draws)
-        if (candidate.sequence == static_cast<std::uint32_t>(carry_sequence)) carry = &candidate;
-      Mesh carried;
-      if (carry == nullptr || !build_mesh(frame.packets.data(), frame.packets.size(), *carry, mesh_options, carried, error)) {
-        std::fprintf(stderr, "gt4_coregs3_tap: the carry draw %lld is not in this frame or does not decode\n", carry_sequence);
-        return 1;
+    if (carry_sequence == -3) {
+      // --find-source: for each item, the earlier car items of the frame (lit as the live path lights them) whose
+      // colours reproduce the tapped RGBA on the shared vertex prefix (worst lane <= 1), nearest first, with their
+      // distance in item runs (every item of every earlier car draw is one run).
+      struct Lit {
+        std::uint32_t draw = 0, item = 0, run = 0, mscal = 0, dispatch = 0, unlit = 0;
+        std::vector<std::array<std::uint8_t, 4>> colours;
+        std::vector<std::array<std::int32_t, 3>> positions;
+      };
+      std::vector<Lit> lit;
+      std::uint32_t run = 0;
+      std::uint32_t target_first_run = 0;
+      for (const CapturedDraw &earlier : frame.draws) {
+        if (earlier.pass != kPassCars) continue;
+        if (earlier.sequence == draw_sequence) {
+          target_first_run = run;
+          break;
+        }
+        Mesh earlier_mesh;
+        std::string earlier_error;
+        const bool built =
+            build_mesh(frame.packets.data(), frame.packets.size(), earlier, mesh_options, earlier_mesh, earlier_error);
+        std::vector<ShadedVertex> earlier_shades;
+        if (built) {
+          LightCounters earlier_counters;
+          shade_mesh_items(earlier, earlier_mesh, earlier_counters, &earlier_shades);
+        }
+        for (std::uint32_t index = 0; index < earlier.item_count; ++index) {
+          Lit entry;
+          entry.draw = earlier.sequence;
+          entry.item = index;
+          entry.run = run++;
+          entry.mscal = earlier.items[index].run_mscal;
+          entry.dispatch = item_dispatch(earlier.items[index]);
+          if (built)
+            for (std::size_t vertex_index = 0; vertex_index < earlier_mesh.vertices.size(); ++vertex_index) {
+              const MeshVertex &vertex = earlier_mesh.vertices[vertex_index];
+              if (vertex.item != index) continue;
+              entry.colours.push_back(vertex.color);
+              entry.positions.push_back({vertex.raw_position[0], vertex.raw_position[1], vertex.raw_position[2]});
+              if (earlier_shades[vertex_index].status != LightStatus::ok) ++entry.unlit;
+            }
+          lit.push_back(std::move(entry));
+        }
       }
-      LightCounters carry_counters;
-      shade_mesh_items(*carry, carried, carry_counters, nullptr);
-      // Only the vertices both meshes have (an extra item at the end keeps its own colours).
-      const std::size_t shared = std::min(carried.vertices.size(), mesh.vertices.size());
-      for (std::size_t index = 0; index < shared; ++index)
-        for (int lane = 0; lane < 4; ++lane) mesh.vertices[index].color[lane] = carried.vertices[index].color[lane];
-      std::printf("colours carried from draw %lld\n", carry_sequence);
+      for (const UvItem &item : items) {
+        if (!item.mapped) continue;
+        const Stream &stream = streams[item.stream];
+        const std::uint32_t item_run = target_first_run + item.item;
+        std::uint32_t descriptor[4] = {};
+        {
+          const CapturedItem &captured = draw->items[item.item];
+          const VifPacket packet = decode_packet(frame.packets.data() + captured.packet_offset, captured.packet_bytes);
+          std::vector<VifVector> vectors;
+          if (packet.ok && read_vu_vectors(packet.packed.data(), 0xC0u * 16u, 1, vectors))
+            for (int lane = 0; lane < 4; ++lane) descriptor[lane] = vectors[0].v[lane];
+          std::uint32_t c0 = 0;
+          for (std::uint32_t vertex = 0; vertex < item.count && vertex < mesh.vertices.size(); ++vertex)
+            if (mesh.vertices[item.first + vertex].color[0] != mesh.vertices[item.first].color[0]) ++c0;
+          std::printf("  item %u descriptor %08X %08X %08X %08X own rgba %u,%u,%u,%u (%u vary)\n", item.item,
+                      descriptor[0], descriptor[1], descriptor[2], descriptor[3], mesh.vertices[item.first].color[0],
+                      mesh.vertices[item.first].color[1], mesh.vertices[item.first].color[2],
+                      mesh.vertices[item.first].color[3], c0);
+        }
+        {
+          const CapturedItem &captured = draw->items[item.item];
+          std::printf("  item %u light block (%u qwords, source %u):", item.item, captured.light_block_qwords,
+                      captured.light_source);
+          for (std::uint32_t qword = 0; qword < captured.light_block_qwords && qword < 9; ++qword)
+            std::printf(" [%.4g %.4g %.4g %.4g]", lane_float(captured.light_block[qword][0]),
+                        lane_float(captured.light_block[qword][1]), lane_float(captured.light_block[qword][2]),
+                        lane_float(captured.light_block[qword][3]));
+          std::printf("\n");
+        }
+        std::printf("  item %u (run %u, %u vertices, mscal %08X) sources:", item.item, item_run, item.count,
+                    draw->items[item.item].run_mscal);
+        std::uint32_t shown = 0;
+        for (auto entry = lit.rbegin(); entry != lit.rend() && shown < 4; ++entry) {
+          const std::size_t shared = std::min<std::size_t>(entry->colours.size(), item.count);
+          if (shared == 0) continue;
+          int worst = 0;
+          std::uint32_t compared = 0;
+          for (std::size_t vertex = 0; vertex < shared; ++vertex) {
+            const GifVertex &gif = stream.vertices[vertex];
+            if (!gif.has_rgba) continue;
+            const int tapped[4] = {gif.r, gif.g, gif.b, gif.a};
+            for (int lane = 0; lane < 4; ++lane)
+              worst = std::max(worst, std::abs(int(entry->colours[vertex][lane]) - tapped[lane]));
+            ++compared;
+          }
+          if (compared == 0 || worst > 1) continue;
+          std::printf(" draw %u item %u (%zu vertices, %u runs back, mscal %08X dispatch %04X)", entry->draw, entry->item,
+                      entry->colours.size(), item_run - entry->run, entry->mscal, entry->dispatch);
+          ++shown;
+        }
+        std::printf("%s\n", shown == 0 ? " none" : "");
+        // Every earlier item with the same raw positions, nearest first.
+        std::printf("  item %u same geometry:", item.item);
+        for (auto entry = lit.rbegin(); entry != lit.rend(); ++entry) {
+          if (entry->positions.size() != item.count) continue;
+          bool same = true;
+          for (std::uint32_t vertex = 0; vertex < item.count && same; ++vertex)
+            for (int lane = 0; lane < 3; ++lane)
+              same = same && entry->positions[vertex][lane] == mesh.vertices[item.first + vertex].raw_position[lane];
+          if (!same) continue;
+          std::printf(" [draw %u item %u %u back dispatch %04X unlit %u rgba0 %u,%u,%u,%u]", entry->draw, entry->item,
+                      item_run - entry->run, entry->dispatch, entry->unlit, entry->colours[0][0], entry->colours[0][1],
+                      entry->colours[0][2], entry->colours[0][3]);
+        }
+        std::printf("  tap rgba0 %d,%d,%d,%d\n", stream.vertices[0].r, stream.vertices[0].g, stream.vertices[0].b,
+                    stream.vertices[0].a);
+      }
+      return 0;
     }
     for (const UvItem &item : items) {
       if (!item.mapped) continue;
@@ -1617,9 +1721,11 @@ int main(int argc, char **argv) {
     }
     long long carry = -1;
     std::size_t from = 0;
-    for (int index = 5; index + 1 < argc; index += 2) {
-      if (std::string(argv[index]) == "--carry") carry = std::atoll(argv[index + 1]);
-      else if (std::string(argv[index]) == "--from") from = static_cast<std::size_t>(std::atoll(argv[index + 1]));
+    for (int index = 5; index < argc; ++index) {
+      const std::string option = argv[index];
+      if (option == "--find-source") carry = -3;
+      else if (option == "--carry" && index + 1 < argc) carry = std::atoll(argv[++index]);
+      else if (option == "--from" && index + 1 < argc) from = static_cast<std::size_t>(std::atoll(argv[++index]));
     }
     return command_uv(argv[2], argv[3], static_cast<std::uint32_t>(std::atoi(argv[4])), true, carry, from);
   }
