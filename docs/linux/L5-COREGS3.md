@@ -1261,6 +1261,37 @@ Results (MAE against CoreGS 2.0, before `<car>-fix2`, after `<car>-fix3`):
 - CTest 297 (`native_coregs3_wet_reflection`: a 0x0080 car item carries its stream's RGBA; with the switch off, or for a
   0x0B08 item, it does not).
 
+### Citta di Aria: the course invisible, VU1 program 0x0B48 (2026-12-07)
+
+The owner drove Citta di Aria (Audi A4 Touring Car, `private/s4_aria.rec`, card `private/evidence/mycard_pcsx.ps2`):
+under CoreGS 3.0 the town (buildings, walls, road) was missing; only the far landscape underlay, the sky, the crowds and
+a few poles were drawn. Headless replay reproduces it (CoreGS 2.0 references `private/evidence/aria/aria-ref`, before
+`aria-scan`, after `aria-fix`, frames every 250 VBlanks from 1500).
+
+Cause (Confirmed): every excluded course item ran dispatch 0x0B48 (`live world excluded programs`: 370,105 items over
+the replay; at VBlank 4500, 274 items and 10,103 vertices, 40% of the course; capture `private/evidence/aria/cap4500`,
+`gt4_coregs3_render --program-census`). Its layout: V3-32 positions at 0x00, V2-32 UVs at 0x40, V3-32 float normals at
+0x80, a strip table. What it does (Confirmed from the recompiled program, `L_0B48` in `private/deps/vu1-gen`): per
+vertex it dots the float normal at TOPS+0x80 with three light rows (TOPS+201..203), clamps at 0, forms an ambient
+(TOPS+204) plus a colour matrix (TOPS+205..208) times that, clamps it (TOPS+209), converts it to integers and stores it
+back over the normal at TOPS+0x80, then jumps (VI15) into the output routine.
+
+Fix: the course rule selects 0x0B48 and decodes it with the main view's layout; as for 0x0EA0, its lighting is not
+modelled, so each vertex takes the RGBA the VU1 emitted (`colour_emitted`). A/B `GT4_COREGS3_WORLD_0B48=0` (off
+reproduces the old frame exactly).
+
+Results (MAE against CoreGS 2.0):
+- Citta di Aria, VBlanks 3750-5500: 4 to 8 times closer (15668 -> 1961, 23893 -> 3990, 20673 -> 4946, 21150 -> 4645,
+  24902 -> 3299, 21012 -> 3780, 18148 -> 4073, 13853 -> 2023). Every 0x0B48 item took its emitted colour (275,360,
+  none missing); no course item excluded. Sheet `private/evidence/aria/aria-fix-sheet.png` (VBlanks 4250 and 4750;
+  CoreGS 2.0, before, after).
+- Tokyo R246 also has a few 0x0B48 items: GT-R within -50..+25, E55 4250 5704 -> 5539 and 4750 5190 -> 5040, the rest
+  within 15 (`private/evidence/cars/<car>-fix4`).
+- CTest 297 (track fixture: 0x0B48 selected, excluded with the switch off).
+
+Still open: Tokyo R246 still excludes 0x10A8 (900-2,200 items per replay) and Tsukuba 0x0E60 and 0x0B28 (up to 12,858
+and 572): the next course programs to admit the same way.
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

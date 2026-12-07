@@ -64,5 +64,10 @@ std::uint32_t world_program_dispatch(std::uint32_t raw_dispatch) noexcept;
 bool experimental_world_dispatch(std::uint32_t dispatch) noexcept;
 
 WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept;
+// TASK-090 (Citta di Aria, docs/linux/L5-COREGS3.md): the course rule selects program 0x0B48 (a lighting pre-pass into
+// the main view's output; colour from the emitted stream). GT4_COREGS3_WORLD_0B48=0 excludes it again, as before this
+// fix. One process-wide setting.
+void set_world_program_0b48(bool enabled) noexcept;
+bool world_program_0b48() noexcept;
 
 }  // namespace gt4::coregs3

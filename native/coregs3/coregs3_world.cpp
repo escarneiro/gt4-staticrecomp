@@ -1,6 +1,7 @@
 // TASK-090 CoreGS 3.0: the world item selection rule. See coregs3_world.hpp.
 #include "coregs3_world.hpp"
 
+#include <atomic>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -25,6 +26,13 @@ const char *world_exclusion_name(WorldExclusion exclusion) noexcept {
 // TASK-090 C0 diagnostic (docs/linux/L5-COREGS3.md): GT4_COREGS3_WORLD_EXTRA_DISPATCH=<hex>[,<hex>...] lets course
 // items of a program the rule does not know through, decoded as the main view. An experiment to measure a program
 // family; never a default.
+namespace {
+std::atomic<bool> g_world_program_0b48{true};
+}  // namespace
+
+void set_world_program_0b48(bool enabled) noexcept { g_world_program_0b48.store(enabled); }
+bool world_program_0b48() noexcept { return g_world_program_0b48.load(); }
+
 bool experimental_world_dispatch(std::uint32_t dispatch) noexcept {
   static const std::vector<std::uint32_t> extra = [] {
     std::vector<std::uint32_t> list;
@@ -109,6 +117,9 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
   case 0x1508u:  // TASK-090 C0: the sky's three-qword gain program, High Speed Ring's course geometry too
   case 0x12C8u:  // TASK-090 C0: High Speed Ring's main course program, the main view's layout with a V3-32 UV array
   case 0x0EA0u:  // TASK-090 C0: High Speed Ring's point-lit course program (bridge, grandstands): the main view's layout
+    break;
+  case 0x0B48u:  // TASK-090: Citta di Aria's course program (a directional-light pre-pass): the main view's layout
+    if (!world_program_0b48()) return WorldExclusion::itop_other;
     break;
   default:
     if (experimental_world_dispatch(item.dispatch)) break;

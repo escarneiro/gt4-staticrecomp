@@ -4863,6 +4863,11 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 Citta di Aria: the course rule selects program 0x0B48 (GT4_COREGS3_WORLD_0B48=0 excludes it, as before).
+  {
+    const char *aria = std::getenv("GT4_COREGS3_WORLD_0B48");
+    gt4::coregs3::set_world_program_0b48(aria == nullptr || std::strcmp(aria, "0") != 0);
+  }
   // TASK-090 350z rear window: car pass-through items take their emitted RGBA (GT4_COREGS3_CAR_EMITTED_PASSTHROUGH=0
   // keeps the decoded colour, as before).
   {

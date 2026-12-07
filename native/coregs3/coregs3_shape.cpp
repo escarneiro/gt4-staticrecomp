@@ -256,6 +256,13 @@ std::uint32_t resolve_world_dispatch(std::uint32_t raw_dispatch, const VifPacket
   // 0x40 and V3-8 normals at 0x80 for its point light, decoded as the main view. Evidence: its items pair with their
   // emitted GIF records by UV equality. Its colour is the lit one the VU1 emitted (TextureBinding::vertex_rgba).
   if (dispatch == 0x0EA0u) return 0x0080u;
+  // 0x0B48 (Citta di Aria, 274 course items, 40% of the course's vertices at VBlank 4500 of s4_aria.rec): V3-32
+  // positions at 0x00, V2-32 UVs at 0x40 and V3-32 float normals at 0x80. Confirmed from the recompiled program
+  // (L_0B48): per vertex it lights the normal at TOPS+0x80 with three light rows (TOPS+201..203), an ambient (204), a
+  // colour matrix (205..208) and a clamp (209), stores the integer colour back over the normal at TOPS+0x80, then jumps
+  // (VI15) into the output routine. Decoded as the main view; its colour is the one the VU1 emitted
+  // (TextureBinding::vertex_rgba), as for 0x0EA0.
+  if (dispatch == 0x0B48u) return 0x0080u;
   if (dispatch != 0x14F8u) return dispatch;
   const WorldFamilyFacts facts = world_family_facts(packet);
   const bool two_keys = facts.descriptor && facts.count != 0 && facts.positions_at_20 >= facts.count &&

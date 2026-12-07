@@ -54,6 +54,8 @@ Open, roughly by visibility:
   (car position runs, uploaded car matrices) and the 350z's white rear-window slab (car 0x0080 items take their emitted
   colour); the E55's black rear window and sky band (not in the replay frames) and its frame 4750 (+2% since the slab
   fix) are open;
+- Citta di Aria's course was invisible (program 0x0B48 excluded): fixed 2026-12-07; Tokyo still excludes 0x10A8 and
+  Tsukuba 0x0E60/0x0B28 (smaller missing scenery);
 - wrong paint on some opponent cars (for example a white RS200 drawn yellow and green);
 - after the finish, the 3D layer is drawn over the result screens;
 - two frames of the previous shot after each pre-race camera cut;

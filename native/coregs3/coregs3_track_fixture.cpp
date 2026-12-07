@@ -792,6 +792,11 @@ void check_world_selection() {
   require(world_item_exclusion(other) == WorldExclusion::none, "High Speed Ring's 0x12C8 is selected");
   other.dispatch = 0x0EA0u;
   require(world_item_exclusion(other) == WorldExclusion::none, "High Speed Ring's point-lit 0x0EA0 is selected");
+  other.dispatch = 0x0B48u;
+  require(world_item_exclusion(other) == WorldExclusion::none, "Citta di Aria's 0x0B48 is selected");
+  set_world_program_0b48(false);
+  require(world_item_exclusion(other) == WorldExclusion::itop_other, "with its switch off 0x0B48 is excluded again");
+  set_world_program_0b48(true);
   other.dispatch = 0x0F00u;
   require(world_item_exclusion(other) == WorldExclusion::itop_other,
           "an unmeasured program is not a course family and is excluded in the course pass");
