@@ -374,6 +374,10 @@ struct Gpu::Impl {
   // (HD 620: about 2x, 3x with a texture). The pixels are the same. GT4_CORE2_ROP=0 / 1 forces it off / on (default: on an
   // integrated GPU); GT4_CORE2_ROP_FILLS=0 keeps the constant fills in compute (A/B).
   bool ropOn = false;
+  // TASK-090 C2: every image (the display image included) is created attachable (mutable format, R8G8B8A8_UNORM view
+  // format, colour attachment usage) without turning on the ROP path, so the CoreGS 3.0 layer can draw its opaque items
+  // into the display image through a native colour attachment (GT4_COREGS3_ATTACH=1, read by both).
+  bool attachImages = false;
   bool dualSourceBlend = false;
   const bool ropFills = std::getenv("GT4_CORE2_ROP_FILLS") == nullptr || std::strcmp(std::getenv("GT4_CORE2_ROP_FILLS"), "0") != 0;
   VkShaderModule ropModule = VK_NULL_HANDLE, ropBlendModule = VK_NULL_HANDLE;
@@ -755,7 +759,7 @@ struct Gpu::Impl {
     VkImageFormatListCreateInfo formatList{VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
     formatList.viewFormatCount = 2;
     formatList.pViewFormats = ropFormats;
-    if (ropOn) {
+    if (ropOn || attachImages) {
       info.flags |= VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
       info.usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
       info.pNext = &formatList;
@@ -2988,6 +2992,13 @@ bool Gpu::Init(const gpu::VulkanHandles &handles, std::uint32_t scale, float shi
       s.ropOn = true;
     }
     std::fprintf(stderr, "[core2] colour attachment path (IN-481) %s" "\n", s.ropOn ? "on" : "off");
+    {
+      // The switch alone decides (not GT4_COREGS3): the present layer reads the same one, so it never makes an RGBA8
+      // view of an image created without it. R8G8B8A8_UNORM colour attachments are required of every Vulkan device.
+      const char *attach = std::getenv("GT4_COREGS3_ATTACH");
+      s.attachImages = attach != nullptr && std::strcmp(attach, "0") != 0;
+      if (s.attachImages) std::fprintf(stderr, "[core2] images attachable for the CoreGS 3.0 colour attachment (C2)\n");
+    }
   }
   if (handles.pixelInterlock) {
     s.interlockModule = s.make_module(hwgs::shaders::hw_pixel_uber_core2_interlock_words, hwgs::shaders::hw_pixel_uber_core2_interlock_word_count, error);

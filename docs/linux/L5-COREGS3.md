@@ -1038,6 +1038,40 @@ destination, unmasked bytes), the unordered storage-image hazard of the handoff 
 by the interlock today; native attachments (C2) order it by the API. Not yet checked: the depth image itself (it has no
 transfer usage; its effects are checked through the colour of later draws). CTest 296 + 1 skipped.
 
+### Milestone C2: opaque items through a native colour attachment (2026-12-06, opt-in)
+
+`GT4_COREGS3_ATTACH=1` (A/B; default off). The opaque items (world and car ranges with no alpha-test discard, no blend,
+no DATE, no FBMSK) are drawn through a native colour attachment, the display image's `R8G8B8A8_UNORM` view, so the API
+orders their writes instead of the pixel interlock. Everything else stays on the storage-image path.
+
+- CoreGS 2.0 (`core2_gpu.cpp`): with the switch, every image, the display image included, is created as its own ROP
+  path (IN-481) creates them: `MUTABLE_FORMAT`, view formats R32_UINT and R8G8B8A8_UNORM, colour attachment usage. The
+  ROP path itself stays off. The same switch is read by both sides, so the layer never views an image created without it.
+- Shaders: `COREGS3_ATTACH=1` variants of `coregs3_car.frag` and `coregs3_world.frag`
+  (`coregs3_{car,world}_fragment_attach`): the same colour stage and post chain, with the final word's bytes written to
+  `location 0` (`byte / 255` stores the same byte in a UNORM attachment) instead of `imageStore`. They never read the
+  display word.
+- Present layer: the tick starts in the depth-only pass (depth cleared, now stored with the switch on). A run of
+  attachable items switches to `attach_pass` (RGBA8 view + depth, both loaded), and the next storage-image item back to
+  `load_pass` (depth loaded). Each switch ends the pass and puts a fragment/attachment barrier between the two kinds of
+  write; after the last pass a barrier hands the attachment writes to the post pass and the composite. Counters:
+  `attach_draws`, `attach_switches` on the present report line.
+
+Results:
+- `native_coregs3_raster` now runs every scene on both paths, over a target created attachable, plus a ninth scene that
+  switches paths four times (opaque, blend, opaque, cutout, opaque). With the interlock, 9 of 9 on both paths (RX 6600;
+  lavapipe the same). **Without it, the attachment path passes 9 of 9**; the storage path fails 4 or 5 (varies by run).
+- Real frames (Tokyo replay, VBlanks 3300-3311, 1x): the attachment run differs from two earlier storage runs by 7 and
+  23 pixels in 12 frames, while those two differ from each other by 20 (run-to-run variation). Today's storage run was
+  the odd one: 104 pixels on frame 3307 against all three.
+- Counters over that run: 60,228 attachment draws, 21,379 pass switches (about 70 per frame).
+- Speed (B-1 bench, VBlanks 14300-14600, two runs each): storage 73.1 and 71.1 VBlanks/s; attachment 74.1 and
+  79.9. Tick record time 0.33-0.35 against 0.36-0.38 ms. No cost measured on this GPU.
+
+Next: C3 (supported or fallback classification, with counters per reason), C4 (alpha-tested cutouts on the attachment
+path: a discard in the attachment variant leaves no colour, and the depth pre-pass already handles their depth), C5
+(the blend modes fixed-function blending represents exactly).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order

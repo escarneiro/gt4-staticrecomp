@@ -520,6 +520,22 @@ struct PresentLayer::Impl {
   VkDescriptorSetLayout set_layout = VK_NULL_HANDLE;
   VkPipelineLayout pipeline_layout = VK_NULL_HANDLE;
   VkRenderPass render_pass = VK_NULL_HANDLE;
+  // TASK-090 C2: the native colour attachment path. The tick starts in render_pass (depth cleared); a run of attachable
+  // items switches to attach_pass (the target's RGBA8 view and the depth, both loaded), and the next storage-image item
+  // back to load_pass (depth loaded). Each switch ends the pass and puts a barrier between the two kinds of write.
+  bool attach_enabled = false;
+  VkRenderPass load_pass = VK_NULL_HANDLE;
+  VkRenderPass attach_pass = VK_NULL_HANDLE;
+  VkShaderModule car_attach_fragment_module = VK_NULL_HANDLE;
+  VkShaderModule world_attach_fragment_module = VK_NULL_HANDLE;
+  VkPipeline car_attach_pipeline = VK_NULL_HANDLE;
+  VkPipeline car_attach_nodepth_pipeline = VK_NULL_HANDLE;
+  VkPipeline world_attach_pipeline = VK_NULL_HANDLE;
+  VkImageView pending_attach_view = VK_NULL_HANDLE;
+  VkFramebuffer pending_attach_framebuffer = VK_NULL_HANDLE;
+  // The attachment pipelines' colour state: every channel written, no blend (set up with attach_pass).
+  VkPipelineColorBlendAttachmentState attach_blend_attachment{};
+  VkPipelineColorBlendStateCreateInfo attach_blend_state{VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO};
   VkPipeline pipeline = VK_NULL_HANDLE;
   VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
   VkDescriptorSet descriptor_set = VK_NULL_HANDLE;
@@ -955,6 +971,14 @@ struct PresentLayer::Impl {
     world_sky_pipeline = VK_NULL_HANDLE;
     world_vertex_module = VK_NULL_HANDLE;
     world_fragment_module = VK_NULL_HANDLE;
+    for (VkPipeline *attach : {&car_attach_pipeline, &car_attach_nodepth_pipeline, &world_attach_pipeline}) {
+      if (*attach != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, *attach, nullptr);
+      *attach = VK_NULL_HANDLE;
+    }
+    for (VkShaderModule *attach : {&car_attach_fragment_module, &world_attach_fragment_module}) {
+      if (*attach != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, *attach, nullptr);
+      *attach = VK_NULL_HANDLE;
+    }
   }
 
   void destroy_fragment_counter() {
@@ -1010,6 +1034,10 @@ struct PresentLayer::Impl {
     target_copy_module = VK_NULL_HANDLE;
     for (VkDescriptorSet &set : target_copy_sets) set = VK_NULL_HANDLE;
     if (render_pass != VK_NULL_HANDLE) gt4_hwd_vkDestroyRenderPass(device, render_pass, nullptr);
+    if (load_pass != VK_NULL_HANDLE) gt4_hwd_vkDestroyRenderPass(device, load_pass, nullptr);
+    if (attach_pass != VK_NULL_HANDLE) gt4_hwd_vkDestroyRenderPass(device, attach_pass, nullptr);
+    load_pass = VK_NULL_HANDLE;
+    attach_pass = VK_NULL_HANDLE;
     if (pipeline_layout != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipelineLayout(device, pipeline_layout, nullptr);
     if (descriptor_pool != VK_NULL_HANDLE) gt4_hwd_vkDestroyDescriptorPool(device, descriptor_pool, nullptr);
     if (set_layout != VK_NULL_HANDLE) gt4_hwd_vkDestroyDescriptorSetLayout(device, set_layout, nullptr);
@@ -1263,7 +1291,8 @@ struct PresentLayer::Impl {
     depth.format = kDepthFormat;
     depth.samples = VK_SAMPLE_COUNT_1_BIT;
     depth.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-    depth.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    // TASK-090 C2: kept when the tick may continue in another pass.
+    depth.storeOp = attach_enabled ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
     depth.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     depth.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     depth.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;  // the contents are cleared every pass
@@ -1283,6 +1312,48 @@ struct PresentLayer::Impl {
     if (gt4_hwd_vkCreateRenderPass(config.device, &pass_info, nullptr, &render_pass) != VK_SUCCESS) {
       error = "vkCreateRenderPass failed for the CoreGS 3.0 present layer";
       return false;
+    }
+    if (attach_enabled) {
+      // TASK-090 C2: the same depth attachment loaded (load_pass: compatible with render_pass, so its framebuffer and
+      // pipelines serve), and the colour + depth pass of the attachable items.
+      VkAttachmentDescription loaded = depth;
+      loaded.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+      loaded.initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+      pass_info.pAttachments = &loaded;
+      if (gt4_hwd_vkCreateRenderPass(config.device, &pass_info, nullptr, &load_pass) != VK_SUCCESS) {
+        error = "vkCreateRenderPass failed for the CoreGS 3.0 depth-load pass";
+        return false;
+      }
+      VkAttachmentDescription attachments[2]{};
+      attachments[0].format = VK_FORMAT_R8G8B8A8_UNORM;
+      attachments[0].samples = VK_SAMPLE_COUNT_1_BIT;
+      attachments[0].loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+      attachments[0].storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+      attachments[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+      attachments[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+      attachments[0].initialLayout = VK_IMAGE_LAYOUT_GENERAL;
+      attachments[0].finalLayout = VK_IMAGE_LAYOUT_GENERAL;
+      attachments[1] = loaded;
+      const VkAttachmentReference colour_reference{0, VK_IMAGE_LAYOUT_GENERAL};
+      VkAttachmentReference loaded_reference = depth_reference;
+      loaded_reference.attachment = 1;
+      VkSubpassDescription attach_subpass = subpass;
+      attach_subpass.colorAttachmentCount = 1;
+      attach_subpass.pColorAttachments = &colour_reference;
+      attach_subpass.pDepthStencilAttachment = &loaded_reference;
+      VkRenderPassCreateInfo attach_info = pass_info;
+      attach_info.attachmentCount = 2;
+      attach_info.pAttachments = attachments;
+      attach_info.pSubpasses = &attach_subpass;
+      if (gt4_hwd_vkCreateRenderPass(config.device, &attach_info, nullptr, &attach_pass) != VK_SUCCESS) {
+        error = "vkCreateRenderPass failed for the CoreGS 3.0 colour attachment pass";
+        return false;
+      }
+      attach_blend_attachment = VkPipelineColorBlendAttachmentState{};
+      attach_blend_attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                                               VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+      attach_blend_state.attachmentCount = 1;
+      attach_blend_state.pAttachments = &attach_blend_attachment;
     }
 
     VkPipelineShaderStageCreateInfo stages[2]{};
@@ -1373,6 +1444,10 @@ struct PresentLayer::Impl {
                                    : hwgs::shaders::coregs3_car_fragment_depth_word_count,
                      car_depth_fragment_module, error))
       return false;
+    if (attach_enabled && !make_shader(hwgs::shaders::coregs3_car_fragment_attach_words,
+                                       hwgs::shaders::coregs3_car_fragment_attach_word_count,
+                                       car_attach_fragment_module, error))
+      return false;
     {
       VkPipelineShaderStageCreateInfo car_stages[2]{};
       car_stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -1424,6 +1499,18 @@ struct PresentLayer::Impl {
         if (gt4_hwd_vkCreateGraphicsPipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &target) != VK_SUCCESS) {
           error = "vkCreateGraphicsPipelines failed for the CoreGS 3.0 textured car stage";
           return false;
+        }
+        if (attach_enabled && pass < 2) {
+          // TASK-090 C2: the same colour stage writing the colour attachment (no blend: the final word's bytes).
+          car_stages[1].module = car_attach_fragment_module;
+          info.renderPass = attach_pass;
+          info.pColorBlendState = &attach_blend_state;
+          VkPipeline &attach = pass == 0 ? car_attach_pipeline : car_attach_nodepth_pipeline;
+          if (gt4_hwd_vkCreateGraphicsPipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &attach) !=
+              VK_SUCCESS) {
+            error = "vkCreateGraphicsPipelines failed for the CoreGS 3.0 car colour attachment stage";
+            return false;
+          }
         }
       }
     }
@@ -1632,7 +1719,7 @@ struct PresentLayer::Impl {
   // push constant. `depth_test` is false only for the sky background (no depth test, no depth write); `depth_write` is
   // false for the colour draw after a depth pre-pass; `fragment` is the colour stage or the depth pre-pass stage.
   bool make_world_pipeline(VkPipeline &pipeline, bool depth_test, bool depth_write, VkShaderModule fragment,
-                           std::string &error) {
+                           std::string &error, bool attach = false) {
     VkPipelineShaderStageCreateInfo stages[2]{};
     stages[0].sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     stages[0].stage = VK_SHADER_STAGE_VERTEX_BIT;
@@ -1695,6 +1782,10 @@ struct PresentLayer::Impl {
     pipeline_info.pDynamicState = &dynamic;
     pipeline_info.layout = pipeline_layout;
     pipeline_info.renderPass = render_pass;
+    if (attach) {  // TASK-090 C2
+      pipeline_info.renderPass = attach_pass;
+      pipeline_info.pColorBlendState = &attach_blend_state;
+    }
     if (gt4_hwd_vkCreateGraphicsPipelines(config.device, VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &pipeline) !=
         VK_SUCCESS) {
       error = "vkCreateGraphicsPipelines failed for the CoreGS 3.0 world stage";
@@ -1808,7 +1899,12 @@ struct PresentLayer::Impl {
     if (!make_world_pipeline(world_pipeline, true, true, world_fragment_module, error) ||
         !make_world_pipeline(world_sky_pipeline, false, false, world_fragment_module, error) ||
         !make_world_pipeline(world_nodepth_pipeline, true, false, world_fragment_module, error) ||
-        !make_world_pipeline(world_depth_pipeline, true, true, world_depth_fragment_module, error))
+        !make_world_pipeline(world_depth_pipeline, true, true, world_depth_fragment_module, error) ||
+        (attach_enabled && (!make_shader(hwgs::shaders::coregs3_world_fragment_attach_words,
+                                         hwgs::shaders::coregs3_world_fragment_attach_word_count,
+                                         world_attach_fragment_module, error) ||
+                            !make_world_pipeline(world_attach_pipeline, true, true, world_attach_fragment_module,
+                                                 error, true))))
       return false;
     if (!create_world_vertex_buffer(kInitialWorldVertexBytes, error)) return false;
     if (!create_atlas(error)) return false;
@@ -3827,6 +3923,14 @@ struct PresentLayer::Impl {
       gt4_hwd_vkDestroyImageView(device, pending_target_view, nullptr);
       pending_target_view = VK_NULL_HANDLE;
     }
+    if (pending_attach_framebuffer != VK_NULL_HANDLE) {
+      gt4_hwd_vkDestroyFramebuffer(device, pending_attach_framebuffer, nullptr);
+      pending_attach_framebuffer = VK_NULL_HANDLE;
+    }
+    if (pending_attach_view != VK_NULL_HANDLE) {
+      gt4_hwd_vkDestroyImageView(device, pending_attach_view, nullptr);
+      pending_attach_view = VK_NULL_HANDLE;
+    }
     return true;
   }
 
@@ -3894,10 +3998,38 @@ struct PresentLayer::Impl {
       error = "vkCreateImageView failed for the composed display image";
       return false;
     }
+    // TASK-090 C2: the target's RGBA8 view and the colour + depth framebuffer of the attachment pass.
+    VkImageView attach_view = VK_NULL_HANDLE;
+    VkFramebuffer attach_framebuffer = VK_NULL_HANDLE;
     const auto destroy_target_view = [&] {
       if (target_view != VK_NULL_HANDLE) gt4_hwd_vkDestroyImageView(device, target_view, nullptr);
       target_view = VK_NULL_HANDLE;
+      if (attach_framebuffer != VK_NULL_HANDLE) gt4_hwd_vkDestroyFramebuffer(device, attach_framebuffer, nullptr);
+      attach_framebuffer = VK_NULL_HANDLE;
+      if (attach_view != VK_NULL_HANDLE) gt4_hwd_vkDestroyImageView(device, attach_view, nullptr);
+      attach_view = VK_NULL_HANDLE;
     };
+    if (attach_enabled) {
+      VkImageViewCreateInfo rgba = view_info;
+      rgba.format = VK_FORMAT_R8G8B8A8_UNORM;
+      bool made = gt4_hwd_vkCreateImageView(device, &rgba, nullptr, &attach_view) == VK_SUCCESS;
+      if (made) {
+        const VkImageView views[2] = {attach_view, depth_view};
+        VkFramebufferCreateInfo framebuffer_info{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        framebuffer_info.renderPass = attach_pass;
+        framebuffer_info.attachmentCount = 2;
+        framebuffer_info.pAttachments = views;
+        framebuffer_info.width = width;
+        framebuffer_info.height = height;
+        framebuffer_info.layers = 1;
+        made = gt4_hwd_vkCreateFramebuffer(device, &framebuffer_info, nullptr, &attach_framebuffer) == VK_SUCCESS;
+      }
+      if (!made) {
+        destroy_target_view();
+        error = "the colour attachment view or framebuffer of the composed display image failed (C2)";
+        return false;
+      }
+    }
     VkDescriptorImageInfo image_descriptor{VK_NULL_HANDLE, target_view, VK_IMAGE_LAYOUT_GENERAL};
     VkWriteDescriptorSet write{VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET};
     write.dstSet = descriptor_set;
@@ -3969,12 +4101,40 @@ struct PresentLayer::Impl {
                                     nullptr);
     last_world_draw_calls = 0;
     std::uint64_t prepass_draws = 0;  // TASK-090 C0: ranges drawn with a depth pre-pass this tick
+    // TASK-090 C2: which pass is open (the tick starts in render_pass), the pipeline bound in it, and the counts.
+    bool in_attach = false;
+    VkPipeline bound_pipeline = VK_NULL_HANDLE;
+    std::uint64_t attach_draws = 0, attach_switches = 0;
+    const auto use_attach = [&](bool want) {
+      if (want == in_attach) return;
+      gt4_hwd_vkCmdEndRenderPass(command);
+      VkMemoryBarrier between{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+      between.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                              VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+      between.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT |
+                              VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                              VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                              VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+      const VkPipelineStageFlags stages =
+          VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+          VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      gt4_hw_vkCmdPipelineBarrier(command, stages, stages, 0, 1, &between, 0, nullptr, 0, nullptr);
+      VkRenderPassBeginInfo next{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+      next.renderPass = want ? attach_pass : load_pass;
+      next.framebuffer = want ? attach_framebuffer : framebuffer;
+      next.renderArea = {{0, 0}, {width, height}};
+      gt4_hwd_vkCmdBeginRenderPass(command, &next, VK_SUBPASS_CONTENTS_INLINE);
+      in_attach = want;
+      bound_pipeline = VK_NULL_HANDLE;
+      ++attach_switches;
+    };
     // TASK-090 live world: the sky first (background: no depth test or write), then the far underlay and the course
     // (depth = 1/cw, GEQUAL like the car pass, so the world and the cars occlude each other correctly), then the cars.
     if (live_world_enabled && fb.world_valid && !fb.world_ranges.empty()) {
       const VkDeviceSize world_offset = 0;
       gt4_hwd_vkCmdBindVertexBuffers(command, 0, 1, &world_vertex_buffer, &world_offset);
       gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, world_sky_pipeline);
+      bound_pipeline = world_sky_pipeline;
       const auto draw_world_range = [&](const WorldRange &range) {
         WorldPush push = range.push;
         // The presentation timeline's matrix for this object: at 60 Hz it is the captured one (byte-identical), between
@@ -3995,11 +4155,10 @@ struct PresentLayer::Impl {
       for (const WorldRange &range : fb.world_ranges)
         if (range.sky) draw_world_range(range);
       // TASK-090 C0: a range that can discard draws its depth pre-pass first, then its colour with depth write off.
-      VkPipeline world_bound = VK_NULL_HANDLE;
       const auto bind_world = [&](VkPipeline selected) {
-        if (selected == world_bound) return;
+        if (selected == bound_pipeline) return;
         gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
-        world_bound = selected;
+        bound_pipeline = selected;
       };
       // A run of consecutive opaque cutouts (no blend, no FBMSK) shares one pre-pass: all their depth draws, then all
       // their colours. That is exact for opaque writes under GEQUAL: each pixel keeps the nearest passing fragment of
@@ -4017,11 +4176,17 @@ struct PresentLayer::Impl {
           continue;
         }
         if (!depth_prepass || !range.may_discard) {
-          bind_world(world_pipeline);
+          // TASK-090 C2: an opaque range (no discard, blend or FBMSK) goes through the colour attachment.
+          const bool attach = attach_enabled && !range.may_discard && (range.push.flags & kWorldFlagBlend) == 0 &&
+                              range.push.fbmsk == 0;
+          use_attach(attach);
+          bind_world(attach ? world_attach_pipeline : world_pipeline);
           draw_world_range(range);
+          attach_draws += attach ? 1u : 0u;
           ++index;
           continue;
         }
+        use_attach(false);
         std::size_t end = index + 1;
         if (opaque_cutout(range))
           while (end < ranges_in.size() && !ranges_in[end].sky && opaque_cutout(ranges_in[end])) ++end;
@@ -4040,17 +4205,20 @@ struct PresentLayer::Impl {
       // ZBUF.ZMSK rule (the reflection and the alpha-only glass/shadow items use the no-write pipeline). The reflection
       // ranges' written fragments are counted by the fragment stage itself (kCarFlagCountReflection), which is the
       // offline control's own definition.
-      VkPipeline bound = VK_NULL_HANDLE;
       for (std::size_t range_index = 0; range_index < car_ranges.size(); ++range_index) {
         const CarRange &range = car_ranges[range_index];
         // TASK-090 C0: a depth-writing range that can discard draws its depth pre-pass first, then its colour on the
         // no-write pipeline.
         const bool prepass = depth_prepass && range.depth_write && range.may_discard;
         const auto bind_car = [&](VkPipeline selected) {
-          if (selected == bound) return;
+          if (selected == bound_pipeline) return;
           gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
-          bound = selected;
+          bound_pipeline = selected;
         };
+        // TASK-090 C2: an opaque range (no discard, blend, DATE or FBMSK) goes through the colour attachment.
+        const bool attach = attach_enabled && !prepass && !range.may_discard &&
+                            (range.push.flags & (kCarFlagBlend | kCarFlagDate)) == 0 && range.push.fbmsk == 0;
+        use_attach(attach);
         WorldPush push = range.push;
         for (int word = 0; word < 4; ++word) push.post[word] = post_words[word];
         gt4_hwd_vkCmdPushConstants(command, pipeline_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT,
@@ -4060,10 +4228,15 @@ struct PresentLayer::Impl {
           gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
           ++prepass_draws;
         }
-        bind_car(range.depth_write && !prepass ? car_pipeline : car_nodepth_pipeline);
+        if (attach)
+          bind_car(range.depth_write ? car_attach_pipeline : car_attach_nodepth_pipeline);
+        else
+          bind_car(range.depth_write && !prepass ? car_pipeline : car_nodepth_pipeline);
         gt4_hwd_vkCmdDraw(command, range.count, 1, range.first, 0);
+        attach_draws += attach ? 1u : 0u;
       }
     } else {
+      use_attach(false);
       gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
       for (const DrawRange &range : ranges) {
         // The car fragment stage reads the post word too, so the push covers the whole struct for both stages.
@@ -4077,6 +4250,16 @@ struct PresentLayer::Impl {
     }
     gt4_hwd_vkCmdEndRenderPass(command);
     gt4::coregs3::present::mutable_counters().depth_prepass_draws += prepass_draws;
+    gt4::coregs3::present::mutable_counters().attach_draws += attach_draws;
+    gt4::coregs3::present::mutable_counters().attach_switches += attach_switches;
+    if (attach_switches != 0) {
+      // TASK-090 C2: the colour attachment writes reach whatever reads the image next (the post pass, the composite).
+      VkMemoryBarrier written{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+      written.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+      written.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                  VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &written, 0, nullptr, 0, nullptr);
+    }
     if (post_pass_now) {
       // TASK-090 C0: the post chain once over the whole 3D image, after every world and car fragment (their GS blends
       // read the game's own colour range), before the 2D layer is composited over it.
@@ -4135,6 +4318,10 @@ struct PresentLayer::Impl {
     submission_pending = true;
     pending_target_view = target_view;  // destroyed after this submission's fence wait
     target_view = VK_NULL_HANDLE;
+    pending_attach_view = attach_view;
+    pending_attach_framebuffer = attach_framebuffer;
+    attach_view = VK_NULL_HANDLE;
+    attach_framebuffer = VK_NULL_HANDLE;
     tick_timing.lap(PhaseTimes::tick_record);
     if (tick_wait && !finish_pending_submission()) {
       error = "vkWaitForFences failed after the CoreGS 3.0 present pass";
@@ -4322,6 +4509,9 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   {
     const char *interlock = std::getenv("GT4_COREGS3_INTERLOCK");
     s.use_interlock = config.pixel_interlock && !(interlock != nullptr && std::strcmp(interlock, "0") == 0);
+    const char *attach = std::getenv("GT4_COREGS3_ATTACH");
+    s.attach_enabled = config.colour_attachment || (attach != nullptr && std::strcmp(attach, "0") != 0);
+    if (s.attach_enabled) std::fprintf(stderr, "[coregs3] present: opaque items through the colour attachment (C2)\n");
     std::fprintf(stderr, "[coregs3] present display-word ordering: %s\n",
                  s.use_interlock ? "pixel interlock" : config.pixel_interlock ? "unordered (GT4_COREGS3_INTERLOCK=0)"
                                                                              : "unordered (no pixel interlock)");

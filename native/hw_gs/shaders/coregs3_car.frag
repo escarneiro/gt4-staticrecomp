@@ -28,6 +28,16 @@
 #ifndef COREGS3_DEPTH_ONLY
 #define COREGS3_DEPTH_ONLY 0
 #endif
+// TASK-090 C2: COREGS3_ATTACH=1 is the variant for the native colour attachment (the display image's RGBA8 view): only
+// for items with no blend, no DATE, no FBMSK and no alpha-test discard, so it never reads the display word; the final
+// word's bytes go to the colour output (byte / 255 stores the same byte in an RGBA8 UNORM attachment), and the API, not
+// the interlock, orders overlapping fragments.
+#ifndef COREGS3_ATTACH
+#define COREGS3_ATTACH 0
+#endif
+#if COREGS3_ATTACH
+layout(location = 0) out vec4 attach_colour;
+#endif
 #if COREGS3_INTERLOCK
 // TASK-090 C0: with pixel interlock the read-modify-write of the display word runs in primitive order for overlapping
 // fragments, across draws too. Without it an earlier draw's store could land after a later one's (the car's 8x8-block
@@ -262,10 +272,12 @@ void main() {
             // The offline prefetch write: the lit colour with an opaque alpha, no blend, no FBMSK.
             word = result.x | (result.y << 8) | (result.z << 16) | (255u << 24);
         } else {
+#if !COREGS3_ATTACH
             if (!old_read) {
                 old_word = imageLoad(display_image, at).x;
                 old_read = true;
             }
+#endif
             // The captured post chain on this fragment's final colour (the alpha lane is not post-processed).
             const uvec4 post = post_epilogue(uvec4(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu,
                                                    (word >> 24) & 0xFFu), world.post, uvec2(at));
@@ -274,7 +286,12 @@ void main() {
             if (fbmsk != 0u) word = (old_word & fbmsk) | (word & ~fbmsk);
         }
         if ((flags & kFlagCountReflection) != 0u) atomicAdd(counters.reflection_fragments, 1u);
+#if COREGS3_ATTACH
+        attach_colour = vec4(float(word & 0xFFu), float((word >> 8) & 0xFFu), float((word >> 16) & 0xFFu),
+                             float(word >> 24)) / 255.0;
+#else
         imageStore(display_image, at, uvec4(word, 0u, 0u, 0u));
+#endif
     }
 #endif  // !COREGS3_DEPTH_ONLY
 #if COREGS3_INTERLOCK

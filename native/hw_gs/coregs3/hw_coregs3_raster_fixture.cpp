@@ -14,6 +14,9 @@
 // cutout in front of an opaque surface in both orders, two equal-depth overlapping parts, a blended layer, a DATE layer
 // over a destination-alpha pattern and an FBMSK layer. Exit 77 (skipped) without a Vulkan 1.2 device that can run the
 // layer (D32 depth attachment, depth clamp).
+// TASK-090 C2: every scene runs twice, on the storage-image path and with the native colour attachment
+// (PresentConfig::colour_attachment: the opaque items through the target's RGBA8 view), over a target created
+// attachable as CoreGS 2.0 creates its display image then; one more scene switches between the two paths repeatedly.
 
 #include "coregs3/hw_coregs3_present.hpp"
 #include "hw_gs_vulkan_loader.hpp"
@@ -179,6 +182,15 @@ std::vector<Scene> scenes() {
     out.push_back(std::move(s));
   }
   {
+    Scene s{"path switches: opaque, blend, opaque, cutout, opaque"};
+    s.add(Rect{4, 4, 60, 60}, 5.0f, 0x80101080u);                                        // opaque far
+    s.add(left, 4.0f, 0x40FF0000u, kZGequal, kPrimBlend, kAlphaMix, 0, 1);                // blended
+    s.add(Rect{16, 16, 48, 48}, 3.0f, 0x8000C000u);                                       // opaque nearer
+    s.add(right, 2.0f, 0x00FFFFFFu);                                                      // cutout: no colour, no depth
+    s.add(Rect{20, 36, 60, 44}, 2.5f, 0x80C0C0C0u);                                       // opaque, behind the cutout
+    out.push_back(std::move(s));
+  }
+  {
     Scene s{"FBMSK layer"};
     s.add(left, 3.0f, 0x80112233u);
     s.add(right, 3.0f, 0x80AABBCCu, kTestOpaque, 0, 0, 0xFF00FF00u);  // keeps the old alpha and green bytes
@@ -325,7 +337,15 @@ struct Target {
     image_info.arrayLayers = 1;
     image_info.samples = VK_SAMPLE_COUNT_1_BIT;
     image_info.tiling = VK_IMAGE_TILING_OPTIMAL;
-    image_info.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+    image_info.usage = VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    // Attachable as CoreGS 2.0's display image is with the C2 path: the RGBA8 view of the same words.
+    const VkFormat formats[2] = {VK_FORMAT_R32_UINT, VK_FORMAT_R8G8B8A8_UNORM};
+    VkImageFormatListCreateInfo format_list{VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO};
+    format_list.viewFormatCount = 2;
+    format_list.pViewFormats = formats;
+    image_info.flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;
+    image_info.pNext = &format_list;
     if (vkCreateImage(d, &image_info, nullptr, &image) != VK_SUCCESS) return error = "vkCreateImage failed", false;
     VkMemoryRequirements req{};
     vkGetImageMemoryRequirements(d, image, &req);
@@ -440,7 +460,6 @@ int main() {
     std::printf("hw_coregs3_raster_fixture: %s\n", error.c_str());
     return 2;
   }
-  gt4::hw::coregs3::PresentLayer layer;
   gt4::hw::coregs3::PresentConfig config;
   config.instance = device.instance;
   config.physical = device.physical;
@@ -449,10 +468,6 @@ int main() {
   config.queue_family = device.family;
   config.depth_clamp_enabled = true;
   config.pixel_interlock = device.interlock;
-  if (!layer.init(config, error)) {
-    std::printf("hw_coregs3_raster_fixture: the layer refused the device: %s\n", error.c_str());
-    return kSkipCode;
-  }
   const gt4::hw::coregs3::SubmitOverlay submit = [&](VkCommandBuffer command, VkFence fence, std::string &message) {
     VkSubmitInfo info{VK_STRUCTURE_TYPE_SUBMIT_INFO};
     info.commandBufferCount = 1;
@@ -465,13 +480,21 @@ int main() {
   };
   std::printf("device %s, pixel interlock %s\n", device.name.c_str(), device.interlock ? "on" : "off");
   int failures = 0;
+  for (const bool attach : {false, true}) {
+  gt4::hw::coregs3::PresentLayer layer;
+  config.colour_attachment = attach;
+  if (!layer.init(config, error)) {
+    std::printf("hw_coregs3_raster_fixture: the layer refused the device: %s\n", error.c_str());
+    return attach ? 2 : kSkipCode;
+  }
+  const char *path = attach ? "attach " : "storage";
   for (Scene &scene : scenes()) {
     std::vector<std::uint32_t> pixels;
     if (!target.clear(error) ||
         !layer.draw_raster_test(scene.ranges, reinterpret_cast<std::uint64_t>(target.image), kSize, kSize, submit,
                                 error) ||
         !target.read(pixels, error)) {
-      std::printf("FAIL %s: %s\n", scene.name, error.c_str());
+      std::printf("FAIL %s %s: %s\n", path, scene.name, error.c_str());
       ++failures;
       continue;
     }
@@ -488,14 +511,15 @@ int main() {
         }
       }
     if (wrong == 0) {
-      std::printf("ok   %s\n", scene.name);
+      std::printf("ok   %s %s\n", path, scene.name);
     } else {
-      std::printf("FAIL %s: %u pixels differ, first (%u,%u) got %08X want %08X\n", scene.name, wrong, first_x,
-                  first_y, got, want);
+      std::printf("FAIL %s %s: %u pixels differ, first (%u,%u) got %08X want %08X\n", path, scene.name, wrong,
+                  first_x, first_y, got, want);
       ++failures;
     }
   }
   layer.shutdown();
+  }
   std::printf("%s: %d scene(s) failed\n", failures == 0 ? "PASS" : "FAIL", failures);
   return failures == 0 ? 0 : 1;
 }

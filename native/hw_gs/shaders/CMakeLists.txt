@@ -149,6 +149,9 @@ hw_add_shader(coregs3_world_fragment_depth "${HW_SHADER_DIR}/coregs3_world.frag"
 hw_add_shader(coregs3_car_fragment_depth "${HW_SHADER_DIR}/coregs3_car.frag" frag DEFINES COREGS3_DEPTH_ONLY=1)
 hw_add_shader(coregs3_car_fragment_depth_interlock "${HW_SHADER_DIR}/coregs3_car.frag" frag
               DEFINES COREGS3_INTERLOCK=1 COREGS3_DEPTH_ONLY=1)
+# TASK-090 C2: the native colour attachment variants (opaque items: the API orders the writes, no interlock).
+hw_add_shader(coregs3_car_fragment_attach "${HW_SHADER_DIR}/coregs3_car.frag" frag DEFINES COREGS3_ATTACH=1)
+hw_add_shader(coregs3_world_fragment_attach "${HW_SHADER_DIR}/coregs3_world.frag" frag DEFINES COREGS3_ATTACH=1)
 # TASK-090 C0: the post chain as one pass over the 3D image when the base carries no 3D (the 3D replace).
 hw_add_shader(coregs3_post_compute "${HW_SHADER_DIR}/coregs3_post.comp" comp)
 # TASK-090 C0: a texture the frame rendered (a CoreGS 2.0 target) copied into its place in the present atlas.

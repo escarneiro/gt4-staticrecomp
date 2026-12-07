@@ -127,6 +127,10 @@ extern const std::uint32_t coregs3_car_fragment_depth_words[];
 extern const std::size_t coregs3_car_fragment_depth_word_count;
 extern const std::uint32_t coregs3_car_fragment_depth_interlock_words[];
 extern const std::size_t coregs3_car_fragment_depth_interlock_word_count;
+extern const std::uint32_t coregs3_car_fragment_attach_words[];
+extern const std::size_t coregs3_car_fragment_attach_word_count;
+extern const std::uint32_t coregs3_world_fragment_attach_words[];
+extern const std::size_t coregs3_world_fragment_attach_word_count;
 // TASK-090 C0: the post chain as one pass over the 3D image.
 extern const std::uint32_t coregs3_post_compute_words[];
 extern const std::size_t coregs3_post_compute_word_count;

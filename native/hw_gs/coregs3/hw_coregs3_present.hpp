@@ -44,6 +44,11 @@ struct PresentConfig {
   // VK_EXT_fragment_shader_interlock (pixel, ordered) is enabled on the device: the car and world fragment stages then
   // use their interlocked variants, so overlapping fragments update the display word in primitive order.
   bool pixel_interlock = false;
+  // TASK-090 C2: draw the opaque items (no blend, DATE, FBMSK or alpha-test discard) through a native colour attachment,
+  // the target's R8G8B8A8_UNORM view, so the API orders them. The target must then be created with
+  // VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT, R8G8B8A8_UNORM in its view formats and VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT.
+  // GT4_COREGS3_ATTACH=1 turns it on too.
+  bool colour_attachment = false;
   // TASK-090 C0: the CoreGS 2.0 target the game drew this frame for a texture rectangle (bp, bw, psm, x0, y0, width,
   // height), or false. Called on the stream-owning thread while a tick is recorded, after the frame's compose was
   // submitted on the same queue. Unset: every texture comes from the memory decode.

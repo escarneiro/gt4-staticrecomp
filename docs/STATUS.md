@@ -56,7 +56,8 @@ Open, roughly by visibility:
 - the garbled Magneti Marelli banner, the bridge beam's lettering, the fence mesh darker than CoreGS 2.0;
 - depth-written blended layers that overlap themselves (not measured);
 - milestone C: C1 synthetic raster tests done (2026-12-06; without pixel interlock 4 of 8 scenes fail: overlapping
-  draws unordered); C2 the native attachment path next;
+  draws unordered); C2 opaque items through a native colour attachment, opt-in `GT4_COREGS3_ATTACH=1` (2026-12-06:
+  9 of 9 scenes without the interlock, real frames within noise, speed unchanged); C3-C5 next;
 - milestones D-F: independence from the VU1 tap, the real VU1/GS skip, caches.
 
 The branch is pushed to the fork (`fork/task/090-linux`) when the owner asks.
