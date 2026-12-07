@@ -96,6 +96,7 @@ struct TextureFrameCounters {
   std::uint64_t tap_items_paired_moved = 0;  // car items paired with their previous key across a texture re-pack
   std::uint64_t tap_items_pair_key_fallback = 0;  // re-pack items whose stream matched only the other key
   std::uint64_t tap_items_pair_exact_tex0 = 0;    // car items moved past an earlier key match to the exact-TEX0 stream
+  std::uint64_t car_passthrough_emitted = 0;      // car 0x0080 pass-through items given their stream's emitted RGBA
   std::uint64_t tap_records = 0;            // tap records walked
   std::uint64_t tap_state_writes = 0;       // A+D writes applied to the tracked state
   // TASK-090 track textures: the world passes (sky/far-underlay/course) bind the GS state the tap measured, not the
@@ -326,5 +327,14 @@ struct TextureFrameOptions {
 bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, const std::uint8_t *tap_data,
                                const std::vector<TapFileRecord> &tap_records, const TextureFrameOptions &options,
                                FrameTextureTable &table, TextureFrameCounters &counters, std::string &error);
+
+// TASK-090 (350z rear window, docs/linux/L5-COREGS3.md): a car item running the 0x0080 pass-through program does not
+// emit its own uploaded V4-8 colour: the VU1 emitted colours an earlier lit item left in VU memory (Confirmed on the
+// tap: the 350z hatch glass, own white 255 against emitted 49..64; which earlier item depends on the VU1 output buffers,
+// 1 to 9 item runs back in the measured frames). With the switch on (default) such an item's binding carries the RGBA of
+// its paired stream (TextureBinding::vertex_rgba), which the live car path draws. GT4_COREGS3_CAR_EMITTED_PASSTHROUGH=0
+// keeps the decoded colour, the behaviour before this fix. One process-wide setting.
+void set_car_passthrough_emitted_colour(bool enabled) noexcept;
+bool car_passthrough_emitted_colour() noexcept;
 
 }  // namespace gt4::coregs3

@@ -789,6 +789,8 @@ struct PresentLayer::Impl {
     bool depth_write = true;
     bool reflection = false;
     const std::vector<std::uint8_t> *fog = nullptr;  // the reflection item's per-vertex fog, mesh order
+    // A 0x0080 pass-through item's emitted RGBA (its paired stream, mesh order; car_passthrough_emitted_colour).
+    const std::vector<std::uint32_t> *emitted_rgba = nullptr;
   };
   struct CarDrawState {
     std::uint64_t sequence = 0;
@@ -856,6 +858,7 @@ struct PresentLayer::Impl {
   std::vector<std::uint8_t> car_tap_data;
   std::vector<gt4::coregs3::TapFileRecord> car_tap_records;
   std::vector<CarRange> car_ranges;
+  std::uint64_t car_emitted_missing = 0;  // pass-through vertices past their emitted RGBA (decoded colour kept)
 
   VkShaderModule car_vertex_module = VK_NULL_HANDLE;
   VkShaderModule car_fragment_module = VK_NULL_HANDLE;
@@ -2644,7 +2647,7 @@ struct PresentLayer::Impl {
       std::fprintf(stderr,
                    "[coregs3] car table: VBlank %llu draws %u items %u unique %zu live records %zu missing %u live "
                    "tap %d textured %llu reflected %llu no_texture %llu refused %llu stream_job_images %llu moved %llu "
-                   "key_fallback %llu exact_tex0 %llu\n",
+                   "key_fallback %llu exact_tex0 %llu passthrough_emitted %llu\n",
                    static_cast<unsigned long long>(b.frame.vblank), car_draws_seen, car_items_seen, addresses.size(),
                    b.car_live_records.size(), car_missing_records, live_tap ? 1 : 0,
                    static_cast<unsigned long long>(texture_counters.items_textured),
@@ -2654,7 +2657,8 @@ struct PresentLayer::Impl {
                    static_cast<unsigned long long>(texture_counters.stream_job_images),
                    static_cast<unsigned long long>(texture_counters.tap_items_paired_moved),
                    static_cast<unsigned long long>(texture_counters.tap_items_pair_key_fallback),
-                   static_cast<unsigned long long>(texture_counters.tap_items_pair_exact_tex0));
+                   static_cast<unsigned long long>(texture_counters.tap_items_pair_exact_tex0),
+                   static_cast<unsigned long long>(texture_counters.car_passthrough_emitted));
     b.car_draws.reserve(b.frame.draws.size());
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
@@ -2682,6 +2686,7 @@ struct PresentLayer::Impl {
         item.reflection = binding.reflection;
         if (binding.reflection) flags |= kCarFlagCountReflection;
         if (binding.reflection && !binding.vertex_fog.empty()) item.fog = &binding.vertex_fog;
+        if (!binding.vertex_rgba.empty()) item.emitted_rgba = &binding.vertex_rgba;
         // The offline car rasteriser validates each item's binding before it samples (coregs3_sampler.hpp check_binding
         // for the base items, coregs3_reflection.hpp check_reflection_binding for the reflection pass) and keeps the
         // opaque lit-colour prefetch for an item outside the measured subset. The live path must refuse the same items;
@@ -2809,6 +2814,7 @@ struct PresentLayer::Impl {
     const FrameBuild &fb = *front;  // the newest finished build (read under world_mutex)
     vertices.clear();
     car_ranges.clear();
+    car_emitted_missing = 0;
     refused = 0;
     unlit_draws = 0;
     unlit_vertices = 0;
@@ -2985,6 +2991,18 @@ struct PresentLayer::Impl {
           vertex.green = source.color[1];
           vertex.blue = source.color[2];
           vertex.alpha = source.color[3];
+          if (item_state.emitted_rgba != nullptr) {
+            const std::uint32_t local = source_index - first_item_vertex;
+            if (local < item_state.emitted_rgba->size()) {
+              const std::uint32_t rgba = (*item_state.emitted_rgba)[local];
+              vertex.red = static_cast<std::uint8_t>(rgba & 0xFFu);
+              vertex.green = static_cast<std::uint8_t>((rgba >> 8) & 0xFFu);
+              vertex.blue = static_cast<std::uint8_t>((rgba >> 16) & 0xFFu);
+              vertex.alpha = static_cast<std::uint8_t>(rgba >> 24);
+            } else {
+              ++car_emitted_missing;
+            }
+          }
           if (uvs != nullptr) {
             const std::uint32_t local = source_index - first_item_vertex;
             vertex.u = local * 2u < uvs->size() ? (*uvs)[local * 2u] : 0.0f;
@@ -4551,13 +4569,15 @@ struct PresentLayer::Impl {
         }
       std::fprintf(stderr,
                    "[coregs3] car draw vblank %llu: ranges %zu reflection ranges %zu reflection vertices %llu reflection "
-                   "samples %llu (entered %llu date failed %llu) world samples %llu atlas refused %u binding refused %u\n",
+                   "samples %llu (entered %llu date failed %llu) world samples %llu atlas refused %u binding refused %u emitted "
+                   "missing %llu\n",
                    static_cast<unsigned long long>(frame.vblank), car_ranges.size(), reflection_ranges,
                    static_cast<unsigned long long>(reflection_vertices),
                    static_cast<unsigned long long>(last_reflection_samples),
                    static_cast<unsigned long long>(last_reflection_entered),
                    static_cast<unsigned long long>(last_reflection_date_failed),
-                   static_cast<unsigned long long>(last_world_samples), fb.car_atlas_refused, fb.car_binding_refused);
+                   static_cast<unsigned long long>(last_world_samples), fb.car_atlas_refused, fb.car_binding_refused,
+                   static_cast<unsigned long long>(car_emitted_missing));
     }
     destroy_target_view();
     return true;
@@ -4843,6 +4863,12 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 350z rear window: car pass-through items take their emitted RGBA (GT4_COREGS3_CAR_EMITTED_PASSTHROUGH=0
+  // keeps the decoded colour, as before).
+  {
+    const char *emitted = std::getenv("GT4_COREGS3_CAR_EMITTED_PASSTHROUGH");
+    gt4::coregs3::set_car_passthrough_emitted_colour(emitted == nullptr || std::strcmp(emitted, "0") != 0);
+  }
   // TASK-090 car transform: a car draw that uploads its own matrix uses the packet (GT4_COREGS3_CAR_MATRIX=vu0 keeps the
   // pre-call VU0 block for every draw, as before).
   {

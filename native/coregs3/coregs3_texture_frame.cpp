@@ -1310,6 +1310,11 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
       if (options.world_channels && matched && binding.vertex_fog.empty())
         binding.vertex_fog = streams[chosen].fog;
+      if (!options.world_channels && matched && car_passthrough_emitted_colour() &&
+          light_program_of_item(item) == LightProgram::passthrough) {
+        binding.vertex_rgba = streams[chosen].rgba;
+        counters.car_passthrough_emitted += 1;
+      }
       if (options.world_channels && matched) {
         binding.vertex_adc = streams[chosen].adc;
         binding.vertex_rgba = streams[chosen].rgba;
@@ -1546,5 +1551,12 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - items_start).count());
   return true;
 }
+
+namespace {
+std::atomic<bool> g_car_passthrough_emitted_colour{true};
+}  // namespace
+
+void set_car_passthrough_emitted_colour(bool enabled) noexcept { g_car_passthrough_emitted_colour.store(enabled); }
+bool car_passthrough_emitted_colour() noexcept { return g_car_passthrough_emitted_colour.load(); }
 
 }  // namespace gt4::coregs3

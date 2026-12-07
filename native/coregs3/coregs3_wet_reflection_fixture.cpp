@@ -580,6 +580,98 @@ void check_car_second_pass(bool exact) {
   }
 }
 
+// ---- Car pass-through colours (TASK-090 350z rear window) ----
+
+// A car stream whose vertices carry RGBAQ (the emitted lit colour), STQ and XYZ2, after the same state writes.
+std::vector<std::uint8_t> make_car_stream_rgba(const std::array<std::array<std::uint8_t, 4>, 4> &rgba) {
+  std::vector<std::uint8_t> tap;
+  const float uvs[4][2] = {{0.25f, 0.25f}, {0.75f, 0.25f}, {0.75f, 0.75f}, {0.25f, 0.75f}};
+  std::vector<std::array<std::uint64_t, 2>> stq;
+  for (const auto &uv : uvs) {
+    const std::uint64_t lo = static_cast<std::uint64_t>(float_bits(uv[0])) |
+                             (static_cast<std::uint64_t>(float_bits(uv[1])) << 32);
+    stq.push_back({lo, static_cast<std::uint64_t>(float_bits(1.0f))});
+  }
+  put_packed_tag(tap, 0x3C, std::vector<std::uint32_t>(stq.size(), 0x2u), stq);
+  std::vector<std::array<std::uint64_t, 2>> writes;
+  writes.push_back(ad_write(0x06u, tex0_word(0x3F28u, 0x2FEFu, 0u)));
+  writes.push_back(ad_write(0x14u, 0ull));
+  writes.push_back(ad_write(0x08u, 0ull));
+  writes.push_back(ad_write(0x47u, 0x0005000Cull));
+  writes.push_back(ad_write(0x42u, 0x44ull));
+  writes.push_back(ad_write(0x4Cu, 0x000A00D2ull));
+  writes.push_back(ad_write(0x18u, 0x0000720800006C08ull));
+  put_packed_tag(tap, 0x3C, std::vector<std::uint32_t>(writes.size(), 0xEu), writes);
+  // One RGBAQ write then one XYZ2 kick per vertex (the tag helper writes one register per tag).
+  for (int vertex = 0; vertex < 4; ++vertex) {
+    put_packed_tag(tap, 0x3C, {0x1u},
+                   {{static_cast<std::uint64_t>(rgba[vertex][0]) | (static_cast<std::uint64_t>(rgba[vertex][1]) << 32),
+                     static_cast<std::uint64_t>(rgba[vertex][2]) | (static_cast<std::uint64_t>(rgba[vertex][3]) << 32)}});
+    put_packed_tag(tap, 0x3C, {0x4u}, {{0x0100ull | (0x0100ull << 32), 0ull}});
+  }
+  return tap;
+}
+
+// A car item running the 0x0080 pass-through program takes its paired stream's emitted RGBA when the switch is on; a lit
+// item (0x0B08) never does, and with the switch off neither does.
+void check_car_passthrough_emitted(bool enabled, bool passthrough) {
+  set_car_passthrough_emitted_colour(enabled);
+  FrameSnapshot frame;
+  frame.vblank = 3250;
+  const std::vector<std::uint8_t> packet = make_world_packet(4);
+  frame.packets = packet;
+  CapturedDraw draw = make_draw(182u, kPassCars, packet, 0x01AF3A90u);
+  draw.items[0].run_valid = 1;
+  draw.items[0].run_itop = passthrough ? 0x04000010u : 0x04000161u;  // dispatch 0x0080 or 0x0B08
+  draw.items[0].run_mscal = 0x140003C6u;
+  draw.items[0].texture_record = 0;
+  frame.draws.push_back(draw);
+  CapturedTexture record;
+  record.address = 0x01B17348u;
+  const std::uint64_t tex0 = tex0_word(0x3F28u, 0x2FEFu, 1u);
+  std::memcpy(record.bytes, &tex0, sizeof tex0);
+  frame.textures.push_back(record);
+  std::vector<TapFileRecord> tap_records;
+  TapFileRecord source;
+  source.kind = kTapKindSource;
+  source.job = 184145u;
+  source.vblank = frame.vblank;
+  source.address = 0x01AF3A90u;
+  tap_records.push_back(source);
+  const std::array<std::array<std::uint8_t, 4>, 4> emitted = {
+      {{49, 48, 48, 128}, {64, 63, 62, 128}, {55, 54, 53, 128}, {60, 59, 58, 128}}};
+  const std::vector<std::uint8_t> tap = make_car_stream_rgba(emitted);
+  TapFileRecord gif;
+  gif.kind = kTapKindGif;
+  gif.job = 184145u;
+  gif.vblank = frame.vblank;
+  gif.offset = 0;
+  gif.bytes = static_cast<std::uint32_t>(tap.size());
+  tap_records.push_back(gif);
+
+  TextureFrameOptions options;
+  options.use_tap = true;
+  FrameTextureTable table;
+  TextureFrameCounters counters;
+  std::string error;
+  SlmImage image = make_image(0x80404040u);
+  require(build_frame_texture_table(frame, image, tap.data(), tap_records, options, table, counters, error),
+          "the pass-through car table builds");
+  require(table.draws.size() == 1 && table.draws[0].size() == 1 && counters.tap_items_paired == 1,
+          "the car item pairs with its stream");
+  const std::vector<std::uint32_t> &rgba = table.draws[0][0].vertex_rgba;
+  if (enabled && passthrough) {
+    require(rgba.size() == 4 && counters.car_passthrough_emitted == 1, "the pass-through item carries the emitted RGBA");
+    require(rgba[0] == (49u | (48u << 8) | (48u << 16) | (128u << 24)) &&
+                rgba[1] == (64u | (63u << 8) | (62u << 16) | (128u << 24)),
+            "vertex for vertex, as R | G << 8 | B << 16 | A << 24");
+  } else {
+    require(rgba.empty() && counters.car_passthrough_emitted == 0,
+            passthrough ? "with the switch off the decoded colour is kept" : "a lit item keeps its own lighting");
+  }
+  set_car_passthrough_emitted_colour(true);
+}
+
 int main() {
   try {
     check_selection();
@@ -588,6 +680,9 @@ int main() {
     check_render();
     check_car_second_pass(true);
     check_car_second_pass(false);
+    check_car_passthrough_emitted(true, true);
+    check_car_passthrough_emitted(false, true);
+    check_car_passthrough_emitted(true, false);
     std::printf("coregs3 wet reflection fixture: OK\n");
     return 0;
   } catch (const std::exception &error) {

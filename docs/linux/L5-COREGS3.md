@@ -1228,6 +1228,39 @@ Diagnostics added: `GT4_COREGS3_CAR_DEBUG=<seq>` now prints why a car draw is re
 state of untextured items; `gt4_coregs3_render <capture> --list --draw <n>` lists any draw (was the first four), with each
 item's position run (pieces, STMOD, lanes wider than 16 bits) and the draw's matrix source (`matrix check`).
 
+### The 350z hatch glass: car pass-through items emit earlier lit colours (2026-12-07)
+
+The white slab over the 350z's rear window (`private/350z.rec`, VBlank 3250, pixel 320,282: ours 255,255,255, CoreGS 2.0
+48,48,64). The hatch glass is three one-item draws over the same 30-vertex mesh: 181 (program 0x0B08, a tint blend),
+182 (dispatch 0x0080 under MSCAL entry 0x1E30, FBMSK `FF000000`, blend `0x44`), 183 (the additive body reflection).
+
+Cause (Confirmed, `gt4_coregs3_tap rgba`, capture `private/evidence/cars/z-cap3250`): the lighting table treats 0x0080 as
+pass-through, so 182 drew its uploaded V4-8 colour (255, white); the VU1 emitted RGB 49..64, exactly the lit colours of
+181 (`--carry 14`: worst lane difference 207 -> 0). Across every capture (z-cap3250, gtr-cap3500, rw-, hsr-, hsr-2- and
+b1-capture), car 0x0080 items emit either their own colour or the lit colours of an earlier item with the same vertex
+count: 1, 2, 5, 6, 8 or 9 item runs back (`gt4_coregs3_tap rgba ... --find-source`), and sometimes not the latest item
+with the same positions (350z draw 10 takes a 0x03D8 item 9 runs back, half the brightness of the 0x0B08 item with its
+exact geometry; High Speed Ring draw 173 items 1-4 emit their own black). Neither the MSCAL entry, the descriptor nor the
+light block separates the cases (identical blocks give x1 and x0.5). Hypothesis: 0x0080 leaves the RGBA slots of its
+VU1 output buffer unwritten, so they hold what the last kick into that buffer wrote; reproducing it would mean modelling
+the VU1 output buffers. A same-geometry rule was tried and dropped: it fixed 22 items but broke 5 that were right.
+
+Fix: a car item running 0x0080 takes the RGBA its paired stream emitted (`TextureBinding::vertex_rgba`, as the world's
+unmodelled programs already do; `coregs3_texture_frame.cpp`, counted as `passthrough_emitted` on the car table debug
+line; vertices past the stream counted as `emitted missing`). A/B `GT4_COREGS3_CAR_EMITTED_PASSTHROUGH=0`. This keeps
+the tap as a runtime input for these items (the handoff's P1 asks to remove it later).
+
+Results (MAE against CoreGS 2.0, before `<car>-fix2`, after `<car>-fix3`):
+- 350z: 3000-4250 about 10% lower (3912 -> 3507, 4150 -> 3742, 4006 -> 3565, 3976 -> 3554, 3803 -> 3424); 4000 (the
+  front view) and 4500 unchanged. Pixel 320,282 now 31,33,47 (CoreGS 2.0 48,48,64): the glass is dark, slightly darker
+  than CoreGS 2.0. Sheet `private/evidence/cars/z3250-fix3-zoom.png` (CoreGS 2.0, before, after).
+- GT-R: within -53..+50 per frame. E55: within -14..+4, except 4750 +120 (5070 -> 5190; deterministic, on vs off 201):
+  E55 draw 33 is a 0x0080 item whose own colour is black and whose emitted colour is 14..39 (capture
+  `private/evidence/cars/e55-cap4750`), so the colour is now the VU1's, and a later layer over it must differ (Unknown;
+  sheet `e55-4750-sheet2.png`, the change above 8% is only on edges).
+- CTest 297 (`native_coregs3_wet_reflection`: a 0x0080 car item carries its stream's RGBA; with the switch off, or for a
+  0x0B08 item, it does not).
+
 ## Next
 
 The live mode is unusable in a race until the per-frame CPU rebuild leaves the GS worker thread or is cached (the order
