@@ -6453,6 +6453,9 @@ void PrintCore2Stats(const Core2Counters &c, const Core2GpuStats &g, std::uint64
 
 // TASK-090 2D overlay split: the session's split counters, printed with the F8/report line and at exit (the backend is
 // never destroyed, so the final totals would otherwise be lost on a run shorter than the 600-VBlank report).
+// TASK-090 2D overlay split: the renderer whose session totals the exit handler prints (null when none is alive).
+std::atomic<const void *> g_splitStatsOwner{nullptr};
+
 void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
     if (c.splitFrames == 0 && c.splitRefusedFrames == 0 && c.splitUnavailableDraws == 0) return;
     std::fprintf(stderr,
@@ -6477,6 +6480,8 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
 
 Renderer::Renderer() : impl_(std::make_unique<Impl>()) {}
 Renderer::~Renderer() {
+    const void *self = impl_.get();
+    g_splitStatsOwner.compare_exchange_strong(self, nullptr, std::memory_order_acq_rel);
     PrintCore2Stats(impl_->stats, impl_->gpu_.Stats(), impl_->vblanks_, impl_->gpu_.BarrierReport(), impl_->frontEnd_.Clut());
     PrintSplitStats(impl_->stats, impl_->gpu_.Stats());
 }
@@ -6517,12 +6522,17 @@ bool Renderer::Init(const gpu::VulkanHandles &handles, std::string &error) {
                  impl_->gpu_.Integrated() ? "integrated" : "discrete");
     // TASK-090 2D overlay split: the backend is never destroyed, so the session's split totals are printed at exit
     // (stderr, after the game's own shutdown). The renderer lives as long as the process.
-    static std::atomic<const void *> splitOwner{nullptr};
-    splitOwner.store(impl_.get(), std::memory_order_release);
-    std::atexit([] {
-        const auto *s = static_cast<const Impl *>(splitOwner.load(std::memory_order_acquire));
-        if (s != nullptr) PrintSplitStats(s->stats, s->gpu_.Stats());
-    });
+    // The pointer is cleared when this renderer is destroyed (a fixture destroys its renderers before exit, and the
+    // handler then read freed memory).
+    g_splitStatsOwner.store(impl_.get(), std::memory_order_release);
+    static bool registered = false;
+    if (!registered) {
+        registered = true;
+        std::atexit([] {
+            const auto *s = static_cast<const Impl *>(g_splitStatsOwner.load(std::memory_order_acquire));
+            if (s != nullptr) PrintSplitStats(s->stats, s->gpu_.Stats());
+        });
+    }
     return true;
 }
 
