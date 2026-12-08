@@ -166,6 +166,10 @@ struct GpuFrame {
     // is the 2D layer composed next to it (RGBA8 words, alpha = the accumulated coverage), same width x height. 0 when
     // the frame was not split. The present draws the world into `image` and composites `overlay` over it.
     std::uint64_t overlay = 0;
+    // TASK-090 race-flow fades: the full-screen fade the game drew as the frame's first 2D batch ((Cd - Cs) * FIX + Cs,
+    // a constant Cs), applied to the 3D image under the 2D layer at the composite. overlayFadeFix < 0: no fade.
+    std::int32_t overlayFadeFix = -1;
+    std::uint32_t overlayFadeColour = 0;  // Cs, R | G << 8 | B << 16
     // TASK-090 C0: the split checkpoint in `image` is the background alone (core 2's 3D replace ran for this frame), so
     // the present layer owns every 3D pixel and applies the game's post chain to the whole image itself.
     bool replaced3d = false;

@@ -313,6 +313,7 @@ public:
     // TASK-090 2D overlay split: composites the overlay layer (resampled when `overlayScaled`) over `target` (the
     // display image the CoreGS 3.0 present drew the world into), premultiplied source-over. Submits, never waits.
     bool CompositeOverlay(std::uint64_t target, std::uint32_t width, std::uint32_t height, bool overlayScaled,
+                          std::int32_t fadeFix, std::uint32_t fadeColour,
                           std::string &error);
     std::uint64_t PresentImage() const;  // VkImage
     std::uint64_t FxaaImage() const;  // VkImage

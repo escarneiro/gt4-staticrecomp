@@ -19,7 +19,15 @@ layout(set = 0, binding = 2, r32ui) uniform uimage2D target_image;
 layout(push_constant) uniform MergeParameters {
     uint width;
     uint height;
+    uint fade_fix;     // 0xFFFFFFFF: no fade; else the frame's full-screen fade FIX (TASK-090 race-flow fades)
+    uint fade_colour;  // its constant colour Cs, R | G << 8 | B << 16
 } pc;
+
+// The GS blend (Cd - Cs) * FIX + Cs with the >> 7 of the blend unit and COLCLAMP: the fade the game drew over the
+// whole picture, applied to the 3D image under the 2D layer.
+uint fade_channel(uint cd, uint cs) {
+    return uint(clamp(((int(cd) - int(cs)) * int(pc.fade_fix) >> 7) + int(cs), 0, 255));
+}
 
 uint blend_channel(uint over, uint below, uint keep) {
     return min(255u, over + (below * keep + 127u) / 255u);
@@ -33,8 +41,16 @@ void main() {
     uint over = imageLoad(overlay_layer, p).x;
     uint below = imageLoad(target_image, p).x;
     uint coverage = (over >> 24) & 0xFFu;
+    const bool faded = pc.fade_fix != 0xFFFFFFFFu;
+    if (faded) {
+        below = fade_channel(below & 0xFFu, pc.fade_colour & 0xFFu) |
+                (fade_channel((below >> 8) & 0xFFu, (pc.fade_colour >> 8) & 0xFFu) << 8) |
+                (fade_channel((below >> 16) & 0xFFu, (pc.fade_colour >> 16) & 0xFFu) << 16) | 0xFF000000u;
+    }
     if (coverage == 0u) {
-        return;  // nothing of the 2D layer here: the 3D image stays byte for byte
+        // Nothing of the 2D layer here: the 3D image stays byte for byte (faded when the frame has a fade).
+        if (faded) imageStore(target_image, p, uvec4(below, 0u, 0u, 0u));
+        return;
     }
     uint keep = 255u - coverage;
     uint red = blend_channel(over & 0xFFu, below & 0xFFu, keep);

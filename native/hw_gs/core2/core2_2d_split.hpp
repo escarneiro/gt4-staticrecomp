@@ -110,4 +110,26 @@ private:
     Counters counters_{};
 };
 
+// TASK-090 race-flow fades: what a 2D batch must be to count as the frame's full-screen fade (the finish, the demo title
+// card): untextured and blended (Cd - Cs) * FIX + Cs (A = Cd 1, B = Cs 0, C = FIX 2, D = Cs 0), no FBMSK, no DATE,
+// one vertex colour, covering the whole overlay target. The caller records its FIX and colour and applies them to the
+// 3D image at the composite instead of drawing it into the transparent overlay.
+struct FadeCandidate {
+    bool textured = false;
+    bool blended = false;
+    std::uint32_t a = 0, b = 0, c = 0, d = 0;
+    std::uint32_t fbmsk = 0;
+    bool date = false;
+    bool one_colour = false;
+    std::int32_t x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // the batch's rectangle (inclusive)
+    std::uint32_t width = 0, height = 0;            // the overlay target
+};
+inline bool is_full_screen_fade(const FadeCandidate &f) noexcept {
+    if (f.textured || !f.blended || f.a != 1u || f.b != 0u || f.c != 2u || f.d != 0u || f.fbmsk != 0u || f.date ||
+        !f.one_colour || f.width == 0 || f.height == 0)
+        return false;
+    return f.x0 <= 0 && f.y0 <= 0 && f.x1 + 1 >= static_cast<std::int32_t>(f.width) &&
+           f.y1 + 1 >= static_cast<std::int32_t>(f.height);
+}
+
 }  // namespace gt4::coregs3::split

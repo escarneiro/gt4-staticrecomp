@@ -196,9 +196,50 @@ void TakeCountersResetsTheSessionTotals() {
     Check(rule.counters().presentBlits == 0 && rule.counters().activated == 0, "and the rule starts at zero again");
 }
 
+// TASK-090 race-flow fades: the finish fade (black, ALPHA 0x21, FIX 0) over the whole 640x448 overlay is a fade; a
+// textured batch, another equation, a masked batch, a partial rectangle or two colours are not.
+void FullScreenFadeIsRecognised() {
+    using gt4::coregs3::split::FadeCandidate;
+    using gt4::coregs3::split::is_full_screen_fade;
+    FadeCandidate fade;
+    fade.blended = true;
+    fade.a = 1;
+    fade.b = 0;
+    fade.c = 2;
+    fade.d = 0;
+    fade.one_colour = true;
+    fade.x0 = 0;
+    fade.y0 = 0;
+    fade.x1 = 639;
+    fade.y1 = 447;
+    fade.width = 640;
+    fade.height = 448;
+    Check(is_full_screen_fade(fade), "the measured finish fade is recognised");
+    FadeCandidate other = fade;
+    other.textured = true;
+    Check(!is_full_screen_fade(other), "a textured batch is not a fade");
+    other = fade;
+    other.a = 0;
+    other.b = 1;
+    Check(!is_full_screen_fade(other), "another blend equation (the normal 0x44) is not a fade");
+    other = fade;
+    other.fbmsk = 0xFF000000u;
+    Check(!is_full_screen_fade(other), "a masked batch is not a fade");
+    other = fade;
+    other.x1 = 320;
+    Check(!is_full_screen_fade(other), "a partial rectangle is not a fade");
+    other = fade;
+    other.one_colour = false;
+    Check(!is_full_screen_fade(other), "a gradient (two vertex colours) is not a fade");
+    other = fade;
+    other.date = true;
+    Check(!is_full_screen_fade(other), "a DATE batch is not a fade");
+}
+
 }  // namespace
 
 int main() {
+    FullScreenFadeIsRecognised();
     MeasuredFrameOrder();
     OtherBufferPassDoesNotSplit();
     FullScreenTwoDSplits();

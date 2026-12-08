@@ -4743,7 +4743,7 @@ std::uint64_t Gpu::OverlayPresentImage() const {
 }
 
 bool Gpu::CompositeOverlay(std::uint64_t target, std::uint32_t width, std::uint32_t height, bool overlayScaled,
-                           std::string &error) {
+                           std::int32_t fadeFix, std::uint32_t fadeColour, std::string &error) {
   Impl &s = *impl_;
   const VkImage image = reinterpret_cast<VkImage>(target);
   Image &layer = overlayScaled ? s.overlayPresentOut : s.overlayDisplay;
@@ -4774,8 +4774,10 @@ bool Gpu::CompositeOverlay(std::uint64_t target, std::uint32_t width, std::uint3
   VkDescriptorSet set = VK_NULL_HANDLE;
   // Binding 1 is the read-only 2D layer, binding 2 the image the present drew into (read and written).
   if (!s.compute_set(s.staging.buffer, 0, 16, layer.view, s.mergeView, s.atlas.view, set, error)) return false;
-  const std::uint32_t push[2] = {width, height};
-  s.dispatch(s.overlayMergePipeline, set, push, 2, width, height);
+  // Words 2-3: the frame's fade (FIX, or 0xFFFFFFFF for none, and the constant colour Cs).
+  const std::uint32_t push[4] = {width, height, fadeFix < 0 ? 0xFFFFFFFFu : static_cast<std::uint32_t>(fadeFix),
+                                 fadeColour};
+  s.dispatch(s.overlayMergePipeline, set, push, 4, width, height);
   s.full_barrier();
   s.stats.overlayMerges++;
   s.stats.overlayMergePixels += static_cast<std::uint64_t>(width) * height;

@@ -147,7 +147,9 @@ struct Core2Counters {
     // panel does it after the HUD) has no visible content and is dropped and counted. The measured A-Spec panel has none
     // (docs/coregs3/COREGS3-2D-SPLIT.md §6, §8.7).
     std::uint64_t splitDateDraws = 0;
-    std::uint64_t splitFbmskDraws = 0;       // redirected draws with an FBMSK mask (applied per RGB lane)
+    std::uint64_t splitFbmskDraws = 0;
+    std::uint64_t splitFadeDraws = 0;  // full-screen fades applied to the 3D image at the composite (not drawn)
+    std::uint64_t splitFadeLate = 0;   // fades after other 2D batches: drawn into the overlay as before       // redirected draws with an FBMSK mask (applied per RGB lane)
     std::uint64_t splitAlphaOnlyDraws = 0;   // ... of which protect every RGB lane: dropped (no visible content)
     std::uint64_t splitDestAlphaDraws = 0;
 };

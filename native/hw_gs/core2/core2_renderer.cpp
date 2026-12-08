@@ -951,6 +951,16 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     std::map<std::uint64_t, std::uint64_t> hidden3dViews_;
     std::uint64_t hidden3dInactive_ = 0;
     std::uint64_t hidden3dMainView_ = 0;  // (fbp << 32) | (fbw << 16) | psm of the hidden 3D target; 0: not known yet
+    // TASK-090 race-flow fades (the finish, the demo title card, loading cards): the game fades the picture with one
+    // full-screen untextured sprite drawn right after the present blit, ALPHA (Cd - Cs) * FIX + Cs with a constant
+    // colour (black) and FIX ramping 0..128. As the first 2D batch it went into the transparent overlay target, where
+    // Cd is the empty layer and the written alpha As = 0, so the composite dropped it and the native 3D showed at full
+    // brightness. It is now recorded (FIX, Cs) and applied to the 3D image at the composite. GT4_COREGS3_SPLIT_FADE=0
+    // draws it into the overlay as before (A/B).
+    const bool splitFade_ = std::getenv("GT4_COREGS3_SPLIT_FADE") == nullptr ||
+                            std::strcmp(std::getenv("GT4_COREGS3_SPLIT_FADE"), "0") != 0;
+    std::int32_t splitFadeFix_ = -1;
+    std::uint32_t splitFadeColour_ = 0;
     const bool holdSkipped_ = std::getenv("GT4_COREGS3_HOLD_SKIPPED") == nullptr ||
                               std::strcmp(std::getenv("GT4_COREGS3_HOLD_SKIPPED"), "0") != 0;
     // TASK-090 licence-test menus: a frame is also held when only the displayed buffer is unchanged since the split
@@ -4910,6 +4920,18 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         const gt4::coregs3::split::Action splitAction = ObserveSplit(batch, t);
         const bool splitRedirect = splitAction == gt4::coregs3::split::Action::Activate ||
                                    splitAction == gt4::coregs3::split::Action::Redirect;
+        if (splitRedirect && splitFade_ && splitOverlayIndex_ != kNoTargetSlot && SplitFadeBatch(batch, t)) {
+            if (splitAction == gt4::coregs3::split::Action::Activate && splitFadeFix_ < 0) {
+                // The first 2D batch: nothing is in the overlay yet, so the fade applies to the 3D image alone.
+                namespace gf = gpu::gpufield;
+                const gpu::GpuVertex &v = t.vertices.back();
+                splitFadeFix_ = static_cast<std::int32_t>(t.state.fields[gf::Fix]);
+                splitFadeColour_ = v.rgba[0] | (v.rgba[1] << 8) | (static_cast<std::uint32_t>(v.rgba[2]) << 16);
+                stats.splitFadeDraws++;
+                return;
+            }
+            stats.splitFadeLate++;  // a later fade would also dim 2D already in the overlay: drawn as before, counted
+        }
         const std::size_t splitSkip =
             splitFrameActive_ && splitFrameVblank_ == vblanks_ ? splitOverlayIndex_ : kNoTargetSlot;
         Target *frameTarget = splitRedirect && splitOverlayIndex_ != kNoTargetSlot
@@ -5997,10 +6019,39 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
 
     // The first 2D batch: compose the checkpoint from the present target and create the transparent overlay target the
     // rest of the frame draws into. A failure refuses the split for this frame (counted) and leaves it faithful.
+    // The race-flow fade: untextured, blended (Cd - Cs) * FIX + Cs (A = Cd, B = Cs, C = FIX, D = Cs), no FBMSK, DATE or
+    // depth write, one vertex colour, covering the whole overlay target.
+    bool SplitFadeBatch(const Batch &batch, const writeback::BatchTranslation &t) const {
+        namespace gf = gpu::gpufield;
+        (void)batch;
+        const auto &f = t.state.fields;
+        gt4::coregs3::split::FadeCandidate candidate;
+        candidate.textured = t.hasTexture;
+        candidate.blended = f[gf::BlendOn] != 0;
+        candidate.a = f[gf::BlendA];
+        candidate.b = f[gf::BlendB];
+        candidate.c = f[gf::BlendC];
+        candidate.d = f[gf::BlendD];
+        candidate.fbmsk = f[gf::Fbmsk];
+        candidate.date = f[gf::DateOn] != 0;
+        candidate.one_colour = !t.vertices.empty();
+        for (const gpu::GpuVertex &v : t.vertices)
+            if (std::memcmp(v.rgba, t.vertices.front().rgba, 3) != 0) candidate.one_colour = false;
+        candidate.x0 = t.rect.x0;
+        candidate.y0 = t.rect.y0;
+        candidate.x1 = t.rect.x1;
+        candidate.y1 = t.rect.y1;
+        candidate.width = targets_[splitOverlayIndex_].width;
+        candidate.height = targets_[splitOverlayIndex_].height;
+        return gt4::coregs3::split::is_full_screen_fade(candidate);
+    }
+
     bool ActivateSplit() {
         // A frame that was never composed (a headless run with no dump, a held VBlank) must not leave its overlay
         // target behind when the next frame splits.
         if (splitFrameActive_) RetireSplitOverlay();
+        splitFadeFix_ = -1;
+        splitFadeColour_ = 0;
         const gt4::coregs3::split::View &view = splitRule_.view();
         const std::size_t presentIndex = SplitTargetIndex(view);
         if (presentIndex == kNoTargetSlot || !ComposeSplitCheckpoint(presentIndex)) {
@@ -6100,6 +6151,8 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         out.presentScaled = splitPresentScaled_;
         out.overlay = splitPresentScaled_ ? gpu_.OverlayPresentImage() : gpu_.OverlayImage();
         out.replaced3d = splitReplaced3d_;
+        out.overlayFadeFix = splitFadeFix_;
+        out.overlayFadeColour = splitFadeColour_;
         // Diagnostics: the composed 2D layer (RGBA8 words; alpha is the coverage).
         if (const char *dump = std::getenv("GT4_COREGS3_2D_DUMP"); dump != nullptr && DumpSplitLayerAt(vblanks_)) {
             std::vector<std::uint32_t> pixels;
@@ -6406,7 +6459,7 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
                  "[coregs3] 2d split frames=%llu batches=%llu checkpoints=%llu replace3d=%llu refused_frames=%llu dropped_frames=%llu "
                  "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu held_frames=%llu hidden3d_skipped=%llu | overlay "
                  "composes=%llu merges=%llu merge_px=%.2fM refusals=%llu | fbmsk_masked=%llu alpha_only_skipped=%llu | "
-                 "approximated date=%llu dst_alpha=%llu\n",
+                 "approximated date=%llu dst_alpha=%llu | fades=%llu fades_late=%llu\n",
                  (unsigned long long)c.splitFrames, (unsigned long long)c.splitBatches,
                  (unsigned long long)c.splitCheckpoints, (unsigned long long)c.splitReplace3dFrames,
                  (unsigned long long)c.splitRefusedFrames, (unsigned long long)c.splitDroppedFrames, (unsigned long long)c.splitRefusedSamples,
@@ -6416,7 +6469,8 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
                  (unsigned long long)g.overlayComposes, (unsigned long long)g.overlayMerges,
                  static_cast<double>(g.overlayMergePixels) / 1.0e6, (unsigned long long)g.overlayRefusals,
                  (unsigned long long)c.splitFbmskDraws, (unsigned long long)c.splitAlphaOnlyDraws,
-                 (unsigned long long)c.splitDateDraws, (unsigned long long)c.splitDestAlphaDraws);
+                 (unsigned long long)c.splitDateDraws, (unsigned long long)c.splitDestAlphaDraws,
+                 (unsigned long long)c.splitFadeDraws, (unsigned long long)c.splitFadeLate);
 }
 
 }  // namespace
@@ -6881,7 +6935,8 @@ void Renderer::SetCoregs3Overlay(bool enabled, bool replace3d) {
 bool Renderer::CompositeCoregs3Overlay(const writeback::GpuFrame &frame) {
     Impl &s = *impl_;
     if (!frame.valid || frame.overlay == 0 || s.failed_ || !s.gpu_.Ready()) return false;
-    return s.gpu_.CompositeOverlay(frame.image, frame.width, frame.height, frame.presentScaled, s.failure_);
+    return s.gpu_.CompositeOverlay(frame.image, frame.width, frame.height, frame.presentScaled, frame.overlayFadeFix,
+                                   frame.overlayFadeColour, s.failure_);
 }
 
 void Renderer::SetPresentSize(std::uint32_t width, std::uint32_t height) {
