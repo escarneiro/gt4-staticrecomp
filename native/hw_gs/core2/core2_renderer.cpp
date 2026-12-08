@@ -953,6 +953,29 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     std::uint64_t hidden3dMainView_ = 0;  // (fbp << 32) | (fbw << 16) | psm of the hidden 3D target; 0: not known yet
     const bool holdSkipped_ = std::getenv("GT4_COREGS3_HOLD_SKIPPED") == nullptr ||
                               std::strcmp(std::getenv("GT4_COREGS3_HOLD_SKIPPED"), "0") != 0;
+    // TASK-090 licence-test menus: a frame is also held when only the displayed buffer is unchanged since the split
+    // frame was delivered (draws went elsewhere, the next frame's buffer). The split put that frame's 2D layer (the
+    // menu) in the overlay target, so composing the displayed buffer from GS memory showed the 3D under it without the
+    // menu (a full-screen 3D flash on the first frame of each burst the game draws nothing). GT4_COREGS3_HOLD_DISPLAYED=0
+    // keeps the hold for frames with no draw at all only (A/B).
+    const bool holdDisplayed_ = std::getenv("GT4_COREGS3_HOLD_DISPLAYED") == nullptr ||
+                                std::strcmp(std::getenv("GT4_COREGS3_HOLD_DISPLAYED"), "0") != 0;
+    // True when every enabled display circuit reads a buffer no draw has touched since the last split frame was
+    // delivered (its target's last draw is not newer), and at least one circuit is enabled.
+    bool DisplayedUnchangedSinceSplit() const {
+        auto previous = previousDby_;
+        const display::DisplayLayout layout = display::compute_layout(displayRegs_, previous);
+        if (!layout.valid) return false;
+        bool any = false;
+        for (const display::CircuitRect &circuit : layout.circuits) {
+            if (!circuit.enabled) continue;
+            any = true;
+            const std::uint32_t block = memory::blockOfPage(circuit.fbp);
+            for (const Target &t : targets_)
+                if (t.alive && t.view.basePointer == block && t.lastDraw > splitDeliveredDraws_) return false;
+        }
+        return any;
+    }
     std::size_t splitOverlayIndex_ = kNoTargetSlot;   // the overlay target slot
     std::size_t splitDisplayIndex_ = kNoTargetSlot;   // the 3D target the present blit wrote
     bool splitCheckpoint_ = false;                // the checkpoint compose produced this frame's 3D image
@@ -6138,7 +6161,7 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         // buffer: composing GS memory here would put the game's own (replaced) 3D or a stale buffer under the native
         // world and a 2D layer of no frame over it.
         if (holdSkipped_ && splitRequested_ && !splitFrameActive_ && lastFrame_.valid && lastFrame_.overlay != 0 &&
-            drawCounter_ == splitDeliveredDraws_) {
+            (drawCounter_ == splitDeliveredDraws_ || (holdDisplayed_ && DisplayedUnchangedSinceSplit()))) {
             lastFrame_.held = true;
             out = lastFrame_;
             composedVblank_ = vblanks_;
