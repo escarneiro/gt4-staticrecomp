@@ -68,6 +68,9 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept;
 // the main view's output; colour from the emitted stream). GT4_COREGS3_WORLD_0B48=0 excludes it again, as before this
 // fix. One process-wide setting.
 void set_world_program_0b48(bool enabled) noexcept;
+// TASK-090: GT4_COREGS3_WORLD_EXCLUDE=<hex>[,<hex>...] excludes the listed course programs again (the A/B of each
+// program admitted after 0x0B48: 0x0E60, 0x10A8, and any later one).
+bool world_program_excluded(std::uint32_t dispatch) noexcept;
 bool world_program_0b48() noexcept;
 
 }  // namespace gt4::coregs3

@@ -1041,6 +1041,66 @@ void check_world_integer_lanes() {
   require(std::fabs(float_mesh.vertices[0].position[0] + 1203.89f) < 1e-3f, "the stored float is used");
 }
 
+// TASK-090 (Tsukuba, Tokyo R246, the Nordschleife): the course programs admitted after 0x0B48. 0x0E60 decodes as the
+// main view; 0x10A8 takes the emitted colour and texture coordinates; 0x0B28 blends its two position keys with the
+// captured factor (as 0x00A0) and takes the emitted colour and texture coordinates, and refuses differing keys without a
+// factor.
+void check_new_course_programs() {
+  MeshOptions options;
+  options.world_channels = true;
+  Mesh mesh;
+  std::string error;
+
+  const std::vector<std::uint8_t> world = make_world_packet();
+  CapturedDraw e60 = make_draw(300, kPassCourse, world, 0);
+  set_program(e60, 0x0E60u);
+  require(world_shape_status(world.data(), world.size(), e60.items[0]) == WorldShapeStatus::ok,
+          "0x0E60 passes the shape rule as the main view");
+  if (!build_mesh(world.data(), world.size(), e60, options, mesh, error))
+    throw std::runtime_error("the 0x0E60 item builds as the main view: " + error);
+  require(mesh.vertices.size() == 4, "0x0E60 emits the descriptor's four vertices");
+
+  CapturedDraw a8 = make_draw(301, kPassCourse, world, 0);
+  set_program(a8, 0x10A8u);
+  require(world_shape_status(world.data(), world.size(), a8.items[0]) == WorldShapeStatus::emitted_attributes,
+          "0x10A8 takes the emitted colour and texture coordinates");
+
+  const std::vector<std::uint8_t> equal = make_morph_packet(false);
+  CapturedDraw b28_equal = make_draw(302, kPassCourse, equal, 0);
+  set_program(b28_equal, 0x0B28u);
+  require(world_shape_status(equal.data(), equal.size(), b28_equal.items[0]) == WorldShapeStatus::emitted_attributes,
+          "an equal-key 0x0B28 item is accepted without a factor");
+  const std::vector<std::uint8_t> differ = make_morph_packet(true);
+  CapturedDraw b28_differ = make_draw(303, kPassCourse, differ, 0);
+  set_program(b28_differ, 0x0B28u);
+  require(world_shape_status(differ.data(), differ.size(), b28_differ.items[0]) == WorldShapeStatus::morph_keys_differ,
+          "differing 0x0B28 keys are refused without a factor");
+  CapturedDraw b28_blend = b28_differ;
+  set_morph(b28_blend, -0.5f);
+  require(world_shape_status(differ.data(), differ.size(), b28_blend.items[0], morph_blend_of(b28_blend)) ==
+              WorldShapeStatus::emitted_attributes,
+          "with the captured factor the differing 0x0B28 keys are accepted");
+  if (!build_mesh(differ.data(), differ.size(), b28_blend, options, mesh, error))
+    throw std::runtime_error("the 0x0B28 item with a factor builds: " + error);
+  require(std::fabs(mesh.vertices[1].position[0] - 1.75f) < 1e-6f,
+          "the 0x0B28 positions blend as key1 * (1 - s) + key2 * s, as 0x00A0's");
+
+  WorldItemInput item;
+  item.pass = kPassCourse;
+  item.run_valid = true;
+  item.has_position = true;
+  item.state_known = true;
+  item.xyoffset_known = true;
+  item.xyoffset = kMainViewXyOffset;
+  item.test_known = true;
+  item.test = 0x0005820Cull;
+  for (const std::uint32_t dispatch : {0x0E60u, 0x10A8u, 0x0B28u}) {
+    item.dispatch = dispatch;
+    item.shape_status = WorldShapeStatus::ok;
+    require(world_item_exclusion(item) == WorldExclusion::none, "the new course programs are selected");
+  }
+}
+
 // TASK-090 (GT-R body): the car pass's position run. A V3-16 list at qword 0 continued by V3-8/V3-16 UNPACKs that
 // tile from where it ends, all under STMOD 2 (the measured GT-R layout, shortened), is one 6-vertex list; the strip table
 // covers all six. A continuation that leaves a gap, or one under a different STMOD, is left out and counted; the switch
@@ -1174,6 +1234,7 @@ int main() {
     check_world_body_family();
     check_world_family_status();
     check_world_matrix_source();
+    check_new_course_programs();
     check_car_position_run();
     check_car_matrix_source();
     check_world_selection();

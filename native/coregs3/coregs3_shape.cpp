@@ -263,6 +263,11 @@ std::uint32_t resolve_world_dispatch(std::uint32_t raw_dispatch, const VifPacket
   // (VI15) into the output routine. Decoded as the main view; its colour is the one the VU1 emitted
   // (TextureBinding::vertex_rgba), as for 0x0EA0.
   if (dispatch == 0x0B48u) return 0x0080u;
+  // 0x0E60 (Tsukuba, 26 course items at VBlank 3250 of 350z.rec; the Nordschleife): STMOD 2 V3-16 positions at 0x00,
+  // V2-16 UVs at 0x40, V3-8 normals at 0x80. Confirmed from the recompiled program (L_0E60 -> L_1878): the
+  // integer-to-float pre-pass the car trim program 0x0748 also runs (positions ITOF0, UVs ITOF12, TOPS+0x80 ITOF0)
+  // ahead of its lighting. Decoded as the main view (the same layout and UV convention); its colour is the emitted one.
+  if (dispatch == 0x0E60u) return 0x0080u;
   if (dispatch != 0x14F8u) return dispatch;
   const WorldFamilyFacts facts = world_family_facts(packet);
   const bool two_keys = facts.descriptor && facts.count != 0 && facts.positions_at_20 >= facts.count &&
@@ -274,7 +279,7 @@ WorldShapeStatus world_shape_status_packet(const VifPacket &packet, std::uint32_
                                            MorphKeyFacts *facts_out = nullptr) {
   const WorldFamilyFacts facts = world_family_facts(packet);
   const bool supported = dispatch == 0x0080u || dispatch == 0x00A0u || dispatch == 0x0B08u ||
-                         dispatch == 0x1278u || dispatch == 0x1508u;
+                         dispatch == 0x1278u || dispatch == 0x1508u || dispatch == 0x10A8u || dispatch == 0x0B28u;
   if (!supported) return WorldShapeStatus::unsupported_program;
   if (!facts.descriptor) return WorldShapeStatus::no_descriptor;
   const std::uint32_t count = facts.count;
@@ -320,6 +325,29 @@ WorldShapeStatus world_shape_status_packet(const VifPacket &packet, std::uint32_
     if (first_positions < count) return WorldShapeStatus::position_count;
     if (facts.normal80 < count) return WorldShapeStatus::missing_normal80;
     return WorldShapeStatus::ok;
+  }
+  // 0x0B28 (Tsukuba, two course items per draw around VBlank 4300 of 350z.rec): two V3-32 position keys (0x00/0x20),
+  // two V2-32 UV keys (0x40/0x60) and two V3-32 normal keys (0x80/0xA0). Confirmed from the recompiled program
+  // (L_0B28 -> L_1990): it blends each pair as key1 * (1 - f) + key2 * f with the factor at TOPS+242, the word the
+  // 0x00A0 morph reads too (L_00A0 -> L_1A38), so the draw's captured morph factor applies; then it lights the blended
+  // normal. The positions are blended as 0x00A0's (read_world_item); the colour and texture coordinates are the
+  // emitted ones. Differing keys without a captured factor are refused.
+  if (dispatch == 0x0B28u) {
+    if (facts.positions_at_0 < count || facts.positions_at_20 < count) return WorldShapeStatus::position_count;
+    if (count > 0x20u) return WorldShapeStatus::morph_uv_region;
+    const bool keys_differ = !qword_lanes_equal(packet, 0x00u, 0x20u, count, 3u);
+    if (keys_differ && !morph.valid) return WorldShapeStatus::morph_keys_differ;
+    if (keys_differ && !position_region_all_float(packet, 0x00u, count)) return WorldShapeStatus::morph_position_format;
+    return WorldShapeStatus::emitted_attributes;
+  }
+  // 0x10A8 (Tokyo R246, a few environment-mapped course items per frame): V3-32 positions at 0x00, V4-8 colours at
+  // 0x80 and a V3-32 array at 0x40. Confirmed from the recompiled program (L_10A8): it takes the position minus a point
+  // (TOPS+204), reflects that direction about the vector at TOPS+0x40 and transforms it by rows TOPS+201..203: the
+  // texture coordinates are generated, so the 0x40 array is not a UV. Accepted with the emitted colour and texture
+  // coordinates.
+  if (dispatch == 0x10A8u) {
+    if (first_positions < count) return WorldShapeStatus::position_count;
+    return WorldShapeStatus::emitted_attributes;
   }
   if (dispatch == 0x1278u) {
     if (first_positions < count) return WorldShapeStatus::position_count;
@@ -482,7 +510,7 @@ bool read_world_item(const VifPacket &packet, const ChannelScan::ItemInfo &info,
   // are bit-equal (230/230 items over five frames), so the blend is the identity on every captured item; a differing
   // pair is blended with the same operation order as the VU1 (key1 * (1 - s) + key2 * s).
   const bool morph_positions_blended =
-      dispatch == 0x00A0u && morph.valid && !qword_lanes_equal(packet, 0x00u, 0x20u, count, 3u);
+      (dispatch == 0x00A0u || dispatch == 0x0B28u) && morph.valid && !qword_lanes_equal(packet, 0x00u, 0x20u, count, 3u);
   std::vector<VifVector> second_key;
   if (morph_positions_blended) {
     if (info.mode2_positions || info.first_position_format != ChannelFormat::v3_32 ||
@@ -843,7 +871,7 @@ bool read_item_uv(const std::uint8_t *packets, std::size_t packet_bytes, const C
   std::uint32_t descriptor = 0;
   std::memcpy(&descriptor, packet.packed.data() + 0xC0u * 16u, sizeof descriptor);
   const std::uint32_t count = descriptor & 0x7FFFu;
-  if (dispatch == 0x00A0u && morph.valid && count != 0 && count <= 0x20u &&
+  if ((dispatch == 0x00A0u || dispatch == 0x0B28u) && morph.valid && count != 0 && count <= 0x20u &&
       uv_region_all_float(packet, 0x40u, count) && uv_region_all_float(packet, 0x60u, count)) {
     std::vector<std::array<float, 2>> second;
     if (read_uv_channel(packet, 0x60u, limit, second) && second.size() == uvs.size()) {

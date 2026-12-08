@@ -31,6 +31,27 @@ std::atomic<bool> g_world_program_0b48{true};
 }  // namespace
 
 void set_world_program_0b48(bool enabled) noexcept { g_world_program_0b48.store(enabled); }
+
+bool world_program_excluded(std::uint32_t dispatch) noexcept {
+  static const std::vector<std::uint32_t> excluded = [] {
+    std::vector<std::uint32_t> list;
+    if (const char *text = std::getenv("GT4_COREGS3_WORLD_EXCLUDE")) {
+      const char *cursor = text;
+      while (*cursor != '\0') {
+        char *end = nullptr;
+        const unsigned long value = std::strtoul(cursor, &end, 16);
+        if (end == cursor) break;
+        list.push_back(static_cast<std::uint32_t>(value));
+        cursor = *end == ',' ? end + 1 : end;
+      }
+      std::fprintf(stderr, "[coregs3] world rule: programs excluded again %s\n", text);
+    }
+    return list;
+  }();
+  for (const std::uint32_t value : excluded)
+    if (value == dispatch) return true;
+  return false;
+}
 bool world_program_0b48() noexcept { return g_world_program_0b48.load(); }
 
 bool experimental_world_dispatch(std::uint32_t dispatch) noexcept {
@@ -120,6 +141,12 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
     break;
   case 0x0B48u:  // TASK-090: Citta di Aria's course program (a directional-light pre-pass): the main view's layout
     if (!world_program_0b48()) return WorldExclusion::itop_other;
+    if (world_program_excluded(item.dispatch)) return WorldExclusion::itop_other;
+    break;
+  case 0x0E60u:  // TASK-090: Tsukuba's and the Nordschleife's lit course program: the main view's layout, emitted colour
+  case 0x10A8u:  // TASK-090: Tokyo R246's environment-mapped course items: main-view positions, emitted colour and UV
+  case 0x0B28u:  // TASK-090: Tsukuba's two-key course program, accepted when both keys are equal (the shape rule)
+    if (world_program_excluded(item.dispatch)) return WorldExclusion::itop_other;
     break;
   default:
     if (experimental_world_dispatch(item.dispatch)) break;
