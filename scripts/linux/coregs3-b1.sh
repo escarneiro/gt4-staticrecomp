@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TASK-090 on Linux (docs/linux/L5-COREGS3.md): the CoreGS 3.0 identity gate on licence test B-1 (Mazda Demio,
+# TASK-090 on Linux (L5-COREGS3.md at git 1fbd6bf5): the CoreGS 3.0 identity gate on licence test B-1 (Mazda Demio,
 # acceleration and braking), reached by scripted presses from a GT Mode card, like the Windows gate's licenca-b1 scene.
 #
 # Usage: CARD=<GT Mode card> scripts/linux/coregs3-b1.sh <reference build> <candidate build>

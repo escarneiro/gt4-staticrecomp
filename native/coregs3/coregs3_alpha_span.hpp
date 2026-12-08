@@ -6,7 +6,7 @@
 // otherwise; the alpha test on the result), clean room (decision 0070).
 //
 // The present layer gives a range a depth pre-pass only when one of its fragments can be discarded after the early
-// depth test (docs/linux/L5-COREGS3.md, "depth pre-pass"). The span is conservative: bilinear weights and the
+// depth test (L5-COREGS3.md at git 1fbd6bf5, "depth pre-pass"). The span is conservative: bilinear weights and the
 // interpolated vertex alpha stay inside their end points, and a texel the stage cannot fetch keeps the vertex colour,
 // so that span is included too. An answer of "cannot fail" is therefore exact for every fragment of the range.
 

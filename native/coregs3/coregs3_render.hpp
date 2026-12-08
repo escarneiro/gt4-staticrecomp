@@ -288,7 +288,7 @@ struct DrawMatrix {
   bool valid = false;
 };
 DrawMatrix draw_matrix(const CapturedDraw &draw);
-// TASK-090 (GT-R and 350z, docs/linux/L5-COREGS3.md): a car draw that uploads its own matrix (world_matrix_columns'
+// TASK-090 (GT-R and 350z, L5-COREGS3.md at git 1fbd6bf5): a car draw that uploads its own matrix (world_matrix_columns'
 // `packet` rule: valid byte 0, or the pgl value differs from the Cmd value) is transformed by the captured 0xC1 packet,
 // which is what the VU1 reads; the pre-call VU0 block may then still hold the previous draw's matrix (the GT-R body took
 // the last wheel's, a miniature car at the right rear wheel). False (GT4_COREGS3_CAR_MATRIX=vu0) keeps the VU0 block for

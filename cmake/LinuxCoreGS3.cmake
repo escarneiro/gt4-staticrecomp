@@ -1,4 +1,4 @@
-# TASK-090 on Linux (docs/linux/L5-COREGS3.md): the CoreGS 3.0 core library, its fixtures and offline tools.
+# TASK-090 on Linux (L5-COREGS3.md at git 1fbd6bf5): the CoreGS 3.0 core library, its fixtures and offline tools.
 #
 # The same targets, sources and tests as the TASK-090 blocks of native/CMakeLists.txt, which stays the Windows build
 # file. Included twice by cmake/LinuxHost.cmake:

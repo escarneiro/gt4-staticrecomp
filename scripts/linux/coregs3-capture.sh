@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TASK-090 on Linux, milestone B1 (docs/linux/L5-COREGS3.md): one headless run of a GT4_COREGS3=ON build in `shadow`
+# TASK-090 on Linux, milestone B1 (L5-COREGS3.md at git 1fbd6bf5): one headless run of a GT4_COREGS3=ON build in `shadow`
 # mode that records everything the offline renderer reads, for a few VBlanks of a scripted scene:
 #   capture.gt4scene  the EE/PGL draws (GT4_COREGS3_CAPTURE, every draw: GT4_COREGS3_ALL_DRAWS=1)
 #   capture.gt4tap    what the VU1 emitted (GT4_COREGS3_TAP; window longer than the capture: the worker lags ~2 VBlanks)

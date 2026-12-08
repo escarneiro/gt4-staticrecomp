@@ -240,7 +240,7 @@ bool position_region_all_float(const VifPacket &packet, std::uint32_t first, std
 }
 
 // The family rule of world_shape_status, on an already decoded packet.
-// TASK-090 C0 (docs/linux/L5-COREGS3.md): the family an item is decoded as. Program 0x14F8 (measured on licence test
+// TASK-090 C0 (L5-COREGS3.md at git 1fbd6bf5): the family an item is decoded as. Program 0x14F8 (measured on licence test
 // B-1, 409 course items per frame, a quarter of the course's vertices) runs both VIF layouts: most items upload one key
 // (positions at 0x00, UVs at 0x40, colours at 0x80: the main view's layout) and a few upload the two-key morph layout
 // (the 0x00A0 arrays at 0x00/0x20, 0x40/0x60, 0x80/0xA0) with a captured morph factor. Evidence for the one-key reading:
@@ -497,7 +497,7 @@ bool read_world_item(const VifPacket &packet, const ChannelScan::ItemInfo &info,
   data.descriptor_selector = info.descriptor_selector;
   data.descriptor_signature = info.descriptor_signature;
   const float one_minus = 1.0f - morph.factor;
-  // TASK-090 C0 (B-1 sky, docs/linux/L5-COREGS3.md): licence test B-1's far underlay (the cloud layer, program 0x0080)
+  // TASK-090 C0 (B-1 sky, L5-COREGS3.md at git 1fbd6bf5): licence test B-1's far underlay (the cloud layer, program 0x0080)
   // uploads its positions with a V3-32 UNPACK under an explicit STMOD 0, but the lanes are integers (x 15169,
   // y -29292, z 1128955), the units the MODE 2 course family's ITOF0 reads. Read as floats they are denormals and NaNs,
   // which no model float is, so the whole item is decoded as integer lanes when any lane has a zero exponent with a

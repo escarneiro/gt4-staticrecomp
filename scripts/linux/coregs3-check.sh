@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TASK-090 on Linux (docs/linux/L5-COREGS3.md): the CoreGS 3.0 identity gate, as scripts/coregs3_bench/coregs3-check.sh
+# TASK-090 on Linux (L5-COREGS3.md at git 1fbd6bf5): the CoreGS 3.0 identity gate, as scripts/coregs3_bench/coregs3-check.sh
 # and coregs3-night-check.sh on Windows, for one headless scene.
 #
 # Usage: scripts/linux/coregs3-check.sh <reference build> <candidate build>
@@ -19,7 +19,7 @@
 # Exit code 1 on any clock, digest or state difference. Frame differences are reported and counted only with
 # STRICT_FRAMES=1: on Linux (RADV, 2026-12-03) the reference build is not frame-deterministic against itself even at 3x
 # (B-1 at 3x: 5 of 18 frames had one odd run among 13, the reference build being the odd one 3 times; up to 5,076
-# pixels), whereas the Windows bench treats 3x frames as an oracle. docs/linux/L5-COREGS3.md has the measurement.
+# pixels), whereas the Windows bench treats 3x frames as an oracle. L5-COREGS3.md at git 1fbd6bf5 has the measurement.
 #
 # The scene: the boot, intro and menus without input by default (no race: the state dump needs a race object). A race
 # comes from PRESSES (scripted pad presses, "<vblank>:<button>:<vblanks>" separated by spaces, as --press) or from

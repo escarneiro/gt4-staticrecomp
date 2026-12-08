@@ -302,7 +302,7 @@ gt4::coregs3::VertexColumns columns_from_upload_rows(const float *rows, gt4::cor
 
 }  // namespace
 
-// TASK-090 speed work (docs/linux/L5-COREGS3.md): the present layer's CPU phases, measured when
+// TASK-090 speed work (L5-COREGS3.md at git 1fbd6bf5): the present layer's CPU phases, measured when
 // GT4_COREGS3_PRESENT_TIMING=1 and printed as ms per built frame every kReportFrames claimed frames. Off: no clock read.
 struct PhaseTimes {
   enum Phase : std::size_t {
@@ -742,7 +742,7 @@ struct PresentLayer::Impl {
   // `off` they keep the modulated 8-bit colour. The CoreGS 2.0 composed base keeps its own CT16 dither either way.
   gt4::coregs3::DitherMode dither = gt4::coregs3::kDefaultDitherMode;
   // TASK-090 live post chain (hw_coregs3_post.hpp): the two captured multiplies and the CT16 model. On by default since
-  // C0 (docs/linux/L5-COREGS3.md, "the darker picture"): with the world drawing the tapped GS state its colours are at
+  // C0 (L5-COREGS3.md at git 1fbd6bf5, "the darker picture"): with the world drawing the tapped GS state its colours are at
   // the game's pre-post level, and the chain runs once over the 3D image when the base carries no 3D (coregs3_post.comp).
   // The 2026-11-11 A/B that kept it opt-in measured an overshoot that came from applying it per fragment, where every
   // blended item read an already multiplied destination. The multiplies have separate measurement switches and an

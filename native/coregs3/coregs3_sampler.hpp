@@ -162,7 +162,7 @@ struct TextureBinding {
   std::uint64_t stream_vblank = 0;
   // TASK-090 C0: the paired stream's per-vertex XYZ ADC flags (1 = no drawing kick), in emission order, which is the
   // item's mesh order. Empty when the item was not paired. The world build drops a triangle the VU1 culled as a back
-  // face (docs/linux/L5-COREGS3.md, "back faces").
+  // face (L5-COREGS3.md at git 1fbd6bf5, "back faces").
   std::vector<std::uint8_t> vertex_adc;
   // TASK-090 C0: the paired stream's per-vertex emitted colour (R | G << 8 | B << 16 | A << 24), in mesh order; empty
   // when unpaired or the record carried none. A course item whose VU1 lighting program is not modelled takes it.
@@ -251,7 +251,7 @@ AlphaTestResult alpha_test_ate_only(std::uint64_t test, std::uint32_t fragment_a
 const char *alpha_test_result_name(AlphaTestResult result) noexcept;
 
 // Blend families the car pass measured. `normal` = A Cs, B Cd, C As, D Cd; `additive` = A Cs, B 0, C Ad, D Cd.
-// TASK-090 (Audi S4 tail lights, docs/linux/L5-COREGS3.md): additive_source is ALPHA 0x48, A Cs, B 0, C As, D Cd: the
+// TASK-090 (Audi S4 tail lights, L5-COREGS3.md at git 1fbd6bf5): additive_source is ALPHA 0x48, A Cs, B 0, C As, D Cd: the
 // car lamps' glow layer (Seattle and Special Stage Route 5 at night, the brake lights by day). Before it was a measured
 // family the item was refused and drawn as an opaque lit colour (a white lamp). GT4_COREGS3_CAR_BLEND_ADD_AS=0
 // (set_blend_additive_source(false)) makes it `other` again. One process-wide setting.

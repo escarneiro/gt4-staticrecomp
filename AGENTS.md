@@ -17,9 +17,9 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 |---|---|
 | Where the fork stood (not updated after each change; recent work is in the journal and the commit messages) | `docs/STATUS.md` |
 | Every docs folder, its lifecycle, and the project's vocabulary (slice, L1-L5, milestones, pins, tap ...) | `docs/README.md` |
-| Linux port: plan and per-step records | `docs/history/linux/` (plan, L1, L2, L4); CoreGS 3.0 on Linux: `docs/linux/L5-COREGS3.md` |
+| Linux port: plan and per-step records | `docs/history/linux/` (plan, L1, L2, L4); CoreGS 3.0 on Linux: the L5 record below |
 | Linux build from a clean checkout | `docs/html/build-linux.html` |
-| CoreGS 3.0 on Linux (TASK-090): fixes and measurements up to 2026-12-07 (later ones: the journal and the commit messages) | `docs/linux/L5-COREGS3.md` |
+| CoreGS 3.0 on Linux (TASK-090): fixes and measurements up to 2026-12-07 (later ones: the journal and the commit messages) | `docs/linux/L5-COREGS3.md` was deleted (owner, 2026-12-07); read it with `git show 1fbd6bf5:docs/linux/L5-COREGS3.md` |
 | CoreGS 3.0 design (upstream) and its handoff | `docs/coregs3/COREGS3-PLAN.md`, `docs/coregs3/COREGS3-NATIVE-PIPELINE-HANDOFF.md` (read before editing native graphics or MTVU) |
 | User and developer docs (build, Windows build, releases, architecture, pins) | `docs/index.html`, `docs/html/` |
 | Windows builds made on Linux | `docs/html/build-windows.html` |
@@ -154,7 +154,7 @@ CoreGS 2.0.
 - `GT4_COREGS3_PRESENT_TIMING=1` prints the build and tick phase times; `GT4_COREGS3_ASYNC_BUILD=0` builds inline
   (deterministic); `GT4_COREGS3_WORLD_PROBE=<first>-<last>:<x>,<y>` names the world items over one pixel.
 - Each CoreGS 3.0 switch is named in the commit message of the fix it compares (switches up to 2026-12-07 also in
-  `docs/linux/L5-COREGS3.md`).
+  the deleted L5 record: `git show 1fbd6bf5:docs/linux/L5-COREGS3.md`).
 
 Windows release builds: `docs/html/build-windows.html` (`scripts/windows-cross/*.sh`; run under wine with
 `WINEPREFIX=private/windows-cross-build/wine`, never `~/.wine`).

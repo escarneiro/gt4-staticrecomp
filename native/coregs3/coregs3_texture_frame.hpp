@@ -172,7 +172,7 @@ struct JobTextureImages {
   const std::map<std::uint32_t, const VramRecord *> *records = nullptr;  // job id (low 32 bits) -> record
 };
 
-// TASK-090 speed work (docs/linux/L5-COREGS3.md): decoded textures kept across frames. The key is every input of the
+// TASK-090 speed work (L5-COREGS3.md at git 1fbd6bf5): decoded textures kept across frames. The key is every input of the
 // decode: the kind (tapped state or 40-byte record), the sampling and mip register words, the decode options, the
 // record bytes' hash and the content hash of the image the decode reads (the frame's base image and the item's job
 // windows over it). A decode is a pure function of those inputs, so a hit returns what a fresh decode would. Owned by
@@ -293,7 +293,7 @@ struct TextureFrameOptions {
   // default (the recaptured sidecar carries the road's chain); a caller that leaves it false keeps the counted level-0
   // fallback, so the pre-recapture behaviour stays available without a code path change.
   bool world_mip = false;
-  // TASK-090 speed work (docs/linux/L5-COREGS3.md): one bit per PassId (bit `pass`). A draw whose pass bit is clear keeps
+  // TASK-090 speed work (L5-COREGS3.md at git 1fbd6bf5): one bit per PassId (bit `pass`). A draw whose pass bit is clear keeps
   // empty default bindings and is not scanned, paired or decoded. The live present builds one table for the car pass
   // and one for the world passes and reads each only for its own draws; the default (every pass) keeps every offline
   // tool exactly as it was.
@@ -316,7 +316,7 @@ struct TextureFrameOptions {
   // whole sampling TEX0 equals the record's (a second pass over the same geometry differs only in its palette). False
   // keeps the first key match (A/B switch GT4_COREGS3_CAR_PAIR_EXACT=0).
   bool car_pair_exact_tex0 = true;
-  // TASK-090 C0 (docs/linux/L5-COREGS3.md): the live store's job records by full job id. A paired item decodes against
+  // TASK-090 C0 (L5-COREGS3.md at git 1fbd6bf5): the live store's job records by full job id. A paired item decodes against
   // the snapshot of the job that emitted its paired stream (the GS memory at the moment that job drew it); without this
   // map the offline per-job sidecar records (`job_textures`, by the job's low 32 bits) serve the same purpose.
   const std::map<std::uint64_t, const VramRecord *> *live_job_records_by_job = nullptr;
@@ -329,7 +329,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
                                const std::vector<TapFileRecord> &tap_records, const TextureFrameOptions &options,
                                FrameTextureTable &table, TextureFrameCounters &counters, std::string &error);
 
-// TASK-090 (350z rear window, docs/linux/L5-COREGS3.md): a car item running the 0x0080 pass-through program does not
+// TASK-090 (350z rear window, L5-COREGS3.md at git 1fbd6bf5): a car item running the 0x0080 pass-through program does not
 // emit its own uploaded V4-8 colour: the VU1 emitted colours an earlier lit item left in VU memory (Confirmed on the
 // tap: the 350z hatch glass, own white 255 against emitted 49..64; which earlier item depends on the VU1 output buffers,
 // 1 to 9 item runs back in the measured frames). With the switch on (default) such an item's binding carries the RGBA of
@@ -337,13 +337,13 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
 // keeps the decoded colour, the behaviour before this fix. One process-wide setting.
 void set_car_passthrough_emitted_colour(bool enabled) noexcept;
 bool car_passthrough_emitted_colour() noexcept;
-// TASK-090 (Audi S4 white wheels and mirrors, docs/linux/L5-COREGS3.md): a car item whose VU1 program has no lighting
+// TASK-090 (Audi S4 white wheels and mirrors, L5-COREGS3.md at git 1fbd6bf5): a car item whose VU1 program has no lighting
 // model (light_program_of_item == none: the S4's wheel program 0x0960 and trim program 0x0748, both lit on the VU1)
 // takes its paired stream's emitted RGBA too, as the world's unmodelled programs do; without it the item kept its decoded
 // colour (white, alpha 255). GT4_COREGS3_CAR_EMITTED_UNLIT=0 keeps the decoded colour. One process-wide setting.
 void set_car_unlit_emitted_colour(bool enabled) noexcept;
 bool car_unlit_emitted_colour() noexcept;
-// TASK-090 (pace car hood camera, docs/linux/L5-COREGS3.md): a car item's binding carries its paired stream's per-vertex
+// TASK-090 (pace car hood camera, L5-COREGS3.md at git 1fbd6bf5): a car item's binding carries its paired stream's per-vertex
 // ADC flags (TextureBinding::vertex_adc), and the live car path leaves out a triangle the VU1 kicked with ADC when the
 // GS could not have drawn it (a corner behind the eye or outside the GS coordinate window). From the hood camera the
 // car's own body wraps around the eye; the VU1 drops those triangles whole, while the GPU clips and draws their visible

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TASK-090 on Linux, the live present's speed bench (docs/linux/L5-COREGS3.md, "Speed"): licence test B-1 in
+# TASK-090 on Linux, the live present's speed bench (L5-COREGS3.md at git 1fbd6bf5, "Speed"): licence test B-1 in
 # GT4_COREGS3=present, headless, with a frame dumped every VBlank from DUMP_FROM so the present layer draws every frame as
 # it does in the window (without dumps a headless run never draws). Prints VBlanks/s over the perf interval, the MTVU
 # worker line and the present layer's phase times (GT4_COREGS3_PRESENT_TIMING=1). The dumped frames are deleted except

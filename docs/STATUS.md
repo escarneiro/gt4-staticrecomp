@@ -35,7 +35,7 @@ Open:
 
 ## TASK-090: CoreGS 3.0 on Linux (in progress, branch `task/090-linux`)
 
-Record: [`linux/L5-COREGS3.md`](linux/L5-COREGS3.md). Milestones A (builds and passes its checks) and B (see what
+Record: `docs/linux/L5-COREGS3.md`, deleted on 2026-12-07 (`git show 1fbd6bf5:docs/linux/L5-COREGS3.md`); later work is in the journal and the commit messages. Milestones A (builds and passes its checks) and B (see what
 upstream sees) are done; C0 (the whole track drawn natively) is in progress.
 
 Where it stands (headless, against CoreGS 2.0 on the owner's recordings):

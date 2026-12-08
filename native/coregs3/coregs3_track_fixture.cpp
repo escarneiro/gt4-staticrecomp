@@ -915,7 +915,7 @@ void check_world_render() {
 
 }  // namespace
 
-// TASK-090 C0 (docs/linux/L5-COREGS3.md): program 0x14F8 runs both layouts. A one-key packet decodes exactly as the main
+// TASK-090 C0 (L5-COREGS3.md at git 1fbd6bf5): program 0x14F8 runs both layouts. A one-key packet decodes exactly as the main
 // view 0x0080, a two-key packet exactly as the morph 0x00A0; the course rule accepts it, the reflection rule keeps its
 // measured main-view-only rule, and its lighting passes the decoded colour through.
 void check_world_14f8_program() {

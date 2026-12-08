@@ -23,7 +23,7 @@ const char *world_exclusion_name(WorldExclusion exclusion) noexcept {
   return "unknown";
 }
 
-// TASK-090 C0 diagnostic (docs/linux/L5-COREGS3.md): GT4_COREGS3_WORLD_EXTRA_DISPATCH=<hex>[,<hex>...] lets course
+// TASK-090 C0 diagnostic (L5-COREGS3.md at git 1fbd6bf5): GT4_COREGS3_WORLD_EXTRA_DISPATCH=<hex>[,<hex>...] lets course
 // items of a program the rule does not know through, decoded as the main view. An experiment to measure a program
 // family; never a default.
 namespace {

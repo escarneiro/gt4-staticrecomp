@@ -13,7 +13,7 @@
 // coregs3_post.comp applies the chain once to the whole 3D image before the 2D layer goes over it, as the game does;
 // when the base keeps its own (already post-processed) 3D, the fragment stages apply it to the pixels they write
 // (coregs3_post.glsl). The per-fragment form alone double-brightened every GS-blended item, which read a destination
-// that was already multiplied: that, not the multiplies, was the overshoot measured before (docs/linux/L5-COREGS3.md).
+// that was already multiplied: that, not the multiplies, was the overshoot measured before (L5-COREGS3.md at git 1fbd6bf5).
 //
 // Colour has no attachment: the composed display image is created by core 2 without VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT
 // on a discrete GPU, so the fragment stage writes the R32_UINT word with an imageStore (the same packed RGBA8 word

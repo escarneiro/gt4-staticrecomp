@@ -128,7 +128,7 @@ bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint3
                         std::vector<std::uint8_t> &data, std::vector<TapFileRecord> &records,
                         std::vector<std::shared_ptr<const JobTexture>> *keep_alive = nullptr) noexcept;
 
-// TASK-090 C0 (docs/linux/L5-COREGS3.md): for each address, the stored job record of the frame `frame_vblank`: the one
+// TASK-090 C0 (L5-COREGS3.md at git 1fbd6bf5): for each address, the stored job record of the frame `frame_vblank`: the one
 // the GS worker executed at frame_vblank + 1 (the measured job phase), else the newest older one (the previous frame's
 // memory, normally the same pixels), and only when there is none the oldest newer one (counted in
 // Counters::frame_later_records: a later frame's memory holds that frame's re-uploads). A packet

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# TASK-090 on Linux, milestone B4 (docs/linux/L5-COREGS3.md): the per-subsystem baseline, headless and unpaced, on a fixed
+# TASK-090 on Linux, milestone B4 (L5-COREGS3.md at git 1fbd6bf5): the per-subsystem baseline, headless and unpaced, on a fixed
 # VBlank interval of a scripted scene (default: licence test B-1 while the throttle is held). One run per mode:
 #   ref      the reference build (no hooks)
 #   off      the hook build, GT4_COREGS3=off

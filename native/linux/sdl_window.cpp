@@ -363,7 +363,7 @@ void note_frame_skip_vblank() {
     gt4::frame_skip::print_report(stderr);
 }
 
-// TASK-090 milestone B4 (docs/linux/L5-COREGS3.md): a headless performance interval, the F7 and F8 of the window at fixed
+// TASK-090 milestone B4 (L5-COREGS3.md at git 1fbd6bf5): a headless performance interval, the F7 and F8 of the window at fixed
 // VBlanks, so a subsystem baseline can be repeated on the same scene. GT4_PERF_VBLANKS=a-b starts the accounting at VBlank a
 // (F7) and prints the probe's report at VBlank b (F8). Headless only: the window has the keys. Without the variable, or
 // with a malformed one (refused at the start), nothing changes. Add GT4_PERF=1 for the MTVU worker and CoreGS 2.0 times:

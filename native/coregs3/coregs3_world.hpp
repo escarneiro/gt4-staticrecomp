@@ -56,7 +56,7 @@ struct WorldItemInput {
 };
 
 // The selection of one captured item. `none` means the item is drawn; every other value is a counted exclusion.
-// TASK-090 C0 (docs/linux/L5-COREGS3.md): the dispatch an item's program is decoded as. GT4_COREGS3_MORPH_ALIAS=<hex>
+// TASK-090 C0 (L5-COREGS3.md at git 1fbd6bf5): the dispatch an item's program is decoded as. GT4_COREGS3_MORPH_ALIAS=<hex>
 // [,<hex>...] decodes the named programs as the two-key morph family 0x00A0 (same VIF layout: position, UV and colour
 // keys at 0x00/0x20, 0x40/0x60, 0x80/0xA0); any other dispatch is returned unchanged. An experiment until measured.
 std::uint32_t world_program_dispatch(std::uint32_t raw_dispatch) noexcept;
@@ -64,7 +64,7 @@ std::uint32_t world_program_dispatch(std::uint32_t raw_dispatch) noexcept;
 bool experimental_world_dispatch(std::uint32_t dispatch) noexcept;
 
 WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept;
-// TASK-090 (Citta di Aria, docs/linux/L5-COREGS3.md): the course rule selects program 0x0B48 (a lighting pre-pass into
+// TASK-090 (Citta di Aria, L5-COREGS3.md at git 1fbd6bf5): the course rule selects program 0x0B48 (a lighting pre-pass into
 // the main view's output; colour from the emitted stream). GT4_COREGS3_WORLD_0B48=0 excludes it again, as before this
 // fix. One process-wide setting.
 void set_world_program_0b48(bool enabled) noexcept;

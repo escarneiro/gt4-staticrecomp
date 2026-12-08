@@ -14,7 +14,7 @@
 
 namespace gt4::coregs3 {
 
-// TASK-090 C0 (docs/linux/L5-COREGS3.md): 4096 blocks = 1 MiB, a T8 1024x1024 texture. The earlier bound of 512 cut
+// TASK-090 C0 (L5-COREGS3.md at git 1fbd6bf5): 4096 blocks = 1 MiB, a T8 1024x1024 texture. The earlier bound of 512 cut
 // High Speed Ring's sky (T8, TBW 14, 256 rows: 7 x 4 pages = 896 blocks) in two, and the uncovered half was decoded
 // from a later image (a blocky lower sky).
 inline constexpr std::uint32_t kMaxTextureWindowBlocks = 4096u;

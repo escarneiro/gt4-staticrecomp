@@ -159,7 +159,7 @@ const char *channel_role_name(ChannelRole role) noexcept;
 // The role rule's strip-table test, exposed so a diagnostic tool reports exactly what build_mesh treats as the table.
 bool classify_strip_table(bool tops, std::uint32_t destination, ChannelFormat format) noexcept;
 
-// TASK-090 (GT-R body, docs/linux/L5-COREGS3.md): the car pass's position run of one item. Most car items upload their
+// TASK-090 (GT-R body, L5-COREGS3.md at git 1fbd6bf5): the car pass's position run of one item. Most car items upload their
 // positions with one V3-16 UNPACK at TOPS qword 0; some (the Nismo GT-R's body, draw 113 of the gtr.rec replay) split
 // the list into continuation UNPACKs that tile the VU1 memory from there (V3-16 x16 at 0x00, V3-8 x9 at 0x10, V3-16 x8
 // at 0x19, V3-8 x8 at 0x21, V3-16 x22 at 0x29: 63 vertices, the count of the item's normals, UVs and strip table). The

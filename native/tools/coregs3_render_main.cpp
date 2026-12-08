@@ -836,7 +836,7 @@ int main(int argc, char **argv) {
   }
 
   if (program_census) {
-    // TASK-090 C0 (docs/linux/L5-COREGS3.md): which VU1 programs the frame's items run, per pass, and how many
+    // TASK-090 C0 (L5-COREGS3.md at git 1fbd6bf5): which VU1 programs the frame's items run, per pass, and how many
     // vertices they carry, with the world rule's verdict (world_item_exclusion's program switch). The live world draws
     // only the accepted programs; this names the ones the track loses.
     if (frame_index < 0 || static_cast<std::size_t>(frame_index) >= frames.size()) {

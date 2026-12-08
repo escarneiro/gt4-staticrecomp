@@ -752,7 +752,7 @@ if(GT4_LINUX_PORT_DIR OR GT4_LINUX_SHADER_DIR)
     # hook sites of scripts/camera360_units.py), built with the fast headers as the release builds it. The folder must
     # equal the slice408 output inventory pin, else the build stops.
     #
-    # TASK-090 (docs/linux/L5-COREGS3.md): with GT4_COREGS3=ON the folder must instead be scripts/coregs3_units.py's
+    # TASK-090 (L5-COREGS3.md at git 1fbd6bf5): with GT4_COREGS3=ON the folder must instead be scripts/coregs3_units.py's
     # output from those units. The check then takes the CoreGS 3.0 insertions out of the five instrumented units (and
     # requires that putting them back gives the files byte for byte), and the result must equal the same slice408 pin:
     # the hooks are the only difference from the release.
