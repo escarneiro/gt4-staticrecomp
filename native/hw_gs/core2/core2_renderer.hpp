@@ -152,6 +152,13 @@ struct Core2Counters {
     std::uint64_t splitFadeLate = 0;   // fades after other 2D batches: drawn into the overlay as before       // redirected draws with an FBMSK mask (applied per RGB lane)
     std::uint64_t splitAlphaOnlyDraws = 0;   // ... of which protect every RGB lane: dropped (no visible content)
     std::uint64_t splitDestAlphaDraws = 0;
+    // TASK-090 flares: flares-pass batches recorded, replayed into the overlay, recorded batches not replayed (another
+    // target than the present source, no depth target, or a frame whose 3D was not replaced), and textured flares-pass
+    // batches into a 32-bit target that are not recorded.
+    std::uint64_t flareRecorded = 0;
+    std::uint64_t flareReplayed = 0;
+    std::uint64_t flareNotReplayed = 0;
+    std::uint64_t flareTexturedSkipped = 0;
 };
 
 class Renderer {

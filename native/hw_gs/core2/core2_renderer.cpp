@@ -933,6 +933,33 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     // target, but the split does not show it, so the present's native world is not drawn over a duplicated 3D image.
     bool replace3d_ = false;
     bool replace3dNow_ = true;  // TASK-090 C0: the present layer's per-frame verdict (SetCoregs3Replace3dNow)
+    // TASK-090 flares: the game's light flares (headlights, the pace car's roof lights, street lights) are untextured
+    // additive glows (ALPHA Cs * As + Cd) drawn into the 3D target after its last full-screen multiply ((Cd * FIX) >> 7,
+    // the brightness step the present layer's post pass reproduces). The 3D replace hides that target, and the present
+    // layer has no flare pass, so they were lost. A full-screen multiply into a 32-bit target starts (and restarts) the
+    // record for that target; every untextured additive batch into it after that is drawn as usual and recorded. When
+    // the frame splits with its 3D replaced and the present blit read that target, the records are drawn into the fresh
+    // overlay target first, depth-tested against the same depth target (the replay never writes depth). The overlay's
+    // Cd-weight coverage keeps them additive over the native 3D. The EE's flares pass markers cannot place them: the
+    // display list is built a frame ahead and reaches the GS after both markers. GT4_COREGS3_FLARES=0 is the A/B.
+    struct FlareDraw {
+        gpu::GpuPixelState state;
+        std::vector<gpu::GpuVertex> vertices;
+        std::vector<gpu::GpuDraw> draws;
+        BufferView frameView;
+        BufferView zView;
+        bool depthUsed = false;
+        PixelRect rect;
+        std::uint32_t zMax = 0xFFFFFFFFu;
+        std::uint32_t scanmsk = 0;
+    };
+    static constexpr std::size_t kMaxFlareDraws = 2048;
+    const bool flareReplay_ = std::getenv("GT4_COREGS3_FLARES") == nullptr ||
+                              std::strcmp(std::getenv("GT4_COREGS3_FLARES"), "0") != 0;
+    bool flareArmed_ = false;      // a full-screen multiply was seen into flareView_ this frame
+    BufferView flareView_{0, 0, Psm::Ct32};
+    std::vector<FlareDraw> flareDraws_;
+    gt4::coregs3::split::View splitPresentSource_;  // the colour target the armed frame's present blit sampled
     bool splitFrameActive_ = false;      // this frame's 2D layer is being redirected
     std::uint64_t splitFrameVblank_ = 0;  // the vblanks_ the split belongs to
     // TASK-090 frame skip: the draw counter when the last split frame was delivered. A VBlank with no draw since then
@@ -5311,6 +5338,103 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
             }
         }
         ProbeAfterDraw(number, *frameTarget, depthTarget);
+        if (!splitRedirect) NoteFlareDraw(t, draw, depthUsed);
+    }
+
+    // TASK-090 flares: records one batch drawn while the flares pass is open (see flareDraws_).
+    void NoteFlareDraw(const writeback::BatchTranslation &t, const DrawBatch &draw, bool depthUsed) {
+        // The previous frame's split can still be active here (its 2D layer ends after this frame's 3D begins); the flares
+        // draw into the 3D target, never the redirected display target, so that does not matter.
+        if (!flareReplay_ || !splitRequested_ || !replace3d_) return;
+        if (t.frameView.psm != Psm::Ct32) return;
+        namespace gf = gpu::gpufield;
+        const auto &f0 = t.state.fields;
+        const bool blended = f0[gf::BlendOn] != 0;
+        const bool multiply = blended && gt4::coregs3::split::is_cd_multiply(f0[gf::BlendA], f0[gf::BlendB],
+                                                                             f0[gf::BlendC], f0[gf::BlendD]);
+        if (multiply && !t.hasTexture && f0[gf::Fbmsk] == 0u && t.rect.x0 <= 0 && t.rect.y0 <= 0 &&
+            t.rect.x0 <= t.scissor.x0 && t.rect.y0 <= t.scissor.y0 && t.rect.x1 >= t.scissor.x1 &&
+            t.rect.y1 >= t.scissor.y1) {
+            flareArmed_ = true;
+            flareView_ = t.frameView;
+            stats.flareNotReplayed += flareDraws_.size();  // light drawn before this multiply is not the flares'
+            flareDraws_.clear();
+            return;
+        }
+        if (!flareArmed_ || t.frameView.basePointer != flareView_.basePointer ||
+            t.frameView.bufferWidth != flareView_.bufferWidth)
+            return;
+        const bool additive =
+            blended && gt4::coregs3::split::is_additive_light(f0[gf::BlendA], f0[gf::BlendB], f0[gf::BlendD]);
+        if (!additive || (f0[gf::Fbmsk] & 0x00FFFFFFu) == 0x00FFFFFFu) return;
+        if (t.hasTexture) {
+            stats.flareTexturedSkipped++;
+            return;
+        }
+        if (flareDraws_.size() >= kMaxFlareDraws) {
+            stats.flareNotReplayed++;
+            return;
+        }
+        FlareDraw &f = flareDraws_.emplace_back();
+        f.state = t.state;
+        f.vertices = t.vertices;
+        f.draws = t.draws;
+        f.frameView = t.frameView;
+        f.zView = t.zView;
+        f.depthUsed = depthUsed;
+        f.rect = t.rect;
+        f.zMax = draw.zMax;
+        f.scanmsk = draw.scanmsk;
+        stats.flareRecorded++;
+    }
+
+    // TASK-090 flares: draws the recorded flares-pass batches into the fresh overlay target (called by ActivateSplit
+    // once the overlay exists, before the first 2D batch). Only a frame whose checkpoint is the background alone (the 3D
+    // replace ran) takes them; otherwise the checkpoint already shows them.
+    void ReplayFlares() {
+        flareArmed_ = false;
+        if (flareDraws_.empty()) return;
+        if (!splitReplaced3d_ || splitOverlayIndex_ == kNoTargetSlot) {
+            stats.flareNotReplayed += flareDraws_.size();
+            flareDraws_.clear();
+            return;
+        }
+        for (FlareDraw &f : flareDraws_) {
+            if (!gt4::coregs3::split::SameView(SplitView(f.frameView), splitPresentSource_)) {
+                stats.flareNotReplayed++;
+                continue;
+            }
+            Target *depthTarget = f.depthUsed ? DrawTarget(f.zView, f.rect) : nullptr;
+            if (f.depthUsed && (!depthTarget || !ApplyDirty(*depthTarget))) {
+                stats.flareNotReplayed++;
+                continue;
+            }
+            Target &overlay = targets_[splitOverlayIndex_];  // DrawTarget may have grown the table
+            DrawBatch draw;
+            draw.frame = overlay.image;
+            draw.depth = depthTarget ? depthTarget->image : kNoImage;
+            draw.state = f.state;
+            draw.state.fields[gpu::gpufield::Zmsk] = 1u;  // the replay never writes the base's depth
+            draw.vertices = &f.vertices;
+            draw.draws = &f.draws;
+            draw.zMax = f.zMax;
+            draw.scanmsk = f.scanmsk;
+            draw.splitOverlay = true;
+            std::string error;
+            bool drawn = false;
+            {
+                ScopedUs timer(clock_, &PhaseTimes::draw);
+                drawn = gpu_.Draw(draw, error);
+            }
+            if (!drawn) {
+                Fail(error);
+                break;
+            }
+            overlay.valid = Union(overlay.valid, f.rect);
+            overlay.drawn = Union(overlay.drawn, f.rect);
+            stats.flareReplayed++;
+        }
+        flareDraws_.clear();
     }
 
     // Diagnostics only: GT4_CORE2_PROBE_DRAWS=<n>[,<n>...] (draw numbers as the depth trace counts them, the frame
@@ -5816,7 +5940,9 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
                                  present.y0, present.x1, present.y1);
                 }
             }
-            return splitRule_.Observe(vblanks_, seen, present);  // PresentBlit
+            const gt4::coregs3::split::Action blit = splitRule_.Observe(vblanks_, seen, present);  // PresentBlit
+            if (blit == gt4::coregs3::split::Action::PresentBlit) splitPresentSource_ = SplitTextureView(batch);
+            return blit;
         }
         gt4::coregs3::split::Batch seen;
         seen.frame = SplitView(t.frameView);
@@ -6091,7 +6217,8 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
         splitFrameActive_ = true;
         splitFrameVblank_ = vblanks_;
         stats.splitFrames++;
-        return true;
+        ReplayFlares();
+        return !failed_;
     }
 
     // Destroys the frame's overlay target and forgets the split. Its pixels are not GS memory content (the 2D layer is
@@ -6474,7 +6601,8 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
                  "[coregs3] 2d split frames=%llu batches=%llu checkpoints=%llu replace3d=%llu refused_frames=%llu dropped_frames=%llu "
                  "refused_samples=%llu layout_changes=%llu unavailable_draws=%llu replace3d_withheld=%llu held_frames=%llu hidden3d_skipped=%llu | overlay "
                  "composes=%llu merges=%llu merge_px=%.2fM refusals=%llu | fbmsk_masked=%llu alpha_only_skipped=%llu | "
-                 "approximated date=%llu dst_alpha=%llu | fades=%llu fades_late=%llu\n",
+                 "approximated date=%llu dst_alpha=%llu | fades=%llu fades_late=%llu | flares recorded=%llu "
+                 "replayed=%llu not_replayed=%llu textured_skipped=%llu\n",
                  (unsigned long long)c.splitFrames, (unsigned long long)c.splitBatches,
                  (unsigned long long)c.splitCheckpoints, (unsigned long long)c.splitReplace3dFrames,
                  (unsigned long long)c.splitRefusedFrames, (unsigned long long)c.splitDroppedFrames, (unsigned long long)c.splitRefusedSamples,
@@ -6485,7 +6613,9 @@ void PrintSplitStats(const Core2Counters &c, const Core2GpuStats &g) {
                  static_cast<double>(g.overlayMergePixels) / 1.0e6, (unsigned long long)g.overlayRefusals,
                  (unsigned long long)c.splitFbmskDraws, (unsigned long long)c.splitAlphaOnlyDraws,
                  (unsigned long long)c.splitDateDraws, (unsigned long long)c.splitDestAlphaDraws,
-                 (unsigned long long)c.splitFadeDraws, (unsigned long long)c.splitFadeLate);
+                 (unsigned long long)c.splitFadeDraws, (unsigned long long)c.splitFadeLate,
+                 (unsigned long long)c.flareRecorded, (unsigned long long)c.flareReplayed,
+                 (unsigned long long)c.flareNotReplayed, (unsigned long long)c.flareTexturedSkipped);
 }
 
 }  // namespace
@@ -6939,6 +7069,7 @@ void Renderer::SetFxaa(bool enabled) { impl_->fxaa_ = enabled; }
 void Renderer::SetForcedBilinear(std::uint32_t mode) { impl_->forcedBilinear_ = mode; }
 
 void Renderer::SetCoregs3Replace3dNow(bool allowed) { impl_->replace3dNow_ = allowed; }
+
 
 void Renderer::SetCoregs3Overlay(bool enabled, bool replace3d) {
     Impl &s = *impl_;
