@@ -329,6 +329,68 @@ void check_uv_v3_16() {
 
 }  // namespace
 
+// TASK-090 speed: gif_ad_writes (the GS worker's per-job scan) gives exactly parse_gif's A+D writes and result.
+void put_format_tag(std::vector<std::uint8_t> &out, std::uint32_t nloop, std::uint32_t format, std::uint32_t nreg,
+                    std::uint64_t registers, bool eop) {
+  std::uint64_t lo = nloop & 0x7FFFu;
+  if (eop) lo |= 1ull << 15;
+  lo |= static_cast<std::uint64_t>(format & 3u) << 58;
+  lo |= static_cast<std::uint64_t>(nreg & 0xFu) << 60;
+  put_u64(out, lo);
+  put_u64(out, registers);
+}
+
+void require_same_ad_writes(const std::vector<std::uint8_t> &bytes, std::size_t length, const char *message) {
+  const GifPacket packet = parse_gif(bytes.data(), length);
+  std::vector<GifRegisterWrite> writes = {GifRegisterWrite{0x7Fu, 1u}};  // stale content must be cleared
+  const bool ok = gif_ad_writes(bytes.data(), length, writes);
+  bool same = ok == packet.ok;
+  if (same && ok) {
+    same = writes.size() == packet.ad_writes.size();
+    for (std::size_t index = 0; same && index < writes.size(); ++index)
+      same = writes[index].address == packet.ad_writes[index].address &&
+             writes[index].data == packet.ad_writes[index].data;
+  }
+  require(same, message);
+}
+
+void check_ad_writes_scan() {
+  std::vector<std::uint8_t> bytes;
+  put_tag(bytes, 2, {0xE, 0x2, 0x1, 0x4, 0xE}, false);  // A+D around a vertex, two loops
+  for (std::uint32_t loop = 0; loop < 2; ++loop) {
+    put_ad(bytes, 0x06, 0x1000u + loop);
+    put_st(bytes, 0.5f, 0.5f, 1.0f);
+    put_rgba(bytes, 1, 2, 3, 4);
+    put_xyzf2(bytes, 1, 2, 3, 4, false);
+    put_ad(bytes, 0x14, 0x2000u + loop);
+  }
+  put_format_tag(bytes, 2, 2, 0, 0, false);  // IMAGE, two qwords of data (A+D-looking words: skipped)
+  put_ad(bytes, 0x06, 0xBAD0u);
+  put_ad(bytes, 0x06, 0xBAD1u);
+  put_format_tag(bytes, 2, 1, 1, 0xEu, false);  // REGLIST of descriptor 0xE: two A+D writes, one qword each
+  put_ad(bytes, 0x16, 0x3000u);
+  put_ad(bytes, 0x34, 0x3001u);
+  put_format_tag(bytes, 0, 3, 0, 0, false);  // disabled: no data
+  put_tag(bytes, 1, {0xE}, true);  // EOP: what follows is not part of the transfer
+  put_ad(bytes, 0x07, 0x4000u);
+  put_tag(bytes, 1, {0xE}, false);
+  put_ad(bytes, 0x06, 0xDEADu);
+  require_same_ad_writes(bytes, bytes.size(), "A+D around vertices, IMAGE, REGLIST, disabled and EOP: same writes");
+  {
+    std::vector<GifRegisterWrite> writes;
+    require(gif_ad_writes(bytes.data(), bytes.size(), writes) && writes.size() == 7 && writes[4].address == 0x16u &&
+                writes[6].address == 0x07u,
+            "the scan stops at EOP and keeps the REGLIST writes");
+  }
+  for (std::size_t cut = 16; cut < bytes.size(); cut += 16)
+    require_same_ad_writes(bytes, cut, "a transfer cut at any qword fails or succeeds as parse_gif does");
+  require_same_ad_writes(bytes, 24, "a length that is not whole qwords fails as parse_gif does");
+  std::vector<std::uint8_t> sixteen;
+  put_tag(sixteen, 1, std::vector<std::uint32_t>(16, 0xEu), false);  // NREG 0 means 16 descriptors
+  for (std::uint32_t index = 0; index < 16; ++index) put_ad(sixteen, 0x40u + index, index);
+  require_same_ad_writes(sixteen, sixteen.size(), "sixteen A+D descriptors (NREG 0)");
+}
+
 int main() {
   try {
     check_packed_stream();
@@ -337,6 +399,7 @@ int main() {
     check_uv_v2_16();
     check_uv_v2_32();
     check_uv_v3_16();
+    check_ad_writes_scan();
   } catch (const std::exception &error) {
     std::fprintf(stderr, "coregs3 texture fixture: %s\n", error.what());
     return 1;

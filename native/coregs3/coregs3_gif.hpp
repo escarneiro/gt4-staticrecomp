@@ -73,6 +73,11 @@ struct GifPacket {
 // Parses one GIF transfer (a tap record). `bytes` must be a multiple of 16.
 GifPacket parse_gif(const std::uint8_t *bytes, std::size_t length);
 
+// TASK-090 speed: only the A+D writes of one GIF transfer, in transfer order: `writes` gets exactly parse_gif's
+// `ad_writes` and the result is parse_gif's `ok`. No vertex is decoded; `writes` is cleared and reused, so a caller on
+// the GS worker allocates nothing once it has grown.
+bool gif_ad_writes(const std::uint8_t *bytes, std::size_t length, std::vector<GifRegisterWrite> &writes);
+
 // Symbolic name of a GS register address (the 7-bit A+D address), for the tap tools; "unknown" when not named.
 const char *gif_register_name(std::uint32_t address) noexcept;
 

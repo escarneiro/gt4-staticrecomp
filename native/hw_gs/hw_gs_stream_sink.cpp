@@ -1104,11 +1104,21 @@ private:
     std::uint32_t windowCount = 0;
     std::uint32_t windowsDropped = 0;
     std::uint64_t tex1 = 0, miptbp1 = 0, miptbp2 = 0;
+    // TASK-090 speed: only the A+D writes are read (the full parse decoded every vertex of every job on the GS worker,
+    // about a tenth of it at the Tokyo start). GT4_COREGS3_JOB_FULL_PARSE=1 parses as before (A/B).
+    static const bool full_parse = [] {
+      const char *text = std::getenv("GT4_COREGS3_JOB_FULL_PARSE");
+      return text != nullptr && std::strcmp(text, "0") != 0;
+    }();
     for (const BufferedRecord &buffered : jobRecords_) {
-      const gt4::coregs3::GifPacket packet =
-          gt4::coregs3::parse_gif(jobBytes_.data() + buffered.offset, buffered.bytes);
-      if (!packet.ok) continue;
-      for (const gt4::coregs3::GifRegisterWrite &write : packet.ad_writes) {
+      if (full_parse) {
+        gt4::coregs3::GifPacket packet = gt4::coregs3::parse_gif(jobBytes_.data() + buffered.offset, buffered.bytes);
+        if (!packet.ok) continue;
+        jobAdWrites_ = std::move(packet.ad_writes);
+      } else if (!gt4::coregs3::gif_ad_writes(jobBytes_.data() + buffered.offset, buffered.bytes, jobAdWrites_)) {
+        continue;
+      }
+      for (const gt4::coregs3::GifRegisterWrite &write : jobAdWrites_) {
         switch (write.address) {
           case 0x06u:
           case 0x07u:
@@ -1156,6 +1166,7 @@ private:
 
   std::vector<std::uint8_t> jobBytes_;
   std::vector<BufferedRecord> jobRecords_;
+  std::vector<gt4::coregs3::GifRegisterWrite> jobAdWrites_;  // SnapshotJobTextures' reused A+D list
 
   StreamRing ring_;
   mtvu::SpscByteRing *mtvuOutput_ = nullptr;  // IN-461: the VU1 worker's output ring (set by the EE, see post_mtvu_job)

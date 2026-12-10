@@ -164,6 +164,55 @@ GifPacket parse_gif(const std::uint8_t *bytes, std::size_t length) {
   return packet;
 }
 
+bool gif_ad_writes(const std::uint8_t *bytes, std::size_t length, std::vector<GifRegisterWrite> &writes) {
+  writes.clear();
+  if (bytes == nullptr || length == 0 || length % 16 != 0) return false;
+  std::size_t at = 0;
+  const auto record = [&](std::uint32_t register_id, std::size_t offset) {
+    if (register_id != 0xEu) return;
+    GifRegisterWrite write;
+    write.address = bits(read_u64(bytes + offset + 8), 0, 6);
+    write.data = read_u64(bytes + offset);
+    writes.push_back(write);
+  };
+  while (at + 16 <= length) {
+    const std::uint64_t tag_lo = read_u64(bytes + at);
+    const std::uint64_t registers = read_u64(bytes + at + 8);
+    at += 16;
+    const std::uint32_t nloop = bits(tag_lo, 0, 14);
+    const auto format = static_cast<GifFormat>(bits(tag_lo, 58, 59));
+    std::uint32_t nreg = bits(tag_lo, 60, 63);
+    if (nreg == 0) nreg = 16;
+    if (format == GifFormat::packed) {
+      // The same bound as parse_gif: a tag that runs past the transfer fails the whole transfer.
+      const std::size_t data = static_cast<std::size_t>(nloop) * nreg * 16u;
+      if (data > length - at) return false;
+      // Descriptors that are A+D: only those qwords are read.
+      std::uint32_t ad_mask = 0;
+      for (std::uint32_t index = 0; index < nreg; ++index)
+        if (bits(registers, index * 4, index * 4 + 3) == 0xEu) ad_mask |= 1u << index;
+      if (ad_mask != 0)
+        for (std::uint32_t loop = 0; loop < nloop; ++loop)
+          for (std::uint32_t index = 0; index < nreg; ++index)
+            if ((ad_mask >> index) & 1u) record(0xEu, at + (static_cast<std::size_t>(loop) * nreg + index) * 16u);
+      at += data;
+    } else if (format == GifFormat::reglist) {
+      const std::size_t data = static_cast<std::size_t>(nloop) * 16u;
+      if (data > length - at) return false;
+      const std::uint32_t register_id = bits(registers, 0, 3);
+      if (register_id == 0xEu)
+        for (std::uint32_t loop = 0; loop < nloop; ++loop) record(register_id, at + static_cast<std::size_t>(loop) * 16u);
+      at += data;
+    } else if (format == GifFormat::image) {
+      const std::size_t data = static_cast<std::size_t>(nloop) * 16u;
+      if (data > length - at) return false;
+      at += data;
+    }  // disabled: no data
+    if (bits(tag_lo, 15, 15) != 0) break;  // EOP
+  }
+  return true;
+}
+
 const char *gif_register_name(std::uint32_t address) noexcept {
   switch (address) {
   case 0x00: return "PRIM";
