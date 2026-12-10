@@ -346,6 +346,15 @@ struct Gpu::Impl {
   // TASK-090 2D overlay split: the view of the composite's target image (created per composite, destroyed once its
   // submission is complete).
   VkImageView mergeView = VK_NULL_HANDLE;
+  // TASK-090 speed: the slot whose submission reads mergeView when the composite did not wait for it (see
+  // CompositeOverlay); the next composite waits for that slot only before destroying the view.
+  std::uint32_t mergeSlot = 0;
+  bool mergeSlotPending = false;
+  // GT4_COREGS3_COMPOSITE_WAIT=1: the composite drains the GPU before and after itself, as before (A/B).
+  bool compositeWaits = [] {
+    const char *text = std::getenv("GT4_COREGS3_COMPOSITE_WAIT");
+    return text != nullptr && std::strcmp(text, "0") != 0;
+  }();
   // IN-405: deinterlace (hw_deinterlace_scaled.comp: 0 history[4], 4 woven, 5 previous output, 6 output) and FXAA
   // (hw_postfx_fxaa.comp: 0 source, 1 output), each with its own set layout; the images follow the display size.
   Image deinterlaceHistory[gpu::kGpuDeinterlaceHistory];
@@ -4748,9 +4757,15 @@ bool Gpu::CompositeOverlay(std::uint64_t target, std::uint32_t width, std::uint3
   const VkImage image = reinterpret_cast<VkImage>(target);
   Image &layer = overlayScaled ? s.overlayPresentOut : s.overlayDisplay;
   // The previous composite's view may still be read by its submission: wait for it before destroying the view (one
-  // frame in flight, never more).
+  // frame in flight, never more). TASK-090 speed: only that submission's slot is waited for (a later submission in the
+  // same slot covers it); draining the whole GPU here stalled the GS worker on the frame's own work.
   if (s.mergeView != VK_NULL_HANDLE) {
-    if (!s.submit(true, error)) return false;
+    if (s.compositeWaits) {
+      if (!s.submit(true, error)) return false;
+    } else if (s.mergeSlotPending) {
+      if (!s.wait_slot(s.mergeSlot, error)) return false;
+    }
+    s.mergeSlotPending = false;
     gt4_hwd_vkDestroyImageView(s.device, s.mergeView, nullptr);
     s.mergeView = VK_NULL_HANDLE;
   }
@@ -4781,9 +4796,16 @@ bool Gpu::CompositeOverlay(std::uint64_t target, std::uint32_t width, std::uint3
   s.full_barrier();
   s.stats.overlayMerges++;
   s.stats.overlayMergePixels += static_cast<std::uint64_t>(width) * height;
-  // Waited: the presenter (the swapchain copy, the dump readback or the next presentation tick) reads the image right
-  // after this call, and its command buffer is recorded on the CPU after the wait, so the picture is complete.
-  return s.submit(true, error);
+  // The presenter (the swapchain copy, the dump readback or the next presentation tick) reads the image after this
+  // call. TASK-090 speed: it does so on the GPU, later on the same queue, behind a barrier from the compute stage (the
+  // window's record_frame, ReadDisplay's begin_recording, the layer's base copy), so the composite is submitted without
+  // a CPU wait and the GS worker goes on with the next VBlank while the GPU draws. GT4_COREGS3_COMPOSITE_WAIT=1 waits
+  // as before (A/B).
+  if (s.compositeWaits) return s.submit(true, error);
+  if (!s.submit(false, error)) return false;
+  s.mergeSlot = s.lastSubmitted;
+  s.mergeSlotPending = true;
+  return true;
 }
 
 bool Gpu::Deinterlace(const gpu::GpuDrawer::DeinterlaceStep &step, std::string &error) {
