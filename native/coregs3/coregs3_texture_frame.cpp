@@ -78,6 +78,16 @@ class SectionTimer {
   std::chrono::steady_clock::time_point start_;
 };
 
+// TASK-090 Seoul buildings: GT4_COREGS3_WORLD_JOB_ORDER_PAIR=0 turns the job-order pairing of UV-unmatched course
+// items off (the A/B; see its use below).
+bool world_job_order_pairing() {
+  static const bool enabled = [] {
+    const char *text = std::getenv("GT4_COREGS3_WORLD_JOB_ORDER_PAIR");
+    return text == nullptr || std::strcmp(text, "0") != 0;
+  }();
+  return enabled;
+}
+
 std::uint32_t bits(std::uint64_t value, unsigned low, unsigned high) {
   const std::uint64_t mask = high - low == 63 ? ~0ull : ((1ull << (high - low + 1)) - 1ull);
   return static_cast<std::uint32_t>((value >> low) & mask);
@@ -939,6 +949,8 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
   const auto items_start = std::chrono::steady_clock::now();
   std::set<std::size_t> no_uv_streams_taken;  // the streams UV-less world items already paired with (frame-wide)
   std::set<std::size_t> uv_tie_streams_taken;  // the streams UV-tied world items already took in their job (C0)
+  std::set<std::size_t> uv_paired_streams;     // the streams world items paired with by UV equality (frame-wide)
+  std::set<std::size_t> job_order_streams_taken;  // the streams taken by the job-order pairing below (frame-wide)
   for (std::size_t draw_index = 0; draw_index < frame.draws.size(); ++draw_index) {
     const CapturedDraw &draw = frame.draws[draw_index];
     const std::uint32_t draw_image =
@@ -1175,6 +1187,7 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
             binding.state = streams[best_stream].state;
             chosen = best_stream;
             matched = true;
+            uv_paired_streams.insert(best_stream);
             ambiguous_pick = best_candidates > 1;
             counters.tap_items_paired += 1;
             if (best_candidates > 1) counters.tap_items_ambiguous += 1;
@@ -1208,6 +1221,38 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
             if (draw.pass == kPassCourse) {
               last_course_state = binding.state;
               have_last_course_state = true;
+            }
+          } else if (world_job_order_pairing() && draw.pass == kPassCourse && !uvs.empty() && item_overlay != nullptr &&
+                     item_overlay->kind == vram::kRecordJobTexture) {
+            // TASK-090 Seoul buildings: no record carries the item's model UV. Seoul's glass reflection layers (program
+            // 0x12C8; VBlank 3200, item 0x00D9B040: 57 vertices, model UV constant per strip) are emitted with UVs the
+            // VU1 generates per frame, an additive blend scaled by the destination alpha (ALPHA 0x58) and their own TEX0,
+            // so they never match by UV and were drawn opaque on a neighbour's state over the buildings. The item takes
+            // the first record of its own job with its vertex count that no item of the frame took (the VU1 emits a
+            // job's items in packet order), with that record's state, UVs and colour. Counted; with more than one free
+            // record the choice is counted as ambiguous. GT4_COREGS3_WORLD_JOB_ORDER_PAIR=0 leaves it unpaired (A/B).
+            std::size_t pick = streams.size();
+            std::uint32_t free_records = 0;
+            for (const std::size_t stream : streams_with(counts[draw_index][index])) {
+              if (static_cast<std::uint32_t>(streams[stream].job & 0xFFFFFFFFull) != item_overlay->label) continue;
+              if (uv_paired_streams.count(stream) != 0 || job_order_streams_taken.count(stream) != 0) continue;
+              if (pick == streams.size()) pick = stream;
+              ++free_records;
+            }
+            if (pick != streams.size()) {
+              binding.state = streams[pick].state;
+              binding.emitted_uv = true;
+              chosen = pick;
+              matched = true;
+              texture_pick = pick;
+              have_texture_pick = true;
+              emitted_attributes = true;
+              job_order_streams_taken.insert(pick);
+              counters.tap_items_paired += 1;
+              counters.world_pair_job_order += 1;
+              if (free_records > 1) counters.world_pair_job_order_ambiguous += 1;
+            } else {
+              counters.tap_items_defaulted += 1;
             }
           } else {
             counters.tap_items_defaulted += 1;

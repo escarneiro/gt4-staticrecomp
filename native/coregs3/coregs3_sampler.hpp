@@ -160,6 +160,10 @@ struct TextureBinding {
   // or 0/0 when it was not paired. Reports only; nothing draws from these.
   std::uint64_t stream_job = 0;
   std::uint64_t stream_vblank = 0;
+  // TASK-090 Seoul buildings: the item matched no record by UV equality and was paired with a record of its own VU1 job
+  // by vertex count and emission order (a VU1-generated UV, such as the glass reflection layers): it draws with that
+  // record's texture coordinates and colour (vertex_uv, vertex_rgba) as well as its state.
+  bool emitted_uv = false;
   // TASK-090 C0: the paired stream's per-vertex XYZ ADC flags (1 = no drawing kick), in emission order, which is the
   // item's mesh order. Empty when the item was not paired. The world build drops a triangle the VU1 culled as a back
   // face (L5-COREGS3.md at git 1fbd6bf5, "back faces").

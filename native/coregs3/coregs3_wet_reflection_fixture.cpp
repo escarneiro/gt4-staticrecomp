@@ -234,7 +234,7 @@ std::uint64_t tex0_word(std::uint32_t tbp0, std::uint32_t cbp, std::uint32_t cld
 // is the measured main-view reflection form: TEX0 CLD = 0, TEX1 nearest/nearest MXL 0, CLAMP repeat, TEX2 CLD = 1 T4
 // load, TEST 0x5820C (ATE off, DATE off, ZTST GEQUAL), ALPHA 0x44, FRAME FBMSK 0x00FFFFFF, ZBUF ZMSK 1, FOGCOL
 // 0x27272A, XYOFFSET the main view.
-std::vector<std::uint8_t> make_tap_stream(bool with_tex2) {
+std::vector<std::uint8_t> make_tap_stream(bool with_tex2, float uv_offset = 0.0f) {
   const std::uint64_t tex0 = tex0_word(0x3F28u, 0x3F70u, 0u);
   const std::uint64_t tex2 = tex0_word(0x3F28u, 0x3F70u, 1u);
   std::vector<std::uint8_t> tap;
@@ -242,8 +242,8 @@ std::vector<std::uint8_t> make_tap_stream(bool with_tex2) {
   const float uvs[4][2] = {{0.25f, 0.25f}, {0.75f, 0.25f}, {0.75f, 0.75f}, {0.25f, 0.75f}};
   std::vector<std::array<std::uint64_t, 2>> stq;
   for (const auto &uv : uvs) {
-    const std::uint64_t lo = static_cast<std::uint64_t>(float_bits(uv[0])) |
-                             (static_cast<std::uint64_t>(float_bits(uv[1])) << 32);
+    const std::uint64_t lo = static_cast<std::uint64_t>(float_bits(uv[0] + uv_offset)) |
+                             (static_cast<std::uint64_t>(float_bits(uv[1] + uv_offset)) << 32);
     stq.push_back({lo, static_cast<std::uint64_t>(float_bits(1.0f))});
   }
   put_packed_tag(tap, 0x3C, std::vector<std::uint32_t>(stq.size(), 0x2u), stq);
@@ -357,6 +357,67 @@ void check_binding(bool with_tex2) {
     require(counters.world_state_refused == 1, "the missing TEX2 refusal is counted");
     require(!counters.state_refusals.empty(), "the refusal is named");
   }
+}
+
+// TASK-090 Seoul buildings: a course item whose model UV matches no tapped record (its emitted UVs are VU1-generated,
+// here offset by 2.0 so the summed residual is far above the pairing bound) pairs with its own job's record of the
+// same vertex count, and takes that record's state and emitted UVs.
+void check_job_order_pairing() {
+  FrameSnapshot frame;
+  frame.vblank = 3200;
+  const std::vector<std::uint8_t> packet = make_world_packet(4);
+  frame.packets = packet;
+  CapturedDraw draw = make_draw(44, kPassCourse, packet, 0x014DD970u);
+  set_program(draw, 0x0080u);
+  frame.draws.push_back(draw);
+  SlmImage default_image = make_image(0x11223344u);
+  SlmImage job_image = make_image(0x40302010u);
+  VramRecord job_record;
+  job_record.kind = vram::kRecordJobTexture;
+  job_record.label = 275378u;
+  job_record.windows = {{0x3F28u, 32u}, {0x3F70u, 4u}};
+  job_record.bytes.resize((32u + 4u) * vram::kBlockBytes, 0u);
+  std::memcpy(job_record.bytes.data(), job_image.local.bytes().data() + 0x3F28u * vram::kBlockBytes,
+              32u * vram::kBlockBytes);
+  std::memcpy(job_record.bytes.data() + 32u * vram::kBlockBytes,
+              job_image.local.bytes().data() + 0x3F70u * vram::kBlockBytes, 4u * vram::kBlockBytes);
+  std::map<std::uint32_t, const VramRecord *> job_records;
+  job_records[275378u] = &job_record;
+  JobTextureImages job_images;
+  job_images.records = &job_records;
+  const std::vector<std::uint8_t> tap_stream = make_tap_stream(true, 2.0f);
+  TapFileRecord gif_record;
+  gif_record.kind = kTapKindGif;
+  gif_record.job = 275378u;
+  gif_record.vblank = frame.vblank;
+  gif_record.bytes = static_cast<std::uint32_t>(tap_stream.size());
+  TapFileRecord source_record;
+  source_record.kind = kTapKindSource;
+  source_record.job = 275378u;
+  source_record.vblank = frame.vblank;
+  source_record.address = 0x014DD970u;
+  std::vector<TapFileRecord> tap_records{source_record, gif_record};
+  TextureFrameOptions options;
+  options.use_tap = true;
+  options.world_channels = true;
+  options.job_textures = &job_images;
+  FrameTextureTable table;
+  TextureFrameCounters counters;
+  std::string error;
+  require(build_frame_texture_table(frame, default_image, tap_stream.data(), tap_records, options, table, counters,
+                                    error),
+          "the job-order binding table builds");
+  require(table.draws.size() == 1 && table.draws[0].size() == 1, "one course item");
+  const TextureBinding &binding = table.draws[0][0];
+  require(counters.world_pair_job_order == 1 && counters.world_pair_job_order_ambiguous == 0,
+          "the UV-unmatched item is paired by its job and vertex count, once, unambiguously");
+  require(binding.emitted_uv && binding.stream_job == 275378u, "the item is paired with its own job's record");
+  require(binding.vertex_uv.size() == 4 && std::fabs(binding.vertex_uv[0][0] - 2.25f) < 1e-6f &&
+              std::fabs(binding.vertex_uv[2][1] - 2.75f) < 1e-6f,
+          "the item takes the record's emitted UVs");
+  require(binding.state.test_known && binding.state.test == 0x0005820Cull && binding.state.alpha == 0x44ull,
+          "the item takes the record's state, not a neighbour's");
+  require(binding.texture != nullptr, "the item is textured from the record's state");
 }
 
 // ---- The render integration ----
@@ -740,6 +801,7 @@ int main() {
     check_selection();
     check_binding(true);
     check_binding(false);
+    check_job_order_pairing();
     check_render();
     check_car_second_pass(true);
     check_car_second_pass(false);

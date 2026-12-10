@@ -3592,9 +3592,12 @@ struct PresentLayer::Impl {
           // counted.
           current_rgba = nullptr;
           current_uv = nullptr;
+          // TASK-090 Seoul buildings: an item paired with its job's record by emission order (TextureBinding::emitted_uv)
+          // takes that record's colour and texture coordinates too.
           const bool emitted_attributes =
-              first.item < item_status.size() &&
-              item_status[first.item] == gt4::coregs3::WorldShapeStatus::emitted_attributes;
+              (first.item < item_status.size() &&
+               item_status[first.item] == gt4::coregs3::WorldShapeStatus::emitted_attributes) ||
+              (binding != nullptr && binding->emitted_uv);
           if (first.item < draw.item_count &&
               (emitted_attributes ||
                gt4::coregs3::light_program_of_item(draw.items[first.item]) == gt4::coregs3::LightProgram::none)) {
