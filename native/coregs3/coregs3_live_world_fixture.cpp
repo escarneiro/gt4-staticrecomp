@@ -169,6 +169,48 @@ int main() {
   check(gif_records == 2 && first_gif_vblank == 15 && last_gif_vblank == 16,
         "the snapshot holds the job's VBlank and the one before, not the whole retention window");
 
+  // ---- TASK-090 ghost: the PATH2 SCANMSK writes join the snapshot after the records of the last job posted before them.
+  // Three jobs (601..603) emit one record each; the EE sends SCANMSK 2 after job 601 and 0 after job 602 (twice: the
+  // repeat is not stored). A write after a job outside the window (500) is dropped from the snapshot.
+  reset_store(true);
+  const auto scanmsk_packet = [](std::uint8_t value) {
+    std::vector<std::uint8_t> packet(32, 0);
+    packet[0] = 0x01;  // NLOOP 1
+    packet[1] = 0x80;  // EOP
+    packet[7] = 0x10;  // NREG 1, FLG PACKED
+    packet[8] = 0x0E;  // REGS: A+D
+    packet[16] = value;
+    packet[24] = 0x22;  // SCANMSK
+    return packet;
+  };
+  for (std::uint64_t job = 601; job <= 603; ++job) {
+    note_job_source(job, static_cast<std::uint32_t>(0xA000u + (job - 601u) * 4u));
+    note_job_stream(job, 30, gif_payload, &gif_offset, &gif_size, 1);
+    note_job_textures(job, 30, window2, 1, slm.data());
+  }
+  const std::vector<std::uint8_t> scan3 = scanmsk_packet(3), scan2 = scanmsk_packet(2), scan0 = scanmsk_packet(0);
+  note_path2(scan3.data(), scan3.size(), 500);
+  note_path2(scan2.data(), scan2.size(), 601);
+  note_path2(scan0.data(), scan0.size(), 602);
+  note_path2(scan0.data(), scan0.size(), 602);
+  check(counters().path2_scanmsk.load() == 3, "three SCANMSK changes are kept; the repeated 0 is not");
+  snapshot_data.clear();
+  snapshot_records.clear();
+  check(build_tap_snapshot(30, std::vector<std::uint32_t>{0xA000, 0xA004, 0xA008}, snapshot_data, snapshot_records,
+                           nullptr),
+        "the ghost snapshot is built");
+  std::vector<int> order;  // -1 a job record, else the SCANMSK value of a placed write
+  for (const gt4::coregs3::TapFileRecord &record : snapshot_records) {
+    if (record.kind != gt4::coregs3::kTapKindGif) continue;
+    if (record.bytes == 32 && record.offset + 32 <= snapshot_data.size() && snapshot_data[record.offset + 24] == 0x22)
+      order.push_back(snapshot_data[record.offset + 16]);
+    else
+      order.push_back(-1);
+  }
+  check(order == std::vector<int>({-1, 2, -1, 0, -1}),
+        "SCANMSK 2 follows job 601's record and 0 follows job 602's; the out-of-window write is dropped");
+  check(counters().path2_placed.load() == 2, "the two placed writes are counted");
+
   if (failures == 0) {
     std::printf("coregs3_live_world: all checks passed\n");
     return 0;

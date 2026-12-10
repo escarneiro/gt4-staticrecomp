@@ -500,6 +500,7 @@ void configure_from_environment() {
     live_world::configure_from_environment();
     // The store is on in `present` for the car pass as well as the world; only the world draw follows its own switch.
     set_live_job_source_sink(&live_world::note_job_source);
+    set_live_path2_sink(&live_world::note_path2);
     g.world_draws = live_world::world_enabled();
     if (g.world_draws) {
       std::fprintf(stderr, "[coregs3] live world: on (captured sky/far-underlay/course passes, per-job textures)\n");
@@ -1029,7 +1030,8 @@ void print_report(std::FILE *out) noexcept {
     std::fprintf(out,
                  "[coregs3] live world store sources %llu dropped_sources %llu records %llu unlinked %llu refused "
                  "%llu (empty %llu records %llu window %llu bytes %llu) pruned %llu bytes %llu lookups %llu missing %llu later_frame %llu job_windows_max %llu "
-                 "jobs_windows_overflow %llu job_windows_dropped %llu\n",
+                 "jobs_windows_overflow %llu job_windows_dropped %llu path2_scanmsk %llu path2_dropped %llu "
+                 "path2_placed %llu\n",
                  static_cast<unsigned long long>(lw.sources.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.sources_dropped.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.job_records.load(std::memory_order_relaxed)),
@@ -1046,7 +1048,10 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(lw.frame_later_records.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.job_windows_max.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.jobs_windows_overflow.load(std::memory_order_relaxed)),
-                 static_cast<unsigned long long>(lw.job_windows_dropped.load(std::memory_order_relaxed)));
+                 static_cast<unsigned long long>(lw.job_windows_dropped.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.path2_scanmsk.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.path2_dropped.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.path2_placed.load(std::memory_order_relaxed)));
   const TapCounters &tap = tap_counters();
   if (tap.records != 0)
     std::fprintf(out, "[coregs3] tap records %llu bytes %llu refused %llu\n",
@@ -1203,7 +1208,8 @@ void print_report(std::FILE *out) noexcept {
   if (load(p.car_textured_items) != 0 || load(p.car_reflection_items) != 0 || load(p.car_refused_items) != 0)
     std::fprintf(out,
                  "[coregs3] car textures: textured %llu reflection %llu no_record %llu refused %llu atlas %llu fragments %llu "
-                 "target_copies %llu target_misses %llu depth_prepass_draws %llu attach_draws %llu attach_switches %llu\n",
+                 "target_copies %llu target_misses %llu depth_prepass_draws %llu attach_draws %llu attach_switches %llu "
+                 "scanmsk_items %llu\n",
                  static_cast<unsigned long long>(load(p.car_textured_items)),
                  static_cast<unsigned long long>(load(p.car_reflection_items)),
                  static_cast<unsigned long long>(load(p.car_no_record_items)),
@@ -1214,7 +1220,8 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(load(p.target_copy_misses)),
                  static_cast<unsigned long long>(load(p.depth_prepass_draws)),
                  static_cast<unsigned long long>(load(p.attach_draws)),
-                 static_cast<unsigned long long>(load(p.attach_switches)));
+                 static_cast<unsigned long long>(load(p.attach_switches)),
+                 static_cast<unsigned long long>(load(p.car_scanmsk_items)));
   {
     // TASK-090 C3: every drawn range's route (attachment or the reason it stays on the storage path).
     std::uint64_t routed = 0;

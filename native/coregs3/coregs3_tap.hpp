@@ -59,4 +59,11 @@ void set_live_job_source_sink(LiveJobSourceSink sink) noexcept;
 // Called by the MTVU runtime next to `tap_job_source`, whatever the tap switch says.
 void live_job_source(std::uint64_t job, std::uint32_t guest_address) noexcept;
 
+// TASK-090 ghost: the PATH2 packets (VIF1 DIRECT) the EE sends between VU1 jobs, with the last job posted before them.
+// GT4 sets SCANMSK this way around the ghost car's jobs, and the PATH1 tap never sees it. Same pattern as the job
+// source sink: installed by the hooks with the present layer; with no sink the entry point is one atomic load.
+using LivePath2Sink = void (*)(const std::uint8_t *data, std::size_t bytes, std::uint64_t last_job) noexcept;
+void set_live_path2_sink(LivePath2Sink sink) noexcept;
+void live_path2(const std::uint8_t *data, std::size_t bytes, std::uint64_t last_job) noexcept;
+
 }  // namespace gt4::coregs3

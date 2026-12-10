@@ -101,6 +101,12 @@ void note_job_windows(std::uint32_t used, std::uint32_t dropped) noexcept;
 void note_job_stream(std::uint64_t job, std::uint64_t vblank, const std::uint8_t *data, const std::uint32_t *offsets,
                      const std::uint32_t *sizes, std::uint32_t count) noexcept;
 
+// TASK-090 ghost: the PATH2 sink (coregs3_tap.hpp live_path2). Runs on the EE thread; walks the packet's GIF tags and
+// keeps only its SCANMSK (0x22) A+D writes, each with the last VU1 job posted before it, so `build_tap_snapshot` can
+// place the write after that job's PATH1 records (the GS order) as a synthetic A+D record. Bounded; counted.
+void note_path2(const std::uint8_t *data, std::size_t bytes, std::uint64_t last_job) noexcept;
+inline constexpr std::size_t kMaxPath2Events = 4096;
+
 // The live SLM base: the GS local memory copied at the frame-end flush over `first_block..first_block+block_count`,
 // the same role the `.gt4vram` vblank record plays offline (the job records take precedence; a page no job window
 // covers falls back to this image, never to a zero fill). Called on the GS worker/EE thread at the VBlank flush.
@@ -183,6 +189,10 @@ struct Counters {
   std::atomic<std::uint64_t> job_windows_max{0};
   std::atomic<std::uint64_t> jobs_windows_overflow{0};
   std::atomic<std::uint64_t> job_windows_dropped{0};
+  // TASK-090 ghost: PATH2 SCANMSK writes kept (note_path2), dropped at kMaxPath2Events, and placed into snapshots.
+  std::atomic<std::uint64_t> path2_scanmsk{0};
+  std::atomic<std::uint64_t> path2_dropped{0};
+  std::atomic<std::uint64_t> path2_placed{0};
 };
 const Counters &counters() noexcept;
 void reset() noexcept;  // tests: clears the store and the counters

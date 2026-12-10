@@ -26,6 +26,7 @@ struct TapState {
 
 TapState g_tap;
 std::atomic<LiveJobSourceSink> g_live_source_sink{nullptr};
+std::atomic<LivePath2Sink> g_live_path2_sink{nullptr};
 
 void put_u32(std::vector<std::uint8_t> &out, std::uint32_t value) {
   for (int shift = 0; shift < 32; shift += 8) out.push_back(static_cast<std::uint8_t>((value >> shift) & 0xFFu));
@@ -137,6 +138,13 @@ void set_live_job_source_sink(LiveJobSourceSink sink) noexcept {
 void live_job_source(std::uint64_t job, std::uint32_t guest_address) noexcept {
   const LiveJobSourceSink sink = g_live_source_sink.load(std::memory_order_acquire);
   if (sink != nullptr) sink(job, guest_address);
+}
+
+void set_live_path2_sink(LivePath2Sink sink) noexcept { g_live_path2_sink.store(sink, std::memory_order_release); }
+
+void live_path2(const std::uint8_t *data, std::size_t bytes, std::uint64_t last_job) noexcept {
+  const LivePath2Sink sink = g_live_path2_sink.load(std::memory_order_acquire);
+  if (sink != nullptr) sink(data, bytes, last_job);
 }
 
 void tap_shutdown() {

@@ -223,6 +223,8 @@ struct Counters {
   std::atomic<std::uint64_t> target_copy_misses{0};
   // TASK-090 C0: car and world ranges drawn with a depth pre-pass (they can discard and write depth), over all ticks.
   std::atomic<std::uint64_t> depth_prepass_draws{0};
+  // TASK-090 ghost: car items drawn with a SCANMSK row mask (2 or 3), over all ticks.
+  std::atomic<std::uint64_t> car_scanmsk_items{0};
   // TASK-090 C2: draws through the native colour attachment, and render pass switches between the two paths.
   std::atomic<std::uint64_t> attach_draws{0};
   std::atomic<std::uint64_t> attach_switches{0};

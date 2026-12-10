@@ -146,6 +146,9 @@ void apply_register(TrackedState &tracked, const GifRegisterWrite &write, Textur
       tracked.state.zmsk = zbuf_zmsk(write.data);
       tracked.state.zbuf_known = true;
       break;
+    case 0x22u:  // SCANMSK
+      tracked.state.scanmsk = static_cast<std::uint32_t>(write.data & 3u);
+      break;
     case 0x3Du:  // FOGCOL
       tracked.state.fog_colour = static_cast<std::uint32_t>(write.data & 0xFFFFFFu);
       break;

@@ -112,6 +112,10 @@ struct SampleState {
   std::uint32_t fbmsk = 0;  // FRAME.FBMSK
   std::uint32_t zmsk = 0;   // ZBUF.ZMSK
   std::uint32_t prim = 0;   // PRIM in force at the item's first tapped vertex
+  // TASK-090 ghost: SCANMSK (0x22) in force at the item's first tapped vertex: 2 leaves out the even rows, 3 the odd
+  // rows (0 and 1 draw every row). GT4 draws the time-trial/pace ghost car this way; the dropped rows are its
+  // see-through look.
+  std::uint32_t scanmsk = 0;
   std::uint32_t fog_colour = 0;  // FOGCOL (R in bits 0-7, G 8-15, B 16-23); 0 = black, the measured reflection pass
   // TASK-090 track M1: XYOFFSET_1/2 (0x18/0x19) in force at the item's first tapped vertex, when the tap carried it.
   // The main-view course items measure 0x6C08/0x7208; the mirror-view items 0x7C08/0x7808 and 0x7C08/0x7C08. The tool

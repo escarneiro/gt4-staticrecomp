@@ -84,6 +84,8 @@ const uint kFlagBlend = 64u;   // PRIM.ABE with a measured ALPHA equation: read-
 const uint kFlagDate = 128u;   // TEST.DATE/DATM: the destination alpha test
 const uint kFlagCountReflection = 16777216u;  // 1 << 24: this range is a body/paint reflection pass
 const uint kFlagUntexturedState = 33554432u;  // 1 << 25: untextured (PRIM TME off) with its stream's blend/DATE/FBMSK
+// Bits 26..27: the item's SCANMSK. 2 drops the even output rows, 3 the odd ones (the ghost car's see-through rows).
+const uint kFlagScanmskShift = 26u;
 
 uint channel(float value) {
     return uint(clamp(value, 0.0, 1.0) * 255.0 + 0.5);
@@ -148,6 +150,8 @@ void main() {
     uvec4 vertex = uvec4(channel(colour.r), channel(colour.g), channel(colour.b), channel(colour.a));
     uvec4 result = vertex;
     const uint flags = world.state.w;
+    const uint scan_mask = (flags >> kFlagScanmskShift) & 3u;
+    if (scan_mask >= 2u && (uint(gl_FragCoord.y) & 1u) == (scan_mask & 1u)) discard;
     const bool reflection = (flags & kFlagCountReflection) != 0u;
     if (reflection) atomicAdd(counters.reflection_entered, 1u);
     const bool textured = (flags & kFlagTextured) != 0u;

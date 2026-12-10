@@ -91,6 +91,10 @@ constexpr std::uint32_t kCarFlagCountReflection = 1u << 24;
 // An untextured item drawn with its paired stream's GS state (PRIM TME off): blend, DATE and FBMSK apply as for a
 // textured item, instead of the opaque lit-colour prefetch write kept for items whose texture was refused.
 constexpr std::uint32_t kCarFlagUntexturedState = 1u << 25;
+// TASK-090 ghost: the item's SCANMSK (2 or 3) at bits 26..27; the car fragment stage then drops the even (2) or odd (3)
+// output rows, as CoreGS 2.0 does (IN-530). GT4_COREGS3_SCANMSK=0 is the A/B (every row drawn, the ghost opaque).
+constexpr std::uint32_t kCarFlagScanmskShift = 26;
+constexpr std::uint32_t kCarFlagScanmskMask = 3u << kCarFlagScanmskShift;
 
 // TASK-090 C1: a car range's state flags from its GS registers (TEST, ALPHA, PRIM, ZBUF.ZMSK), shared by the live
 // path and the synthetic raster tests (PresentLayer::draw_raster_test), so a test range is packed exactly as a real one.
@@ -481,6 +485,7 @@ bool range_can_discard(const WorldPush &push, bool car, const Vertex *vertices, 
                        const std::unordered_map<std::uint32_t, AtlasPlacement> &atlas_alpha) {
   if (car && (push.flags & kCarFlagDate) != 0 && (push.flags & (kWorldFlagTextured | kCarFlagUntexturedState)) != 0)
     return true;
+  if (car && (push.flags & kCarFlagScanmskMask) != 0) return true;  // the masked rows discard
   if ((push.flags & kWorldFlagAlphaTest) == 0) return false;
   std::uint32_t vertex_min = 255, vertex_max = 0;
   for (std::uint32_t index = 0; index < count; ++index) {
@@ -556,6 +561,8 @@ struct PresentLayer::Impl {
   // TASK-090 C0: every alpha-test failure discards (KEEP) instead of the item's TEST.AFAIL (GT4_COREGS3_AFAIL=keep,
   // the A/B).
   bool alpha_fail_keep = false;
+  // TASK-090 ghost: apply the tapped SCANMSK to car ranges (GT4_COREGS3_SCANMSK=0 is the A/B).
+  bool scanmsk = true;
 
   VkShaderModule vertex_module = VK_NULL_HANDLE;
   VkShaderModule fragment_module = VK_NULL_HANDLE;
@@ -2710,6 +2717,7 @@ struct PresentLayer::Impl {
                    static_cast<unsigned long long>(texture_counters.car_passthrough_emitted),
                    static_cast<unsigned long long>(texture_counters.car_unlit_emitted));
     b.car_draws.reserve(b.frame.draws.size());
+    std::uint64_t scanmsk_items = 0;
     for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
       if (draw.pass != gt4::coregs3::kPassCars) continue;
       CarDrawState state;
@@ -2733,6 +2741,10 @@ struct PresentLayer::Impl {
         item.depth_write = state_flags.depth_write;
         if (binding.texture == nullptr && sample.from_tap && sample.prim_known && ((sample.prim >> 4) & 1u) == 0)
           flags |= kCarFlagUntexturedState;
+        if (scanmsk && sample.scanmsk >= 2u) {
+          flags |= (sample.scanmsk & 3u) << kCarFlagScanmskShift;
+          ++scanmsk_items;
+        }
         item.reflection = binding.reflection;
         if (binding.reflection) flags |= kCarFlagCountReflection;
         if (binding.reflection && !binding.vertex_fog.empty()) item.fog = &binding.vertex_fog;
@@ -2852,6 +2864,7 @@ struct PresentLayer::Impl {
       }
       b.car_draws.push_back(std::move(state));
     }
+    gt4::coregs3::present::mutable_counters().car_scanmsk_items += scanmsk_items;
     b.car_valid = !b.car_draws.empty();
     build_car_meshes(b);
     car_pending = false;
@@ -5157,6 +5170,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
       return false;
     }
   }
+  if (const char *text = std::getenv("GT4_COREGS3_SCANMSK"); text != nullptr && std::strcmp(text, "0") == 0)
+    s.scanmsk = false;
   if (const char *prepass = std::getenv("GT4_COREGS3_DEPTH_PREPASS"); prepass != nullptr) {
     if (std::strcmp(prepass, "0") == 0) {
       s.depth_prepass = false;

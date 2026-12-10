@@ -39,8 +39,35 @@ struct Store {
   };
   std::deque<BaseImage> bases;  // oldest first, at most kBaseImages
   FrameEnv frame_env;
+  // TASK-090 ghost: PATH2 SCANMSK writes in EE order, each after the last job posted before it (note_path2).
+  struct Path2Event {
+    std::uint64_t last_job = 0;
+    std::uint32_t value = 0;  // SCANMSK bits 0..1
+  };
+  std::deque<Path2Event> path2_events;
   Counters counters;
 };
+
+// The synthetic A+D record for one SCANMSK value: GIFtag NLOOP 1, EOP, PACKED, NREG 1, REGS A+D; then the write.
+struct ScanmskPackets {
+  std::uint8_t bytes[4][32] = {};
+  ScanmskPackets() {
+    for (std::uint32_t value = 0; value < 4; ++value) {
+      const std::uint64_t tag_lo = 1ull | (1ull << 15) | (1ull << 60);
+      const std::uint64_t tag_hi = 0xEull;
+      const std::uint64_t data = value;
+      const std::uint64_t address = 0x22ull;
+      std::memcpy(bytes[value] + 0, &tag_lo, 8);
+      std::memcpy(bytes[value] + 8, &tag_hi, 8);
+      std::memcpy(bytes[value] + 16, &data, 8);
+      std::memcpy(bytes[value] + 24, &address, 8);
+    }
+  }
+};
+const ScanmskPackets &scanmsk_packets() {
+  static const ScanmskPackets packets;
+  return packets;
+}
 
 Store &store() {
   static Store instance;
@@ -267,6 +294,51 @@ void note_job_stream(std::uint64_t job, std::uint64_t vblank, const std::uint8_t
   }
 }
 
+void note_path2(const std::uint8_t *data, std::size_t bytes, std::uint64_t last_job) noexcept {
+  if (data == nullptr) return;
+  // Walk the GIF tags without the lock; only a SCANMSK write takes it (a few per frame).
+  std::size_t offset = 0;
+  while (offset + 16 <= bytes) {
+    std::uint64_t lo = 0, hi = 0;
+    std::memcpy(&lo, data + offset, 8);
+    std::memcpy(&hi, data + offset + 8, 8);
+    offset += 16;
+    const std::uint64_t nloop = lo & 0x7FFFu;
+    const std::uint32_t flg = static_cast<std::uint32_t>((lo >> 58) & 3u);
+    std::uint32_t nreg = static_cast<std::uint32_t>((lo >> 60) & 0xFu);
+    if (nreg == 0) nreg = 16;
+    if (flg == 0) {
+      for (std::uint64_t loop = 0; loop < nloop; ++loop)
+        for (std::uint32_t reg = 0; reg < nreg; ++reg) {
+          if (offset + 16 > bytes) return;
+          if (((hi >> (4u * reg)) & 0xFu) == 0xEu && data[offset + 8] == 0x22u) {
+            Store &s = store();
+            const std::lock_guard<std::mutex> lock(s.mutex);
+            if (!s.active) return;
+            // GT4 rewrites SCANMSK 0 around most car jobs; only a change of value moves the GS state, so a repeat of
+            // the newest kept value is not stored (it would only push the ghost's writes out of the bound).
+            const std::uint32_t value = static_cast<std::uint32_t>(data[offset] & 3u);
+            if (!s.path2_events.empty() && s.path2_events.back().value == value) {
+              offset += 16;
+              continue;
+            }
+            if (s.path2_events.size() >= kMaxPath2Events) {
+              s.path2_events.pop_front();
+              s.counters.path2_dropped.fetch_add(1, std::memory_order_relaxed);
+            }
+            s.path2_events.push_back({last_job, value});
+            s.counters.path2_scanmsk.fetch_add(1, std::memory_order_relaxed);
+          }
+          offset += 16;
+        }
+    } else if (flg == 1) {
+      offset += ((nloop * nreg + 1) / 2) * 16;
+    } else {
+      offset += nloop * 16;
+    }
+  }
+}
+
 void note_vram_base(std::uint64_t vblank, std::uint32_t first_block, std::uint32_t block_count,
                     const std::uint8_t *slm) noexcept {
   Store &s = store();
@@ -408,9 +480,55 @@ bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint3
   }
   std::sort(ordered.begin(), ordered.end(),
             [](const auto &a, const auto &b) { return a.first < b.first; });
+  // TASK-090 ghost: the PATH2 SCANMSK writes go after the records of the last job posted before them (the workers run
+  // jobs in post order, so the job ids rise with the emission sequence). Writes before the window's first job are
+  // dropped (GT4 resets SCANMSK to 0 after the ghost, so the walk's default state is the right one there).
+  struct Placed {
+    std::size_t before = 0;  // index into `ordered` the write precedes
+    std::uint32_t value = 0;
+    std::uint64_t job = 0;
+  };
+  std::vector<Placed> placed;
+  if (!ordered.empty()) {
+    std::uint64_t window_first_job = ~0ull, window_last_job = 0;
+    for (const auto &entry : ordered) {
+      window_first_job = std::min(window_first_job, entry.second->job);
+      window_last_job = std::max(window_last_job, entry.second->job);
+    }
+    for (const Store::Path2Event &event : s.path2_events) {
+      if (event.last_job < window_first_job || event.last_job > window_last_job) continue;
+      const auto after = std::find_if(ordered.begin(), ordered.end(),
+                                      [&](const auto &entry) { return entry.second->job > event.last_job; });
+      placed.push_back({static_cast<std::size_t>(after - ordered.begin()), event.value, event.last_job});
+    }
+    std::stable_sort(placed.begin(), placed.end(), [](const Placed &a, const Placed &b) { return a.before < b.before; });
+  }
+  std::size_t next_placed = 0;
+  const auto emit_placed = [&](std::size_t index) {
+    while (next_placed < placed.size() && placed[next_placed].before == index) {
+      const Placed &write = placed[next_placed++];
+      TapFileRecord record;
+      record.kind = kTapKindGif;
+      record.job = write.job;
+      record.vblank = 0;
+      record.bytes = 32;
+      record.sequence = 0;  // not parse-cached: the cache is keyed by the stored records' sequence
+      const std::uint8_t *packet = scanmsk_packets().bytes[write.value];
+      if (keep_alive != nullptr) {
+        record.payload = packet;
+      } else {
+        record.offset = data.size();
+        data.insert(data.end(), packet, packet + 32);
+      }
+      records.push_back(record);
+      s.counters.path2_placed.fetch_add(1, std::memory_order_relaxed);
+    }
+  };
   std::uint64_t snapshot_bytes = 0;
   std::uint64_t gif_records = 0;
-  for (const auto &entry : ordered) {
+  for (std::size_t ordered_index = 0; ordered_index < ordered.size(); ++ordered_index) {
+    emit_placed(ordered_index);
+    const auto &entry = ordered[ordered_index];
     const GifRecord &gif = *entry.second;
     if (snapshot_bytes + gif.bytes.size() > kMaxSnapshotBytes) {
       s.counters.snapshot_refused.fetch_add(1, std::memory_order_relaxed);
@@ -434,6 +552,7 @@ bool build_tap_snapshot(std::uint64_t frame_vblank, const std::vector<std::uint3
     records.push_back(record);
     ++gif_records;
   }
+  emit_placed(ordered.size());
   if (keep_alive != nullptr) {
     keep_alive->reserve(s.records.size());
     for (const auto &job : s.records)
@@ -479,8 +598,12 @@ void reset() noexcept {
   s.pending_streams.clear();
   s.records.clear();
   s.address_textures.clear();
+  s.path2_events.clear();
   s.newest_vblank = 0;
   s.bytes_held = 0;
+  s.counters.path2_scanmsk.store(0, std::memory_order_relaxed);
+  s.counters.path2_dropped.store(0, std::memory_order_relaxed);
+  s.counters.path2_placed.store(0, std::memory_order_relaxed);
   s.counters.sources.store(0, std::memory_order_relaxed);
   s.counters.sources_dropped.store(0, std::memory_order_relaxed);
   s.counters.job_records.store(0, std::memory_order_relaxed);

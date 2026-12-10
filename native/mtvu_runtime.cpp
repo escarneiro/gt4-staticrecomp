@@ -756,6 +756,7 @@ void gif_transfer(int path, const std::uint8_t *data, std::uint32_t qwc) {
   // TASK-090 S1: every PATH3 (and any PATH2 that arrives on the EE) passes here exactly once with MTVU on, on the EE
   // thread, at its program position. The stream recorder copies the packet into its preallocated ring; PATH1 is the VU1
   // tap's (`worker_gif`) and is ignored. `last_posted_job()` is the merge point against the tap's PATH1 records.
+  if (path == 2) gt4::coregs3::live_path2(data, static_cast<std::size_t>(qwc) * 16, last_posted_job());
   if (path != 1 && gt4::coregs3::gsstream_active()) {
     const GuestSite site = r.donor.guest_site != nullptr ? r.donor.guest_site() : GuestSite{};
     gt4::coregs3::gsstream_packet(path, data, static_cast<std::size_t>(qwc) * 16, qwc,
@@ -785,6 +786,7 @@ void shadow_direct(int path, const std::uint8_t *data, std::uint32_t qwc) {
   if (qwc == 0) return;
   // TASK-090 S1: PATH2 with the shadowed VIF1 (the MTVU default) is accepted here and nowhere else; the worker's copy
   // reaches `worker_gif`, which is a different function, so recording here does not double-count anything.
+  if (path == 2) gt4::coregs3::live_path2(data, static_cast<std::size_t>(qwc) * 16, last_posted_job());
   if (path != 1 && gt4::coregs3::gsstream_active()) {
     const GuestSite site = r.donor.guest_site != nullptr ? r.donor.guest_site() : GuestSite{};
     gt4::coregs3::gsstream_packet(path, data, static_cast<std::size_t>(qwc) * 16, qwc,
