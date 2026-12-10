@@ -1098,7 +1098,7 @@ void check_present_ring() {
   require(claimed.vblank == 43, "the later frame replaces the claimed one");
 
   // TASK-090 C0: claim_through takes the newest unclaimed frame at or before the GS worker's last finished frame and
-  // leaves newer ones in the ring (the present layer passes worker_vblank - 2, so every item finds its own job record).
+  // leaves newer ones in the ring (the present layer passes worker_vblank - 2 or less, so every item finds its own job record).
   FrameSnapshot frame_44, frame_45, frame_46;
   frame_44.vblank = 44;
   frame_45.vblank = 45;

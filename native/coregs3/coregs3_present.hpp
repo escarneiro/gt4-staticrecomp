@@ -70,6 +70,8 @@ bool claim_latest(FrameSnapshot &frame);
 // in the ring for a later claim. The present layer passes the newest frame whose VU1 jobs the GS worker has run, so
 // the live world finds each item's own job record instead of the one an older frame left at the same packet address.
 bool claim_through(FrameSnapshot &frame, std::uint64_t last_vblank);
+// Diagnostic: the VBlank of the newest published frame not claimed yet (0 when there is none). Does not claim.
+std::uint64_t newest_unclaimed_vblank();
 
 // Counters. The producer updates published/dropped, the consumer the render figures, and the report reads them from
 // another thread; every field is atomic with relaxed ordering, which is enough for diagnostics.
@@ -310,6 +312,10 @@ void note_draw_tick() noexcept;  // the layer drew one presentation tick
 // by the live layer, whether or not the frame is drawn (a headless run still samples the timeline every frame).
 // Not noexcept: it allocates the frame's object list.
 void note_guest_frame(const FrameSnapshot &frame);
+// TASK-090 camera cuts: the same in two steps, so a frame claimed one VBlank before it is shown keeps only its object
+// matrices and camera (a captured draw record is ~80 KB) until note_timeline_frame records it.
+TimelineFrame prepare_timeline_frame(const FrameSnapshot &frame);
+void note_timeline_frame(const TimelineFrame &timeline, const CameraSnapshot &camera);
 
 // The instants the latest guest frame made due (a fixed grid in guest ticks; see PresentationClock).
 PresentationClock::Due due_ticks() noexcept;

@@ -46,6 +46,7 @@
 #include <array>
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -851,6 +852,34 @@ struct PresentLayer::Impl {
   bool builder_busy = false;
   bool builder_stop = false;
   std::uint64_t builds_skipped = 0;  // claimed frames the builder was still busy for (the draw kept the previous build)
+  // TASK-090 camera cuts: which guest frame the CoreGS 2.0 base shows. A frame V's VU1 jobs run at worker VBlank V + 1
+  // and its picture is on screen at V + 3 (measured at the High Speed Ring and Tokyo cuts: the first frame of a new
+  // shot is drawn by the base three VBlanks after its capture). The layer draws that frame, so the 3D, the base's 2D
+  // and the fades change shot together. GT4_COREGS3_DISPLAY_LAG=<n> sets the offset (2 was the earlier claim).
+  std::uint64_t display_lag = 3;
+  // The build pipeline (builder thread, car textures on, lag 3 or more): at VBlank W the layer claims frame W - lag + 1
+  // and hands it to the builder, so the build has one VBlank before the base shows that frame (note_guest_frame_pipelined).
+  // Without it the draw took whichever build had finished, one to three frames behind the base (a black frame after a
+  // camera cut, the old shot after it). GT4_COREGS3_PIPELINE=0 restores that behaviour (A/B).
+  bool build_pipeline = true;
+  bool build_ready = false;    // build_mutex: the builder finished `back` and the claim thread has not swapped it in
+  gt4::coregs3::FrameSnapshot claim_snapshot;  // claim thread: the ring's buffers for the frame being claimed
+  // Claim thread: what the timeline and the shot test need of a claimed frame not shown yet.
+  struct DisplayFrame {
+    std::uint64_t vblank = 0;
+    std::uint32_t draw_count = 0;
+    gt4::coregs3::CameraSnapshot camera;
+    gt4::coregs3::TimelineFrame timeline;
+  };
+  std::deque<DisplayFrame> display_queue;
+  DisplayFrame shown_frame;  // claim thread: the frame the base shows now
+  double build_wait_ms = 0.0;      // GT4_COREGS3_BUILD_WAIT_MS: how long a VBlank waits for its frame's build
+  std::uint64_t pipeline_waits = 0;  // VBlanks that waited for the builder
+  double pipeline_wait_ms = 0.0;     // and how long in total
+  std::uint64_t builds_behind = 0;   // displayed frames drawn with an older build (the builder did not keep up)
+  double cut_wait_ms = 100.0;        // GT4_COREGS3_CUT_WAIT_MS: the wait for a new shot's build (0: none, the A/B)
+  std::atomic<bool> shot_mismatch{false};  // the displayed frame's build is of another shot: the layer draws nothing
+  std::uint64_t shot_mismatches = 0;  // displayed frames left undrawn for that
   // TASK-090 C0: world items the rule refused for their VU1 program, per raw dispatch (0xFFFFFFFF: no valid run),
   // printed every 600 builds so a session's log names the programs its track still loses. Builder side only.
   std::map<std::uint32_t, std::uint64_t> excluded_programs;
@@ -3887,8 +3916,14 @@ struct PresentLayer::Impl {
     }
     ++timing.frames;
     if (timing.on && timing.frames % PhaseTimes::kReportFrames == 0)
-      std::fprintf(stderr, "[coregs3] present builds: %s, claimed frames skipped while the builder was busy %llu\n",
-                   async_build ? "builder thread" : "inline", static_cast<unsigned long long>(builds_skipped));
+      std::fprintf(stderr,
+                   "[coregs3] present builds: %s, display lag %llu, claimed frames skipped while the builder was busy "
+                   "%llu, frames shown with an older build %llu (of another shot, not drawn: %llu), VBlanks waiting "
+                   "for the builder %llu (%.1f ms)\n",
+                   pipeline_active() ? "builder thread, pipelined" : async_build ? "builder thread" : "inline",
+                   static_cast<unsigned long long>(display_lag), static_cast<unsigned long long>(builds_skipped),
+                   static_cast<unsigned long long>(builds_behind), static_cast<unsigned long long>(shot_mismatches),
+                   static_cast<unsigned long long>(pipeline_waits), pipeline_wait_ms);
     timing.report_if_due();
   }
 
@@ -3902,6 +3937,14 @@ struct PresentLayer::Impl {
       FrameBuild *target = back;
       lock.unlock();
       run_build(*target, target->frame);
+      if (pipeline_active()) {
+        // The claim thread swaps the build in at the VBlank the base shows its frame (note_guest_frame).
+        lock.lock();
+        builder_busy = false;
+        build_ready = true;
+        build_cv.notify_all();
+        continue;  // the lock is held again, as the wait at the top of the loop expects
+      }
       {
         const std::lock_guard<std::mutex> swap_lock(world_mutex);
         std::swap(front, back);
@@ -3935,17 +3978,149 @@ struct PresentLayer::Impl {
     build_cv.notify_one();
   }
 
+  // Lag 3 or more: the frame claimed one VBlank early (W - lag + 1) must still be one whose VU1 jobs have all run.
+  bool pipeline_active() const {
+    return async_build && build_pipeline && car_textures && !claim_newest && display_lag >= 3u;
+  }
+
+  // TASK-090 camera cuts: true when a build of `built` would draw another shot than `shown` shows.
+  static bool another_shot(const gt4::coregs3::FrameSnapshot &built, const gt4::coregs3::FrameSnapshot &shown) {
+    return gt4::coregs3::another_shot(built.draw_count, built.camera, shown.draw_count, shown.camera);
+  }
+
+  // TASK-090 camera cuts, the pipelined claim (pipeline_active). At VBlank W:
+  //   1. the displayed frame is the newest claimed one at or before W - lag (the frame the base shows): the timeline is
+  //      noted with it, so the cars' matrices and the frame header are always the base's frame;
+  //   2. the newest finished build not newer than that frame is swapped in (after waiting up to
+  //      GT4_COREGS3_BUILD_WAIT_MS for it when its build is still running; 0 by default);
+  //   3. the next frame (W - lag + 1, the newest whose VU1 jobs have run) is claimed and handed to the builder when it
+  //      is idle, so its build has one VBlank before the base shows it.
+  // When the builder keeps up, the world is the base's frame; when it does not, the world is the newest older build and
+  // the cars take the displayed frame's matrices (build_behind), as before.
+  bool note_guest_frame_pipelined(std::uint64_t worker_vblank, bool trace) {
+    // 1. The displayed frame.
+    bool displayed = false;
+    if (worker_vblank >= display_lag) {
+      const std::uint64_t shown = worker_vblank - display_lag;
+      while (!display_queue.empty() && display_queue.front().vblank <= shown) {
+        std::swap(shown_frame, display_queue.front());
+        display_queue.pop_front();
+        displayed = true;
+      }
+      if (displayed) {
+        // The draw reads only the header of `frame` with car textures on (the geometry comes from the build).
+        frame.vblank = shown_frame.vblank;
+        frame.draw_count = shown_frame.draw_count;
+        frame.camera = shown_frame.camera;
+      }
+    }
+    // 2. Its build, or the newest older one. An older build of another shot (a camera cut, or 3D against none) would
+    //    show the wrong picture: then the VBlank waits for the displayed frame's build (GT4_COREGS3_CUT_WAIT_MS, 100 by
+    //    default; a new shot's first build decodes its textures cold and takes a few VBlanks), and draws nothing when
+    //    that build is not the displayed frame's either.
+    bool swapped = false;
+    const auto swap_in_ready = [&] {
+      if (build_ready && back->frame.vblank <= frame.vblank) {
+        build_ready = false;
+        const std::lock_guard<std::mutex> lock(world_mutex);
+        std::swap(front, back);
+        swapped = true;
+      }
+    };
+    const auto wait_for_build = [&](std::unique_lock<std::mutex> &lock, double milliseconds) {
+      const auto before = std::chrono::steady_clock::now();
+      build_cv.wait_for(lock, std::chrono::duration<double, std::milli>(milliseconds),
+                        [this] { return build_ready || builder_stop; });
+      ++pipeline_waits;
+      pipeline_wait_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - before).count();
+    };
+    shot_mismatch = false;
+    {
+      std::unique_lock<std::mutex> lock(build_mutex);
+      const auto own_build_running = [&] {
+        return (builder_busy || build_requested) && back->frame.vblank <= frame.vblank;
+      };
+      swap_in_ready();
+      if (displayed && front->frame.vblank != frame.vblank && own_build_running() && build_wait_ms > 0.0) {
+        wait_for_build(lock, build_wait_ms);
+        swap_in_ready();
+      }
+      if (displayed && another_shot(front->frame, frame)) {
+        if (own_build_running() && cut_wait_ms > 0.0) {
+          wait_for_build(lock, cut_wait_ms);
+          swap_in_ready();
+        }
+        shot_mismatch = another_shot(front->frame, frame);
+      }
+    }
+    if (displayed) {
+      has_frame = true;
+      frame_drew_any = false;
+      gt4::coregs3::present::note_timeline_frame(shown_frame.timeline, shown_frame.camera);
+      if (front->frame.vblank != frame.vblank) ++builds_behind;
+      if (shot_mismatch) ++shot_mismatches;
+    } else {
+      // No new complete frame: the previous batch must not be drawn (or presented) again.
+      gt4::coregs3::present::clear_host_clock_plan();
+    }
+    // 3. The next frame.
+    const std::uint64_t newest = trace ? gt4::coregs3::present::newest_unclaimed_vblank() : 0;
+    const bool claimed = worker_vblank + 1u >= display_lag &&
+                         gt4::coregs3::present::claim_through(claim_snapshot, worker_vblank + 1u - display_lag);
+    bool handed = false;
+    if (claimed) {
+      DisplayFrame &queued = display_queue.emplace_back();
+      queued.vblank = claim_snapshot.vblank;
+      queued.draw_count = claim_snapshot.draw_count;
+      queued.camera = claim_snapshot.camera;
+      queued.timeline = gt4::coregs3::present::prepare_timeline_frame(claim_snapshot);
+      while (display_queue.size() > 8u) display_queue.pop_front();
+      {
+        const std::lock_guard<std::mutex> lock(build_mutex);
+        if (!builder_busy && !build_requested && !build_ready) {
+          std::swap(back->frame, claim_snapshot);
+          build_requested = true;
+          handed = true;
+        } else {
+          ++builds_skipped;
+        }
+      }
+      if (handed) build_cv.notify_all();
+    }
+    if (trace)
+      std::fprintf(stderr,
+                   "[coregs3] claim-trace worker %llu newest %llu claimed %s%llu%s | shows %s%llu with build %llu%s%s\n",
+                   static_cast<unsigned long long>(worker_vblank), static_cast<unsigned long long>(newest),
+                   claimed ? "" : "none ", static_cast<unsigned long long>(claimed ? display_queue.back().vblank : 0),
+                   handed ? " (to the builder)" : claimed ? " (builder busy)" : "", displayed ? "" : "no new frame, ",
+                   static_cast<unsigned long long>(frame.vblank), static_cast<unsigned long long>(front->frame.vblank),
+                   swapped ? " (swapped in)" : "", shot_mismatch ? ", another shot: not drawn" : "");
+    return true;
+  }
+
   bool note_guest_frame(std::uint64_t worker_vblank, std::string &error) {
     if (!initialised) {
       error = "the CoreGS 3.0 present layer is not initialised";
       return false;
     }
-    // TASK-090 C0: the newest frame whose VU1 jobs the GS worker has run (V + 1 <= worker_vblank - 1), so every item
-    // finds its own job record. The worker runs about three VBlanks behind the game; claiming the newest published
-    // frame bound the course to the record an older frame left at the same packet address (wrong signs and boards).
-    const bool claimed = claim_newest || worker_vblank < 2u
+    static const char *claim_trace = std::getenv("GT4_COREGS3_CLAIM_TRACE");  // <first>-<last> worker VBlanks
+    const char *trace_last = claim_trace != nullptr ? std::strchr(claim_trace, '-') : nullptr;
+    const bool trace_claim = claim_trace != nullptr && worker_vblank >= std::strtoull(claim_trace, nullptr, 10) &&
+                             worker_vblank <= std::strtoull(trace_last != nullptr ? trace_last + 1 : claim_trace,
+                                                            nullptr, 10);
+    if (pipeline_active()) return note_guest_frame_pipelined(worker_vblank, trace_claim);
+    // TASK-090 C0: a frame whose VU1 jobs the GS worker has run (V + 1 <= worker_vblank - 1), so every item finds its
+    // own job record; claiming the newest published frame bound the course to the record an older frame left at the
+    // same packet address (wrong signs and boards). Camera cuts: the frame the base shows, V = worker_vblank - lag.
+    const std::uint64_t newest_before = trace_claim ? gt4::coregs3::present::newest_unclaimed_vblank() : 0;
+    const bool claimed = claim_newest || worker_vblank < display_lag
                              ? gt4::coregs3::present::claim_latest(frame)
-                             : gt4::coregs3::present::claim_through(frame, worker_vblank - 2u);
+                             : gt4::coregs3::present::claim_through(frame, worker_vblank - display_lag);
+    if (trace_claim)
+      std::fprintf(stderr, "[coregs3] claim-trace worker %llu newest %llu claimed %s%llu draws %u\n",
+                   static_cast<unsigned long long>(worker_vblank), static_cast<unsigned long long>(newest_before),
+                   claimed ? "" : "none, keeps ", static_cast<unsigned long long>(frame.vblank),
+                   frame.draw_count);
     if (!claimed) {
       // No new complete frame: the previous batch must not be drawn (or presented) again.
       gt4::coregs3::present::clear_host_clock_plan();
@@ -4674,6 +4849,8 @@ struct PresentLayer::Impl {
       car_pending = false;
       world_pending = false;
     }
+    // TASK-090 camera cuts: the only build at hand is of another shot than the base shows; nothing is drawn.
+    if (shot_mismatch) return true;
     const FrameBuild &fb = *front;
     if (std::getenv("GT4_COREGS3_ATLAS_DUMP") != nullptr)
       std::fprintf(stderr, "[coregs3] tick claimed %llu draws build %llu\n", static_cast<unsigned long long>(frame.vblank),
@@ -5013,6 +5190,17 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   // drawing thread, as before).
   if (const char *async = std::getenv("GT4_COREGS3_ASYNC_BUILD"); async != nullptr && std::strcmp(async, "0") == 0)
     s.async_build = false;
+  if (const char *pipeline = std::getenv("GT4_COREGS3_PIPELINE"); pipeline != nullptr && std::strcmp(pipeline, "0") == 0)
+    s.build_pipeline = false;  // TASK-090 camera cuts: the A/B of the pipelined claim
+  if (const char *lag = std::getenv("GT4_COREGS3_DISPLAY_LAG"); lag != nullptr) {
+    const unsigned long long value = std::strtoull(lag, nullptr, 10);
+    if (value >= 2u && value <= 8u) s.display_lag = value;  // below 2 a frame's jobs have not all run
+    else std::fprintf(stderr, "[coregs3] GT4_COREGS3_DISPLAY_LAG=%s ignored (2..8)\n", lag);
+  }
+  if (const char *wait = std::getenv("GT4_COREGS3_BUILD_WAIT_MS"); wait != nullptr)
+    s.build_wait_ms = std::max(0.0, std::strtod(wait, nullptr));
+  if (const char *wait = std::getenv("GT4_COREGS3_CUT_WAIT_MS"); wait != nullptr)
+    s.cut_wait_ms = std::max(0.0, std::strtod(wait, nullptr));
   if (s.async_build) {
     s.builder = std::thread([&s] { s.builder_main(); });
     // Registered after the statics the build reads were constructed, so it runs before their destructors. The frame

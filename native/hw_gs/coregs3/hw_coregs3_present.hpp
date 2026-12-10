@@ -99,8 +99,10 @@ class PresentLayer {
   // whether or not the frame is drawn, so the timeline samples every 60 Hz guest state. True when there was no new
   // frame (the previous one stays the reference); false with `error` on a hard failure.
   // TASK-090 C0: `worker_vblank` is the GS worker's VBlank count (its VU1 jobs' stamp, already incremented for this
-  // VBlank). A frame V's jobs run at V + 1, so the frames whose jobs have all run are V <= worker_vblank - 2; the layer
-  // claims the newest of those (GT4_COREGS3_CLAIM=newest claims the newest published frame instead, the A/B).
+  // VBlank). A frame V's jobs run at V + 1, so the frames whose jobs have all run are V <= worker_vblank - 2.
+  // Camera cuts: the base shows frame V at worker_vblank V + 3, and the layer draws that frame (GT4_COREGS3_DISPLAY_LAG);
+  // with the builder thread it claims V + 1 one VBlank early so the build is ready when the base shows it
+  // (GT4_COREGS3_PIPELINE=0 for the earlier claim; GT4_COREGS3_CLAIM=newest claims the newest published frame).
   bool note_guest_frame(std::uint64_t worker_vblank, std::string &error);
 
   // Draws the presentation ticks that became due with the frame last noted over `target` (a VkImage in

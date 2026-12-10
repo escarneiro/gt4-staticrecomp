@@ -171,5 +171,10 @@ bool interpolated_camera_pv(const CameraFrame &older, const CameraFrame &newer, 
 // The camera discontinuity rule: false when the two cameras differ by more than the cut limits above.
 bool camera_pair_continuous(const CameraFrame &older, const CameraFrame &newer,
                             const InterpolationLimits &limits) noexcept;
+// TASK-090 camera cuts: true when a frame built from one capture (`built_*`) would show another shot than a capture the
+// base shows (`shown_*`): one has captured draws and the other none, or both cameras are known (projection and
+// modelview seen) and differ by more than the default cut limits. Unknown cameras are never a cut.
+bool another_shot(std::uint32_t built_draws, const CameraSnapshot &built_camera, std::uint32_t shown_draws,
+                  const CameraSnapshot &shown_camera) noexcept;
 
 }  // namespace gt4::coregs3

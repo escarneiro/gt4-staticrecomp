@@ -281,6 +281,41 @@ void check_camera_interpolation() {
   require(!camera_pair_continuous(older, far, limits), "a 10 m camera jump is a cut");
 }
 
+// TASK-090 camera cuts: the shot test that decides whether an older build may stand in for the frame the base shows.
+CameraSnapshot camera_snapshot(const float view[16]) {
+  float identity_matrix[16];
+  identity(identity_matrix);
+  CameraSnapshot snapshot;
+  snapshot.valid = 3u;
+  // vf24..vf27 the projection's columns, vf28..vf31 the view's (camera_frame's layout); the matrices are row-major.
+  for (int column = 0; column < 4; ++column)
+    for (int row = 0; row < 4; ++row) {
+      std::memcpy(&snapshot.vf_k4[column][row], &identity_matrix[row * 4 + column], sizeof(float));
+      std::memcpy(&snapshot.vf_k4[4 + column][row], &view[row * 4 + column], sizeof(float));
+    }
+  return snapshot;
+}
+
+void check_another_shot() {
+  float view_origin[16], view_near[16], view_far[16];
+  identity(view_origin);
+  translation(-2.0f, 0.0f, 0.0f, view_near);
+  translation(-10.0f, 0.0f, 0.0f, view_far);
+  const CameraSnapshot origin = camera_snapshot(view_origin);
+  const CameraSnapshot near_camera = camera_snapshot(view_near);
+  const CameraSnapshot far_camera = camera_snapshot(view_far);
+  const CameraSnapshot unknown;
+  require(!another_shot(88, origin, 88, near_camera), "a 2 m camera move between two builds is the same shot");
+  require(another_shot(88, origin, 72, far_camera), "a 10 m camera jump is another shot");
+  require(another_shot(88, origin, 0, origin), "3D against a frame without captured draws is another shot");
+  require(another_shot(0, origin, 72, origin), "no 3D against a frame with captured draws is another shot");
+  require(!another_shot(0, unknown, 0, unknown), "two frames without draws are the same (empty) shot");
+  require(!another_shot(88, unknown, 72, far_camera), "an unknown camera is never taken for a cut");
+  CameraSnapshot modelview_only = far_camera;
+  modelview_only.valid = 2u;
+  require(!another_shot(88, origin, 72, modelview_only), "a camera without its projection is unknown");
+}
+
 void check_frame_interpolation() {
   float identity_matrix[16], moved[16];
   identity(identity_matrix);
@@ -427,6 +462,7 @@ int main() {
     check_rigid_object_interpolation();
     check_camera_interpolation();
     check_frame_interpolation();
+    check_another_shot();
   } catch (const std::exception &error) {
     std::fprintf(stderr, "coregs3 presentation fixture: %s\n", error.what());
     return 1;

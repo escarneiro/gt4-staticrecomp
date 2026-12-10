@@ -152,11 +152,14 @@ void set_timeline_config(const TimelineConfig &config) noexcept {
 const TimelineConfig &timeline_config() noexcept { return timeline_state().config; }
 bool timeline_configured() noexcept { return timeline_state().configured; }
 
+TimelineFrame prepare_timeline_frame(const FrameSnapshot &frame) {
+  return timeline_frame(frame, GuestTime{frame.vblank, guest_ticks(frame.vblank)});
+}
+
 void note_guest_frame(const FrameSnapshot &frame) {
   TimelineState &state = timeline_state();
   if (!state.configured) return;
-  const GuestTime time{frame.vblank, guest_ticks(frame.vblank)};
-  TimelineFrame timeline = timeline_frame(frame, time);
+  const TimelineFrame timeline = prepare_timeline_frame(frame);
   // Diagnostic (GT4_COREGS3_PRESENT_TRACE=<first vblank>): what the claimed frame carries. A windowed run and a
   // headless run of the same capture must claim the same kind of frame; this prints the first few after the vblank.
   if (const char *trace = std::getenv("GT4_COREGS3_PRESENT_TRACE")) {
@@ -169,10 +172,16 @@ void note_guest_frame(const FrameSnapshot &frame) {
       traced += 1;
     }
   }
+  note_timeline_frame(timeline, frame.camera);
+}
+
+void note_timeline_frame(const TimelineFrame &timeline, const CameraSnapshot &camera) {
+  TimelineState &state = timeline_state();
+  if (!state.configured) return;
   state.ring.push(timeline);
   while (state.cameras.size() >= state.ring.capacity()) state.cameras.erase(state.cameras.begin());
-  state.cameras.push_back(camera_frame(frame.camera));
-  state.batch = state.clock.observe(time.ticks);
+  state.cameras.push_back(camera_frame(camera));
+  state.batch = state.clock.observe(timeline.time.ticks);
   g_timeline_counters.frames.fetch_add(1, std::memory_order_relaxed);
   g_timeline_counters.instants.fetch_add(state.batch.count, std::memory_order_relaxed);
   if (state.batch.skipped != 0) g_timeline_counters.skipped.fetch_add(state.batch.skipped, std::memory_order_relaxed);
@@ -303,6 +312,14 @@ bool claim_through(FrameSnapshot &frame, std::uint64_t last_vblank) {
   std::swap(chosen->frame, frame);
   g_counters.claims.fetch_add(1, std::memory_order_relaxed);
   return true;
+}
+
+std::uint64_t newest_unclaimed_vblank() {
+  const std::lock_guard<std::mutex> lock(g_ring.mutex);
+  std::uint64_t newest = 0;
+  for (const Slot &slot : g_ring.slots)
+    if (slot.sequence != 0 && slot.sequence > g_ring.claimed) newest = std::max(newest, slot.frame.vblank);
+  return newest;
 }
 
 bool claim_latest(FrameSnapshot &frame) {

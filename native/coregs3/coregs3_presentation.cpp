@@ -475,6 +475,16 @@ bool camera_pair_continuous(const CameraFrame &older, const CameraFrame &newer,
   return !cut;
 }
 
+bool another_shot(std::uint32_t built_draws, const CameraSnapshot &built_camera, std::uint32_t shown_draws,
+                  const CameraSnapshot &shown_camera) noexcept {
+  if ((built_draws == 0) != (shown_draws == 0)) return true;
+  if (built_draws == 0) return false;
+  if ((built_camera.valid & 3u) != 3u || (shown_camera.valid & 3u) != 3u) return false;
+  bool cut = false;
+  if (!camera_pair_cut(camera_frame(built_camera), camera_frame(shown_camera), InterpolationLimits{}, cut)) return false;
+  return cut;
+}
+
 bool interpolate_object_rigid(const CameraFrame &older_camera, const CameraFrame &newer_camera,
                               const float older_matrix[16], const float newer_matrix[16], float alpha,
                               float out_matrix[16]) noexcept {
