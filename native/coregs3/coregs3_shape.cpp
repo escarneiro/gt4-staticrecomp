@@ -288,6 +288,12 @@ WorldShapeStatus world_shape_status_packet(const VifPacket &packet, std::uint32_
   // non-morph families an aux array at 0x20 is part of that list; the morph family uses 0x20 as its second key instead.
   const std::uint32_t first_positions =
       (facts.seed ? 1u : 0u) + facts.positions_at_0 + facts.positions_at_20 + facts.positions_other;
+  if (dispatch == 0x00A0u && !morph.valid && facts.positions_at_20 == 0 && facts.uv_at_60 == 0 && facts.colourA0 == 0) {
+    // Only the first key (morph_single_key): it must cover the descriptor's count as the two-key form must.
+    if (facts.positions_at_0 < count || facts.uv_at_40 < count) return WorldShapeStatus::position_count;
+    if (facts.colour80 < count) return WorldShapeStatus::missing_colour;
+    return WorldShapeStatus::morph_single_key;
+  }
   if (dispatch == 0x00A0u) {
     // The two-key morph: the first key at 0x00 and the second at 0x20 must both cover the output count, and so must the
     // colour keys at 0x80/0xA0 and the UV keys at 0x40/0x60.
@@ -492,7 +498,8 @@ bool read_world_item(const VifPacket &packet, const ChannelScan::ItemInfo &info,
   }
   const WorldShapeStatus status = world_shape_status_packet(packet, dispatch, morph);
   if (status != WorldShapeStatus::ok && status != WorldShapeStatus::morph_uv_first_key &&
-      status != WorldShapeStatus::morph_colour_first_key && status != WorldShapeStatus::emitted_attributes) {
+      status != WorldShapeStatus::morph_colour_first_key && status != WorldShapeStatus::emitted_attributes &&
+      status != WorldShapeStatus::morph_single_key) {
     error = world_shape_status_name(status);
     return false;
   }
@@ -690,6 +697,7 @@ const char *world_shape_status_name(WorldShapeStatus status) noexcept {
   case WorldShapeStatus::morph_uv_first_key: return "morph-uv-first-key";
   case WorldShapeStatus::morph_colour_first_key: return "morph-colour-first-key";
   case WorldShapeStatus::emitted_attributes: return "emitted-attributes";
+  case WorldShapeStatus::morph_single_key: return "morph-single-key";
   case WorldShapeStatus::position_count: return "position-count";
   case WorldShapeStatus::missing_normal40: return "missing-normal-0x40";
   case WorldShapeStatus::missing_normal80: return "missing-normal-0x80";

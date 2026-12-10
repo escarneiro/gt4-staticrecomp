@@ -619,6 +619,9 @@ struct PresentLayer::Impl {
   // TASK-090 live world: the second pipeline pair, its vertex buffer and the texture atlas.
   bool live_world_enabled = false;
   bool live_world_background = false;  // GT4_COREGS3_WORLD_BACKGROUND=1: draw the sky and far underlay too
+  // TASK-090 Seoul sky: a paired 0x00A0 item with only its first key is drawn from that key
+  // (WorldShapeStatus::morph_single_key). GT4_COREGS3_A0_SINGLE_KEY=0 leaves it out, as before (A/B).
+  bool a0_single_key = true;
   bool live_world_bilinear = true;     // GT4_COREGS3_WORLD_FILTER=nearest is the bilinear A/B
   bool live_world_fog = true;          // GT4_COREGS3_WORLD_FOG=0 is the fog A/B
   bool replace3d = false;              // TASK-090 3D replace: the split checkpoint has no base 3D (see init)
@@ -3336,8 +3339,16 @@ struct PresentLayer::Impl {
           input.test = state->test;
           input.test_zero = state->world_test_zero;
         }
+        const bool paired = bindings != nullptr && index < bindings->size() && (*bindings)[index].stream_job != 0;
         switch (gt4::coregs3::world_item_exclusion(input)) {
         case gt4::coregs3::WorldExclusion::none:
+          if (input.shape_status == gt4::coregs3::WorldShapeStatus::morph_single_key && (!a0_single_key || !paired)) {
+            // A first-key 0x00A0 item is drawn only when its emitted record paired with it (coregs3_shape.hpp).
+            ++counts.excluded_shape;
+            ++shape_refusals[(static_cast<std::uint64_t>(input.dispatch) << 8) |
+                             static_cast<std::uint64_t>(input.shape_status)];
+            break;
+          }
           item_mask[index] = 1;
           item_status[index] = input.shape_status;
           ++selected;
@@ -5083,6 +5094,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   s.live_world_enabled = gt4::coregs3::live_world::active();
   const char *background = std::getenv("GT4_COREGS3_WORLD_BACKGROUND");
   if (background != nullptr && std::strcmp(background, "1") == 0) s.live_world_background = true;
+  if (const char *single = std::getenv("GT4_COREGS3_A0_SINGLE_KEY"); single != nullptr && std::strcmp(single, "0") == 0)
+    s.a0_single_key = false;
   // TASK-090 3D replace (docs/coregs3/COREGS3-2D-SPLIT.md §8.6): with the 2D split on and the live world drawing the course,
   // the checkpoint behind the present is composed without CoreGS 2.0's own 3D (the game's 3D still runs and is the
   // present target's content, but the split does not show it), so the native sky and far underlay become the

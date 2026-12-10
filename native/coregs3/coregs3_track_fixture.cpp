@@ -253,7 +253,8 @@ void set_morph(CapturedDraw &draw, float factor) {
 // 0x00A0: a 32-vertex two-key morph item, the measured layout (the first key at 0x00/0x40/0x80 covers 32 qwords, so
 // the second key at 0x20/0x60/0xA0 tiles immediately after it and is bit-identical). `differ` changes one second-key
 // position so the rule must refuse the item.
-std::vector<std::uint8_t> make_morph_packet(bool differ, bool uv_differ = false, bool colour_differ = false) {
+std::vector<std::uint8_t> make_morph_packet(bool differ, bool uv_differ = false, bool colour_differ = false,
+                                            bool second_key = true) {
   std::vector<std::uint8_t> packet;
   put_u32(packet, unpack(2, 0, 1, 0xC0, true, false));
   put_u32(packet, 0x8000u | 32u);
@@ -266,8 +267,8 @@ std::vector<std::uint8_t> make_morph_packet(bool differ, bool uv_differ = false,
     put_u32(packet, float_bits(2.0f + static_cast<float>(index)));
     put_u32(packet, float_bits(3.0f + static_cast<float>(index)));
   }
-  put_u32(packet, unpack(2, 0, 32, 0x20, true, true));  // V3-32 x32 second key
-  for (int index = 0; index < 32; ++index) {
+  if (second_key) put_u32(packet, unpack(2, 0, 32, 0x20, true, true));  // V3-32 x32 second key
+  for (int index = 0; index < 32 && second_key; ++index) {
     put_u32(packet, float_bits(1.0f + static_cast<float>(index) + (differ && index == 1 ? 0.5f : 0.0f)));
     put_u32(packet, float_bits(2.0f + static_cast<float>(index)));
     put_u32(packet, float_bits(3.0f + static_cast<float>(index)));
@@ -279,8 +280,8 @@ std::vector<std::uint8_t> make_morph_packet(bool differ, bool uv_differ = false,
     put_u8(packet, static_cast<std::uint8_t>(12 + index));
     put_u8(packet, static_cast<std::uint8_t>(13 + index));
   }
-  put_u32(packet, unpack(3, 2, 32, 0xA0, true, true));
-  for (int index = 0; index < 32; ++index) {
+  if (second_key) put_u32(packet, unpack(3, 2, 32, 0xA0, true, true));
+  for (int index = 0; index < 32 && second_key; ++index) {
     put_u8(packet, static_cast<std::uint8_t>(10 + index + (colour_differ && index == 1 ? 4 : 0)));
     put_u8(packet, static_cast<std::uint8_t>(11 + index));
     put_u8(packet, static_cast<std::uint8_t>(12 + index));
@@ -291,8 +292,8 @@ std::vector<std::uint8_t> make_morph_packet(bool differ, bool uv_differ = false,
     put_u32(packet, float_bits(0.25f + 0.01f * static_cast<float>(index)));
     put_u32(packet, float_bits(0.5f + 0.01f * static_cast<float>(index)));
   }
-  put_u32(packet, unpack(1, 0, 32, 0x60, true, true));  // V2-32 UV x32 second key
-  for (int index = 0; index < 32; ++index) {
+  if (second_key) put_u32(packet, unpack(1, 0, 32, 0x60, true, true));  // V2-32 UV x32 second key
+  for (int index = 0; index < 32 && second_key; ++index) {
     put_u32(packet, float_bits(0.25f + 0.01f * static_cast<float>(index) + (uv_differ && index == 1 ? 0.5f : 0.0f)));
     put_u32(packet, float_bits(0.5f + 0.01f * static_cast<float>(index)));
   }
@@ -523,6 +524,28 @@ void check_world_morph_family() {
     throw std::runtime_error("the A0 item with a captured factor builds: " + error);
   require(std::fabs(mesh.vertices[0].uv[0] - 0.25f) < 1e-6f && std::fabs(mesh.vertices[1].uv[0] - 0.01f) < 1e-6f,
           "the A0 UV blend uses the measured operation order");
+
+  // TASK-090 Seoul sky: an A0 packet with only the first key and no factor is read as that key; with a captured factor
+  // the program would blend with VU1 memory the packet never wrote, so it stays refused.
+  const std::vector<std::uint8_t> single = make_morph_packet(false, false, false, false);
+  CapturedDraw single_draw = make_draw(210, kPassCourse, single, 0);
+  set_program(single_draw, 0x00A0u);
+  require(world_shape_status(single.data(), single.size(), single_draw.items[0]) == WorldShapeStatus::morph_single_key,
+          "a first-key-only A0 item without a factor is the counted single-key reading");
+  if (!build_mesh(single.data(), single.size(), single_draw, options, mesh, error))
+    throw std::runtime_error("the first-key-only A0 item builds: " + error);
+  require(mesh.vertices.size() == 32 && mesh.vertices[1].position[0] == 2.0f && mesh.vertices[1].color[0] == 11 &&
+              std::fabs(mesh.vertices[1].uv[0] - 0.26f) < 1e-6f,
+          "the single-key A0 item uses the first key's position, colour and UV");
+  WorldItemInput single_item = uv_item;
+  single_item.shape_status = WorldShapeStatus::morph_single_key;
+  require(world_item_exclusion(single_item) == WorldExclusion::none, "the single-key A0 item is selected");
+  CapturedDraw single_blend = make_draw(211, kPassCourse, single, 0);
+  set_program(single_blend, 0x00A0u);
+  set_morph(single_blend, 0.5f);
+  require(world_shape_status(single.data(), single.size(), single_blend.items[0], morph_blend_of(single_blend)) ==
+              WorldShapeStatus::position_count,
+          "a first-key-only A0 item with a captured factor stays refused");
 
   // The 10 captured items with a differing colour key use the first-key colour and stay selected; the measured bound
   // (tap comparison) is at most 4 levels on 1-3 vertices per item.

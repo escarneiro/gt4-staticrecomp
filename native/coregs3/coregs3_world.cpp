@@ -120,7 +120,8 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
     if (!item.has_position) return WorldExclusion::no_position;
     if (item.shape_status != WorldShapeStatus::ok && item.shape_status != WorldShapeStatus::morph_uv_first_key &&
         item.shape_status != WorldShapeStatus::morph_colour_first_key &&
-        item.shape_status != WorldShapeStatus::emitted_attributes)
+        item.shape_status != WorldShapeStatus::emitted_attributes &&
+        item.shape_status != WorldShapeStatus::morph_single_key)
       return WorldExclusion::shape_refused;
     if (!item.state_known || !item.xyoffset_known) return WorldExclusion::no_state;
     if (item.xyoffset != kMainViewXyOffset) return WorldExclusion::mirror;
@@ -155,7 +156,8 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
   if (!item.has_position) return WorldExclusion::no_position;
   if (item.shape_status != WorldShapeStatus::ok && item.shape_status != WorldShapeStatus::morph_uv_first_key &&
       item.shape_status != WorldShapeStatus::morph_colour_first_key &&
-        item.shape_status != WorldShapeStatus::emitted_attributes)
+        item.shape_status != WorldShapeStatus::emitted_attributes &&
+        item.shape_status != WorldShapeStatus::morph_single_key)
     return WorldExclusion::shape_refused;
   if (!item.state_known || !item.xyoffset_known) return WorldExclusion::no_state;
   if (item.xyoffset != kMainViewXyOffset) return WorldExclusion::mirror;

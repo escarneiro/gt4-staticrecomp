@@ -77,6 +77,11 @@ enum class WorldShapeStatus : std::uint8_t {
   // normal (Tokyo R246: the tree-lined sections). Accepted with the decoded positions; the item's colour and texture
   // coordinates are the ones the VU1 emitted (its paired stream), since this 0x12C8 lighting input is not modelled.
   emitted_attributes,
+  // TASK-090 Seoul sky: a 0x00A0 item whose packet sends only the first key (positions 0x00, UVs 0x40, colours 0x80; no
+  // array at 0x20, 0x60 or 0xA0) and no captured morph factor. The program blends key 1 with VU1 memory the packet did not
+  // write; the item is read as its first key, and the world build draws it only when its emitted record paired with it
+  // (the pairing is UV equality with that key, so the blend left key 1 as it was). Seoul's sky panels at VBlank 3200.
+  morph_single_key,
 };
 const char *world_shape_status_name(WorldShapeStatus status) noexcept;
 
