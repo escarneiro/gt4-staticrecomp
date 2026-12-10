@@ -190,6 +190,8 @@ struct WorldRange {
   std::uint32_t item = 0;
   std::uint32_t address = 0;
   std::uint64_t stream_job = 0;
+  std::uint32_t pass = 0;      // the captured draw's pass (kPass*)
+  std::uint32_t dispatch = 0;  // the item's VU1 program dispatch (0: no program run)
   // The back-face rule's inputs (drawn triangles with negative / positive screen area) and its result (0: none).
   std::int32_t drawn_negative = 0;
   std::int32_t drawn_positive = 0;
@@ -3409,7 +3411,13 @@ struct PresentLayer::Impl {
         next.object_instance = key.instance;
         next.sequence = draw.sequence;
         next.item = item_index;
-        if (item_index < draw.item_count) next.address = draw.items[item_index].address;
+        next.pass = draw.pass;
+        if (item_index < draw.item_count) {
+          next.address = draw.items[item_index].address;
+          const gt4::coregs3::CapturedItem &probe_item = draw.items[item_index];
+          if (probe_item.run_valid != 0)
+            next.dispatch = gt4::coregs3::world_program_dispatch((probe_item.run_itop & 0x3FFu) * 8u);
+        }
         WorldPush &push = next.push;
         for (int column = 0; column < 4; ++column)
           for (int row = 0; row < 4; ++row) push.columns[column * 4 + row] = matrix.row[row][column];
@@ -3795,7 +3803,9 @@ struct PresentLayer::Impl {
   // TASK-090 C0 diagnostics: GT4_COREGS3_WORLD_PROBE=<first>-<last>:<x>,<y> prints, for every build whose frame is in
   // the range, each world range with a triangle over display pixel (x, y) (640x448, the captured projection, not the
   // tick's interpolated one): its draw and item, packet address, paired job, TEX0, TEST, flags, atlas origin, mean
-  // vertex colour, and per covering triangle its screen winding and depth (1/w). Reports only.
+  // vertex colour, and per covering triangle its screen winding and depth (1/w). Each line also names the item's pass
+  // and VU1 program, and every sky and far-underlay range of the frame is listed first with its screen box (the
+  // vertices in front of the camera) and how many vertices are behind it. Reports only.
   void probe_world(const FrameBuild &b) const {
     static const std::array<long long, 4> probe = [] {
       std::array<long long, 4> value{-1, -1, 0, 0};
@@ -3809,6 +3819,35 @@ struct PresentLayer::Impl {
     const long long frame = static_cast<long long>(b.frame.vblank);
     if (probe[0] < 0 || frame < probe[0] || frame > probe[1]) return;
     const float px = static_cast<float>(probe[2]) + 0.5f, py = static_cast<float>(probe[3]) + 0.5f;
+    for (std::size_t index = 0; index < b.world_ranges.size(); ++index) {
+      const WorldRange &range = b.world_ranges[index];
+      if (range.pass != gt4::coregs3::kPassSky && range.pass != gt4::coregs3::kPassFarUnderlay) continue;
+      float lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
+      std::uint32_t behind = 0;
+      for (std::uint32_t v = 0; v < range.count; ++v) {
+        const WorldVertex &vertex = b.world_vertices[range.first + v];
+        float clip[4];
+        for (int row = 0; row < 4; ++row)
+          clip[row] = range.push.columns[row] * vertex.x + range.push.columns[4 + row] * vertex.y +
+                      range.push.columns[8 + row] * vertex.z + range.push.columns[12 + row];
+        if (!(clip[3] > 0.0f)) {
+          ++behind;
+          continue;
+        }
+        const float x = (clip[0] / clip[3] * 0.5f + 0.5f) * 640.0f, y = (-clip[1] / clip[3] * 0.5f + 0.5f) * 448.0f;
+        lo[0] = std::min(lo[0], x);
+        lo[1] = std::min(lo[1], y);
+        hi[0] = std::max(hi[0], x);
+        hi[1] = std::max(hi[1], y);
+      }
+      std::fprintf(stderr,
+                   "[coregs3] world probe %lld background range %zu pass %u dispatch %04X seq %llu item %u vertices %u "
+                   "behind %u box %.0f,%.0f-%.0f,%.0f tex0 %08X%08X test %08X flags %08X job %llu\n",
+                   frame, index, range.pass,
+                   range.dispatch, static_cast<unsigned long long>(range.sequence), range.item, range.count, behind,
+                   lo[0], lo[1], hi[0], hi[1], range.push.tex0_hi, range.push.tex0_lo, range.push.test, range.push.flags,
+                   static_cast<unsigned long long>(range.stream_job));
+    }
     for (std::size_t index = 0; index < b.world_ranges.size(); ++index) {
       const WorldRange &range = b.world_ranges[index];
       bool printed = false;
@@ -3843,9 +3882,10 @@ struct PresentLayer::Impl {
             sum[3] += vertex.alpha;
           }
           std::fprintf(stderr,
-                       "[coregs3] world probe %lld range %zu seq %llu item %u address %08X job %llu tex0 %08X%08X "
-                       "test %08X flags %08X origin %08X sky %d colour %.0f %.0f %.0f %.0f drawn -%d +%d back %d\n",
-                       frame, index, static_cast<unsigned long long>(range.sequence), range.item, range.address,
+                       "[coregs3] world probe %lld range %zu seq %llu pass %u dispatch %04X item %u address %08X job %llu "
+                       "tex0 %08X%08X test %08X flags %08X origin %08X sky %d colour %.0f %.0f %.0f %.0f drawn -%d +%d back %d\n",
+                       frame, index, static_cast<unsigned long long>(range.sequence), range.pass, range.dispatch,
+                       range.item, range.address,
                        static_cast<unsigned long long>(range.stream_job), range.push.tex0_hi, range.push.tex0_lo,
                        range.push.test, range.push.flags, range.push.atlas_origin, range.sky ? 1 : 0,
                        sum[0] / range.count, sum[1] / range.count, sum[2] / range.count, sum[3] / range.count,
