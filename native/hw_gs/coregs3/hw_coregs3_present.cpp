@@ -813,6 +813,17 @@ struct PresentLayer::Impl {
     std::uint32_t car_binding_refused = 0;  // items the offline car subset refuses (lit-colour prefetch)
     gt4::coregs3::FrameTextureTable car_table;
     std::vector<CarDrawState> car_draws;
+    // TASK-090 speed: each car draw's mesh and lighting, built once by the build (they depend only on the captured
+    // draw), parallel to car_draws; the tick only places them. Empty when GT4_COREGS3_CAR_MESH_IN_BUILD=0 (the tick
+    // builds them itself, as before).
+    struct CarMesh {
+      bool built = false;
+      std::string error;
+      gt4::coregs3::Mesh mesh;
+      std::vector<gt4::coregs3::ShadedVertex> shades;
+      gt4::coregs3::LightCounters lighting;
+    };
+    std::vector<CarMesh> car_meshes;
     // The job records the car table binds, kept alive for the build (the map points at their texture records).
     std::map<std::uint32_t, std::shared_ptr<const gt4::coregs3::live_world::JobTexture>> car_live_records;
     std::map<std::uint32_t, const gt4::coregs3::VramRecord *> car_live_map;
@@ -2837,8 +2848,32 @@ struct PresentLayer::Impl {
       b.car_draws.push_back(std::move(state));
     }
     b.car_valid = !b.car_draws.empty();
+    build_car_meshes(b);
     car_pending = false;
     timing.lap(PhaseTimes::car_items);
+  }
+
+  // TASK-090 speed: the car meshes of a build, matched to car_draws exactly as build_frame_textured walks them (every
+  // car-pass draw in order; a draw whose sequence is not the next state's skips that state).
+  bool car_mesh_in_build = true;
+  void build_car_meshes(FrameBuild &b) {
+    b.car_meshes.clear();
+    if (!car_mesh_in_build || !b.car_valid) return;
+    b.car_meshes.resize(b.car_draws.size());
+    std::size_t draw_index = 0;
+    for (const gt4::coregs3::CapturedDraw &draw : b.frame.draws) {
+      if (draw.pass != gt4::coregs3::kPassCars) continue;
+      if (draw_index >= b.car_draws.size()) break;
+      if (b.car_draws[draw_index].sequence != draw.sequence) {
+        ++draw_index;
+        continue;
+      }
+      FrameBuild::CarMesh &cached = b.car_meshes[draw_index++];
+      cached.built = gt4::coregs3::build_mesh(b.frame.packets.data(), b.frame.packets.size(), draw,
+                                              gt4::coregs3::MeshOptions{}, cached.mesh, cached.error) &&
+                     !cached.mesh.indices.empty();
+      if (cached.built) gt4::coregs3::shade_mesh_items(draw, cached.mesh, cached.lighting, &cached.shades);
+    }
   }
 
   // TASK-090 car pass round: the textured car path. Same draw list and lit colours as build_frame, but every triangle is
@@ -2890,6 +2925,8 @@ struct PresentLayer::Impl {
         ++draw_index;
         continue;
       }
+      const FrameBuild::CarMesh *cached =
+          draw_index < fb.car_meshes.size() ? &fb.car_meshes[draw_index] : nullptr;
       const CarDrawState &car_state = fb.car_draws[draw_index++];
       // GT4_COREGS3_CAR_DEBUG=<sequence> (0 = every draw): why a car draw is refused before it gets a range.
       const auto report_refusal = [&](const char *reason) {
@@ -2920,17 +2957,33 @@ struct PresentLayer::Impl {
         ++refused;
         continue;
       }
-      gt4::coregs3::Mesh mesh;
+      gt4::coregs3::Mesh built_mesh;
       std::string mesh_error;
-      if (!gt4::coregs3::build_mesh(fb.frame.packets.data(), fb.frame.packets.size(), draw, gt4::coregs3::MeshOptions{},
-                                    mesh, mesh_error) ||
-          mesh.indices.empty()) {
-        report_refusal(mesh_error.empty() ? "empty mesh" : mesh_error.c_str());
-        ++refused;
-        continue;
-      }
       gt4::coregs3::LightCounters draw_lighting;
-      gt4::coregs3::shade_mesh_items(draw, mesh, draw_lighting, &shades);
+      const gt4::coregs3::Mesh *mesh_source = &built_mesh;
+      const std::vector<gt4::coregs3::ShadedVertex> *shades_source = &shades;
+      if (cached != nullptr) {
+        // Built by the build (build_car_meshes): the same mesh and lighting, off the drawing thread.
+        if (!cached->built) {
+          report_refusal(cached->error.empty() ? "empty mesh" : cached->error.c_str());
+          ++refused;
+          continue;
+        }
+        mesh_source = &cached->mesh;
+        shades_source = &cached->shades;
+        draw_lighting = cached->lighting;
+      } else {
+        if (!gt4::coregs3::build_mesh(fb.frame.packets.data(), fb.frame.packets.size(), draw,
+                                      gt4::coregs3::MeshOptions{}, built_mesh, mesh_error) ||
+            built_mesh.indices.empty()) {
+          report_refusal(mesh_error.empty() ? "empty mesh" : mesh_error.c_str());
+          ++refused;
+          continue;
+        }
+        gt4::coregs3::shade_mesh_items(draw, built_mesh, draw_lighting, &shades);
+      }
+      const gt4::coregs3::Mesh &mesh = *mesh_source;
+      const std::vector<gt4::coregs3::ShadedVertex> &draw_shades = *shades_source;
       lighting.add(draw_lighting);
       if (draw_lighting.draws_fallback != 0) ++unlit_draws;
       std::vector<std::uint32_t> first_vertex(mesh.vertices.size(), 0xFFFFFFFFu);
@@ -3082,7 +3135,7 @@ struct PresentLayer::Impl {
             vertex.v = source.uv[1];
             vertex.fog = 255.0f;
           }
-          if (shades[source_index].status != gt4::coregs3::LightStatus::ok) ++unlit_vertices;
+          if (draw_shades[source_index].status != gt4::coregs3::LightStatus::ok) ++unlit_vertices;
           vertices.push_back(vertex);
           current.count += 1;
         }
@@ -5190,6 +5243,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   // drawing thread, as before).
   if (const char *async = std::getenv("GT4_COREGS3_ASYNC_BUILD"); async != nullptr && std::strcmp(async, "0") == 0)
     s.async_build = false;
+  if (const char *mesh = std::getenv("GT4_COREGS3_CAR_MESH_IN_BUILD"); mesh != nullptr && std::strcmp(mesh, "0") == 0)
+    s.car_mesh_in_build = false;  // TASK-090 speed: the A/B of build_car_meshes
   if (const char *pipeline = std::getenv("GT4_COREGS3_PIPELINE"); pipeline != nullptr && std::strcmp(pipeline, "0") == 0)
     s.build_pipeline = false;  // TASK-090 camera cuts: the A/B of the pipelined claim
   if (const char *lag = std::getenv("GT4_COREGS3_DISPLAY_LAG"); lag != nullptr) {
