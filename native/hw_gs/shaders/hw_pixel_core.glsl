@@ -78,7 +78,8 @@ struct HwPixelState {
     uint blend_d;
     uint fix;
     uint colclamp;
-    // TASK-090 2D overlay split: 1 when this batch draws the 2D layer into the split overlay target. The target then
+    // TASK-090 2D overlay split: nonzero when this batch draws the 2D layer into the split overlay target (2: the
+    // coverage follows the blend's weight on Cd, 1: the source-over rule, GT4_COREGS3_SPLIT_COVERAGE=over). The target then
     // stores RGBA8 words (R low byte, A = the accumulated coverage) instead of the GS frame format's packed word, and
     // the destination read is the overlay's own RGBA8 word. 0 for every faithful draw (the same pixels as before).
     uint split_overlay;
@@ -513,6 +514,18 @@ HwOutcome hw_process_pixel(HwPixelState s, HwFragment f, uint frame_old_stored, 
             int factor = blended ? hw_blend_factor(s.blend_c, source.a, destination_alpha, s.fix) : 128;
             factor = clamp(factor, 0, 128);
             int coverage = s.fba != 0u ? 255 : (blended ? (factor * 255 + old_coverage * (128 - factor) + 64) / 128 : 255);
+            if (s.split_overlay >= 2u && s.fba == 0u && blended) {
+                // TASK-090 flares: the coverage from the weight the blend gives Cd, (A == Cd) * C - (B == Cd) * C +
+                // (D == Cd) (128 = 1). The overlay holds out = rgb + T * (1 - coverage) over the 3D image T, so a
+                // blended write leaves T weighted by (1 - coverage) * w_d. Source-over (Cs, Cd, As, Cd) gives
+                // w_d = 1 - As, the rule above; an additive draw (Cs, 0, As, Cd) gives w_d = 1 and leaves the coverage
+                // as it was, so the light adds to the 3D image instead of covering it.
+                const int c = hw_blend_factor(s.blend_c, source.a, destination_alpha, s.fix);
+                int weight = (s.blend_a == HW_BLEND_SRC_CD ? c : 0) - (s.blend_b == HW_BLEND_SRC_CD ? c : 0) +
+                             (s.blend_d == HW_BLEND_SRC_CD ? 128 : 0);
+                weight = max(weight, 0);
+                coverage = (255 * 128 - (255 - old_coverage) * weight + 64) / 128;
+            }
             coverage = clamp(coverage, 0, 255);
             computed = (uint(result.r) & 0xFFu) | ((uint(result.g) & 0xFFu) << 8) |
                        ((uint(result.b) & 0xFFu) << 16) | (uint(coverage) << 24);

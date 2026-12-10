@@ -132,4 +132,26 @@ inline bool is_full_screen_fade(const FadeCandidate &f) noexcept {
            f.y1 + 1 >= static_cast<std::int32_t>(f.height);
 }
 
+// TASK-090 flares. GS ALPHA selectors: A/B/D 0 = Cs, 1 = Cd, 2 = 0; C 0 = As, 1 = Ad, 2 = FIX.
+// The full-screen brightness step `(Cd * FIX) >> 7` (A = Cd, B = 0, C = FIX, D = 0) and the additive light the flares
+// draw after it (`(Cs - 0) * C + Cd`: A = Cs, B = 0, D = Cd).
+inline bool is_cd_multiply(std::uint32_t a, std::uint32_t b, std::uint32_t c, std::uint32_t d) noexcept {
+    return a == 1u && b == 2u && c == 2u && d == 2u;
+}
+inline bool is_additive_light(std::uint32_t a, std::uint32_t b, std::uint32_t d) noexcept {
+    return a == 0u && b == 2u && d == 1u;
+}
+
+// The overlay coverage after one blended write (hw_pixel_core.glsl mirrors this; split_overlay 2). The overlay holds
+// out = rgb + T * (1 - coverage) over the 3D image T; the blend gives Cd the weight (A == Cd) * C - (B == Cd) * C +
+// (D == Cd) (128 = 1), so T keeps (1 - coverage) * weight. `factor` is C's value (As, Ad or FIX, 0..255);
+// `old_coverage` and the result are 0..255. Source-over gives weight 128 - As and the earlier rule's value exactly.
+inline std::int32_t overlay_coverage(std::int32_t old_coverage, std::uint32_t a, std::uint32_t b, std::uint32_t d,
+                                     std::int32_t factor) noexcept {
+    std::int32_t weight = (a == 1u ? factor : 0) - (b == 1u ? factor : 0) + (d == 1u ? 128 : 0);
+    if (weight < 0) weight = 0;
+    const std::int32_t coverage = (255 * 128 - (255 - old_coverage) * weight + 64) / 128;
+    return coverage < 0 ? 0 : (coverage > 255 ? 255 : coverage);
+}
+
 }  // namespace gt4::coregs3::split

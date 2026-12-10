@@ -7,6 +7,7 @@
 // passes, the caller's refusal and the per-VBlank reset. No GPU, no guest state, no display registers.
 
 #include <cstdint>
+#include <initializer_list>
 #include <cstdio>
 
 #include "core2/core2_2d_split.hpp"
@@ -18,6 +19,9 @@ using gt4::coregs3::split::Batch;
 using gt4::coregs3::split::PresentCandidate;
 using gt4::coregs3::split::Rule;
 using gt4::coregs3::split::View;
+using gt4::coregs3::split::is_additive_light;
+using gt4::coregs3::split::is_cd_multiply;
+using gt4::coregs3::split::overlay_coverage;
 
 int failures = 0;
 int checks = 0;
@@ -236,9 +240,31 @@ void FullScreenFadeIsRecognised() {
     Check(!is_full_screen_fade(other), "a DATE batch is not a fade");
 }
 
+// TASK-090 flares: the classification of the brightness step and the additive light, and the overlay coverage rule.
+void FlareBlendsAndCoverage() {
+    Check(is_cd_multiply(1, 2, 2, 2), "(Cd - 0) * FIX + 0 is the full-screen multiply");
+    Check(!is_cd_multiply(1, 0, 2, 0), "the fade (Cd - Cs) * FIX + Cs is not the multiply");
+    Check(is_additive_light(0, 2, 1), "ALPHA 0x48, (Cs - 0) * As + Cd, is additive light");
+    Check(!is_additive_light(0, 1, 1), "ALPHA 0x44, source-over, is not additive light");
+    for (std::int32_t old_coverage : {0, 1, 77, 128, 254, 255}) {
+        for (std::int32_t as = 0; as <= 128; ++as) {
+            const std::int32_t legacy = (as * 255 + old_coverage * (128 - as) + 64) / 128;
+            if (overlay_coverage(old_coverage, 0, 1, 1, as) != legacy) {
+                Check(false, "source-over keeps the earlier coverage rule exactly");
+                return;
+            }
+        }
+        Check(overlay_coverage(old_coverage, 0, 2, 1, 128) == old_coverage, "additive light keeps the coverage");
+        Check(overlay_coverage(old_coverage, 0, 2, 1, 40) == old_coverage, "additive light at As 40 keeps it too");
+    }
+    Check(overlay_coverage(0, 1, 2, 2, 255) == 0, "the multiply over an empty overlay stays uncovered");
+    Check(overlay_coverage(0, 0, 2, 2, 128) == 255, "an unblended-like write (Cs * 1 + 0) covers the pixel");
+}
+
 }  // namespace
 
 int main() {
+    FlareBlendsAndCoverage();
     FullScreenFadeIsRecognised();
     MeasuredFrameOrder();
     OtherBufferPassDoesNotSplit();

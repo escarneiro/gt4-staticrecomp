@@ -3416,7 +3416,13 @@ bool Gpu::Draw(const DrawBatch &batch, std::string &error) {
     state.fields[gpu::gpufield::Ta0] = batch.logicalX | (batch.logicalY << 16);
   }
   state.fields[gpu::gpufield::KeepTopByte] = 1u;
-  state.fields[gpu::gpufield::SplitOverlay] = batch.splitOverlay ? 1u : 0u;  // TASK-090 2D overlay split
+  // TASK-090 2D overlay split. 2: the overlay coverage follows the blend's weight on Cd (additive draws stay additive);
+  // GT4_COREGS3_SPLIT_COVERAGE=over keeps the source-over rule (1), the A/B.
+  static const std::uint32_t splitOverlayMode = [] {
+    const char *text = std::getenv("GT4_COREGS3_SPLIT_COVERAGE");
+    return text != nullptr && std::strcmp(text, "over") == 0 ? 1u : 2u;
+  }();
+  state.fields[gpu::gpufield::SplitOverlay] = batch.splitOverlay ? splitOverlayMode : 0u;
   std::memcpy(static_cast<std::uint8_t *>(s.uniforms.mapped) + uniformOffset, state.fields, sizeof state.fields);
 
   // Spec 8.8: the texture is the target this batch draws into and the batch samples where it draws. Its sampled
