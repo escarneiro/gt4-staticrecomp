@@ -5330,6 +5330,18 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
             }
             return list;
         }();
+        // GT4_CORE2_PROBE_VBLANK=<v>: the draw numbers count from the first draw of that VBlank (1 = its first draw), so
+        // they match the batch trace's order (GT4_CORE2_BATCH_TRACE_AT) instead of the run's global count.
+        static const long long probeVblank = [] {
+            const char *text = std::getenv("GT4_CORE2_PROBE_VBLANK");
+            return text != nullptr ? std::strtoll(text, nullptr, 10) : -1ll;
+        }();
+        static std::uint64_t probeFirst = 0;
+        if (probeVblank >= 0) {
+            if (static_cast<long long>(vblanks_) != probeVblank) return;
+            if (probeFirst == 0) probeFirst = number;
+            number = number - probeFirst + 1;
+        }
         if (draws.empty() || std::find(draws.begin(), draws.end(), number) == draws.end()) return;
         static const PixelRect rect = [] {
             PixelRect r{0, 0, 7, 7};
