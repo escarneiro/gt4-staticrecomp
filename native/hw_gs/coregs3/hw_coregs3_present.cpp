@@ -3851,8 +3851,13 @@ struct PresentLayer::Impl {
       if (range.pass != gt4::coregs3::kPassSky && range.pass != gt4::coregs3::kPassFarUnderlay) continue;
       float lo[2] = {1e9f, 1e9f}, hi[2] = {-1e9f, -1e9f};
       std::uint32_t behind = 0;
+      double colour_sum[4] = {0, 0, 0, 0};
       for (std::uint32_t v = 0; v < range.count; ++v) {
         const WorldVertex &vertex = b.world_vertices[range.first + v];
+        colour_sum[0] += vertex.red;
+        colour_sum[1] += vertex.green;
+        colour_sum[2] += vertex.blue;
+        colour_sum[3] += vertex.alpha;
         float clip[4];
         for (int row = 0; row < 4; ++row)
           clip[row] = range.push.columns[row] * vertex.x + range.push.columns[4 + row] * vertex.y +
@@ -3869,11 +3874,14 @@ struct PresentLayer::Impl {
       }
       std::fprintf(stderr,
                    "[coregs3] world probe %lld background range %zu pass %u dispatch %04X seq %llu item %u vertices %u "
-                   "behind %u box %.0f,%.0f-%.0f,%.0f tex0 %08X%08X test %08X flags %08X job %llu\n",
+                   "behind %u box %.0f,%.0f-%.0f,%.0f tex0 %08X%08X test %08X flags %08X job %llu colour %.0f %.0f %.0f "
+                   "%.0f\n",
                    frame, index, range.pass,
                    range.dispatch, static_cast<unsigned long long>(range.sequence), range.item, range.count, behind,
                    lo[0], lo[1], hi[0], hi[1], range.push.tex0_hi, range.push.tex0_lo, range.push.test, range.push.flags,
-                   static_cast<unsigned long long>(range.stream_job));
+                   static_cast<unsigned long long>(range.stream_job), colour_sum[0] / std::max(range.count, 1u),
+                   colour_sum[1] / std::max(range.count, 1u), colour_sum[2] / std::max(range.count, 1u),
+                   colour_sum[3] / std::max(range.count, 1u));
     }
     for (std::size_t index = 0; index < b.world_ranges.size(); ++index) {
       const WorldRange &range = b.world_ranges[index];
