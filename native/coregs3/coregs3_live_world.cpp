@@ -87,8 +87,43 @@ void forget_oldest_pending(Store &s) noexcept {
 }
 
 // Drops records older than the retention window and the address entries that point at them. Called with the mutex held.
+// TASK-090 speed work: records are keyed by job id, and a job's VBlank never decreases with its id (jobs execute in
+// post order), so the expired records are a prefix of the map; each one names its own addresses. Walking the whole map
+// and the whole address table every VBlank cost the GS worker about 0.4 ms per frame in a race. A record out of order
+// would only stay until a later prune (the store stays bounded by kMaxRecords). GT4_COREGS3_PRUNE_SCAN=1 walks
+// everything as before (A/B).
+bool prune_scan_all() noexcept {
+  static const bool scan = [] {
+    const char *text = std::getenv("GT4_COREGS3_PRUNE_SCAN");
+    return text != nullptr && std::strcmp(text, "1") == 0;
+  }();
+  return scan;
+}
+
+void prune_prefix(Store &s, std::uint64_t oldest) noexcept {
+  while (!s.records.empty()) {
+    const auto it = s.records.begin();
+    const JobTexture &record = *it->second;
+    if (record.vblank >= oldest) break;
+    std::uint64_t record_bytes = record.texture.bytes.size();
+    for (const GifRecord &gif : record.gif_records) record_bytes += gif.bytes.size();
+    s.bytes_held -= record_bytes;
+    s.counters.records_pruned.fetch_add(1, std::memory_order_relaxed);
+    for (const std::uint32_t address : record.addresses) {
+      const auto entry = s.address_textures.find(address);
+      if (entry != s.address_textures.end() && entry->second.get() == &record) s.address_textures.erase(entry);
+    }
+    s.records.erase(it);
+  }
+  s.counters.bytes_held.store(s.bytes_held, std::memory_order_relaxed);
+}
+
 void prune(Store &s) noexcept {
   const std::uint64_t oldest = s.newest_vblank > kRetentionVblanks ? s.newest_vblank - kRetentionVblanks : 0;
+  if (!prune_scan_all()) {
+    if (s.newest_vblank > kRetentionVblanks) prune_prefix(s, oldest);
+    return;
+  }
   for (auto it = s.records.begin(); it != s.records.end();) {
     const JobTexture &record = *it->second;
     if (record.vblank >= oldest || s.newest_vblank <= kRetentionVblanks) {

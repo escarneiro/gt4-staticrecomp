@@ -126,6 +126,24 @@ int main() {
   check(find(0x7000) == nullptr, "a record past the retention window is pruned from the address table");
   check(find(0x7004) != nullptr, "a record inside the window stays");
   check(counters().records_pruned.load() >= 1, "the prune is counted");
+  {
+    // TASK-090 speed work (prefix prune): an address a newer job took over keeps the newer record when the older one
+    // expires; the expired job's other address goes; the bytes held count only what stays.
+    reset_store(true);
+    note_job_source(410, 0x7100);
+    note_job_source(410, 0x7104);
+    note_job_textures(410, 200, window2, 1, slm.data());
+    note_job_source(411, 0x7104);  // the same packet address posted again by a later job
+    note_job_textures(411, 205, window2, 1, slm.data());
+    note_job_source(412, 0x7108);
+    note_job_textures(412, 200 + kRetentionVblanks + 1, window2, 1, slm.data());
+    check(find(0x7100) == nullptr, "the expired job's own address is dropped");
+    const std::shared_ptr<const JobTexture> taken = find(0x7104);
+    check(taken != nullptr && taken->job == 411, "an address a newer job took over keeps the newer record");
+    check(find(0x7108) != nullptr, "the newest job's address stays");
+    check(counters().bytes_held.load() == 2u * window2[0].block_count * gt4::coregs3::vram::kBlockBytes,
+          "the bytes held are the two records that stay");
+  }
 
   // ---- The pending-source bound forgets the oldest unexecuted job instead of growing without limit.
   reset_store(true);
