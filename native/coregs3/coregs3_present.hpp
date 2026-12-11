@@ -100,6 +100,7 @@ struct WorldFrameCounters {
   std::uint32_t fog_missing = 0;         // vertices with no emitted fog value (the 255 identity is used)
   std::uint32_t back_faces_culled = 0;   // triangles the VU1 culled as back faces (ADC, facing away), not drawn
   std::uint32_t adc_front_kept = 0;      // ADC triangles facing the front (the VU1's clipping), drawn
+  std::uint32_t near_drawn_dropped = 0;  // drawn (non-ADC) triangles with a corner at or behind the camera plane
   std::uint32_t near_dropped = 0;        // ADC triangles crossing the camera plane, facing away, not drawn
   std::uint32_t colour_emitted = 0;      // items of an unmodelled lighting program coloured from their emitted RGBA
   std::uint32_t colour_emitted_missing = 0;  // ... of those, vertices with no emitted colour (decoded colour kept)
@@ -195,6 +196,7 @@ struct Counters {
   std::atomic<std::uint64_t> world_back_faces_culled{0};
   std::atomic<std::uint64_t> world_adc_front_kept{0};
   std::atomic<std::uint64_t> world_near_dropped{0};
+  std::atomic<std::uint64_t> world_near_drawn_dropped{0};
   std::atomic<std::uint64_t> world_colour_emitted{0};
   std::atomic<std::uint64_t> world_colour_emitted_missing{0};
   std::atomic<std::uint64_t> world_uv_emitted{0};

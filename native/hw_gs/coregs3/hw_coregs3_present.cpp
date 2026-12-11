@@ -3848,9 +3848,11 @@ struct PresentLayer::Impl {
           current.first = static_cast<std::uint32_t>(b.world_vertices.size());
           if (current_fog_on && current_fog != nullptr) ++counts.fog_items;
         }
+        bool adc_skipped = false;
         if (current_adc != nullptr) {
           const std::uint32_t kick = triangle_kick(triangle) - current_first;
           if (kick < current_adc->size() && (*current_adc)[kick] != 0) {
+            adc_skipped = true;
             if (current_back_sign != 0 && triangle_screen_sign(triangle, current.push) == current_back_sign) {
               ++counts.back_faces_culled;
               continue;
@@ -3864,6 +3866,14 @@ struct PresentLayer::Impl {
             }
             ++counts.adc_front_kept;
           }
+        }
+        // A triangle the VU1 sent to the GS (not skipped) with a corner at or behind the camera plane: the GS has no
+        // clipper and rasterises the projected corners, which lands off screen or as a sliver; the GPU's clip draws its
+        // whole front part instead (Deep Forest VBlank 4,700: a hillside triangle with a corner at w = -38.8 drawn over
+        // the sky after the second tunnel). Such a triangle is not drawn.
+        if (near_cull && !adc_skipped && triangle_crossing_sign(triangle, current.push) != 0) {
+          ++counts.near_drawn_dropped;
+          continue;
         }
         for (std::uint32_t corner = 0; corner < 3; ++corner) {
           const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[triangle + corner]];
