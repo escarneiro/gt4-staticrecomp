@@ -58,6 +58,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -328,13 +330,94 @@ void reset_snapshot_counters() noexcept;
 namespace gt4::coregs3 {
 
 // One GT4V sidecar record (or one live job's texture windows): the windows and their bytes.
+// TASK-090 speed work: the bytes of a record, which several records may share. It reads like a const
+// std::vector<std::uint8_t> (and converts to one); any change first makes the bytes its own (copy on write). The live
+// world shares one buffer between the job records that copied the same windows with the same bytes (most of a race's
+// jobs: 94% of 9.8 MB per VBlank on Tokyo), instead of copying them for each job.
+class RecordBytes {
+public:
+  using value_type = std::uint8_t;
+  using size_type = std::size_t;
+  using const_iterator = const std::uint8_t *;
+
+  RecordBytes() = default;
+  RecordBytes(std::initializer_list<std::uint8_t> values) : bytes_(std::make_shared<std::vector<std::uint8_t>>(values)) {}
+  RecordBytes(const std::vector<std::uint8_t> &values) : bytes_(std::make_shared<std::vector<std::uint8_t>>(values)) {}
+  RecordBytes(std::vector<std::uint8_t> &&values)
+      : bytes_(std::make_shared<std::vector<std::uint8_t>>(std::move(values))) {}
+
+  // Reading.
+  const std::vector<std::uint8_t> &vector() const noexcept { return bytes_ ? *bytes_ : empty_vector(); }
+  operator const std::vector<std::uint8_t> &() const noexcept { return vector(); }
+  const std::uint8_t *data() const noexcept { return vector().data(); }
+  std::size_t size() const noexcept { return vector().size(); }
+  bool empty() const noexcept { return vector().empty(); }
+  std::size_t capacity() const noexcept { return vector().capacity(); }
+  const std::uint8_t *begin() const noexcept { return data(); }
+  const std::uint8_t *end() const noexcept { return data() + size(); }
+  const std::uint8_t *cbegin() const noexcept { return begin(); }
+  const std::uint8_t *cend() const noexcept { return end(); }
+  const std::uint8_t &operator[](std::size_t index) const noexcept { return vector()[index]; }
+  bool operator==(const RecordBytes &other) const noexcept {
+    return bytes_ == other.bytes_ || vector() == other.vector();
+  }
+  bool operator==(const std::vector<std::uint8_t> &other) const noexcept { return vector() == other; }
+
+  // Sharing: the buffer itself, and whether two records hold the same one.
+  std::shared_ptr<const std::vector<std::uint8_t>> shared() const noexcept { return bytes_; }
+  void share(std::shared_ptr<const std::vector<std::uint8_t>> bytes) noexcept {
+    bytes_ = std::const_pointer_cast<std::vector<std::uint8_t>>(std::move(bytes));
+  }
+  bool shares_with(const RecordBytes &other) const noexcept { return bytes_ != nullptr && bytes_ == other.bytes_; }
+
+  // Writing (copy on write).
+  std::uint8_t *data() { return own().data(); }
+  std::uint8_t &operator[](std::size_t index) { return own()[index]; }
+  void clear() { own().clear(); }
+  void reserve(std::size_t size) { own().reserve(size); }
+  void resize(std::size_t size) { own().resize(size); }
+  void resize(std::size_t size, std::uint8_t value) { own().resize(size, value); }
+  void assign(std::size_t size, std::uint8_t value) { own().assign(size, value); }
+  template <typename Iterator> void assign(Iterator first, Iterator last) { own().assign(first, last); }
+  void push_back(std::uint8_t value) { own().push_back(value); }
+  // Inserts at `position` (an iterator of this buffer: begin()..end()).
+  template <typename Iterator> void insert(const std::uint8_t *position, Iterator first, Iterator last) {
+    const std::size_t offset = bytes_ ? static_cast<std::size_t>(position - bytes_->data()) : 0u;
+    std::vector<std::uint8_t> &bytes = own();
+    bytes.insert(bytes.begin() + static_cast<std::ptrdiff_t>(offset), first, last);
+  }
+  RecordBytes &operator=(const std::vector<std::uint8_t> &values) {
+    bytes_ = std::make_shared<std::vector<std::uint8_t>>(values);
+    return *this;
+  }
+  RecordBytes &operator=(std::vector<std::uint8_t> &&values) {
+    bytes_ = std::make_shared<std::vector<std::uint8_t>>(std::move(values));
+    return *this;
+  }
+
+private:
+  static const std::vector<std::uint8_t> &empty_vector() noexcept {
+    static const std::vector<std::uint8_t> empty;
+    return empty;
+  }
+  std::vector<std::uint8_t> &own() {
+    if (!bytes_) {
+      bytes_ = std::make_shared<std::vector<std::uint8_t>>();
+    } else if (bytes_.use_count() != 1) {
+      bytes_ = std::make_shared<std::vector<std::uint8_t>>(*bytes_);
+    }
+    return *bytes_;
+  }
+  std::shared_ptr<std::vector<std::uint8_t>> bytes_;
+};
+
 struct VramRecord {
   std::uint32_t kind = 0;   // gt4::coregs3::vram::RecordKind
   std::uint32_t pass = 0;   // PassId for a pass-begin record
   std::uint32_t label = 0;  // CapturedDraw::sequence for a draw record
   std::uint64_t vblank = 0;
   std::vector<vram::Window> windows;
-  std::vector<std::uint8_t> bytes;  // sum(window.block_count) * 256, windows concatenated in order
+  RecordBytes bytes;  // sum(window.block_count) * 256, windows concatenated in order (may be shared, see RecordBytes)
   // TASK-090 speed work: content_hash64 of the windows and bytes, or 0 when unknown (sidecar files). A nonzero value
   // lets the frame table's decode cache recognise the same content in another frame or job.
   std::uint64_t content_hash = 0;

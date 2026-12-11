@@ -29,6 +29,14 @@ struct Store {
   std::map<std::uint64_t, std::shared_ptr<JobTexture>> records;
   std::unordered_map<std::uint32_t, std::shared_ptr<const JobTexture>> address_textures;
   std::uint64_t newest_vblank = 0;
+  // TASK-090 speed work: per window list, the bytes the last copy made (shared by later records with the same bytes),
+  // and their block identity (0: not known). Weak: the table never keeps bytes alive; bounded by kShareEntries.
+  struct ShareEntry {
+    std::vector<vram::Window> windows;
+    std::uint64_t identity = 0;
+    std::weak_ptr<const std::vector<std::uint8_t>> bytes;
+  };
+  std::unordered_map<std::uint64_t, ShareEntry> share_table;
   std::uint64_t stream_sequence = 0;  // emission order across jobs, for the tap walk
   std::uint64_t bytes_held = 0;
   struct BaseImage {
@@ -206,9 +214,64 @@ void note_job_source(std::uint64_t job, std::uint32_t guest_address) noexcept {
   while (s.job_addresses.size() > kMaxPendingJobs) forget_oldest_pending(s);
 }
 
+constexpr std::size_t kShareEntries = 16384;
+
+enum class ShareMode { off, bytes, ids };
+
+ShareMode share_mode() noexcept {
+  static const ShareMode mode = [] {
+    const char *text = std::getenv("GT4_COREGS3_RECORD_SHARE");
+    if (text != nullptr && std::strcmp(text, "0") == 0) return ShareMode::off;
+    if (text != nullptr && std::strcmp(text, "bytes") == 0) return ShareMode::bytes;
+    return ShareMode::ids;
+  }();
+  return mode;
+}
+
+bool share_audit() noexcept {
+  static const bool audit = std::getenv("GT4_COREGS3_RECORD_SHARE_AUDIT") != nullptr &&
+                            std::strcmp(std::getenv("GT4_COREGS3_RECORD_SHARE_AUDIT"), "1") == 0;
+  return audit;
+}
+
+std::uint64_t windows_key(const std::vector<vram::Window> &windows) noexcept {
+  std::uint64_t key = 0xCBF29CE484222325ull;
+  for (const vram::Window &window : windows) {
+    key = (key ^ window.first_block) * 0x100000001B3ull;
+    key = (key ^ window.block_count) * 0x100000001B3ull;
+  }
+  return key;
+}
+
+// The identity of the windows' bytes from the block identities (order matters; never 0).
+std::uint64_t windows_identity(const std::vector<vram::Window> &windows, const std::uint64_t *block_ids) noexcept {
+  std::uint64_t identity = 0x9E3779B97F4A7C15ull;
+  for (const vram::Window &window : windows) {
+    for (std::uint32_t block = 0; block < window.block_count; ++block) {
+      identity ^= block_ids[window.first_block + block] + 0x9E3779B97F4A7C15ull + (identity << 6) + (identity >> 2);
+    }
+  }
+  return identity == 0 ? 1 : identity;
+}
+
+// Whether `bytes` are the windows' bytes in `slm`.
+bool same_window_bytes(const std::vector<vram::Window> &windows, const std::vector<std::uint8_t> &bytes,
+                       const std::uint8_t *slm) noexcept {
+  std::size_t offset = 0;
+  for (const vram::Window &window : windows) {
+    const std::size_t size = static_cast<std::size_t>(window.block_count) * vram::kBlockBytes;
+    if (offset + size > bytes.size() ||
+        std::memcmp(bytes.data() + offset, slm + static_cast<std::size_t>(window.first_block) * vram::kBlockBytes,
+                    size) != 0)
+      return false;
+    offset += size;
+  }
+  return offset == bytes.size();
+}
+
 void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Window *windows,
                        std::uint32_t window_count, const std::uint8_t *slm, const JobTargetCopy *copies,
-                       std::uint32_t copy_count) noexcept {
+                       std::uint32_t copy_count, const std::uint64_t *block_ids) noexcept {
   Store &s = store();
   const std::lock_guard<std::mutex> lock(s.mutex);
   if (!s.active) return;
@@ -268,12 +331,53 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
     s.pending_streams.erase(job);
     return;
   }
-  record->texture.bytes.reserve(static_cast<std::size_t>(total_blocks) * vram::kBlockBytes);
-  for (const vram::Window &window : record->texture.windows) {
-    const std::size_t first = static_cast<std::size_t>(window.first_block) * vram::kBlockBytes;
-    const std::size_t bytes = static_cast<std::size_t>(window.block_count) * vram::kBlockBytes;
-    record->texture.bytes.insert(record->texture.bytes.end(), slm + first, slm + first + bytes);
+  // TASK-090 speed work: the bytes of an earlier record with the same windows and the same bytes are shared.
+  bool shared = false;
+  const ShareMode mode = has_windows ? share_mode() : ShareMode::off;
+  const bool by_ids = mode == ShareMode::ids && block_ids != nullptr;
+  std::uint64_t key = 0, identity = 0;
+  if (mode != ShareMode::off) {
+    key = windows_key(record->texture.windows);
+    if (by_ids) identity = windows_identity(record->texture.windows, block_ids);
+    const auto entry = s.share_table.find(key);
+    if (entry != s.share_table.end() && entry->second.windows == record->texture.windows) {
+      if (std::shared_ptr<const std::vector<std::uint8_t>> earlier = entry->second.bytes.lock()) {
+        bool same = false;
+        if (by_ids) {
+          same = identity == entry->second.identity;
+          if (same && share_audit() && !same_window_bytes(record->texture.windows, *earlier, slm)) {
+            s.counters.share_audit_mismatches.fetch_add(1, std::memory_order_relaxed);
+            same = false;
+          }
+        } else {
+          same = same_window_bytes(record->texture.windows, *earlier, slm);
+        }
+        if (same) {
+          record->texture.bytes.share(std::move(earlier));
+          shared = true;
+        }
+      }
+    }
   }
+  if (!shared) {
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(static_cast<std::size_t>(total_blocks) * vram::kBlockBytes);
+    for (const vram::Window &window : record->texture.windows) {
+      const std::size_t first = static_cast<std::size_t>(window.first_block) * vram::kBlockBytes;
+      const std::size_t size = static_cast<std::size_t>(window.block_count) * vram::kBlockBytes;
+      bytes.insert(bytes.end(), slm + first, slm + first + size);
+    }
+    record->texture.bytes = std::move(bytes);
+    if (mode != ShareMode::off) {
+      if (s.share_table.size() >= kShareEntries) s.share_table.clear();
+      Store::ShareEntry &entry = s.share_table[key];
+      entry.windows = record->texture.windows;
+      entry.identity = identity;
+      entry.bytes = record->texture.bytes.shared();
+    }
+  }
+  if (mode != ShareMode::off)
+    (shared ? s.counters.share_shared : s.counters.share_copied).fetch_add(1, std::memory_order_relaxed);
   record->texture.kind = vram::kRecordJobTexture;
   record->texture.label = static_cast<std::uint32_t>(job);
   record->texture.vblank = vblank;
@@ -676,6 +780,7 @@ void reset() noexcept {
   s.pending_streams.clear();
   s.records.clear();
   s.address_textures.clear();
+  s.share_table.clear();
   s.path2_events.clear();
   s.newest_vblank = 0;
   s.bytes_held = 0;

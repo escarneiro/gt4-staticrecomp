@@ -7125,6 +7125,10 @@ const std::uint8_t *Renderer::Slm() {
 
 const std::uint8_t *Renderer::Coregs3Slm() const { return impl_->memory_.Local().bytes().data(); }
 
+const std::uint64_t *Renderer::Coregs3BlockIds() const {
+    return impl_->contentCacheOn_ && impl_->spriteFreshIds_ ? impl_->blockIds_.data() : nullptr;
+}
+
 bool Renderer::Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const {
     const auto &env = impl_->frontEnd_.Registers().Env();
     state.dimx = env.dimx;

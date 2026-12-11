@@ -215,6 +215,10 @@ public:
     // TASK-090 live world: the CPU shadow local memory as the GS stream's owner sees it, without the flush/readback the
     // public Slm() performs. Only a caller on the stream-owning thread (the per-job snapshot) may use it.
     const std::uint8_t *Coregs3Slm() const;
+    // TASK-090 speed work: the identity of every GS memory block of Coregs3Slm (IN-453: the hash of an upload's bytes,
+    // a fresh unique value for any other write), or null when the identities are not kept for every write
+    // (GT4_CORE2_BLOCK_VERSIONS=0 or GT4_CORE2_SPRITE_IDS=0). Equal identities mean equal bytes.
+    const std::uint64_t *Coregs3BlockIds() const;
     // TASK-090 live post chain: the GS dither registers and the native display size at this point, for the faithful CT16
     // model of the live present. Only a caller on the stream-owning thread (the backend's VBlank flush) may use it.
     bool Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const;

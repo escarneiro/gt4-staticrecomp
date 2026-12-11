@@ -111,10 +111,17 @@ void note_job_source(std::uint64_t job, std::uint32_t guest_address) noexcept;
 // Copies the job's windows from the GS local-memory shadow (`slm`, the 4 MiB image the worker owns) and links them to
 // the addresses the job was posted for. Runs on the GS worker before the job executes. A job with no windows is still
 // published when it has emitted records and posted addresses, so its fog/state reach the world build.
-// `copies` (optional) are the job's target copies (JobTargetCopy), kept in the record.
+// `copies` (optional) are the job's target copies (JobTargetCopy), kept in the record. `block_ids` (optional) is the
+// identity of every block of `slm` (equal identities mean equal bytes; core2 Renderer::Coregs3BlockIds).
+//
+// TASK-090 speed work: a job whose windows are those of an earlier record that still lives, with the same bytes,
+// shares that record's bytes (VramRecord::bytes, RecordBytes) instead of copying them. GT4_COREGS3_RECORD_SHARE picks
+// how "the same bytes" is decided: `ids` (default; the block identities, else `bytes`), `bytes` (compares the bytes)
+// or `0` (no sharing: every job copies, as before). GT4_COREGS3_RECORD_SHARE_AUDIT=1 also compares the bytes when the
+// identities match, counts a difference (share_audit_mismatches) and copies then.
 void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Window *windows,
                        std::uint32_t window_count, const std::uint8_t *slm, const JobTargetCopy *copies = nullptr,
-                       std::uint32_t copy_count = 0) noexcept;
+                       std::uint32_t copy_count = 0, const std::uint64_t *block_ids = nullptr) noexcept;
 
 // TASK-090 pace car wheels: counts one job-time target copy, made (`refusal` null) or refused (core2's reason name).
 void note_job_target_copy(const char *refusal) noexcept;
@@ -221,6 +228,11 @@ struct Counters {
   std::atomic<std::uint64_t> path2_dropped{0};
   std::atomic<std::uint64_t> path2_placed{0};
   // TASK-090 pace car wheels: the job-time target copies (note_job_target_copy): made, and refused by reason.
+  // TASK-090 speed work: job records that shared an earlier record's bytes, those that copied them, and identity
+  // matches whose bytes differed (audit mode only; never shared).
+  std::atomic<std::uint64_t> share_shared{0};
+  std::atomic<std::uint64_t> share_copied{0};
+  std::atomic<std::uint64_t> share_audit_mismatches{0};
   std::atomic<std::uint64_t> target_copies{0};
   std::atomic<std::uint64_t> target_copy_no_target{0};      // no live CT32 target at the TEX0's base and width
   std::atomic<std::uint64_t> target_copy_not_this_vblank{0};  // the target was not drawn in this VBlank

@@ -2266,7 +2266,8 @@ void Backend::coregs3_live_textures(std::uint64_t job, std::uint64_t vblank,
     }
   }
   gt4::coregs3::live_world::note_job_textures(job, vblank, windows, window_count, impl_->renderer->Coregs3Slm(),
-                                              copies.data(), static_cast<std::uint32_t>(copies.size()));
+                                              copies.data(), static_cast<std::uint32_t>(copies.size()),
+                                              impl_->renderer->Coregs3BlockIds());
 }
 
 void Backend::next_frame() { impl_->stats.frames++; }

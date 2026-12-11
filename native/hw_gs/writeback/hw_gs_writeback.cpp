@@ -3533,6 +3533,8 @@ void Renderer::ComposeFrame(FrameOutput& out, ComposeKind kind) {
 
 void Renderer::SetBatchObserver(BatchObserver observer) { impl_->observer_ = std::move(observer); }
 
+const std::uint64_t *Renderer::Coregs3BlockIds() const { return core2_ ? core2_->Coregs3BlockIds() : nullptr; }
+
 const std::uint8_t* Renderer::Coregs3Slm() const {
     return core2_ ? core2_->Coregs3Slm() : nullptr;
 }

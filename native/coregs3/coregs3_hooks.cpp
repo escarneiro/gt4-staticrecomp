@@ -1031,7 +1031,7 @@ void print_report(std::FILE *out) noexcept {
                  "[coregs3] live world store sources %llu dropped_sources %llu records %llu unlinked %llu refused "
                  "%llu (empty %llu records %llu window %llu bytes %llu) pruned %llu bytes %llu lookups %llu missing %llu later_frame %llu job_windows_max %llu "
                  "jobs_windows_overflow %llu job_windows_dropped %llu path2_scanmsk %llu path2_dropped %llu "
-                 "path2_placed %llu target_copies %llu (refused: no_target %llu not_this_vblank %llu memory_newer %llu "
+                 "path2_placed %llu shared %llu copied %llu share_audit_mismatches %llu target_copies %llu (refused: no_target %llu not_this_vblank %llu memory_newer %llu "
                  "not_covered %llu other %llu)\n",
                  static_cast<unsigned long long>(lw.sources.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.sources_dropped.load(std::memory_order_relaxed)),
@@ -1053,6 +1053,9 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(lw.path2_scanmsk.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.path2_dropped.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.path2_placed.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.share_shared.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.share_copied.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(lw.share_audit_mismatches.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.target_copies.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.target_copy_no_target.load(std::memory_order_relaxed)),
                  static_cast<unsigned long long>(lw.target_copy_not_this_vblank.load(std::memory_order_relaxed)),

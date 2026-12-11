@@ -432,6 +432,7 @@ public:
     const std::uint8_t *Slm() const;
     // TASK-090 live world: the core 2 shadow local memory the GS worker owns, no flush or readback.
     const std::uint8_t *Coregs3Slm() const;
+    const std::uint64_t *Coregs3BlockIds() const;  // TASK-090 speed work (core2::Renderer::Coregs3BlockIds)
     // TASK-090 live post chain: the GS dither registers and the native display size at this point (see
     // coregs3/hw_coregs3_post.hpp). Only a caller on the stream-owning thread (the backend VBlank flush) may use it.
     bool Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const;

@@ -229,6 +229,67 @@ int main() {
         "SCANMSK 2 follows job 601's record and 0 follows job 602's; the out-of-window write is dropped");
   check(counters().path2_placed.load() == 2, "the two placed writes are counted");
 
+  // ---- TASK-090 speed work: jobs with the same windows and the same bytes share one buffer (RecordBytes).
+  {
+    std::vector<std::uint8_t> shadow = make_slm();
+    gt4::coregs3::vram::Window shared_windows[2] = {{0x0400u, 2u}, {0x0500u, 1u}};
+    reset_store(true);
+    const std::uint64_t shared_before = counters().share_shared.load();
+    note_job_source(800, 0xC000);
+    note_job_textures(800, 60, shared_windows, 2, shadow.data());
+    note_job_source(801, 0xC004);
+    note_job_textures(801, 60, shared_windows, 2, shadow.data());
+    const std::shared_ptr<const JobTexture> a = find(0xC000), b = find(0xC004);
+    check(a != nullptr && b != nullptr && b->texture.bytes.shares_with(a->texture.bytes),
+          "a job with the same windows and bytes shares the earlier record's buffer");
+    check(b != nullptr && b->texture.bytes == window_bytes(shadow, shared_windows, 2) && b->texture.label == 801u,
+          "the shared record reads the windows' bytes and keeps its own job label");
+    check(counters().share_shared.load() == shared_before + 1, "the share is counted");
+    shadow[0x0500u * 256u + 17u] ^= 0xFFu;  // a byte of the second window changes
+    note_job_source(802, 0xC008);
+    note_job_textures(802, 60, shared_windows, 2, shadow.data());
+    const std::shared_ptr<const JobTexture> c = find(0xC008);
+    check(c != nullptr && !c->texture.bytes.shares_with(a->texture.bytes) &&
+              c->texture.bytes == window_bytes(shadow, shared_windows, 2),
+          "after a byte changes the job copies the new bytes");
+    check(a->texture.bytes == window_bytes(make_slm(), shared_windows, 2), "the earlier records keep their bytes");
+    gt4::coregs3::vram::Window other_windows[1] = {{0x0400u, 3u}};  // the same blocks as one window: another list
+    note_job_source(803, 0xC00C);
+    note_job_textures(803, 60, other_windows, 1, shadow.data());
+    const std::shared_ptr<const JobTexture> d = find(0xC00C);
+    check(d != nullptr && !d->texture.bytes.shares_with(c->texture.bytes), "another window list never shares");
+
+    // The block identities decide when given: equal identities share without reading the bytes; a changed identity
+    // copies.
+    reset_store(true);
+    std::vector<std::uint64_t> ids(gt4::coregs3::vram::kBlocksTotal);
+    for (std::size_t index = 0; index < ids.size(); ++index) ids[index] = index + 1u;
+    note_job_source(810, 0xC100);
+    note_job_textures(810, 61, shared_windows, 2, shadow.data(), nullptr, 0, ids.data());
+    note_job_source(811, 0xC104);
+    note_job_textures(811, 61, shared_windows, 2, shadow.data(), nullptr, 0, ids.data());
+    const std::shared_ptr<const JobTexture> e = find(0xC100), f = find(0xC104);
+    check(e != nullptr && f != nullptr && f->texture.bytes.shares_with(e->texture.bytes),
+          "equal block identities share");
+    shadow[0x0400u * 256u] ^= 0x55u;
+    ids[0x0400u] = 0x10000001u;  // the writer gave the block a new identity
+    note_job_source(812, 0xC108);
+    note_job_textures(812, 61, shared_windows, 2, shadow.data(), nullptr, 0, ids.data());
+    const std::shared_ptr<const JobTexture> g = find(0xC108);
+    check(g != nullptr && !g->texture.bytes.shares_with(e->texture.bytes) &&
+              g->texture.bytes == window_bytes(shadow, shared_windows, 2),
+          "a changed block identity copies the new bytes");
+
+    // Copy on write: changing one holder of shared bytes leaves the other alone.
+    gt4::coregs3::RecordBytes first{1, 2, 3};
+    gt4::coregs3::RecordBytes second;
+    second.share(first.shared());
+    second[1] = 9;
+    check(first == std::vector<std::uint8_t>({1, 2, 3}) && second == std::vector<std::uint8_t>({1, 9, 3}) &&
+              !second.shares_with(first),
+          "a write to shared bytes copies them first");
+  }
+
   // ---- TASK-090 pace car wheels: the job-time target copies. The wheel texture the car job binds (TEX0 0x598007EC0:
   // base 0x3EC0, width 1, CT32, 64x64) asks for a 64x64 copy from the origin; a palette texture asks for none.
   {
