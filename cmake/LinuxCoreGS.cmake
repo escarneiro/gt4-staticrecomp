@@ -134,6 +134,10 @@ target_include_directories(hw_coregs3_raster_fixture PRIVATE "${GT4_HW}")
 target_link_libraries(hw_coregs3_raster_fixture PRIVATE gt4_hw_backend)
 add_test(NAME native_coregs3_raster COMMAND hw_coregs3_raster_fixture)
 set_tests_properties(native_coregs3_raster PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 120)
+# TASK-090 speed work: the persistent texture atlas's allocator and eviction rules (CPU only).
+add_executable(hw_coregs3_atlas_fixture "${GT4_HW}/coregs3/hw_coregs3_atlas_fixture.cpp")
+target_include_directories(hw_coregs3_atlas_fixture PRIVATE "${GT4_HW}")
+add_test(NAME native_coregs3_atlas COMMAND hw_coregs3_atlas_fixture)
 
 add_executable(hw_core2_2d_split_fixture "${GT4_HW}/core2/core2_2d_split_fixture.cpp")
 target_include_directories(hw_core2_2d_split_fixture PRIVATE "${GT4_HW}")

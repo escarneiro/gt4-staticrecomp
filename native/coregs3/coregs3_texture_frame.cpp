@@ -580,6 +580,8 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
     sampler.y0 = decoded.y0;
     sampler.cache_slot = slot;
     sampler.rgba = table.payload_data[slot];
+    sampler.content_texture_hash = decoded.key.textureHash;
+    sampler.content_palette_hash = decoded.key.paletteHash;
     sampler.from_state = from_state;
     sampler.palette_via_tex2 = decoded.palette_via_tex2;
     // The register words the sampler state was decoded from: the tapped writes on the state path, the record's own

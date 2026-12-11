@@ -27,6 +27,7 @@
 #include "coregs3_alpha_span.hpp"
 #include "coregs3_vif.hpp"
 #include "coregs3_dither.hpp"
+#include "hw_coregs3_atlas.hpp"
 #include "hw_coregs3_post.hpp"
 #include "coregs3_live_world.hpp"
 #include "coregs3_lighting.hpp"
@@ -854,6 +855,17 @@ struct PresentLayer::Impl {
     std::uint32_t atlas_y = 0;
     std::uint32_t atlas_row_height = 0;
     std::vector<std::uint8_t> world_atlas_pixels;  // kAtlasWidth x kAtlasHeight x 4, only the used rows are meaningful
+                                                   // (GT4_COREGS3_ATLAS_PERSIST=0 only; else the layer's atlas_mirror)
+    // TASK-090 speed work, the persistent atlas: the build's serial (entries it uses are marked with it), the serial of
+    // the build the ticks drew when it started (whose entries it must not evict), and every entry it uses, which the
+    // tick uploads when the GPU image does not hold them yet.
+    std::uint64_t atlas_build = 0;
+    std::uint64_t atlas_pinned = 0;
+    struct AtlasUse {
+      gt4::hw::coregs3::AtlasRect rect;
+      std::uint64_t serial = 0;
+    };
+    std::vector<AtlasUse> atlas_uses;
     std::uint32_t world_atlas_used_w = 0;
     std::uint32_t world_atlas_used_h = 0;
     std::vector<TargetCopy> target_copies;  // CT32 placements a live CoreGS 2.0 target may replace (see TargetCopy)
@@ -965,6 +977,19 @@ struct PresentLayer::Impl {
   VkDeviceMemory atlas_staging_memory = VK_NULL_HANDLE;
   void *atlas_staging_mapped = nullptr;
   bool atlas_general = false;  // the atlas was transitioned to GENERAL and copied at least once
+  // TASK-090 speed work: the persistent atlas (hw_coregs3_atlas.hpp). Textures keep their place across builds and the
+  // tick uploads only the rectangles the GPU image does not hold. GT4_COREGS3_ATLAS_PERSIST=0 packs and uploads the
+  // whole atlas every build, as before (the A/B).
+  bool atlas_persistent = true;
+  gt4::hw::coregs3::PersistentAtlas atlas_table{kAtlasWidth, kAtlasHeight};
+  std::vector<std::uint8_t> atlas_mirror;  // kAtlasWidth x kAtlasHeight x 4: every placed entry's pixels (builder writes)
+  std::uint64_t atlas_build_serial = 0;    // builder side: the last build serial handed out
+  std::uint64_t atlas_unique_serial = 0;   // builder side: keys of entries that are never shared
+  std::atomic<std::uint64_t> front_atlas_build{0};  // the atlas serial of `front`, stored at every swap
+  // Drawing side: the serial whose pixels the GPU image holds at each entry origin (x | y << 16).
+  std::unordered_map<std::uint32_t, std::uint64_t> atlas_resident;
+  // Rectangles and bytes uploaded (persistent mode); written by the drawing side, read by the builder's report.
+  std::atomic<std::uint64_t> atlas_uploads{0}, atlas_upload_bytes{0}, atlas_staging_overflows{0};
   // TASK-090 car round: the exact written-fragment counters of the fragment stages (a storage buffer at binding 2,
   // std430: word 0 = the car's reflection ranges, word 1 = the world, word 2 = reflection DATE failures, word 3 =
   // reflection fragments that reached the stage). The GS/offline control counts fragments the passes actually wrote,
@@ -1054,6 +1079,7 @@ struct PresentLayer::Impl {
     atlas_image = VK_NULL_HANDLE;
     atlas_memory = VK_NULL_HANDLE;
     atlas_general = false;
+    atlas_resident.clear();
     if (world_vertex_mapped != nullptr) {
       gt4_hwd_vkUnmapMemory(device, world_vertex_memory);
       world_vertex_mapped = nullptr;
@@ -2034,8 +2060,12 @@ struct PresentLayer::Impl {
       error = "vkMapMemory failed for the CoreGS 3.0 world atlas staging";
       return false;
     }
-    for (FrameBuild &build : builds)
-      build.world_atlas_pixels.assign(static_cast<std::size_t>(kAtlasWidth) * kAtlasHeight * 4u, 0);
+    if (atlas_persistent) {
+      atlas_mirror.assign(static_cast<std::size_t>(kAtlasWidth) * kAtlasHeight * 4u, 0);
+    } else {
+      for (FrameBuild &build : builds)
+        build.world_atlas_pixels.assign(static_cast<std::size_t>(kAtlasWidth) * kAtlasHeight * 4u, 0);
+    }
     return true;
   }
 
@@ -2415,6 +2445,46 @@ struct PresentLayer::Impl {
     b.world_atlas_used_h = 0;
     b.target_copies.clear();
     b.job_copy_placements.clear();
+    b.atlas_uses.clear();
+    b.atlas_build = ++atlas_build_serial;
+    b.atlas_pinned = front_atlas_build.load(std::memory_order_acquire);
+  }
+
+  // The persistent atlas: the entry of `sampler`'s pixels, placed (and its pixels written to the mirror) when no build
+  // has placed it yet. `shared` false gives the use an entry of its own (a rectangle a GPU copy overwrites).
+  bool place_persistent(FrameBuild &b, const gt4::coregs3::SampledTexture &sampler, bool shared,
+                        AtlasPlacement &placement) {
+    gt4::hw::coregs3::AtlasKey key;
+    key.pixels = sampler.content_texture_hash;
+    key.palette = sampler.content_palette_hash;
+    key.width = sampler.width;
+    key.height = sampler.height;
+    if (!shared || key.pixels == 0) key.unique = ++atlas_unique_serial;
+    gt4::hw::coregs3::AtlasEntry *entry = key.unique == 0 ? atlas_table.use(key, b.atlas_build) : nullptr;
+    if (entry == nullptr) {
+      entry = atlas_table.place(key, b.atlas_build, b.atlas_pinned);
+      if (entry == nullptr) return false;
+      const gt4::hw::coregs3::AtlasRect &rect = entry->rect;
+      for (std::uint32_t row = 0; row < sampler.height; ++row)
+        std::memcpy(atlas_mirror.data() + (static_cast<std::size_t>(rect.y + row) * kAtlasWidth + rect.x) * 4u,
+                    sampler.rgba + static_cast<std::size_t>(row) * sampler.width * 4u,
+                    static_cast<std::size_t>(sampler.width) * 4u);
+      entry->alpha_min = 255;
+      entry->alpha_max = 0;
+      for (std::size_t texel = 0; texel < static_cast<std::size_t>(sampler.width) * sampler.height; ++texel) {
+        const std::uint32_t alpha = sampler.rgba[texel * 4u + 3u];
+        entry->alpha_min = std::min(entry->alpha_min, alpha);
+        entry->alpha_max = std::max(entry->alpha_max, alpha);
+      }
+    }
+    placement.x = entry->rect.x;
+    placement.y = entry->rect.y;
+    placement.alpha_min = entry->alpha_min;
+    placement.alpha_max = entry->alpha_max;
+    b.atlas_uses.push_back({entry->rect, entry->serial});
+    b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
+    b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
+    return true;
   }
 
   // Packs one decoded texture into the atlas (the world build's measured shelf packing) and returns its placement, or
@@ -2442,30 +2512,41 @@ struct PresentLayer::Impl {
     if (sampler.rgba == nullptr || sampler.width == 0 || sampler.height == 0 || sampler.width > kAtlasWidth ||
         sampler.height > kAtlasHeight)
       return false;
-    if (b.atlas_x + sampler.width > kAtlasWidth) {
-      b.atlas_x = 0;
-      b.atlas_y += b.atlas_row_height;
-      b.atlas_row_height = 0;
+    // A CT32 texture may be a target the game drew this frame; the draw decides with CoreGS 2.0's live targets.
+    gt4::hw::coregs3::TargetCopyRect rect;
+    const bool target_candidate =
+        job_copy == nullptr && config.render_target &&
+        gt4::hw::coregs3::target_copy_rect(sampler.source_tex0, sampler.x0, sampler.y0, sampler.width, sampler.height,
+                                           rect);
+    if (atlas_persistent) {
+      // A rectangle a GPU copy overwrites is never shared with another use, nor kept for a later build.
+      if (!place_persistent(b, sampler, job_copy == nullptr && !target_candidate, placement)) return false;
+    } else {
+      if (b.atlas_x + sampler.width > kAtlasWidth) {
+        b.atlas_x = 0;
+        b.atlas_y += b.atlas_row_height;
+        b.atlas_row_height = 0;
+      }
+      if (b.atlas_y + sampler.height > kAtlasHeight) return false;
+      placement.x = b.atlas_x;
+      placement.y = b.atlas_y;
+      for (std::uint32_t row = 0; row < sampler.height; ++row)
+        std::memcpy(b.world_atlas_pixels.data() +
+                        (static_cast<std::size_t>(placement.y + row) * kAtlasWidth + placement.x) * 4u,
+                    sampler.rgba + static_cast<std::size_t>(row) * sampler.width * 4u,
+                    static_cast<std::size_t>(sampler.width) * 4u);
+      placement.alpha_min = 255;
+      placement.alpha_max = 0;
+      for (std::size_t texel = 0; texel < static_cast<std::size_t>(sampler.width) * sampler.height; ++texel) {
+        const std::uint32_t alpha = sampler.rgba[texel * 4u + 3u];
+        placement.alpha_min = std::min(placement.alpha_min, alpha);
+        placement.alpha_max = std::max(placement.alpha_max, alpha);
+      }
+      b.atlas_x += sampler.width;
+      b.atlas_row_height = std::max(b.atlas_row_height, sampler.height);
+      b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
+      b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
     }
-    if (b.atlas_y + sampler.height > kAtlasHeight) return false;
-    placement.x = b.atlas_x;
-    placement.y = b.atlas_y;
-    for (std::uint32_t row = 0; row < sampler.height; ++row)
-      std::memcpy(b.world_atlas_pixels.data() +
-                      (static_cast<std::size_t>(placement.y + row) * kAtlasWidth + placement.x) * 4u,
-                  sampler.rgba + static_cast<std::size_t>(row) * sampler.width * 4u,
-                  static_cast<std::size_t>(sampler.width) * 4u);
-    placement.alpha_min = 255;
-    placement.alpha_max = 0;
-    for (std::size_t texel = 0; texel < static_cast<std::size_t>(sampler.width) * sampler.height; ++texel) {
-      const std::uint32_t alpha = sampler.rgba[texel * 4u + 3u];
-      placement.alpha_min = std::min(placement.alpha_min, alpha);
-      placement.alpha_max = std::max(placement.alpha_max, alpha);
-    }
-    b.atlas_x += sampler.width;
-    b.atlas_row_height = std::max(b.atlas_row_height, sampler.height);
-    b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
-    b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
     if (job_copy != nullptr) {
       TargetCopy copy;
       copy.bp = job_copy->bp;
@@ -2488,11 +2569,7 @@ struct PresentLayer::Impl {
       b.atlas_by_origin[placement.x | (placement.y << 16)] = placement;
       return true;
     }
-    // A CT32 texture may be a target the game drew this frame; the draw decides with CoreGS 2.0's live targets.
-    gt4::hw::coregs3::TargetCopyRect rect;
-    if (config.render_target &&
-        gt4::hw::coregs3::target_copy_rect(sampler.source_tex0, sampler.x0, sampler.y0, sampler.width, sampler.height,
-                                           rect)) {
+    if (target_candidate) {
       TargetCopy copy;
       copy.bp = rect.bp;
       copy.bw = rect.bw;
@@ -3845,18 +3922,19 @@ struct PresentLayer::Impl {
     if (std::get<0>(target) < 0 || frame_vblank < std::get<0>(target) || frame_vblank > std::get<1>(target)) return;
     const std::string base = std::get<2>(target) + "." + std::to_string(frame_vblank);
     const std::uint32_t w = b.world_atlas_used_w, h = b.world_atlas_used_h;
+    const std::vector<std::uint8_t> &pixels = atlas_persistent ? atlas_mirror : b.world_atlas_pixels;
     if (std::FILE *file = std::fopen((base + ".ppm").c_str(), "wb")) {
       std::fprintf(file, "P6\n%u %u\n255\n", w, h);
       for (std::uint32_t y = 0; y < h; ++y)
         for (std::uint32_t x = 0; x < w; ++x)
-          std::fwrite(b.world_atlas_pixels.data() + (static_cast<std::size_t>(y) * kAtlasWidth + x) * 4u, 1, 3, file);
+          std::fwrite(pixels.data() + (static_cast<std::size_t>(y) * kAtlasWidth + x) * 4u, 1, 3, file);
       std::fclose(file);
     }
     if (std::FILE *file = std::fopen((base + ".alpha.pgm").c_str(), "wb")) {  // the alpha lane (GS 0x80 = 1.0)
       std::fprintf(file, "P5\n%u %u\n255\n", w, h);
       for (std::uint32_t y = 0; y < h; ++y)
         for (std::uint32_t x = 0; x < w; ++x)
-          std::fputc(b.world_atlas_pixels[(static_cast<std::size_t>(y) * kAtlasWidth + x) * 4u + 3u], file);
+          std::fputc(pixels[(static_cast<std::size_t>(y) * kAtlasWidth + x) * 4u + 3u], file);
       std::fclose(file);
     }
     if (std::FILE *file = std::fopen((base + ".txt").c_str(), "w")) {
@@ -4114,6 +4192,17 @@ struct PresentLayer::Impl {
                    static_cast<unsigned long long>(display_lag), static_cast<unsigned long long>(builds_skipped),
                    static_cast<unsigned long long>(builds_behind), static_cast<unsigned long long>(shot_mismatches),
                    static_cast<unsigned long long>(pipeline_waits), pipeline_wait_ms);
+    if (timing.on && timing.frames % PhaseTimes::kReportFrames == 0 && atlas_persistent)
+      std::fprintf(stderr,
+                   "[coregs3] persistent atlas: %zu entries in %zu shelves (%u free rows), placed %llu, evicted %llu, "
+                   "refused %llu; uploaded %llu rectangles, %.1f MB; staging overflows %llu\n",
+                   atlas_table.size(), atlas_table.shelves().shelf_count(), atlas_table.shelves().free_rows(),
+                   static_cast<unsigned long long>(atlas_table.placed),
+                   static_cast<unsigned long long>(atlas_table.evicted),
+                   static_cast<unsigned long long>(atlas_table.refused),
+                   static_cast<unsigned long long>(atlas_uploads.load(std::memory_order_relaxed)),
+                   static_cast<double>(atlas_upload_bytes.load(std::memory_order_relaxed)) / 1e6,
+                   static_cast<unsigned long long>(atlas_staging_overflows.load(std::memory_order_relaxed)));
     timing.report_if_due();
   }
 
@@ -4138,6 +4227,7 @@ struct PresentLayer::Impl {
       {
         const std::lock_guard<std::mutex> swap_lock(world_mutex);
         std::swap(front, back);
+        front_atlas_build.store(front->atlas_build, std::memory_order_release);
       }
       lock.lock();
       builder_busy = false;
@@ -4214,6 +4304,7 @@ struct PresentLayer::Impl {
         build_ready = false;
         const std::lock_guard<std::mutex> lock(world_mutex);
         std::swap(front, back);
+        front_atlas_build.store(front->atlas_build, std::memory_order_release);
         swapped = true;
       }
     };
@@ -4404,6 +4495,7 @@ struct PresentLayer::Impl {
     fb.world_ranges.clear();
     fb.world_atlas_used_w = 0;
     fb.world_atlas_used_h = 0;
+    fb.atlas_uses.clear();
     fb.target_copies.clear();
     car_ranges.clear();
     vertices.clear();
@@ -4536,7 +4628,42 @@ struct PresentLayer::Impl {
       if (world_bytes != 0)
         std::memcpy(world_vertex_mapped, fb.world_vertices.data(), static_cast<std::size_t>(world_bytes));
     }
-    if (upload_world || upload_car_atlas) {
+    // The persistent atlas: the regions of the build's entries the GPU image does not hold, packed into the staging.
+    std::vector<VkBufferImageCopy> atlas_regions;
+    if ((upload_world || upload_car_atlas) && atlas_persistent) {
+      std::uint8_t *mapped = static_cast<std::uint8_t *>(atlas_staging_mapped);
+      VkDeviceSize offset = 0;
+      for (const FrameBuild::AtlasUse &use : fb.atlas_uses) {
+        const std::uint32_t origin = use.rect.x | (use.rect.y << 16);
+        auto resident = atlas_resident.find(origin);
+        if (resident != atlas_resident.end() && resident->second == use.serial) continue;
+        const VkDeviceSize bytes = static_cast<VkDeviceSize>(use.rect.width) * use.rect.height * 4u;
+        if (offset + bytes > static_cast<VkDeviceSize>(kAtlasWidth) * kAtlasHeight * 4u) {
+          // Never measured: the build's distinct entries cover at most the atlas. Left unrefreshed, and counted.
+          ++atlas_staging_overflows;
+          continue;
+        }
+        for (std::uint32_t row = 0; row < use.rect.height; ++row)
+          std::memcpy(mapped + offset + static_cast<std::size_t>(row) * use.rect.width * 4u,
+                      atlas_mirror.data() +
+                          (static_cast<std::size_t>(use.rect.y + row) * kAtlasWidth + use.rect.x) * 4u,
+                      static_cast<std::size_t>(use.rect.width) * 4u);
+        VkBufferImageCopy region{};
+        region.bufferOffset = offset;
+        region.bufferRowLength = use.rect.width;
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageOffset = {static_cast<std::int32_t>(use.rect.x), static_cast<std::int32_t>(use.rect.y), 0};
+        region.imageExtent = {use.rect.width, use.rect.height, 1};
+        atlas_regions.push_back(region);
+        atlas_resident[origin] = use.serial;
+        // Regions start on 16 bytes (a texel is 4; the copy's offset must be a multiple of 4, 16 keeps rows aligned).
+        offset += (bytes + 15u) & ~VkDeviceSize{15};
+      }
+      atlas_uploads += atlas_regions.size();
+      atlas_upload_bytes += offset;
+      world_uploaded_vblank = fb.world_built_vblank;
+      car_uploaded_vblank = fb.car_built_vblank;
+    } else if (upload_world || upload_car_atlas) {
       // The atlas staging holds only the used top-left rectangle, row by row, which is the region copied to the image.
       if (fb.world_atlas_used_w != 0 && fb.world_atlas_used_h != 0) {
         std::uint8_t *mapped = static_cast<std::uint8_t *>(atlas_staging_mapped);
@@ -4618,7 +4745,10 @@ struct PresentLayer::Impl {
     // barrier below hands it to the transfer stage and back to the fragment stage as a readable storage image. Both the
     // world and the car-only build pack into the same atlas, so either upload must reach the image: gating this on the
     // world alone left the car-only A/B (GT4_COREGS3_LIVE_WORLD=0) sampling an image that was never copied.
-    if ((upload_world || upload_car_atlas) && fb.world_atlas_used_w != 0 && fb.world_atlas_used_h != 0) {
+    const bool atlas_copy = atlas_persistent ? !atlas_regions.empty()
+                                             : (upload_world || upload_car_atlas) && fb.world_atlas_used_w != 0 &&
+                                                   fb.world_atlas_used_h != 0;
+    if (atlas_copy) {
       VkImageMemoryBarrier to_transfer{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
       to_transfer.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
       to_transfer.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
@@ -4630,12 +4760,17 @@ struct PresentLayer::Impl {
       to_transfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
       gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
                                   nullptr, 0, nullptr, 1, &to_transfer);
-      VkBufferImageCopy region{};
-      region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
-      region.imageExtent = {fb.world_atlas_used_w, fb.world_atlas_used_h, 1};
-      region.bufferRowLength = fb.world_atlas_used_w;
-      gt4_hwd_vkCmdCopyBufferToImage(command, atlas_staging, atlas_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
-                                     &region);
+      if (atlas_persistent) {
+        gt4_hwd_vkCmdCopyBufferToImage(command, atlas_staging, atlas_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                       static_cast<std::uint32_t>(atlas_regions.size()), atlas_regions.data());
+      } else {
+        VkBufferImageCopy region{};
+        region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        region.imageExtent = {fb.world_atlas_used_w, fb.world_atlas_used_h, 1};
+        region.bufferRowLength = fb.world_atlas_used_w;
+        gt4_hwd_vkCmdCopyBufferToImage(command, atlas_staging, atlas_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                                       &region);
+      }
       VkImageMemoryBarrier to_shader = to_transfer;
       to_shader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
       to_shader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
@@ -5036,6 +5171,7 @@ struct PresentLayer::Impl {
     if (!async_build && ((car_textures && car_pending) || (live_world_enabled && world_pending))) {
       run_build(*back, frame);
       std::swap(front, back);
+      front_atlas_build.store(front->atlas_build, std::memory_order_release);
       car_pending = false;
       world_pending = false;
     }
@@ -5274,6 +5410,15 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.decode_cache_enabled = false;
   if (const char *cache = std::getenv("GT4_COREGS3_PARSE_CACHE"); cache != nullptr && std::strcmp(cache, "0") == 0)
     s.parse_cache_enabled = false;
+  // TASK-090 speed work: GT4_COREGS3_ATLAS_PERSIST=0 packs and uploads the whole atlas every build (the A/B).
+  if (const char *persist = std::getenv("GT4_COREGS3_ATLAS_PERSIST"); persist != nullptr) {
+    if (std::strcmp(persist, "0") == 0) {
+      s.atlas_persistent = false;
+    } else if (std::strcmp(persist, "1") != 0) {
+      error = std::string("GT4_COREGS3_ATLAS_PERSIST=") + persist + " is not 0 or 1";
+      return false;
+    }
+  }
   // TASK-090 pace car hood camera: car triangles the VU1 kicked with ADC are left out (GT4_COREGS3_CAR_ADC=0 draws them,
   // as before).
   {
