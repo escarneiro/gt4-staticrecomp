@@ -15,8 +15,7 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 
 | What | Where |
 |---|---|
-| Where the fork stood (not updated after each change; recent work is in the journal and the commit messages) | `docs/STATUS.md` |
-| Every docs folder, its lifecycle, and the project's vocabulary (slice, L1-L5, milestones, pins, tap ...) | `docs/README.md` |
+| Where the work stands | the journal and the commit messages (`docs/STATUS.md` and `docs/README.md` were deleted by the owner on 2026-12-11) |
 | Linux port: plan and per-step records | `docs/history/linux/` (plan, L1, L2, L4); CoreGS 3.0 on Linux: the L5 record below |
 | Linux build from a clean checkout | `docs/html/build-linux.html` |
 | CoreGS 3.0 on Linux (TASK-090): fixes and measurements up to 2026-12-07 (later ones: the journal and the commit messages) | `docs/linux/L5-COREGS3.md` was deleted (owner, 2026-12-07); read it with `git show 1fbd6bf5:docs/linux/L5-COREGS3.md` |
@@ -30,8 +29,9 @@ If `private/OWNER.md` exists, read it at the start of every session and follow i
 
 `docs/history/upstream/` holds upstream's `TASKS.md`, `STATUS.md`, `BUILD.md`, `AGENT-BRIEF-COREGS2.md` and `CONTRIBUTING.md`:
 upstream's (Windows) state up to the fork point, kept as history, not kept current. Documents are grouped by subject
-(`docs/coregs3`, `gs`, `runtime`, `features`, `ports`, `project`); a new document goes into the folder of its subject and
-gets a line in `docs/README.md`.
+(`docs/coregs3`, `gs`, `runtime`, `features`, `ports`, `project`); a new document goes into the folder of its subject.
+The docs will be reorganized on their own branch once CoreGS 3.0 works well (owner, 2026-12-11); until then links to
+the deleted `docs/STATUS.md` and `docs/README.md` may remain in other documents.
 
 ## Mission and scope
 
@@ -75,8 +75,9 @@ byte-identical to the gt4-decomp target), plus the Spec II target (SCUS-97436, `
   previous behaviour can be compared in one run. Do not stack untested changes.
 - **Documentation.** After a change, append the day's journal (`docs/journal/YYYY-MM-DD.md`) and write a full commit
   message (what, cause marked Confirmed / High confidence / Hypothesis / Unknown, fix, A/B switch, measured result,
-  sheet path). Nothing else under `docs/` is written for a change: no records in `docs/linux/`, no `docs/STATUS.md`
-  updates (owner, 2026-12-07). Journals are dated records: add to them, never rewrite them.
+  sheet path). Nothing else under `docs/` is written for a change: no records in `docs/linux/` (owner, 2026-12-07).
+  Journals are dated records: add to them, never rewrite them. Any file that tracks tasks or status, other than the
+  journals, lives under `private/`, never under `docs/` (owner, 2026-12-11).
 - **Keep `private/` small.** At the end of every task run `python3 scripts/dev/private_tidy.py` (a dry run: read what it
   would delete), then the same command with `--apply`. It keeps every `private/` entry a build configuration, a pinned
   manifest or a tracked script names, every top-level file (cards, recordings) and everything listed in `private/KEEP`;
