@@ -1104,6 +1104,13 @@ private:
     std::uint32_t windowCount = 0;
     std::uint32_t windowsDropped = 0;
     std::uint64_t tex1 = 0, miptbp1 = 0, miptbp2 = 0;
+    // TASK-090 pace car wheels: the job's distinct CT32 TEX0 words (base, width, format, size), for the job-time target
+    // copies. GT4_COREGS3_JOB_TARGET_COPY=0 collects none (A/B: the layer keeps its frame-end target copy).
+    static const bool job_target_copy = [] {
+      const char *text = std::getenv("GT4_COREGS3_JOB_TARGET_COPY");
+      return text == nullptr || std::strcmp(text, "0") != 0;
+    }();
+    jobCt32Tex0_.clear();
     // TASK-090 speed: only the A+D writes are read (the full parse decoded every vertex of every job on the GS worker,
     // about a tenth of it at the Tokyo start). GT4_COREGS3_JOB_FULL_PARSE=1 parses as before (A/B).
     static const bool full_parse = [] {
@@ -1124,6 +1131,11 @@ private:
           case 0x07u:
             gt4::coregs3::texture_windows_from_state(write.data, tex1, miptbp1, miptbp2, windows, windowCount, capacity,
                                                      &windowsDropped);
+            if (job_target_copy && gt4::coregs3::live_world::job_target_wanted(write.data)) {
+              const std::uint64_t key = write.data & ((1ull << 34) - 1ull);  // TBP0, TBW, PSM, TW, TH
+              if (std::find(jobCt32Tex0_.begin(), jobCt32Tex0_.end(), key) == jobCt32Tex0_.end())
+                jobCt32Tex0_.push_back(key);
+            }
             break;
           case 0x16u:
           case 0x17u:
@@ -1158,7 +1170,9 @@ private:
     if (windowCount == 0 && !live_world) return;
     std::lock_guard<std::mutex> backendLock(backendMutex_);
     // TASK-090 live world: the same snapshot, kept in memory for the live renderer instead of written at shutdown.
-    if (live_world) backend().coregs3_live_textures(job, g_vsyncs, windows, windowCount);
+    if (live_world)
+      backend().coregs3_live_textures(job, g_vsyncs, windows, windowCount, jobCt32Tex0_.data(),
+                                      static_cast<std::uint32_t>(jobCt32Tex0_.size()));
     if (gt4::coregs3::vram::snapshot_sink_installed())
       backend().coregs3_snapshot(gt4::coregs3::vram::kRecordJobTexture, 0, static_cast<std::uint32_t>(job), g_vsyncs,
                                  windows, windowCount);
@@ -1167,6 +1181,7 @@ private:
   std::vector<std::uint8_t> jobBytes_;
   std::vector<BufferedRecord> jobRecords_;
   std::vector<gt4::coregs3::GifRegisterWrite> jobAdWrites_;  // SnapshotJobTextures' reused A+D list
+  std::vector<std::uint64_t> jobCt32Tex0_;  // SnapshotJobTextures' CT32 TEX0 words of the job (target copies)
 
   StreamRing ring_;
   mtvu::SpscByteRing *mtvuOutput_ = nullptr;  // IN-461: the VU1 worker's output ring (set by the EE, see post_mtvu_job)

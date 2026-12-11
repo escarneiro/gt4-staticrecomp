@@ -222,6 +222,10 @@ struct TargetCopy {
   std::uint32_t bp = 0, bw = 0, psm = 0;
   std::uint32_t x0 = 0, y0 = 0, width = 0, height = 0;
   std::uint32_t atlas_x = 0, atlas_y = 0;
+  // TASK-090 pace car wheels: the image is already known (the job's own target copy, live_world::JobTargetCopy), so
+  // the draw copies from it instead of asking for CoreGS 2.0's frame-end target.
+  bool resolved = false;
+  gt4::hw::coregs3::RenderTargetImage target;
 };
 // The copies one tick records at most (one descriptor set each); further candidates keep the memory decode, counted.
 constexpr std::uint32_t kMaxTargetCopies = 8;
@@ -853,6 +857,10 @@ struct PresentLayer::Impl {
     std::uint32_t world_atlas_used_w = 0;
     std::uint32_t world_atlas_used_h = 0;
     std::vector<TargetCopy> target_copies;  // CT32 placements a live CoreGS 2.0 target may replace (see TargetCopy)
+    // TASK-090 pace car wheels: placements of job target copies, keyed by the copy's image view and the sampled
+    // rectangle (x0, y0, width, height): two cars' wheels decode to the same stale memory but are different pictures.
+    std::map<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t>, AtlasPlacement>
+        job_copy_placements;
     // World passes.
     std::vector<WorldVertex> world_vertices;
     std::vector<WorldRange> world_ranges;
@@ -1289,8 +1297,11 @@ struct PresentLayer::Impl {
     std::uint64_t misses = 0;
     for (const TargetCopy &copy : fb.target_copies) {
       gt4::hw::coregs3::RenderTargetImage target;
-      if (planned.size() < kMaxTargetCopies &&
-          config.render_target(copy.bp, copy.bw, copy.psm, copy.x0, copy.y0, copy.width, copy.height, target)) {
+      if (copy.resolved && planned.size() < kMaxTargetCopies) {
+        planned.push_back({&copy, copy.target});
+        ++gt4::coregs3::present::mutable_counters().job_target_copies;
+      } else if (!copy.resolved && planned.size() < kMaxTargetCopies &&
+                 config.render_target(copy.bp, copy.bw, copy.psm, copy.x0, copy.y0, copy.width, copy.height, target)) {
         planned.push_back({&copy, target});
       } else {
         ++misses;
@@ -2403,16 +2414,30 @@ struct PresentLayer::Impl {
     b.world_atlas_used_w = 0;
     b.world_atlas_used_h = 0;
     b.target_copies.clear();
+    b.job_copy_placements.clear();
   }
 
   // Packs one decoded texture into the atlas (the world build's measured shelf packing) and returns its placement, or
   // false when it does not fit (the caller counts the refusal; the item keeps the base colour).
-  bool pack_atlas_texture(FrameBuild &b, const gt4::coregs3::SampledTexture &sampler, AtlasPlacement &placement) {
+  // TASK-090 pace car wheels: with `job_copy` (the item's job holds a copy of the target its texture is), the placement
+  // is the copy's own and the draw copies that image over it.
+  bool pack_atlas_texture(FrameBuild &b, const gt4::coregs3::SampledTexture &sampler, AtlasPlacement &placement,
+                          const gt4::coregs3::live_world::JobTargetCopy *job_copy = nullptr) {
     const auto key = std::make_tuple(sampler.rgba, sampler.width, sampler.height);
-    auto found = b.atlas_placements.find(key);
-    if (found != b.atlas_placements.end()) {
-      placement = found->second;
-      return true;
+    const auto copy_key = std::make_tuple(job_copy != nullptr ? job_copy->view : 0ull, sampler.x0, sampler.y0,
+                                          sampler.width, sampler.height);
+    if (job_copy != nullptr) {
+      auto found = b.job_copy_placements.find(copy_key);
+      if (found != b.job_copy_placements.end()) {
+        placement = found->second;
+        return true;
+      }
+    } else {
+      auto found = b.atlas_placements.find(key);
+      if (found != b.atlas_placements.end()) {
+        placement = found->second;
+        return true;
+      }
     }
     if (sampler.rgba == nullptr || sampler.width == 0 || sampler.height == 0 || sampler.width > kAtlasWidth ||
         sampler.height > kAtlasHeight)
@@ -2441,6 +2466,28 @@ struct PresentLayer::Impl {
     b.atlas_row_height = std::max(b.atlas_row_height, sampler.height);
     b.world_atlas_used_w = std::max(b.world_atlas_used_w, placement.x + sampler.width);
     b.world_atlas_used_h = std::max(b.world_atlas_used_h, placement.y + sampler.height);
+    if (job_copy != nullptr) {
+      TargetCopy copy;
+      copy.bp = job_copy->bp;
+      copy.bw = job_copy->bw;
+      copy.psm = job_copy->psm;
+      copy.x0 = sampler.x0;
+      copy.y0 = sampler.y0;
+      copy.width = sampler.width;
+      copy.height = sampler.height;
+      copy.atlas_x = placement.x;
+      copy.atlas_y = placement.y;
+      copy.resolved = true;
+      copy.target.image = job_copy->image;
+      copy.target.view = job_copy->view;
+      copy.target.scale = job_copy->scale;
+      b.target_copies.push_back(copy);
+      placement.alpha_min = 0;  // the copy replaces these texels: their alpha is not known here
+      placement.alpha_max = 255;
+      b.job_copy_placements.emplace(copy_key, placement);
+      b.atlas_by_origin[placement.x | (placement.y << 16)] = placement;
+      return true;
+    }
     // A CT32 texture may be a target the game drew this frame; the draw decides with CoreGS 2.0's live targets.
     gt4::hw::coregs3::TargetCopyRect rect;
     if (config.render_target &&
@@ -2672,8 +2719,10 @@ struct PresentLayer::Impl {
     if (live_tap && parse_cache_enabled) options.live_job_records_by_job = car_lane.index_records_by_job();
     // TASK-090 C0: the body/paint reflection pass samples the car's environment map, which the game renders on the GPU
     // into one shared place (TBP 0x2BC0) once per car, just before drawing that car: only the car job's own snapshot
-    // holds that car's map (the frame-end image holds the last car's), and the GS worker writes the CT32 targets over a
-    // job's windows back to GS memory before taking it (hw_gs_stream_sink.cpp SnapshotJobTextures).
+    // holds that car's map (the frame-end image holds the last car's). The job's snapshot copies GS memory only, which
+    // does not hold the map (it lives on the GPU); the GS worker instead copies the CoreGS 2.0 target on the GPU before
+    // the job runs (hw_gs_stream_sink.cpp SnapshotJobTextures, core2 Coregs3CopyJobTarget), and the record keeps that
+    // copy (live_world::JobTexture::target_copies, used where the car items are packed below).
     options.reflections = true;
     options.world_channels = false;
     b.car_table = gt4::coregs3::FrameTextureTable{};
@@ -2790,11 +2839,24 @@ struct PresentLayer::Impl {
                        item.date ? 1 : 0, item.depth_write ? 1 : 0, flags);
         if (texture_usable) {
           const gt4::coregs3::SampledTexture &sampler = *binding.texture;
+          // TASK-090 pace car wheels: a CT32 texture the item's own job found as a live target (copied by the GS
+          // worker right before the job ran) is that copy, not the memory decode nor the frame-end target.
+          const gt4::coregs3::live_world::JobTargetCopy *job_copy = nullptr;
+          if (sampler.psm == 0u) {
+            const auto record = b.car_live_records.find(draw.items[index].address);
+            if (record != b.car_live_records.end() && record->second != nullptr)
+              job_copy = gt4::coregs3::live_world::find_job_target_copy(*record->second, sampler.source_tex0, sampler.x0,
+                                                                        sampler.y0, sampler.width, sampler.height);
+          }
           const bool placed_before =
-              b.atlas_placements.find(std::make_tuple(sampler.rgba, sampler.width, sampler.height)) !=
-              b.atlas_placements.end();
+              job_copy != nullptr
+                  ? b.job_copy_placements.count(std::make_tuple(job_copy->view, sampler.x0, sampler.y0, sampler.width,
+                                                                sampler.height)) != 0
+                  : b.atlas_placements.find(std::make_tuple(sampler.rgba, sampler.width, sampler.height)) !=
+                        b.atlas_placements.end();
           AtlasPlacement placement;
-          if (pack_atlas_texture(b, sampler, placement)) {
+          if (pack_atlas_texture(b, sampler, placement, job_copy)) {
+            if (job_copy != nullptr) ++gt4::coregs3::present::mutable_counters().job_target_items;
             if (!placed_before) ++gt4::coregs3::present::mutable_counters().car_atlas_textures;
             item.push.tex0_lo = static_cast<std::uint32_t>(sampler.source_tex0 & 0xFFFFFFFFu);
             item.push.tex0_hi = static_cast<std::uint32_t>(sampler.source_tex0 >> 32);

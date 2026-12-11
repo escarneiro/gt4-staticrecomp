@@ -172,7 +172,8 @@ void note_job_source(std::uint64_t job, std::uint32_t guest_address) noexcept {
 }
 
 void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Window *windows,
-                       std::uint32_t window_count, const std::uint8_t *slm) noexcept {
+                       std::uint32_t window_count, const std::uint8_t *slm, const JobTargetCopy *copies,
+                       std::uint32_t copy_count) noexcept {
   Store &s = store();
   const std::lock_guard<std::mutex> lock(s.mutex);
   if (!s.active) return;
@@ -204,6 +205,7 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
   record->job = job;
   record->vblank = vblank;
   record->addresses = linked->second;
+  if (copies != nullptr) record->target_copies.assign(copies, copies + copy_count);
   std::uint32_t total_blocks = 0;
   std::uint64_t stream_bytes = 0;
   if (has_windows) {
@@ -260,6 +262,47 @@ void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Wind
   while (!s.pending_order.empty() && s.job_addresses.find(s.pending_order.front()) == s.job_addresses.end())
     s.pending_order.pop_front();
   s.counters.job_records.fetch_add(1, std::memory_order_relaxed);
+}
+
+JobTargetCopy job_target_request(std::uint64_t tex0) noexcept {
+  JobTargetCopy copy;
+  copy.bp = static_cast<std::uint32_t>(tex0 & 0x3FFFu);
+  copy.bw = static_cast<std::uint32_t>((tex0 >> 14) & 0x3Fu);
+  copy.psm = static_cast<std::uint32_t>((tex0 >> 20) & 0x3Fu);
+  copy.width = 1u << std::min<std::uint32_t>(static_cast<std::uint32_t>((tex0 >> 26) & 0xFu), 10u);
+  copy.height = 1u << std::min<std::uint32_t>(static_cast<std::uint32_t>((tex0 >> 30) & 0xFu), 10u);
+  return copy;
+}
+
+bool job_target_wanted(std::uint64_t tex0) noexcept { return ((tex0 >> 20) & 0x3Fu) == 0u; }
+
+const JobTargetCopy *find_job_target_copy(const JobTexture &record, std::uint64_t tex0, std::uint32_t x0,
+                                          std::uint32_t y0, std::uint32_t width, std::uint32_t height) noexcept {
+  const JobTargetCopy wanted = job_target_request(tex0);
+  for (const JobTargetCopy &copy : record.target_copies) {
+    if (copy.bp == wanted.bp && copy.bw == wanted.bw && copy.psm == wanted.psm && x0 >= copy.x0 && y0 >= copy.y0 &&
+        static_cast<std::uint64_t>(x0) + width <= static_cast<std::uint64_t>(copy.x0) + copy.width &&
+        static_cast<std::uint64_t>(y0) + height <= static_cast<std::uint64_t>(copy.y0) + copy.height)
+      return &copy;
+  }
+  return nullptr;
+}
+
+void note_job_target_copy(const char *refusal) noexcept {
+  Counters &c = store().counters;
+  if (refusal == nullptr) {
+    c.target_copies.fetch_add(1, std::memory_order_relaxed);
+  } else if (std::strcmp(refusal, "no_target") == 0) {
+    c.target_copy_no_target.fetch_add(1, std::memory_order_relaxed);
+  } else if (std::strcmp(refusal, "not_this_vblank") == 0) {
+    c.target_copy_not_this_vblank.fetch_add(1, std::memory_order_relaxed);
+  } else if (std::strcmp(refusal, "memory_newer") == 0) {
+    c.target_copy_memory_newer.fetch_add(1, std::memory_order_relaxed);
+  } else if (std::strcmp(refusal, "not_covered") == 0) {
+    c.target_copy_not_covered.fetch_add(1, std::memory_order_relaxed);
+  } else {
+    c.target_copy_other.fetch_add(1, std::memory_order_relaxed);
+  }
 }
 
 void note_job_windows(std::uint32_t used, std::uint32_t dropped) noexcept {

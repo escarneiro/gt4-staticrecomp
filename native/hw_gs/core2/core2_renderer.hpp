@@ -225,6 +225,17 @@ public:
     bool Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
                              std::uint32_t width, std::uint32_t height,
                              gt4::hw::coregs3::RenderTargetImage &out) const;
+    // TASK-090 pace car wheels: a copy of the 32-bit colour target at (bp, bw) over the rectangle (x0, y0, width,
+    // height), as it stands now in the stream: called by the GS worker before a VU1 job that samples it executes. GT4
+    // renders some car textures on the GPU into one shared place just before the car that samples them (the wheels at
+    // 0x3EC0, the environment map at 0x2BC0), and that place later holds other data, so neither GS memory nor the
+    // frame-end target is that car's picture. The target must have been drawn in this VBlank, cover the rectangle, and
+    // have no newer GS memory over it. The pending batch is flushed first, so the copy is recorded after the target's
+    // draws. The copy lives in an image of a ring this renderer owns, reused only after kCoregs3JobCopyRetention
+    // VBlanks. False (nothing recorded) otherwise; `refusal` names why.
+    bool Coregs3CopyJobTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
+                              std::uint32_t width, std::uint32_t height, gt4::hw::coregs3::RenderTargetImage &out,
+                              const char *&refusal);
     const writeback::Counters &GetCounters() const;
     const Core2Counters &Core2Stats() const;
     bool Failed() const;

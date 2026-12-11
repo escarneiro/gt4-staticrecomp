@@ -218,8 +218,11 @@ public:
                         const gt4::coregs3::vram::Window *windows, std::uint32_t window_count);
   // TASK-090 live world: copies one VU1 job's texture/palette windows into the in-memory live store before the job
   // executes (coregs3_live_world.hpp). Called on the GS worker; no-op unless the live world is active.
+  // TASK-090 pace car wheels: `ct32_tex0` are the job's CT32 TEX0 words (distinct); for each one a target drawn in this
+  // VBlank covers, the renderer copies it on the GPU first and the record keeps the copy.
   void coregs3_live_textures(std::uint64_t job, std::uint64_t vblank, const gt4::coregs3::vram::Window *windows,
-                             std::uint32_t window_count);
+                             std::uint32_t window_count, const std::uint64_t *ct32_tex0 = nullptr,
+                             std::uint32_t tex0_count = 0);
   // Field of the VBlank being closed (CSR.FIELD from the VSYNC record; chapters 12.4, 13.3, 13.4). Set before
   // present() and before a scanout dump so the field offset and the deinterlacer use this VBlank's field.
   void set_display_field(bool odd);

@@ -62,6 +62,22 @@ struct GifRecord {
   std::vector<std::uint8_t> bytes;
 };
 
+// TASK-090 pace car wheels: a 32-bit colour texture the job samples that CoreGS 2.0 held as a target drawn in the
+// same VBlank, copied on the GPU right before the job executed (core2 Renderer::Coregs3CopyJobTarget). The image
+// belongs to CoreGS 2.0's ring and is reused only after its retention; the handles are Vulkan objects as integers.
+struct JobTargetCopy {
+  std::uint32_t bp = 0, bw = 0, psm = 0;                   // the TEX0 base, width and format it stands for
+  std::uint32_t x0 = 0, y0 = 0, width = 0, height = 0;     // the copied native rectangle (texture coordinates)
+  std::uint64_t image = 0, view = 0;                       // VkImage and its R32_UINT VkImageView
+  std::uint32_t scale = 1;
+};
+
+// The copy a TEX0 word asks for: its base, width and format, and the texture rectangle 2^TW x 2^TH from the origin
+// (sizes clamped to 1024, the GS maximum). The image fields stay empty.
+JobTargetCopy job_target_request(std::uint64_t tex0) noexcept;
+// Whether a TEX0 word names a texture the GS worker copies before the job (PSMCT32 only: a target the game drew).
+bool job_target_wanted(std::uint64_t tex0) noexcept;
+
 // One job's texture/palette windows and emitted records, copied before the job executed. Immutable once published.
 struct JobTexture {
   std::uint64_t job = 0;
@@ -71,7 +87,13 @@ struct JobTexture {
   VramRecord texture;
   std::vector<GifRecord> gif_records;  // the job's PATH1 emissions, in emission order
   std::vector<std::uint32_t> addresses;  // the packet addresses the job was posted for, in post order
+  std::vector<JobTargetCopy> target_copies;  // TASK-090: the job's sampled targets, copied before it executed
 };
+
+// The copy in `record` that holds a texture of base/width `tex0` over (x0, y0, width, height): same base, buffer width
+// and format, the rectangle inside the copied one. Null when the job copied no such target.
+const JobTargetCopy *find_job_target_copy(const JobTexture &record, std::uint64_t tex0, std::uint32_t x0,
+                                          std::uint32_t y0, std::uint32_t width, std::uint32_t height) noexcept;
 
 // Reads `GT4_COREGS3_LIVE_WORLD` (unset or `1` enables, `0` disables) and marks the store configured. Called by the
 // hooks only in `GT4_COREGS3=present`, so a shadow run never starts the per-job capture.
@@ -89,8 +111,13 @@ void note_job_source(std::uint64_t job, std::uint32_t guest_address) noexcept;
 // Copies the job's windows from the GS local-memory shadow (`slm`, the 4 MiB image the worker owns) and links them to
 // the addresses the job was posted for. Runs on the GS worker before the job executes. A job with no windows is still
 // published when it has emitted records and posted addresses, so its fog/state reach the world build.
+// `copies` (optional) are the job's target copies (JobTargetCopy), kept in the record.
 void note_job_textures(std::uint64_t job, std::uint64_t vblank, const vram::Window *windows,
-                       std::uint32_t window_count, const std::uint8_t *slm) noexcept;
+                       std::uint32_t window_count, const std::uint8_t *slm, const JobTargetCopy *copies = nullptr,
+                       std::uint32_t copy_count = 0) noexcept;
+
+// TASK-090 pace car wheels: counts one job-time target copy, made (`refusal` null) or refused (core2's reason name).
+void note_job_target_copy(const char *refusal) noexcept;
 
 // TASK-090 C0: counts one job's texture windows on the GS worker: `used` were captured, `dropped` did not fit.
 void note_job_windows(std::uint32_t used, std::uint32_t dropped) noexcept;
@@ -193,6 +220,13 @@ struct Counters {
   std::atomic<std::uint64_t> path2_scanmsk{0};
   std::atomic<std::uint64_t> path2_dropped{0};
   std::atomic<std::uint64_t> path2_placed{0};
+  // TASK-090 pace car wheels: the job-time target copies (note_job_target_copy): made, and refused by reason.
+  std::atomic<std::uint64_t> target_copies{0};
+  std::atomic<std::uint64_t> target_copy_no_target{0};      // no live CT32 target at the TEX0's base and width
+  std::atomic<std::uint64_t> target_copy_not_this_vblank{0};  // the target was not drawn in this VBlank
+  std::atomic<std::uint64_t> target_copy_memory_newer{0};   // GS memory is newer than the target somewhere
+  std::atomic<std::uint64_t> target_copy_not_covered{0};    // the target does not cover the texture rectangle
+  std::atomic<std::uint64_t> target_copy_other{0};          // ring full, image or copy failure
 };
 const Counters &counters() noexcept;
 void reset() noexcept;  // tests: clears the store and the counters

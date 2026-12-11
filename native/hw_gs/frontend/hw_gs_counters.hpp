@@ -26,6 +26,7 @@ enum class FlushReason : uint8_t {
     Capacity,            // chapter 02.3 limits
     GsReset,
     Sync,                // SIGNAL/FINISH/LABEL requested a flush
+    Coregs3JobCopy,      // TASK-090: CoreGS 3.0 copies a target before a VU1 job samples it (core2 only)
     Count,
 };
 

@@ -896,6 +896,26 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     bool oddField_ = false;
     writeback::OutputSettings settings_;
     std::uint64_t vblanks_ = 0;
+    // TASK-090 pace car wheels: the images Coregs3CopyJobTarget copies job-time targets into (see there), each with
+    // its native size and the VBlank of its last copy.
+    struct Coregs3JobCopyImage {
+        ImageId image = kNoImage;
+        std::uint32_t width = 0, height = 0;
+        std::uint64_t vblank = 0;
+        std::uint64_t generation = 0;  // bumped by every copy into it
+    };
+    std::vector<Coregs3JobCopyImage> coregs3JobCopies_;
+    // The last copy of each target (base, width): while the target has no new draw or change, a later job that samples
+    // it gets the same copy (GT4's body jobs of one car all sample the one environment map rendered for that car).
+    struct Coregs3LastJobCopy {
+        std::uint32_t bp = 0, bw = 0;
+        std::uint64_t lastDraw = 0, imageChanges = 0;
+        PixelRect footprint;
+        std::size_t slot = 0;
+        std::uint64_t generation = 0;
+    };
+    std::vector<Coregs3LastJobCopy> coregs3LastJobCopies_;
+    std::uint64_t coregs3JobCopyGeneration_ = 0;
     bool fxaa_ = false;  // IN-405: 13.5 FXAA of the presented frame
     // IN-432: the presented frame is resampled to the window rectangle on the GPU (Lanczos-2 per axis when it
     // shrinks, FSR1 EASU when it grows), then FSR1 RCAS sharpening when asked. The presenter's own box halvings and
@@ -6923,7 +6943,7 @@ void Renderer::Flush() {
             // TASK-027 CPU survey R9: batches flushed per VBlank by reason (chapter 02.5 rules, CLUT loads, transfers).
             static const char *const kReasonNames[] = {"prim",  "test",   "dimx",      "alpha",    "fog",
                                                        "frame", "zbuf",   "texture",   "clut",     "transfer",
-                                                       "vblank", "autoflush", "capacity", "reset", "sync"};
+                                                       "vblank", "autoflush", "capacity", "reset", "sync", "coregs3_copy"};
             static_assert(std::size(kReasonNames) == static_cast<std::size_t>(FlushReason::Count));
             std::string reasons;
             for (std::size_t r = 0; r < std::size(kReasonNames); ++r) {
@@ -7146,6 +7166,150 @@ bool Renderer::Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint
     if (!s.gpu_.ImageHandles(found->image, out.image, out.view, out.scale)) return false;
     out.native_width = found->width;
     out.native_height = found->height;
+    return true;
+}
+
+// A copy stays untouched for this many VBlanks after it was made: the live job records it belongs to are kept 16
+// (coregs3_live_world.hpp kRetentionVblanks), and the present layer draws a frame a few VBlanks after its jobs ran.
+constexpr std::uint64_t kCoregs3JobCopyRetention = 24;
+// The ring's bound: a copy that would need more images is refused (the layer keeps its frame-end target path). Measured
+// on the Nurburgring pace car record: 4 fresh copies per VBlank in a race (two car textures, two wheel textures), bursts
+// of 24-30, 179 images at most with no bound.
+constexpr std::size_t kCoregs3JobCopyImages = 192;
+
+bool Renderer::Coregs3CopyJobTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0,
+                                    std::uint32_t y0, std::uint32_t width, std::uint32_t height,
+                                    gt4::hw::coregs3::RenderTargetImage &out, const char *&refusal) {
+    Impl &s = *impl_;
+    refusal = nullptr;
+    if (s.failed_ || width == 0 || height == 0) {
+        refusal = "empty";
+        return false;
+    }
+    const BufferView view{bp, bw, static_cast<Psm>(psm)};
+    if (ClassOf(view.psm) != FormatClass::Colour32) {
+        refusal = "not_ct32";
+        return false;
+    }
+    const PixelRect footprint{static_cast<std::int32_t>(x0), static_cast<std::int32_t>(y0),
+                              static_cast<std::int32_t>(x0 + width - 1), static_cast<std::int32_t>(y0 + height - 1)};
+    const auto newest = [&s, &view]() -> Target * {
+        Target *found = nullptr;
+        for (Target &t : s.targets_) {
+            if (!t.alive || s.IsSplitOverlayTarget(t) || t.cls != FormatClass::Colour32 ||
+                t.view.basePointer != view.basePointer || t.view.bufferWidth != view.bufferWidth) {
+                continue;
+            }
+            if (!found || t.lastDraw > found->lastDraw) found = &t;
+        }
+        return found;
+    };
+    if (newest() == nullptr) {
+        refusal = "no_target";
+        return false;
+    }
+    // The draws still in the front end's batch go to the GPU first, so the copy follows them in the stream.
+    s.frontEnd_.FlushBatch(FlushReason::Coregs3JobCopy);
+    Target *found = newest();
+    if (!found || found->image == kNoImage) {
+        refusal = "no_target";
+        return false;
+    }
+    if (found->lastDrawVblank != s.vblanks_) {
+        refusal = "not_this_vblank";
+        return false;
+    }
+    if (!found->dirty.empty()) {
+        refusal = "memory_newer";
+        return false;
+    }
+    if (!Contains(Union(found->valid, found->drawn), footprint)) {
+        refusal = "not_covered";
+        return false;
+    }
+    // The same picture copied for an earlier job (no draw or change to the target since) is shared.
+    for (const Impl::Coregs3LastJobCopy &last : s.coregs3LastJobCopies_) {
+        if (last.bp != view.basePointer || last.bw != view.bufferWidth || last.lastDraw != found->lastDraw ||
+            last.imageChanges != found->imageChanges || !Contains(last.footprint, footprint) ||
+            last.slot >= s.coregs3JobCopies_.size() || s.coregs3JobCopies_[last.slot].generation != last.generation) {
+            continue;
+        }
+        Impl::Coregs3JobCopyImage &shared = s.coregs3JobCopies_[last.slot];
+        shared.vblank = s.vblanks_;
+        if (!s.gpu_.ImageHandles(shared.image, out.image, out.view, out.scale)) {
+            refusal = "no_handles";
+            return false;
+        }
+        out.native_width = shared.width;
+        out.native_height = shared.height;
+        return true;
+    }
+    // The image covers the rectangle from the origin (CopyImage keeps positions). An expired image of that size is
+    // reused; otherwise a new one is made, or, at the bound, an expired image of another size is replaced.
+    const std::uint32_t imageW = static_cast<std::uint32_t>(footprint.x1) + 1u;
+    const std::uint32_t imageH = static_cast<std::uint32_t>(footprint.y1) + 1u;
+    Impl::Coregs3JobCopyImage *slot = nullptr;
+    Impl::Coregs3JobCopyImage *expired = nullptr;
+    for (Impl::Coregs3JobCopyImage &candidate : s.coregs3JobCopies_) {
+        if (candidate.vblank + kCoregs3JobCopyRetention >= s.vblanks_) continue;
+        if (candidate.width == imageW && candidate.height == imageH) {
+            slot = &candidate;
+            break;
+        }
+        if (expired == nullptr) expired = &candidate;
+    }
+    std::string error;
+    if (slot == nullptr) {
+        if (s.coregs3JobCopies_.size() < kCoregs3JobCopyImages) {
+            s.coregs3JobCopies_.push_back({kNoImage, imageW, imageH, 0, 0});
+            slot = &s.coregs3JobCopies_.back();
+        } else if (expired != nullptr) {
+            if (expired->image != kNoImage) s.gpu_.DestroyImage(expired->image);  // freed once the GPU is done
+            *expired = {kNoImage, imageW, imageH, 0, 0};
+            slot = expired;
+        } else {
+            refusal = "ring_full";
+            return false;
+        }
+        slot->image = s.gpu_.CreateImage(imageW, imageH, true, error);
+        if (slot->image == kNoImage) {
+            slot->vblank = 0;
+            slot->width = slot->height = 0;  // an empty entry, never matched, replaced when expired
+            refusal = "create_failed";
+            return false;
+        }
+    }
+    if (!s.gpu_.CopyImage(found->image, slot->image, footprint.x0, footprint.y0, footprint.x1, footprint.y1, error)) {
+        refusal = "copy_failed";
+        return false;
+    }
+    slot->vblank = s.vblanks_;
+    slot->generation = ++s.coregs3JobCopyGeneration_;
+    {
+        Impl::Coregs3LastJobCopy last;
+        last.bp = view.basePointer;
+        last.bw = view.bufferWidth;
+        last.lastDraw = found->lastDraw;
+        last.imageChanges = found->imageChanges;
+        last.footprint = footprint;
+        last.slot = static_cast<std::size_t>(slot - s.coregs3JobCopies_.data());
+        last.generation = slot->generation;
+        bool replaced = false;
+        for (Impl::Coregs3LastJobCopy &entry : s.coregs3LastJobCopies_) {
+            if (entry.bp == last.bp && entry.bw == last.bw) {
+                entry = last;
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) s.coregs3LastJobCopies_.push_back(last);
+    }
+    if (!s.gpu_.ImageHandles(slot->image, out.image, out.view, out.scale)) {
+        refusal = "no_handles";
+        return false;
+    }
+    out.native_width = slot->width;
+    out.native_height = slot->height;
     return true;
 }
 

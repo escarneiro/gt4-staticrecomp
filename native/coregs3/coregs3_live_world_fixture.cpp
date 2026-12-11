@@ -211,6 +211,57 @@ int main() {
         "SCANMSK 2 follows job 601's record and 0 follows job 602's; the out-of-window write is dropped");
   check(counters().path2_placed.load() == 2, "the two placed writes are counted");
 
+  // ---- TASK-090 pace car wheels: the job-time target copies. The wheel texture the car job binds (TEX0 0x598007EC0:
+  // base 0x3EC0, width 1, CT32, 64x64) asks for a 64x64 copy from the origin; a palette texture asks for none.
+  {
+    const std::uint64_t wheel_tex0 = 0x598007EC0ull;
+    const JobTargetCopy request = job_target_request(wheel_tex0);
+    check(request.bp == 0x3EC0u && request.bw == 1u && request.psm == 0u && request.x0 == 0u && request.y0 == 0u &&
+              request.width == 64u && request.height == 64u,
+          "the wheel TEX0 asks for base 0x3EC0, width 1, CT32, 64x64 from the origin");
+    check(job_target_wanted(wheel_tex0), "a CT32 texture is copied before its job");
+    check(!job_target_wanted(wheel_tex0 | (0x14ull << 20)), "a PSMT4 texture is not");
+    check(job_target_request(0xFFFFFFFFFull).width == 1024u, "TW past 10 is clamped to the GS maximum");
+
+    reset_store(true);
+    note_job_source(700, 0xB000);
+    JobTargetCopy copies[2] = {request, job_target_request(0x620012BC0ull)};  // the wheel and the 256x256 env map
+    copies[0].image = 11;
+    copies[0].view = 12;
+    copies[1].image = 21;
+    copies[1].view = 22;
+    note_job_textures(700, 50, window2, 1, slm.data(), copies, 2);
+    const std::shared_ptr<const JobTexture> car = find(0xB000);
+    check(car != nullptr && car->target_copies.size() == 2, "the job record keeps both target copies");
+    if (car != nullptr) {
+      const JobTargetCopy *wheel = find_job_target_copy(*car, wheel_tex0, 0, 0, 64, 64);
+      check(wheel != nullptr && wheel->view == 12u, "the wheel texture finds the wheel copy");
+      check(find_job_target_copy(*car, wheel_tex0, 0, 0, 32, 32) == wheel, "a part of the rectangle finds it too");
+      check(find_job_target_copy(*car, wheel_tex0, 32, 32, 64, 64) == nullptr,
+            "a rectangle past the copied one finds nothing (its texels were not copied)");
+      check(find_job_target_copy(*car, wheel_tex0 + 0x20u, 0, 0, 64, 64) == nullptr,
+            "another base finds nothing (memory decode stays)");
+      check(find_job_target_copy(*car, (wheel_tex0 & ~(0x3Full << 14)) | (2ull << 14), 0, 0, 64, 64) == nullptr,
+            "another buffer width finds nothing");
+      check(find_job_target_copy(*car, wheel_tex0 | (0x14ull << 20), 0, 0, 64, 64) == nullptr,
+            "another format finds nothing");
+      const JobTargetCopy *env = find_job_target_copy(*car, 0x620012BC0ull, 0, 0, 256, 256);
+      check(env != nullptr && env->view == 22u, "the environment map finds its own copy");
+    }
+    note_job_source(701, 0xB004);
+    note_job_textures(701, 50, window2, 1, slm.data());
+    const std::shared_ptr<const JobTexture> plain = find(0xB004);
+    check(plain != nullptr && plain->target_copies.empty() &&
+              find_job_target_copy(*plain, wheel_tex0, 0, 0, 64, 64) == nullptr,
+          "a job without copies (GT4_COREGS3_JOB_TARGET_COPY=0) finds none: the memory decode stays");
+    note_job_target_copy(nullptr);
+    note_job_target_copy("not_this_vblank");
+    note_job_target_copy("ring_full");
+    check(counters().target_copies.load() == 1 && counters().target_copy_not_this_vblank.load() == 1 &&
+              counters().target_copy_other.load() == 1,
+          "made and refused copies are counted by reason");
+  }
+
   if (failures == 0) {
     std::printf("coregs3_live_world: all checks passed\n");
     return 0;

@@ -2242,11 +2242,31 @@ void Backend::coregs3_snapshot(std::uint32_t kind, std::uint32_t pass, std::uint
 }
 
 void Backend::coregs3_live_textures(std::uint64_t job, std::uint64_t vblank,
-                                    const gt4::coregs3::vram::Window *windows, std::uint32_t window_count) {
+                                    const gt4::coregs3::vram::Window *windows, std::uint32_t window_count,
+                                    const std::uint64_t *ct32_tex0, std::uint32_t tex0_count) {
   // The GS worker owns the shadow local memory at this point (the copy runs before the job's records execute), so its
   // view is current without a flush; `Slm()` never writes or submits work.
   if (!impl_->renderer) return;
-  gt4::coregs3::live_world::note_job_textures(job, vblank, windows, window_count, impl_->renderer->Coregs3Slm());
+  // TASK-090 pace car wheels: the job's CT32 textures that are targets drawn in this VBlank, copied before the job
+  // runs (core2 Coregs3CopyJobTarget). The whole texture rectangle (2^TW x 2^TH from the origin) is copied.
+  std::vector<gt4::coregs3::live_world::JobTargetCopy> copies;
+  for (std::uint32_t index = 0; ct32_tex0 != nullptr && index < tex0_count; ++index) {
+    gt4::coregs3::live_world::JobTargetCopy copy = gt4::coregs3::live_world::job_target_request(ct32_tex0[index]);
+    gt4::hw::coregs3::RenderTargetImage target;
+    const char *refusal = nullptr;
+    if (impl_->renderer->Coregs3CopyJobTarget(copy.bp, copy.bw, copy.psm, copy.x0, copy.y0, copy.width, copy.height,
+                                              target, refusal)) {
+      copy.image = target.image;
+      copy.view = target.view;
+      copy.scale = target.scale;
+      copies.push_back(copy);
+      gt4::coregs3::live_world::note_job_target_copy(nullptr);
+    } else {
+      gt4::coregs3::live_world::note_job_target_copy(refusal != nullptr ? refusal : "other");
+    }
+  }
+  gt4::coregs3::live_world::note_job_textures(job, vblank, windows, window_count, impl_->renderer->Coregs3Slm(),
+                                              copies.data(), static_cast<std::uint32_t>(copies.size()));
 }
 
 void Backend::next_frame() { impl_->stats.frames++; }

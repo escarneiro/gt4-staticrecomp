@@ -439,6 +439,10 @@ public:
     bool Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
                              std::uint32_t width, std::uint32_t height,
                              gt4::hw::coregs3::RenderTargetImage &out) const;
+    // TASK-090 pace car wheels: core 2's job-time target copy (core2::Renderer::Coregs3CopyJobTarget).
+    bool Coregs3CopyJobTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
+                              std::uint32_t width, std::uint32_t height, gt4::hw::coregs3::RenderTargetImage &out,
+                              const char *&refusal);
 
     const Counters &GetCounters() const;
     const gpu::GpuStats &GpuCounters() const;

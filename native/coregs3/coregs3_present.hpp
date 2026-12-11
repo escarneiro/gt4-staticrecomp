@@ -221,6 +221,10 @@ struct Counters {
   // car reflection), and the candidates that kept the memory decode (no live target, or the copy pass was full).
   std::atomic<std::uint64_t> target_copies{0};
   std::atomic<std::uint64_t> target_copy_misses{0};
+  // TASK-090 pace car wheels: car textures copied from their own job's target copy (taken by the GS worker right
+  // before that job executed), and the copies of those placed in an atlas.
+  std::atomic<std::uint64_t> job_target_items{0};
+  std::atomic<std::uint64_t> job_target_copies{0};
   // TASK-090 C0: car and world ranges drawn with a depth pre-pass (they can discard and write depth), over all ticks.
   std::atomic<std::uint64_t> depth_prepass_draws{0};
   // TASK-090 ghost: car items drawn with a SCANMSK row mask (2 or 3), over all ticks.
