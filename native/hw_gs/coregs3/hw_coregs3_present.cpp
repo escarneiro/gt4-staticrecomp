@@ -921,6 +921,13 @@ struct PresentLayer::Impl {
   double pipeline_wait_ms = 0.0;     // and how long in total
   std::uint64_t builds_behind = 0;   // displayed frames drawn with an older build (the builder did not keep up)
   double cut_wait_ms = 100.0;        // GT4_COREGS3_CUT_WAIT_MS: the wait for a new shot's build (0: none, the A/B)
+  // TASK-090 El Capitan freeze: when the newest build is this many VBlanks older than the GS worker (the capture
+  // refused the frames since, or the builder is stuck), the layer draws nothing and lets CoreGS 2.0's own 3D show,
+  // instead of a frozen picture. GT4_COREGS3_STALE_VBLANKS (0: never, the A/B).
+  std::uint64_t stale_vblanks = 30;
+  std::atomic<std::uint64_t> last_worker_vblank{0};
+  std::atomic<bool> layer_stale{false};
+  std::atomic<std::uint64_t> stale_frames{0};  // guest frames the layer stood down for
   std::atomic<bool> shot_mismatch{false};  // the displayed frame's build is of another shot: the layer draws nothing
   std::uint64_t shot_mismatches = 0;  // displayed frames left undrawn for that
   // TASK-090 C0: world items the rule refused for their VU1 program, per raw dispatch (0xFFFFFFFF: no valid run),
@@ -4192,6 +4199,11 @@ struct PresentLayer::Impl {
                    static_cast<unsigned long long>(display_lag), static_cast<unsigned long long>(builds_skipped),
                    static_cast<unsigned long long>(builds_behind), static_cast<unsigned long long>(shot_mismatches),
                    static_cast<unsigned long long>(pipeline_waits), pipeline_wait_ms);
+    if (timing.on && timing.frames % PhaseTimes::kReportFrames == 0)
+      std::fprintf(stderr, "[coregs3] present stale: guest frames with CoreGS 2.0's 3D because the newest build was over %llu "
+                   "VBlanks old: %llu\n",
+                   static_cast<unsigned long long>(stale_vblanks),
+                   static_cast<unsigned long long>(stale_frames.load(std::memory_order_relaxed)));
     if (timing.on && timing.frames % PhaseTimes::kReportFrames == 0 && atlas_persistent)
       std::fprintf(stderr,
                    "[coregs3] persistent atlas: %zu entries in %zu shelves (%u free rows), placed %llu, evicted %llu, "
@@ -4389,6 +4401,7 @@ struct PresentLayer::Impl {
     const bool trace_claim = claim_trace != nullptr && worker_vblank >= std::strtoull(claim_trace, nullptr, 10) &&
                              worker_vblank <= std::strtoull(trace_last != nullptr ? trace_last + 1 : claim_trace,
                                                             nullptr, 10);
+    last_worker_vblank.store(worker_vblank, std::memory_order_relaxed);
     if (pipeline_active()) return note_guest_frame_pipelined(worker_vblank, trace_claim);
     // TASK-090 C0: a frame whose VU1 jobs the GS worker has run (V + 1 <= worker_vblank - 1), so every item finds its
     // own job record; claiming the newest published frame bound the course to the record an older frame left at the
@@ -5177,6 +5190,8 @@ struct PresentLayer::Impl {
     }
     // TASK-090 camera cuts: the only build at hand is of another shot than the base shows; nothing is drawn.
     if (shot_mismatch) return true;
+    // TASK-090 El Capitan freeze: no recent build; CoreGS 2.0's 3D shows (replace_3d_now said so this frame).
+    if (layer_stale.load(std::memory_order_relaxed)) return true;
     const FrameBuild &fb = *front;
     if (std::getenv("GT4_COREGS3_ATLAS_DUMP") != nullptr)
       std::fprintf(stderr, "[coregs3] tick claimed %llu draws build %llu\n", static_cast<unsigned long long>(frame.vblank),
@@ -5542,6 +5557,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.build_wait_ms = std::max(0.0, std::strtod(wait, nullptr));
   if (const char *wait = std::getenv("GT4_COREGS3_CUT_WAIT_MS"); wait != nullptr)
     s.cut_wait_ms = std::max(0.0, std::strtod(wait, nullptr));
+  if (const char *stale = std::getenv("GT4_COREGS3_STALE_VBLANKS"); stale != nullptr)
+    s.stale_vblanks = std::strtoull(stale, nullptr, 10);
   if (s.async_build) {
     s.builder = std::thread([&s] { s.builder_main(); });
     // Registered after the statics the build reads were constructed, so it runs before their destructors. The frame
@@ -5585,9 +5602,21 @@ bool PresentLayer::replace_3d() const { return impl_->replace3d; }
 bool PresentLayer::replace_3d_now() {
   Impl &s = *impl_;
   if (!s.replace3d) return false;
-  if (!s.live_world_enabled) return true;
   const std::lock_guard<std::mutex> lock(s.world_mutex);
   const auto &build = *s.front;
+  // TASK-090 El Capitan freeze: a build far older than the GS worker would freeze the 3D; stand down instead.
+  const std::uint64_t worker = s.last_worker_vblank.load(std::memory_order_relaxed);
+  const bool stale = s.stale_vblanks != 0 && build.frame.vblank != ~0ull && worker > build.frame.vblank + s.stale_vblanks;
+  if (stale != s.layer_stale.load(std::memory_order_relaxed) && s.present_debug)
+    std::fprintf(stderr, "[coregs3] present %s at worker VBlank %llu (newest build %llu)\n",
+                 stale ? "stands down" : "resumes", static_cast<unsigned long long>(worker),
+                 static_cast<unsigned long long>(build.frame.vblank));
+  s.layer_stale.store(stale, std::memory_order_relaxed);
+  if (stale) {
+    s.stale_frames.fetch_add(1, std::memory_order_relaxed);
+    return false;
+  }
+  if (!s.live_world_enabled) return true;
   const std::uint64_t seen = build.world_items_drawn + build.world_items_lost;
   if (seen == 0) return true;
   return static_cast<double>(build.world_items_drawn) >= s.replace_min_coverage * static_cast<double>(seen);
