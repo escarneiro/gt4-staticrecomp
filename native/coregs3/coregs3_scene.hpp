@@ -143,7 +143,10 @@ inline constexpr std::uint32_t kMaxLightBlockQwords = 16u;
 // Bounds. They are capacities, not formats: a frame that would exceed one is refused as a whole (the plan's
 // per-frame fallback) and counted, never truncated.
 inline constexpr std::uint32_t kMaxDrawsPerFrame = 4096u;
-inline constexpr std::uint32_t kMaxItemsPerDraw = 256u;
+// TASK-090 Swiss Alps / Gymkhana black screens: 256 refused every frame of those courses (a draw of 425 items,
+// overflow 0x2), and the layer hid CoreGS 2.0's 3D with nothing drawn. The item table now grows with the draw
+// (CapturedItems), so the bound costs nothing until it is used.
+inline constexpr std::uint32_t kMaxItemsPerDraw = 4096u;
 // TASK-090 C0: 512 refused 910 frames of Tokyo R246's start (the grid and the city in view: overflow 0x4), and the live
 // present kept drawing the last published frame. The records are read on demand (no fixed-size storage).
 inline constexpr std::uint32_t kMaxTextureRecords = 2048u;
@@ -253,6 +256,29 @@ struct CapturedItem {
 };
 
 // One `pgluCallShape` call of the car pass.
+// The items of one draw. It was a fixed array of kMaxItemsPerDraw items (about 86 KB per draw, copied whole with
+// every draw and frame); it now holds only the items written. Writing an index grows the table to it; reading an
+// index that was never written gives a default item, as the zeroed array did. Iteration covers the written items.
+class CapturedItems {
+ public:
+  CapturedItem &operator[](std::size_t index) {
+    if (index >= items_.size()) items_.resize(index + 1);
+    return items_[index];
+  }
+  const CapturedItem &operator[](std::size_t index) const {
+    static const CapturedItem kEmpty{};
+    return index < items_.size() ? items_[index] : kEmpty;
+  }
+  std::size_t size() const { return items_.size(); }
+  std::vector<CapturedItem>::iterator begin() { return items_.begin(); }
+  std::vector<CapturedItem>::iterator end() { return items_.end(); }
+  std::vector<CapturedItem>::const_iterator begin() const { return items_.begin(); }
+  std::vector<CapturedItem>::const_iterator end() const { return items_.end(); }
+
+ private:
+  std::vector<CapturedItem> items_;
+};
+
 struct CapturedDraw {
   std::uint32_t sequence = 0;  // per-frame draw ordinal, in guest call order
   std::uint32_t pass = 0;      // PassId
@@ -322,7 +348,7 @@ struct CapturedDraw {
   std::uint32_t morph_factor_pgl = 0;
   std::uint32_t morph_factor_valid = 0;
   std::uint32_t morph_uploads = 0;
-  CapturedItem items[kMaxItemsPerDraw] = {};
+  CapturedItems items;
 };
 
 // The morph blend state of one draw (format version 6). `valid` is true only when the chain upload was observed, i.e.
