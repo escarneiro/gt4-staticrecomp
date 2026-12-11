@@ -88,6 +88,16 @@ bool world_job_order_pairing() {
   return enabled;
 }
 
+// TASK-090 Fuji sky: GT4_COREGS3_UNTEXTURED_PAIR_TME_OFF=0 lets a UV-less item without a texture record pair with any
+// same-sized stream of its job again, textured or not (the A/B; see its use below).
+bool untextured_pair_needs_tme_off() {
+  static const bool enabled = [] {
+    const char *text = std::getenv("GT4_COREGS3_UNTEXTURED_PAIR_TME_OFF");
+    return text == nullptr || std::strcmp(text, "0") != 0;
+  }();
+  return enabled;
+}
+
 std::uint32_t bits(std::uint64_t value, unsigned low, unsigned high) {
   const std::uint64_t mask = high - low == 63 ? ~0ull : ((1ull << (high - low + 1)) - 1ull);
   return static_cast<std::uint32_t>((value >> low) & mask);
@@ -1099,11 +1109,21 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
           // Speed Ring's dome is four 54-vertex items in one job, so the items take the job's streams in emission order
           // (the first one no earlier UV-less item took). An item left with none stays unpaired, as before; one that has
           // to reuse a stream is counted.
+          // TASK-090 Fuji sky: one VU1 job can emit course records before the dome's (Fuji, VBlank 4000: the dome's
+          // 64/12-vertex PRIM 0x2C records follow 64-vertex PRIM 0x1C course records in the same job). An item without a
+          // texture record is drawn untextured, so, as on the car path, it pairs only with a stream whose PRIM has TME
+          // off; a textured stream it passes over is counted. GT4_COREGS3_UNTEXTURED_PAIR_TME_OFF=0 turns this off.
           if (candidates.empty() && uvs.empty() && item_overlay != nullptr &&
               item_overlay->kind == vram::kRecordJobTexture) {
+            const bool needs_tme_off = !has_record && untextured_pair_needs_tme_off();
             std::size_t reused = streams.size();
             for (const std::size_t stream : streams_with(counts[draw_index][index])) {
               if (static_cast<std::uint32_t>(streams[stream].job & 0xFFFFFFFFull) != item_overlay->label) continue;
+              if (needs_tme_off &&
+                  (!streams[stream].state.prim_known || ((streams[stream].state.prim >> 4) & 1u) != 0)) {
+                counters.world_pair_no_uv_textured_skipped += 1;
+                continue;
+              }
               if (no_uv_streams_taken.count(stream) == 0) {
                 candidates.push_back({stream, 0.0, 0});
                 break;

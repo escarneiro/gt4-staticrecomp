@@ -420,6 +420,106 @@ void check_job_order_pairing() {
   require(binding.texture != nullptr, "the item is textured from the record's state");
 }
 
+// TASK-090 Fuji sky: a UV-less sky item (the dome: positions and colours, no texture record) pairs with a stream of
+// its own job that emitted its vertex count. At Fuji the dome's job first emits course records of the same counts with
+// PRIM 0x1C/0x3C; the item took the first of them, ran under that textured state without a texture, and was dropped
+// (the black band above the horizon). It must take the untextured (TME off) record that follows, and count the textured
+// one it passed over.
+std::vector<std::uint8_t> make_sky_packet(std::uint32_t count) {
+  std::vector<std::uint8_t> packet;
+  put_u32(packet, unpack(2, 0, 1, 0xC0, true, false));
+  put_u32(packet, 0x8000u | count);
+  put_u32(packet, 0x301E4000u);
+  put_u32(packet, 0x1412u);
+  put_u32(packet, 0);
+  put_u32(packet, unpack(2, 0, 4, 0x00, true, false));  // V3-32 positions x4
+  const float corners[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
+  for (const auto &corner : corners) {
+    put_u32(packet, float_bits(4096.0f * corner[0]));
+    put_u32(packet, float_bits(4096.0f * corner[1]));
+    put_u32(packet, 0u);
+  }
+  put_u32(packet, unpack(3, 2, 4, 0x80, true, true));  // V4-8 colour x4, no UV channel
+  for (int index = 0; index < 4; ++index) {
+    put_u8(packet, 35);
+    put_u8(packet, 49);
+    put_u8(packet, 70);
+    put_u8(packet, 128);
+  }
+  put_stmask(packet, 0x3F3F3F3Fu);
+  put_u32(packet, 0x10000000u | unpack(0, 2, 2, 0x40, true, true));  // masked V1-8 strip table x2
+  put_u8(packet, 1);
+  put_u8(packet, 6);
+  put_u8(packet, 0);
+  put_u8(packet, 0);
+  return packet;
+}
+
+// One GIF record of four XYZF2 vertices under `prim`, after its TEST write (0x5820D for the dome, 0x5820C otherwise).
+std::vector<std::uint8_t> make_plain_stream(std::uint32_t prim, std::uint64_t test) {
+  std::vector<std::uint8_t> tap;
+  put_packed_tag(tap, prim, {0xEu}, {ad_write(0x47u, test)});
+  std::vector<std::array<std::uint64_t, 2>> vertices;
+  for (int index = 0; index < 4; ++index) vertices.push_back({0x0100ull | (0x0100ull << 32), 200ull << 36});
+  put_packed_tag(tap, prim, std::vector<std::uint32_t>(vertices.size(), 0x4u), vertices);
+  return tap;
+}
+
+void check_untextured_pairs_tme_off() {
+  FrameSnapshot frame;
+  frame.vblank = 4000;
+  const std::vector<std::uint8_t> packet = make_sky_packet(4);
+  frame.packets = packet;
+  CapturedDraw draw = make_draw(0, kPassSky, packet, 0x00F0D2A0u);
+  set_program(draw, 0x1508u);
+  frame.draws.push_back(draw);
+  const SlmImage default_image = make_image(0x11223344u);
+  VramRecord job_record;
+  job_record.kind = vram::kRecordJobTexture;
+  job_record.label = 438612u;
+  job_record.windows = {{0x3F28u, 4u}};
+  job_record.bytes.resize(4u * vram::kBlockBytes, 0u);
+  std::map<std::uint32_t, const VramRecord *> job_records;
+  job_records[438612u] = &job_record;
+  JobTextureImages job_images;
+  job_images.records = &job_records;
+  const std::vector<std::uint8_t> course = make_plain_stream(0x1Cu, 0x0005820Cull);  // the job's course record
+  const std::vector<std::uint8_t> dome = make_plain_stream(0x2Cu, 0x0005820Dull);    // the dome's own record
+  std::vector<std::uint8_t> tap_stream = course;
+  tap_stream.insert(tap_stream.end(), dome.begin(), dome.end());
+  TapFileRecord source_record;
+  source_record.kind = kTapKindSource;
+  source_record.job = 438612u;
+  source_record.vblank = frame.vblank;
+  source_record.address = 0x00F0D2A0u;
+  TapFileRecord course_record;
+  course_record.kind = kTapKindGif;
+  course_record.job = 438612u;
+  course_record.vblank = frame.vblank;
+  course_record.bytes = static_cast<std::uint32_t>(course.size());
+  TapFileRecord dome_record = course_record;
+  dome_record.bytes = static_cast<std::uint32_t>(dome.size());
+  dome_record.offset = course.size();  // the dome's payload follows the course record's in the stream
+  std::vector<TapFileRecord> tap_records{source_record, course_record, dome_record};
+  TextureFrameOptions options;
+  options.use_tap = true;
+  options.world_channels = true;
+  options.job_textures = &job_images;
+  FrameTextureTable table;
+  TextureFrameCounters counters;
+  std::string error;
+  require(build_frame_texture_table(frame, default_image, tap_stream.data(), tap_records, options, table, counters,
+                                    error),
+          "the sky binding table builds");
+  require(table.draws.size() == 1 && table.draws[0].size() == 1, "one sky item");
+  const TextureBinding &binding = table.draws[0][0];
+  require(counters.world_pair_no_uv_job == 1 && counters.world_pair_no_uv_job_ambiguous == 0,
+          "the UV-less sky item is paired by its job and vertex count, once");
+  require(counters.world_pair_no_uv_textured_skipped == 1, "the job's textured record of the same size is passed over");
+  require(binding.state.prim_known && binding.state.prim == 0x2Cu, "the item runs under the dome's PRIM (TME off)");
+  require(binding.state.test_known && binding.state.test == 0x0005820Dull, "the item takes the dome record's TEST");
+}
+
 // ---- The render integration ----
 
 struct SolidTexture {
@@ -802,6 +902,7 @@ int main() {
     check_binding(true);
     check_binding(false);
     check_job_order_pairing();
+    check_untextured_pairs_tme_off();
     check_render();
     check_car_second_pass(true);
     check_car_second_pass(false);

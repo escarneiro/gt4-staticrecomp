@@ -118,6 +118,7 @@ struct TextureFrameCounters {
   std::uint64_t world_texture_pair_tiebreak = 0;  // texture state from a tied stream that matched the item's record
   std::uint64_t world_pair_no_uv_job = 0;           // UV-less world items paired by their own job and vertex count
   std::uint64_t world_pair_no_uv_job_ambiguous = 0; // ... where every such stream was already taken (one reused)
+  std::uint64_t world_pair_no_uv_textured_skipped = 0;  // ... same-sized streams of the job passed over: TME on, no record
   std::uint64_t world_texture_pair_own_job = 0;   // a UV tie narrowed to the streams of the item's own VU1 job
   std::uint64_t world_pair_tie_order = 0;         // a UV tie in the own job resolved by emission order (C0)
   std::uint64_t world_pair_tie_reused = 0;        // ... where every tied stream was already taken (the first reused)
