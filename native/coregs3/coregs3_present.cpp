@@ -394,6 +394,7 @@ void note_world_frame(const WorldFrameCounters &counts) noexcept {
   add(c.world_fog_missing, counts.fog_missing);
   add(c.world_back_faces_culled, counts.back_faces_culled);
   add(c.world_adc_front_kept, counts.adc_front_kept);
+  add(c.world_near_dropped, counts.near_dropped);
   add(c.world_colour_emitted, counts.colour_emitted);
   add(c.world_colour_emitted_missing, counts.colour_emitted_missing);
   add(c.world_uv_emitted, counts.uv_emitted);

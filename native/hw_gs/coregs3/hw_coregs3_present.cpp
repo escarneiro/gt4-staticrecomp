@@ -563,6 +563,9 @@ struct PresentLayer::Impl {
   bool depth_prepass = true;
   // TASK-090 C0: drop the world triangles the VU1 culled as back faces (GT4_COREGS3_BACK_FACES=draw is the A/B).
   bool cull_back_faces = true;
+  // TASK-090 Trial Mountain buried car: the back-face rule also culls VU1-skipped (ADC) world triangles that cross the
+  // camera plane, facing by the homogeneous determinant (GT4_COREGS3_NEAR_CULL=0 is the A/B).
+  bool near_cull = true;
   // TASK-090 C0: every alpha-test failure discards (KEEP) instead of the item's TEST.AFAIL (GT4_COREGS3_AFAIL=keep,
   // the A/B).
   bool alpha_fail_keep = false;
@@ -3705,6 +3708,35 @@ struct PresentLayer::Impl {
       const auto triangle_kick = [&](std::size_t at) {
         return static_cast<std::uint32_t>(std::max({mesh.indices[at], mesh.indices[at + 1], mesh.indices[at + 2]}));
       };
+      // The facing of a triangle's part in front of the camera, for a triangle that crosses the camera plane (a corner
+      // at clip w <= 0, where the screen sign is undefined): the sign of det[x y w] of its clip corners, which equals
+      // the screen area's sign wherever all three w are positive and is the facing of the clipped part otherwise.
+      // 0 when no corner crosses the plane.
+      const auto triangle_crossing_sign = [&](std::size_t at, const WorldPush &push) {
+        double c[3][3];
+        bool crossing = false;
+        for (int corner = 0; corner < 3; ++corner) {
+          const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[at + corner]];
+          float p[3];
+          if (source.has_lane_position) {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = static_cast<float>(source.lane_position[axis]);
+          } else if (source.has_raw_position) {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = static_cast<float>(source.raw_position[axis]);
+          } else {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = source.position[axis];
+          }
+          const int rows[3] = {0, 1, 3};
+          for (int k = 0; k < 3; ++k)
+            c[corner][k] = static_cast<double>(push.columns[rows[k]]) * p[0] + push.columns[4 + rows[k]] * p[1] +
+                           push.columns[8 + rows[k]] * p[2] + push.columns[12 + rows[k]];
+          if (!(c[corner][2] > 0.0)) crossing = true;
+        }
+        if (!crossing) return 0;
+        const double det = c[0][0] * (c[1][1] * c[2][2] - c[2][1] * c[1][2]) -
+                           c[1][0] * (c[0][1] * c[2][2] - c[2][1] * c[0][2]) +
+                           c[2][0] * (c[0][1] * c[1][2] - c[1][1] * c[0][2]);
+        return det > 0.0 ? 1 : det < 0.0 ? -1 : 0;
+      };
       const auto triangle_screen_sign = [&](std::size_t at, const WorldPush &push) {
         float sx[3], sy[3];
         for (int corner = 0; corner < 3; ++corner) {
@@ -3821,6 +3853,13 @@ struct PresentLayer::Impl {
           if (kick < current_adc->size() && (*current_adc)[kick] != 0) {
             if (current_back_sign != 0 && triangle_screen_sign(triangle, current.push) == current_back_sign) {
               ++counts.back_faces_culled;
+              continue;
+            }
+            // A skipped triangle crossing the camera plane has no screen sign: its part in front of the camera faces by
+            // the homogeneous determinant. One facing away is a back face the VU1's clipper culls (Trial Mountain
+            // VBlank 3,000: a grass bank seen from behind beside a trackside camera, drawn over the whole screen).
+            if (near_cull && current_back_sign != 0 && triangle_crossing_sign(triangle, current.push) == current_back_sign) {
+              ++counts.near_dropped;
               continue;
             }
             ++counts.adc_front_kept;
@@ -5391,6 +5430,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
       return false;
     }
   }
+  if (const char *text = std::getenv("GT4_COREGS3_NEAR_CULL"); text != nullptr && std::strcmp(text, "0") == 0)
+    s.near_cull = false;
   if (const char *text = std::getenv("GT4_COREGS3_SCANMSK"); text != nullptr && std::strcmp(text, "0") == 0)
     s.scanmsk = false;
   if (const char *prepass = std::getenv("GT4_COREGS3_DEPTH_PREPASS"); prepass != nullptr) {
