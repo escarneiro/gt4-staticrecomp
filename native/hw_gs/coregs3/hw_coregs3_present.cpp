@@ -566,6 +566,9 @@ struct PresentLayer::Impl {
   // TASK-090 Trial Mountain buried car: the back-face rule also culls VU1-skipped (ADC) world triangles that cross the
   // camera plane, facing by the homogeneous determinant (GT4_COREGS3_NEAR_CULL=0 is the A/B).
   bool near_cull = true;
+  // TASK-090 Apricot Hill Dunlop arch: an item with no triangle sent to the GS drops every skipped triangle that crosses
+  // the camera plane, whatever its facing (GT4_COREGS3_NEAR_UNKNOWN=0 is the A/B).
+  bool near_unknown_cull = true;
   // TASK-090 C0: every alpha-test failure discards (KEEP) instead of the item's TEST.AFAIL (GT4_COREGS3_AFAIL=keep,
   // the A/B).
   bool alpha_fail_keep = false;
@@ -3864,6 +3867,15 @@ struct PresentLayer::Impl {
               ++counts.near_dropped;
               continue;
             }
+            // An item the VU1 sent nothing of: every triangle of it was culled or clipped, and its back-face sign is only
+            // the course's winding guess. A skipped triangle of it that crosses the camera plane was clipped away by the
+            // VU1, whatever its facing, so it is not drawn (Apricot Hill VBlank 6,250: the arch's shadow on the road,
+            // drawn over the whole screen as a dark slab while the car drives under the Dunlop arch).
+            if (near_cull && near_unknown_cull && current.drawn_negative == 0 && current.drawn_positive == 0 &&
+                triangle_crossing_sign(triangle, current.push) != 0) {
+              ++counts.near_dropped;
+              continue;
+            }
             ++counts.adc_front_kept;
           }
         }
@@ -5442,6 +5454,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
   }
   if (const char *text = std::getenv("GT4_COREGS3_NEAR_CULL"); text != nullptr && std::strcmp(text, "0") == 0)
     s.near_cull = false;
+  if (const char *text = std::getenv("GT4_COREGS3_NEAR_UNKNOWN"); text != nullptr && std::strcmp(text, "0") == 0)
+    s.near_unknown_cull = false;
   if (const char *text = std::getenv("GT4_COREGS3_SCANMSK"); text != nullptr && std::strcmp(text, "0") == 0)
     s.scanmsk = false;
   if (const char *prepass = std::getenv("GT4_COREGS3_DEPTH_PREPASS"); prepass != nullptr) {
