@@ -268,6 +268,12 @@ std::uint32_t resolve_world_dispatch(std::uint32_t raw_dispatch, const VifPacket
   // integer-to-float pre-pass the car trim program 0x0748 also runs (positions ITOF0, UVs ITOF12, TOPS+0x80 ITOF0)
   // ahead of its lighting. Decoded as the main view (the same layout and UV convention); its colour is the emitted one.
   if (dispatch == 0x0E60u) return 0x0080u;
+  // 0x0118 (the Beginner course, about 400 course items a frame while the game runs them through ITOP 0x23): the same
+  // course items the game runs as the main view (ITOP 0x10) a few frames later, with the same MSCAL entries and item
+  // counts per entry. Decoded with the main view's layout, every one passes the shape rule. ITOP 0x23 enters the nine-qword lighting loop at 0x0118 (coregs3_lighting.hpp,
+  // nine_qword_pow4) without its prologue. Decoded as the main view; its colour is the emitted one (no modelled
+  // lighting program, as for 0x0E60). Measured: VBlanks 3990-4038 of bug_beginnerc.rec.
+  if (dispatch == 0x0118u) return 0x0080u;
   if (dispatch != 0x14F8u) return dispatch;
   const WorldFamilyFacts facts = world_family_facts(packet);
   const bool two_keys = facts.descriptor && facts.count != 0 && facts.positions_at_20 >= facts.count &&

@@ -147,6 +147,7 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
   case 0x0E60u:  // TASK-090: Tsukuba's and the Nordschleife's lit course program: the main view's layout, emitted colour
   case 0x10A8u:  // TASK-090: Tokyo R246's environment-mapped course items: main-view positions, emitted colour and UV
   case 0x0B28u:  // TASK-090: Tsukuba's two-key course program, accepted when both keys are equal (the shape rule)
+  case 0x0118u:  // TASK-090: the Beginner course's lit course program (the same packets as the main view, emitted colour)
     if (world_program_excluded(item.dispatch)) return WorldExclusion::itop_other;
     break;
   default:
