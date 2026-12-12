@@ -189,6 +189,9 @@ struct WorldRange {
   std::uint32_t count = 0;  // vertices (a multiple of three)
   bool sky = false;         // the sky pass: drawn as the background, no depth test or write
   bool may_discard = true;  // TASK-090 C0: a fragment can fail the alpha test (set by mark_discarding_ranges)
+  // TASK-090 Trial Mountain buried car: the item's ZBUF.ZMSK is 0 (the GS writes its depth). The road's surface layers
+  // run with ZMSK 1; drawn with depth write they hid the bottom of the car's tyres and its shadow.
+  bool depth_write = true;
   // TASK-090 C0 diagnostics (GT4_COREGS3_WORLD_PROBE): the captured draw and item, the item's packet address and the
   // paired stream's job. Reports only.
   std::uint64_t sequence = 0;
@@ -569,6 +572,9 @@ struct PresentLayer::Impl {
   // TASK-090 Apricot Hill Dunlop arch: an item with no triangle sent to the GS drops every skipped triangle that crosses
   // the camera plane, whatever its facing (GT4_COREGS3_NEAR_UNKNOWN=0 is the A/B).
   bool near_unknown_cull = true;
+  // TASK-090 Trial Mountain buried car: a world item with ZBUF.ZMSK=1 draws without depth write, as the GS does
+  // (GT4_COREGS3_WORLD_ZMSK=0 is the A/B: every world item writes depth, as before).
+  bool world_zmsk = true;
   // TASK-090 C0: every alpha-test failure discards (KEEP) instead of the item's TEST.AFAIL (GT4_COREGS3_AFAIL=keep,
   // the A/B).
   bool alpha_fail_keep = false;
@@ -3606,6 +3612,7 @@ struct PresentLayer::Impl {
         push.alpha = static_cast<std::uint32_t>(state.alpha & 0xFFFFFFFFu);
         push.fbmsk = state.fbmsk;
         push.fog_colour = state.fog_colour & 0xFFFFFFu;
+        next.depth_write = !(world_zmsk && state.zmsk != 0);
         std::uint32_t flags = 0;
         const bool alpha_test = (state.test & 1u) != 0;
         const std::uint32_t afail = static_cast<std::uint32_t>((state.test >> 12) & 3u);
@@ -4955,14 +4962,16 @@ struct PresentLayer::Impl {
           ++index;
           continue;
         }
-        if (!depth_prepass || !range.may_discard) {
-          const AttachRoute route =
-              attach_route(range.push, false, true, range.may_discard, true, depth_prepass, fragment_post);
+        // A ZMSK range writes no depth: no pre-pass, its colour drawn with depth write off.
+        if (!depth_prepass || !range.may_discard || !range.depth_write) {
+          const AttachRoute route = attach_route(range.push, false, true, range.may_discard, range.depth_write,
+                                                 depth_prepass, fragment_post);
           ++routes[static_cast<std::size_t>(route)];
-          const bool attach = attach_enabled && attachable(route);
+          const bool attach = attach_enabled && attachable(route) && route != AttachRoute::rgb_only;
           use_attach(attach);
-          // (rgb_only needs a discard: never on this branch.)
-          bind_world(attach ? world_attach[0][static_cast<int>(route)] : world_pipeline);
+          // (rgb_only needs the two-draw split: such a ZMSK range takes the plain no-write pipeline.)
+          bind_world(attach ? world_attach[range.depth_write ? 0 : 1][static_cast<int>(route)]
+                            : range.depth_write ? world_pipeline : world_nodepth_pipeline);
           draw_world_range(range);
           attach_draws += attach ? 1u : 0u;
           ++index;
@@ -5456,6 +5465,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.near_cull = false;
   if (const char *text = std::getenv("GT4_COREGS3_NEAR_UNKNOWN"); text != nullptr && std::strcmp(text, "0") == 0)
     s.near_unknown_cull = false;
+  if (const char *text = std::getenv("GT4_COREGS3_WORLD_ZMSK"); text != nullptr && std::strcmp(text, "0") == 0)
+    s.world_zmsk = false;
   if (const char *text = std::getenv("GT4_COREGS3_SCANMSK"); text != nullptr && std::strcmp(text, "0") == 0)
     s.scanmsk = false;
   if (const char *prepass = std::getenv("GT4_COREGS3_DEPTH_PREPASS"); prepass != nullptr) {
