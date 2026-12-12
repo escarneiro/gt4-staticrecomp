@@ -274,6 +274,11 @@ std::uint32_t resolve_world_dispatch(std::uint32_t raw_dispatch, const VifPacket
   // nine_qword_pow4) without its prologue. Decoded as the main view; its colour is the emitted one (no modelled
   // lighting program, as for 0x0E60). Measured: VBlanks 3990-4038 of bug_beginnerc.rec.
   if (dispatch == 0x0118u) return 0x0080u;
+  // 0x0CA8 (New York: the road and barriers of whole stretches, about 20 course items a frame; also a few on the
+  // Beginner course): the Phong-style specular program (journal 2026-11-10). Decoded with the main view's layout, every
+  // item passes the shape rule and the road is drawn as CoreGS 2.0 draws it (bug_ny.rec 9300-9900). Its colour is the
+  // emitted one (no modelled lighting program).
+  if (dispatch == 0x0CA8u) return 0x0080u;
   if (dispatch != 0x14F8u) return dispatch;
   const WorldFamilyFacts facts = world_family_facts(packet);
   const bool two_keys = facts.descriptor && facts.count != 0 && facts.positions_at_20 >= facts.count &&
