@@ -71,6 +71,9 @@ namespace {
 constexpr VkFormat kTargetFormat = VK_FORMAT_R32_UINT;
 constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;
 constexpr std::uint32_t kMaxVerticesPerFrame = 1u << 20;  // 1,048,576 vertices = 16 MiB; a night frame uses ~12k
+// TASK-090 Apricot Hill: a triangle edge longer than half the 16-bit model position range is a strip join (see
+// near_span), never a surface.
+constexpr float kStripJoinSpan = 32768.0f;
 constexpr VkDeviceSize kInitialVertexBytes = 1u << 20;
 
 // TASK-090 live world. The decoded textures are RGBA8 in one storage image; the world vertex stage reads the captured
@@ -579,6 +582,11 @@ struct PresentLayer::Impl {
   // (Apricot Hill VBlank 6,250: the items under the Dunlop arch get none, and clipped here they covered the screen)
   // (GT4_COREGS3_NEAR_CLIP=0 is the A/B).
   bool near_clip = true;
+  // TASK-090 Apricot Hill Dunlop arch band: a skipped triangle that crosses the camera plane and has an edge longer
+  // than half the 16-bit position range is a strip join between two far-apart runs of the mesh, never a surface: the
+  // VU1 draws nothing of it (no clip pieces, nothing in CoreGS 2.0). It is dropped whatever its item's other triangles
+  // say (GT4_COREGS3_NEAR_SPAN=0 is the A/B).
+  bool near_span = true;
   // TASK-090 Trial Mountain buried car: a world item with ZBUF.ZMSK=1 draws without depth write, as the GS does
   // (GT4_COREGS3_WORLD_ZMSK=0 is the A/B: every world item writes depth, as before).
   bool world_zmsk = true;
@@ -3749,6 +3757,22 @@ struct PresentLayer::Impl {
         }
         return below;
       };
+      // The largest per-axis distance between two corners of a triangle, in model units.
+      const auto triangle_span = [&](std::size_t at) {
+        float p[3][3];
+        for (int corner = 0; corner < 3; ++corner) {
+          const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[at + corner]];
+          for (int axis = 0; axis < 3; ++axis)
+            p[corner][axis] = source.has_lane_position  ? static_cast<float>(source.lane_position[axis])
+                              : source.has_raw_position ? static_cast<float>(source.raw_position[axis])
+                                                        : source.position[axis];
+        }
+        float span = 0.0f;
+        for (int axis = 0; axis < 3; ++axis)
+          span = std::max({span, std::fabs(p[0][axis] - p[1][axis]), std::fabs(p[1][axis] - p[2][axis]),
+                           std::fabs(p[2][axis] - p[0][axis])});
+        return span;
+      };
       const auto triangle_crossing_sign = [&](std::size_t at, const WorldPush &push) {
         double c[3][3];
         bool crossing = false;
@@ -3909,6 +3933,13 @@ struct PresentLayer::Impl {
             // the course's winding guess. A skipped triangle of it that crosses the camera plane was clipped away by the
             // VU1, whatever its facing, so it is not drawn (Apricot Hill VBlank 6,250: the arch's shadow on the road,
             // drawn over the whole screen as a dark slab while the car drives under the Dunlop arch).
+            // A strip join: an edge over half the 16-bit position range (Apricot Hill VBlank 6,200: 65,180 units, the
+            // arch's shadow drawn as a dark band across the road; the VU1 sent no piece of it).
+            if (near_cull && near_span && triangle_span(triangle) > kStripJoinSpan &&
+                triangle_crossing_sign(triangle, current.push) != 0) {
+              ++counts.near_dropped;
+              continue;
+            }
             if (near_cull && near_clip && current_clip_pieces && corner_clip_z(triangle, current.push, clip_z)) {
               clip_near = true;
             } else if (near_cull && near_unknown_cull && current.drawn_negative == 0 && current.drawn_positive == 0 &&
@@ -5542,6 +5573,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.near_cull = false;
   if (const char *text = std::getenv("GT4_COREGS3_NEAR_UNKNOWN"); text != nullptr && std::strcmp(text, "0") == 0)
     s.near_unknown_cull = false;
+  if (const char *text = std::getenv("GT4_COREGS3_NEAR_SPAN"); text != nullptr && std::strcmp(text, "0") == 0)
+    s.near_span = false;
   if (const char *text = std::getenv("GT4_COREGS3_NEAR_CLIP"); text != nullptr && std::strcmp(text, "0") == 0)
     s.near_clip = false;
   if (const char *text = std::getenv("GT4_COREGS3_WORLD_ZMSK"); text != nullptr && std::strcmp(text, "0") == 0)
