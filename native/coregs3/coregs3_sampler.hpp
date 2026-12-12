@@ -176,6 +176,10 @@ struct TextureBinding {
   // item's mesh order. Empty when the item was not paired. The world build drops a triangle the VU1 culled as a back
   // face (L5-COREGS3.md at git 1fbd6bf5, "back faces").
   std::vector<std::uint8_t> vertex_adc;
+  // TASK-090 Tokyo noise: the item's VU1 job also sent near-plane clip pieces with the item's texture (small records of at
+  // most kClipPieceVertices vertices, TBP0 and PSM equal to the paired record's). The VU1 clipped this item's crossing
+  // triangles instead of dropping them, so the world build clips them too.
+  bool near_clip_pieces = false;
   // TASK-090 C0: the paired stream's per-vertex emitted colour (R | G << 8 | B << 16 | A << 24), in mesh order; empty
   // when unpaired or the record carried none. A course item whose VU1 lighting program is not modelled takes it.
   std::vector<std::uint32_t> vertex_rgba;

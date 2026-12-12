@@ -572,6 +572,13 @@ struct PresentLayer::Impl {
   // TASK-090 Apricot Hill Dunlop arch: an item with no triangle sent to the GS drops every skipped triangle that crosses
   // the camera plane, whatever its facing (GT4_COREGS3_NEAR_UNKNOWN=0 is the A/B).
   bool near_unknown_cull = true;
+  // TASK-090 Tokyo noise: the VU1 clips a skipped triangle that crosses its near plane (clip z = 0, the matrix's own
+  // z row: w ~ 2 in a race view) and sends the part beyond it as separate small GS packets. Such a triangle is clipped
+  // at that plane here and its far part drawn, in place of the two rules above that drop it or draw all of it in front
+  // of the camera. Only for an item whose job sent such pieces with its texture: the VU1 does not clip every item
+  // (Apricot Hill VBlank 6,250: the items under the Dunlop arch get none, and clipped here they covered the screen)
+  // (GT4_COREGS3_NEAR_CLIP=0 is the A/B).
+  bool near_clip = true;
   // TASK-090 Trial Mountain buried car: a world item with ZBUF.ZMSK=1 draws without depth write, as the GS does
   // (GT4_COREGS3_WORLD_ZMSK=0 is the A/B: every world item writes depth, as before).
   bool world_zmsk = true;
@@ -3712,6 +3719,7 @@ struct PresentLayer::Impl {
       // indices, for strips and lists alike), and the sign of the triangle's screen area under the range's columns (0
       // when a corner is at or behind the eye, or the triangle is edge-on).
       const std::vector<std::uint8_t> *current_adc = nullptr;
+      bool current_clip_pieces = false;  // the item's job sent near-plane clip pieces (TextureBinding::near_clip_pieces)
       const std::vector<std::uint32_t> *current_rgba = nullptr;  // the emitted colours of the current item, if used
       const std::vector<std::array<float, 2>> *current_uv = nullptr;  // its emitted texture coordinates, if used
       int current_back_sign = 0;
@@ -3722,6 +3730,25 @@ struct PresentLayer::Impl {
       // at clip w <= 0, where the screen sign is undefined): the sign of det[x y w] of its clip corners, which equals
       // the screen area's sign wherever all three w are positive and is the facing of the clipped part otherwise.
       // 0 when no corner crosses the plane.
+      // The clip-space z of a triangle's corners (the matrix's z row): the VU1 keeps the part with z >= 0.
+      const auto corner_clip_z = [&](std::size_t at, const WorldPush &push, double out[3]) {
+        bool below = false;
+        for (int corner = 0; corner < 3; ++corner) {
+          const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[at + corner]];
+          float p[3];
+          if (source.has_lane_position) {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = static_cast<float>(source.lane_position[axis]);
+          } else if (source.has_raw_position) {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = static_cast<float>(source.raw_position[axis]);
+          } else {
+            for (int axis = 0; axis < 3; ++axis) p[axis] = source.position[axis];
+          }
+          out[corner] = static_cast<double>(push.columns[2]) * p[0] + static_cast<double>(push.columns[6]) * p[1] +
+                        static_cast<double>(push.columns[10]) * p[2] + push.columns[14];
+          if (out[corner] < 0.0) below = true;
+        }
+        return below;
+      };
       const auto triangle_crossing_sign = [&](std::size_t at, const WorldPush &push) {
         double c[3][3];
         bool crossing = false;
@@ -3850,15 +3877,19 @@ struct PresentLayer::Impl {
               if (determinant != 0.0) current_back_sign = determinant < 0.0 ? -1 : 1;
             }
             current_adc = &adc;
+            current_clip_pieces = binding->near_clip_pieces;
             current.back_sign = current_back_sign;
           } else {
             current_adc = nullptr;
+            current_clip_pieces = false;
           }
           current_fog_on = (current.push.flags & kWorldFlagFog) != 0;
           current.first = static_cast<std::uint32_t>(b.world_vertices.size());
           if (current_fog_on && current_fog != nullptr) ++counts.fog_items;
         }
         bool adc_skipped = false;
+        bool clip_near = false;
+        double clip_z[3] = {0.0, 0.0, 0.0};
         if (current_adc != nullptr) {
           const std::uint32_t kick = triangle_kick(triangle) - current_first;
           if (kick < current_adc->size() && (*current_adc)[kick] != 0) {
@@ -3878,8 +3909,10 @@ struct PresentLayer::Impl {
             // the course's winding guess. A skipped triangle of it that crosses the camera plane was clipped away by the
             // VU1, whatever its facing, so it is not drawn (Apricot Hill VBlank 6,250: the arch's shadow on the road,
             // drawn over the whole screen as a dark slab while the car drives under the Dunlop arch).
-            if (near_cull && near_unknown_cull && current.drawn_negative == 0 && current.drawn_positive == 0 &&
-                triangle_crossing_sign(triangle, current.push) != 0) {
+            if (near_cull && near_clip && current_clip_pieces && corner_clip_z(triangle, current.push, clip_z)) {
+              clip_near = true;
+            } else if (near_cull && near_unknown_cull && current.drawn_negative == 0 && current.drawn_positive == 0 &&
+                       triangle_crossing_sign(triangle, current.push) != 0) {
               ++counts.near_dropped;
               continue;
             }
@@ -3894,6 +3927,7 @@ struct PresentLayer::Impl {
           ++counts.near_drawn_dropped;
           continue;
         }
+        WorldVertex corners[3];
         for (std::uint32_t corner = 0; corner < 3; ++corner) {
           const gt4::coregs3::MeshVertex &source = mesh.vertices[mesh.indices[triangle + corner]];
           WorldVertex vertex;
@@ -3943,8 +3977,51 @@ struct PresentLayer::Impl {
               ++counts.fog_missing;  // the 255 identity keeps the colour; counted, never guessed
             }
           }
-          b.world_vertices.push_back(vertex);
-          current.count += 1;
+          corners[corner] = vertex;
+        }
+        if (!clip_near) {
+          for (const WorldVertex &vertex : corners) b.world_vertices.push_back(vertex);
+          current.count += 3;
+          continue;
+        }
+        // Sutherland-Hodgman against clip z >= 0; clip-space linear weights are the perspective-correct ones, and the
+        // positions are affine in the model, so every attribute interpolates with the same weight.
+        const auto mix = [](const WorldVertex &a, const WorldVertex &c, double t) {
+          const auto lerp = [t](float x, float y) { return static_cast<float>(x + (y - x) * t); };
+          const auto lerp8 = [t](std::uint8_t x, std::uint8_t y) {
+            return static_cast<std::uint8_t>(std::lround(x + (static_cast<double>(y) - x) * t));
+          };
+          WorldVertex out = a;
+          out.x = lerp(a.x, c.x);
+          out.y = lerp(a.y, c.y);
+          out.z = lerp(a.z, c.z);
+          out.u = lerp(a.u, c.u);
+          out.v = lerp(a.v, c.v);
+          out.fog = lerp(a.fog, c.fog);
+          out.red = lerp8(a.red, c.red);
+          out.green = lerp8(a.green, c.green);
+          out.blue = lerp8(a.blue, c.blue);
+          out.alpha = lerp8(a.alpha, c.alpha);
+          return out;
+        };
+        WorldVertex polygon[4];
+        int count = 0;
+        for (int corner = 0; corner < 3; ++corner) {
+          const int next = (corner + 1) % 3;
+          const double d0 = clip_z[corner], d1 = clip_z[next];
+          if (d0 >= 0.0) polygon[count++] = corners[corner];
+          if ((d0 >= 0.0) != (d1 >= 0.0)) polygon[count++] = mix(corners[corner], corners[next], d0 / (d0 - d1));
+        }
+        if (count < 3) {
+          ++counts.near_dropped;
+          continue;
+        }
+        ++counts.near_clipped;
+        for (int fan = 1; fan + 1 < count; ++fan) {
+          b.world_vertices.push_back(polygon[0]);
+          b.world_vertices.push_back(polygon[fan]);
+          b.world_vertices.push_back(polygon[fan + 1]);
+          current.count += 3;
         }
       }
       close_range();
@@ -5465,6 +5542,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.near_cull = false;
   if (const char *text = std::getenv("GT4_COREGS3_NEAR_UNKNOWN"); text != nullptr && std::strcmp(text, "0") == 0)
     s.near_unknown_cull = false;
+  if (const char *text = std::getenv("GT4_COREGS3_NEAR_CLIP"); text != nullptr && std::strcmp(text, "0") == 0)
+    s.near_clip = false;
   if (const char *text = std::getenv("GT4_COREGS3_WORLD_ZMSK"); text != nullptr && std::strcmp(text, "0") == 0)
     s.world_zmsk = false;
   if (const char *text = std::getenv("GT4_COREGS3_SCANMSK"); text != nullptr && std::strcmp(text, "0") == 0)

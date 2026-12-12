@@ -9,6 +9,7 @@
 #include <cstring>
 #include <map>
 #include <set>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 
@@ -413,6 +414,22 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
   }
 
   section_lap(counters.us_tap_streams);
+  // TASK-090 Tokyo noise: the VU1's near-plane clip pieces (a clipped triangle is sent as its own small record, after
+  // the item's record) by job and texture. A piece has a clipped edge close to the camera: on the near plane, clip
+  // z = 0 (the race projection's z row is 1.002 w - 2.002, so w = 1.998 and Q = 1/w = 0.50; measured Q 0.488-0.549), or
+  // on a side plane just beyond it (measured Q 0.386-0.397). Tokyo R246 VBlanks 3,000-6,600: 3- to 5-vertex records.
+  // An ordinary small record (a sign, a kerb quad) has no two vertices that close (Apricot Hill VBlank 6,250: none for
+  // the items under the Dunlop arch).
+  constexpr std::uint32_t kClipPieceVertices = 8;
+  constexpr float kNearPlaneQMin = 0.30f, kNearPlaneQMax = 0.60f;
+  std::set<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t>> clip_pieces;
+  for (const TapStream &stream : streams) {
+    if (stream.vertices < 3 || stream.vertices > kClipPieceVertices || !stream.tex0_known) continue;
+    int on_plane = 0;
+    for (const TapStream::Stq &sample : stream.stq)
+      if (sample.valid != 0 && sample.q >= kNearPlaneQMin && sample.q <= kNearPlaneQMax) ++on_plane;
+    if (on_plane >= 2) clip_pieces.insert({stream.job, stream.tbp0, stream.psm});
+  }
   // TASK-090 speed work: the streams of each vertex count, in stream order. Pairing only ever considers streams whose
   // vertex count equals the item's, so walking this list visits exactly the candidates the full walk accepted, in the
   // same order.
@@ -1393,6 +1410,8 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       }
       if (options.world_channels && matched) {
         binding.vertex_adc = streams[chosen].adc;
+        binding.near_clip_pieces = streams[chosen].tex0_known &&
+                                   clip_pieces.count({streams[chosen].job, streams[chosen].tbp0, streams[chosen].psm}) != 0;
         binding.vertex_rgba = streams[chosen].rgba;
         binding.vertex_uv.clear();
         bool any_uv = false;
