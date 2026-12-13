@@ -47,6 +47,8 @@ struct Store {
   };
   std::deque<BaseImage> bases;  // oldest first, at most kBaseImages
   FrameEnv frame_env;
+  WetNote wet;
+  std::uint32_t wet_streak = 0;  // flushes since the last noted composite
   // TASK-090 ghost: PATH2 SCANMSK writes in EE order, each after the last job posted before it (note_path2).
   struct Path2Event {
     std::uint64_t last_job = 0;
@@ -768,6 +770,26 @@ FrameEnv frame_env() noexcept {
   Store &s = store();
   const std::lock_guard<std::mutex> lock(s.mutex);
   return s.frame_env;
+}
+
+void note_wet_composite(const wet_live::Composite *composite, std::uint32_t refusal) {
+  Store &s = store();
+  const std::lock_guard<std::mutex> lock(s.mutex);
+  s.wet.refusal = refusal;
+  if (composite != nullptr && composite->valid) {
+    s.wet.composite = *composite;
+    s.wet_streak = 0;
+    ++s.wet.noted;
+    return;
+  }
+  ++s.wet.missing;
+  if (++s.wet_streak > kWetHoldFlushes) s.wet.composite.valid = false;
+}
+
+WetNote wet_composite() {
+  Store &s = store();
+  const std::lock_guard<std::mutex> lock(s.mutex);
+  return s.wet;
 }
 
 const Counters &counters() noexcept { return store().counters; }

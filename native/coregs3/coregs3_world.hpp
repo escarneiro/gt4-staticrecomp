@@ -53,6 +53,10 @@ struct WorldItemInput {
   std::uint64_t test = 0;
   // The paired tapped record's TEST was 0 (ZTST NEVER): the "no-state" item the pass journal must not resurrect.
   bool test_zero = false;
+  // TASK-090 wet look (the live present): a reflection-pass item may run any program the course rule accepts. The
+  // reflection pass re-draws course geometry with its own state (the road's alpha mask), and on Cote d'Azur that is
+  // 0x0B48, 0x0EA0 and 0x10A8, not the 0x0080 the offline S2 capture measured. Off (the offline rule) by default.
+  bool reflection_course_programs = false;
 };
 
 // The selection of one captured item. `none` means the item is drawn; every other value is a counted exclusion.

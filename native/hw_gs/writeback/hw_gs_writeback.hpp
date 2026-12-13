@@ -25,6 +25,7 @@
 #include "hw_gs_writeback_gpu.hpp"
 #include "../../coregs3/coregs3_vram.hpp"
 #include "../coregs3/hw_coregs3_post.hpp"
+#include "../../coregs3/coregs3_wet_live.hpp"
 
 namespace hwgs::core2 {
 class Renderer;
@@ -436,6 +437,8 @@ public:
     // TASK-090 live post chain: the GS dither registers and the native display size at this point (see
     // coregs3/hw_coregs3_post.hpp). Only a caller on the stream-owning thread (the backend VBlank flush) may use it.
     bool Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const;
+    // TASK-090 wet look: the wet-road composite core 2 saw since the last call (core2::Renderer::Coregs3TakeWetComposite).
+    bool Coregs3TakeWetComposite(gt4::coregs3::wet_live::Composite &out, std::uint32_t &refusal);
     // TASK-090 C0: core 2's live 32-bit target for a texture rectangle (core2::Renderer::Coregs3RenderTarget).
     bool Coregs3RenderTarget(std::uint32_t bp, std::uint32_t bw, std::uint32_t psm, std::uint32_t x0, std::uint32_t y0,
                              std::uint32_t width, std::uint32_t height,

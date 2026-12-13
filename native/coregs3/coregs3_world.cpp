@@ -116,7 +116,13 @@ WorldExclusion world_item_exclusion(const WorldItemInput &item) noexcept {
     // own coordinate system and would land in the wrong place in this picture, so they stay counted exclusions. Every
     // item needs its tapped state (the pass writes destination alpha or RGB only through FRAME.FBMSK, and the state
     // names which) and a non-zero TEST, exactly the course rule.
-    if (!item.run_valid || item.dispatch != 0x0080u) return WorldExclusion::itop_other;
+    if (!item.run_valid) return WorldExclusion::itop_other;
+    if (item.dispatch != 0x0080u) {
+      if (!item.reflection_course_programs) return WorldExclusion::itop_other;
+      WorldItemInput course = item;  // the course rule decides the program; its later checks are this pass's own
+      course.pass = kPassCourse;
+      return world_item_exclusion(course);
+    }
     if (!item.has_position) return WorldExclusion::no_position;
     if (item.shape_status != WorldShapeStatus::ok && item.shape_status != WorldShapeStatus::morph_uv_first_key &&
         item.shape_status != WorldShapeStatus::morph_colour_first_key &&

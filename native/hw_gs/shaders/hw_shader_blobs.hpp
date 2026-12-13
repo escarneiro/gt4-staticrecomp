@@ -136,6 +136,8 @@ extern const std::uint32_t coregs3_post_compute_words[];
 extern const std::size_t coregs3_post_compute_word_count;
 extern const std::uint32_t coregs3_target_copy_compute_words[];
 extern const std::size_t coregs3_target_copy_compute_word_count;
+extern const std::uint32_t coregs3_wet_compute_words[];
+extern const std::size_t coregs3_wet_compute_word_count;
 
 // Exactness compute entry points (fixture only; never linked into the game).
 extern const std::uint32_t hw_blend_exact_words[];

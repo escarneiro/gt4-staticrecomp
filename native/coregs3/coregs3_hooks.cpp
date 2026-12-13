@@ -1237,6 +1237,13 @@ void print_report(std::FILE *out) noexcept {
                  static_cast<unsigned long long>(load(p.attach_draws)),
                  static_cast<unsigned long long>(load(p.attach_switches)),
                  static_cast<unsigned long long>(load(p.car_scanmsk_items)));
+    std::fprintf(out,
+                 "[coregs3] wet look: ticks %llu ranges %llu no_composite %llu no_target %llu base_3d %llu\n",
+                 static_cast<unsigned long long>(load(p.wet_ticks)),
+                 static_cast<unsigned long long>(load(p.wet_ranges)),
+                 static_cast<unsigned long long>(load(p.wet_no_composite)),
+                 static_cast<unsigned long long>(load(p.wet_no_target)),
+                 static_cast<unsigned long long>(load(p.wet_base_3d)));
   {
     // TASK-090 C3: every drawn range's route (attachment or the reason it stays on the storage path).
     std::uint64_t routed = 0;

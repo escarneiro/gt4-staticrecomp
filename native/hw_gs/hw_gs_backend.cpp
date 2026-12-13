@@ -2233,6 +2233,11 @@ void Backend::flush() {
       state.valid = true;
     }
     gt4::coregs3::live_world::note_frame_env(state);
+    // TASK-090 wet look: the wet-road composite this VBlank drew (CoreGS 2.0 notes it; the present applies it).
+    gt4::coregs3::wet_live::Composite composite;
+    std::uint32_t refusal = 0;
+    const bool seen = impl_->renderer->Coregs3TakeWetComposite(composite, refusal);
+    gt4::coregs3::live_world::note_wet_composite(seen ? &composite : nullptr, refusal);
   }
 }
 

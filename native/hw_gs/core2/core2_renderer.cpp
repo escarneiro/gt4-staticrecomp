@@ -953,6 +953,10 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
     // target, but the split does not show it, so the present's native world is not drawn over a duplicated 3D image.
     bool replace3d_ = false;
     bool replace3dNow_ = true;  // TASK-090 C0: the present layer's per-frame verdict (SetCoregs3Replace3dNow)
+    // TASK-090 wet look: the wet-road composite batch of this VBlank (coregs3_wet_live.hpp), noted for the present
+    // layer, which draws the 3D itself and cannot see this PATH2 batch; the last candidate's refusal otherwise.
+    gt4::coregs3::wet_live::Composite wetComposite_;
+    std::uint32_t wetRefusal_ = 0;
     // TASK-090 flares: the game's light flares (headlights, the pace car's roof lights, street lights) are untextured
     // additive glows (ALPHA Cs * As + Cd) drawn into the 3D target after its last full-screen multiply ((Cd * FIX) >> 7,
     // the brightness step the present layer's post pass reproduces). The 3D replace hides that target, and the present
@@ -5310,6 +5314,48 @@ struct Renderer::Impl final : public BatchSink, public SyncSink, public Transfer
                 }
             }
         }
+        if (wetComposite_.valid && !wetComposite_.after_alpha_known && !batch.vertices.empty() &&
+            gt4::coregs3::wet_live::is_post_multiply(batch.state.effectivePrim, batch.state.ctx.alpha,
+                                                     t.state.fields[gpu::gpufield::Fbmsk])) {
+            // TASK-090 wet look: the first post multiply after the composite; the alpha it leaves on the frame.
+            wetComposite_.after_alpha_known = true;
+            wetComposite_.after_alpha = static_cast<std::uint8_t>(batch.vertices.back().a);
+        }
+        if (gt4::coregs3::wet_live::is_candidate(batch.state.effectivePrim, batch.state.ctx.alpha) && t.hasTexture) {
+            // TASK-090 wet look: note the wet-road composite (its draw below is unchanged).
+            std::vector<gt4::coregs3::wet_live::SpriteVertex> corners;
+            corners.reserve(batch.vertices.size());
+            for (const Vertex &v : batch.vertices) {
+                gt4::coregs3::wet_live::SpriteVertex c;
+                c.x4 = v.x4;
+                c.y4 = v.y4;
+                c.u = v.u;
+                c.v = v.v;
+                c.r = static_cast<std::uint8_t>(v.r);
+                c.g = static_cast<std::uint8_t>(v.g);
+                c.b = static_cast<std::uint8_t>(v.b);
+                c.a = static_cast<std::uint8_t>(v.a);
+                corners.push_back(c);
+            }
+            gt4::coregs3::wet_live::Composite noted;
+            const gt4::coregs3::wet_live::Refusal refusal = gt4::coregs3::wet_live::composite_from_batch(
+                batch.state.effectivePrim, batch.state.ctx.alpha, batch.state.ctx.tex0, batch.state.ctx.tex1,
+                batch.state.ctx.clamp, t.state.fields[gpu::gpufield::Fbmsk], corners.data(), corners.size(), noted);
+            if (refusal == gt4::coregs3::wet_live::Refusal::none) {
+                // A picture in GS memory (no target drew it): its texels go with the note, read at the batch.
+                const std::uint32_t tw = tex0::Tw(batch.state.ctx.tex0), th = tex0::Th(batch.state.ctx.tex0);
+                if (draw.texture == kNoImage && tw <= gt4::coregs3::wet_live::kMaxPictureLog2 &&
+                    th <= gt4::coregs3::wet_live::kMaxPictureLog2) {
+                    noted.texels.resize(std::size_t{1} << (tw + th));
+                    memory_.Local().readRect(BufferView{tex0::Tbp0(batch.state.ctx.tex0),
+                                                        tex0::Tbw(batch.state.ctx.tex0), Psm::Ct32},
+                                             0, 0, 1u << tw, 1u << th, noted.texels.data());
+                }
+                wetComposite_ = std::move(noted);
+            } else {
+                wetRefusal_ = static_cast<std::uint32_t>(refusal);
+            }
+        }
         if (d1Stats_) NoteD1Class(t, draw);
         if (t.hasTexture) {  // C1 survey: draws that ask for mip levels (TEX1.MXL > 0 and MMIN 2..5)
             const std::uint64_t tex1 = batch.state.ctx.tex1;
@@ -7127,6 +7173,14 @@ const std::uint8_t *Renderer::Coregs3Slm() const { return impl_->memory_.Local()
 
 const std::uint64_t *Renderer::Coregs3BlockIds() const {
     return impl_->contentCacheOn_ && impl_->spriteFreshIds_ ? impl_->blockIds_.data() : nullptr;
+}
+
+bool Renderer::Coregs3TakeWetComposite(gt4::coregs3::wet_live::Composite &out, std::uint32_t &refusal) {
+    out = impl_->wetComposite_;
+    refusal = impl_->wetRefusal_;
+    impl_->wetComposite_ = gt4::coregs3::wet_live::Composite{};
+    impl_->wetRefusal_ = 0;
+    return out.valid;
 }
 
 bool Renderer::Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const {

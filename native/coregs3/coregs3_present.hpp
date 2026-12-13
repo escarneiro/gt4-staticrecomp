@@ -115,7 +115,10 @@ struct WorldFrameCounters {
   std::uint32_t excluded_no_state = 0;
   std::uint32_t excluded_mirror = 0;
   std::uint32_t excluded_no_position = 0;
-  std::uint32_t skipped_reflection = 0;  // the reflection pass (PassId 7) is not drawn in this first live world
+  std::uint32_t skipped_reflection = 0;  // the reflection pass (PassId 7) left out (GT4_COREGS3_WET=0)
+  // TASK-090 wet look: reflection-pass items excluded by the world rules (program, state, mirror view). They are
+  // optional (the pass only writes the road's alpha mask), so they do not count against the 3D replace's coverage.
+  std::uint32_t wet_excluded = 0;
   std::uint32_t sky_skipped = 0;         // sky items not drawn (the GS base keeps the sky and the HUD)
   std::uint32_t far_skipped = 0;         // far-underlay items not drawn (the base keeps its background; GT4_COREGS3_WORLD_BACKGROUND=1 draws both)
   std::uint32_t blend_deferred = 0;      // items whose PRIM enables blending (drawn opaque)
@@ -227,6 +230,14 @@ struct Counters {
   // car reflection), and the candidates that kept the memory decode (no live target, or the copy pass was full).
   std::atomic<std::uint64_t> target_copies{0};
   std::atomic<std::uint64_t> target_copy_misses{0};
+  // TASK-090 wet look (coregs3_wet_live.hpp): ticks that applied the wet-road composite, wet ranges they drew, and the
+  // ticks with wet ranges that left the composite out, by reason (no noted composite; no live CoreGS 2.0 target for its
+  // picture; the base still carries its 3D, so the post chain runs per fragment).
+  std::atomic<std::uint64_t> wet_ticks{0};
+  std::atomic<std::uint64_t> wet_ranges{0};
+  std::atomic<std::uint64_t> wet_no_composite{0};
+  std::atomic<std::uint64_t> wet_no_target{0};
+  std::atomic<std::uint64_t> wet_base_3d{0};
   // TASK-090 pace car wheels: car textures copied from their own job's target copy (taken by the GS worker right
   // before that job executed), and the copies of those placed in an atlas.
   std::atomic<std::uint64_t> job_target_items{0};

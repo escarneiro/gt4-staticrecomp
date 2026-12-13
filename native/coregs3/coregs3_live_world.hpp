@@ -35,6 +35,7 @@
 
 #include "coregs3_tap_file.hpp"
 #include "coregs3_vram.hpp"
+#include "coregs3_wet_live.hpp"
 
 namespace gt4::coregs3::live_world {
 
@@ -196,6 +197,19 @@ struct FrameEnv {
 };
 void note_frame_env(const FrameEnv &env) noexcept;
 FrameEnv frame_env() noexcept;
+
+// TASK-090 wet look: the wet-road composite CoreGS 2.0 saw at each VBlank flush (coregs3_wet_live.hpp). A flush
+// without one keeps the last noted composite for kWetHoldFlushes flushes (a frame the game draws over two VBlanks), then
+// the composite is no longer valid. `refusal` is CoreGS 2.0's last candidate refusal (wet_live::Refusal), for reports.
+constexpr std::uint32_t kWetHoldFlushes = 4;
+struct WetNote {
+  wet_live::Composite composite;  // valid only while held
+  std::uint32_t refusal = 0;
+  std::uint64_t noted = 0;   // flushes that carried a composite
+  std::uint64_t missing = 0; // flushes that did not
+};
+void note_wet_composite(const wet_live::Composite *composite, std::uint32_t refusal);
+WetNote wet_composite();
 
 struct Counters {
   std::atomic<std::uint64_t> sources = 0;         // pending source entries recorded

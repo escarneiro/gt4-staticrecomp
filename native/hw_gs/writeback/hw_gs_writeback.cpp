@@ -3556,6 +3556,10 @@ bool Renderer::Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const {
     return core2_ ? core2_->Coregs3FrameEnv(state) : false;
 }
 
+bool Renderer::Coregs3TakeWetComposite(gt4::coregs3::wet_live::Composite &out, std::uint32_t &refusal) {
+    return core2_ ? core2_->Coregs3TakeWetComposite(out, refusal) : false;
+}
+
 const std::uint8_t* Renderer::Slm() const {
     if (core2_) return core2_->Slm();
     impl_->WriteBackAll();  // a caller reading the shadow memory sees every draw (M7 coherence)

@@ -191,6 +191,9 @@ struct WorldRange {
   std::uint32_t first = 0;  // first WorldVertex
   std::uint32_t count = 0;  // vertices (a multiple of three)
   bool sky = false;         // the sky pass: drawn as the background, no depth test or write
+  // TASK-090 wet look: a reflection-pass item (the road's alpha mask), drawn after the alpha clear that follows the
+  // course and before the sky-picture composite (coregs3_wet_live.hpp).
+  bool wet = false;
   bool may_discard = true;  // TASK-090 C0: a fragment can fail the alpha test (set by mark_discarding_ranges)
   // TASK-090 Trial Mountain buried car: the item's ZBUF.ZMSK is 0 (the GS writes its depth). The road's surface layers
   // run with ZMSK 1; drawn with depth write they hid the bottom of the car's tyres and its shadow.
@@ -663,6 +666,9 @@ struct PresentLayer::Impl {
   bool a0_single_key = true;
   bool live_world_bilinear = true;     // GT4_COREGS3_WORLD_FILTER=nearest is the bilinear A/B
   bool live_world_fog = true;          // GT4_COREGS3_WORLD_FOG=0 is the fog A/B
+  // TASK-090 wet look (coregs3_wet_live.hpp): the reflection pass's alpha-only road mask and the sky-picture composite.
+  // GT4_COREGS3_WET=0 leaves the pass out, as before (A/B).
+  bool live_wet = true;
   bool replace3d = false;              // TASK-090 3D replace: the split checkpoint has no base 3D (see init)
   bool live_world_light = true;        // GT4_COREGS3_WORLD_LIGHT=0 keeps the decoded base colours (the shading A/B)
   bool claim_newest = false;           // GT4_COREGS3_CLAIM=newest: the newest published frame (the A/B of claim_through)
@@ -960,6 +966,7 @@ struct PresentLayer::Impl {
   // TASK-090 C0: world items the rule refused for their VU1 program, per raw dispatch (0xFFFFFFFF: no valid run),
   // printed every 600 builds so a session's log names the programs its track still loses. Builder side only.
   std::map<std::uint32_t, std::uint64_t> excluded_programs;
+  std::map<std::uint32_t, std::uint64_t> wet_exclusions;  // TASK-090 wet look: dispatch | exclusion << 16
   // TASK-090 C0: the shape rule's refusals over the session by (program << 8 | WorldShapeStatus), reported with the
   // excluded programs.
   std::map<std::uint64_t, std::uint64_t> shape_refusals;
@@ -1000,6 +1007,26 @@ struct PresentLayer::Impl {
   VkPipeline target_copy_pipeline = VK_NULL_HANDLE;
   VkDescriptorPool target_copy_pool = VK_NULL_HANDLE;
   VkDescriptorSet target_copy_sets[kMaxTargetCopies] = {};
+  // TASK-090 wet look: coregs3_wet.comp (the alpha clear and the sky-picture composite) on the target copy's two-image
+  // set layout (binding 0 the CoreGS 2.0 picture, binding 1 the display image), with its own set from the same pool.
+  VkShaderModule wet_module = VK_NULL_HANDLE;
+  VkPipelineLayout wet_pipeline_layout = VK_NULL_HANDLE;
+  VkPipeline wet_pipeline = VK_NULL_HANDLE;
+  VkDescriptorSet wet_set = VK_NULL_HANDLE;
+  // The picture of a composite that samples GS memory (wet_live::Composite::texels): a 256x256 R32_UINT image filled
+  // from a mapped staging buffer before the tick's render pass. Created on first use.
+  VkImage wet_picture_image = VK_NULL_HANDLE;
+  VkDeviceMemory wet_picture_memory = VK_NULL_HANDLE;
+  VkImageView wet_picture_view = VK_NULL_HANDLE;
+  VkBuffer wet_staging = VK_NULL_HANDLE;
+  VkDeviceMemory wet_staging_memory = VK_NULL_HANDLE;
+  void *wet_staging_mapped = nullptr;
+  bool wet_picture_general = false;
+  // This tick's plan (prepare_wet, before the render pass; record_wet uses it inside): whether the composite runs, its
+  // push block and the picture's view.
+  bool wet_planned = false;
+  gt4::coregs3::wet_live::Push wet_push;
+  VkImageView wet_plan_view = VK_NULL_HANDLE;
   VkBuffer world_vertex_buffer = VK_NULL_HANDLE;
   VkDeviceMemory world_vertex_memory = VK_NULL_HANDLE;
   void *world_vertex_mapped = nullptr;
@@ -1069,6 +1096,78 @@ struct PresentLayer::Impl {
     depth_memory = VK_NULL_HANDLE;
     depth_width = 0;
     depth_height = 0;
+  }
+
+  void destroy_wet_picture() {
+    if (wet_picture_view != VK_NULL_HANDLE) gt4_hwd_vkDestroyImageView(config.device, wet_picture_view, nullptr);
+    if (wet_picture_image != VK_NULL_HANDLE) gt4_hwd_vkDestroyImage(config.device, wet_picture_image, nullptr);
+    if (wet_picture_memory != VK_NULL_HANDLE) gt4_hwd_vkFreeMemory(config.device, wet_picture_memory, nullptr);
+    if (wet_staging_mapped != nullptr) gt4_hwd_vkUnmapMemory(config.device, wet_staging_memory);
+    if (wet_staging != VK_NULL_HANDLE) gt4_hwd_vkDestroyBuffer(config.device, wet_staging, nullptr);
+    if (wet_staging_memory != VK_NULL_HANDLE) gt4_hwd_vkFreeMemory(config.device, wet_staging_memory, nullptr);
+    wet_picture_view = VK_NULL_HANDLE;
+    wet_picture_image = VK_NULL_HANDLE;
+    wet_picture_memory = VK_NULL_HANDLE;
+    wet_staging_mapped = nullptr;
+    wet_staging = VK_NULL_HANDLE;
+    wet_staging_memory = VK_NULL_HANDLE;
+    wet_picture_general = false;
+  }
+
+  // TASK-090 wet look: the GS-memory picture's image and staging buffer (see wet_picture_image).
+  bool ensure_wet_picture(std::string &error) {
+    if (wet_picture_view != VK_NULL_HANDLE) return true;
+    constexpr std::uint32_t side = 1u << gt4::coregs3::wet_live::kMaxPictureLog2;
+    VkPhysicalDeviceMemoryProperties memory{};
+    gt4_hwd_vkGetPhysicalDeviceMemoryProperties(config.physical, &memory);
+    VkImageCreateInfo image_info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+    image_info.imageType = VK_IMAGE_TYPE_2D;
+    image_info.format = kTargetFormat;
+    image_info.extent = {side, side, 1};
+    image_info.mipLevels = 1;
+    image_info.arrayLayers = 1;
+    image_info.samples = VK_SAMPLE_COUNT_1_BIT;
+    image_info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
+    image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    image_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    VkMemoryRequirements requirements{};
+    std::uint32_t type = 0;
+    VkMemoryAllocateInfo allocate{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+    VkImageViewCreateInfo view_info{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+    VkBufferCreateInfo buffer_info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
+    if (gt4_hwd_vkCreateImage(config.device, &image_info, nullptr, &wet_picture_image) != VK_SUCCESS) goto failed;
+    gt4_hwd_vkGetImageMemoryRequirements(config.device, wet_picture_image, &requirements);
+    if (!find_memory_type(memory, requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, type)) goto failed;
+    allocate.allocationSize = requirements.size;
+    allocate.memoryTypeIndex = type;
+    if (gt4_hwd_vkAllocateMemory(config.device, &allocate, nullptr, &wet_picture_memory) != VK_SUCCESS ||
+        gt4_hwd_vkBindImageMemory(config.device, wet_picture_image, wet_picture_memory, 0) != VK_SUCCESS)
+      goto failed;
+    view_info.image = wet_picture_image;
+    view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view_info.format = kTargetFormat;
+    view_info.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    if (gt4_hwd_vkCreateImageView(config.device, &view_info, nullptr, &wet_picture_view) != VK_SUCCESS) goto failed;
+    buffer_info.size = static_cast<VkDeviceSize>(side) * side * 4u;
+    buffer_info.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (gt4_hwd_vkCreateBuffer(config.device, &buffer_info, nullptr, &wet_staging) != VK_SUCCESS) goto failed;
+    gt4_hwd_vkGetBufferMemoryRequirements(config.device, wet_staging, &requirements);
+    if (!find_memory_type(memory, requirements.memoryTypeBits,
+                          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, type))
+      goto failed;
+    allocate.allocationSize = requirements.size;
+    allocate.memoryTypeIndex = type;
+    if (gt4_hwd_vkAllocateMemory(config.device, &allocate, nullptr, &wet_staging_memory) != VK_SUCCESS ||
+        gt4_hwd_vkBindBufferMemory(config.device, wet_staging, wet_staging_memory, 0) != VK_SUCCESS ||
+        gt4_hwd_vkMapMemory(config.device, wet_staging_memory, 0, VK_WHOLE_SIZE, 0, &wet_staging_mapped) != VK_SUCCESS)
+      goto failed;
+    return true;
+  failed:
+    error = "the CoreGS 3.0 wet-look picture image could not be created";
+    destroy_wet_picture();
+    return false;
   }
 
   void destroy_base() {
@@ -1196,6 +1295,7 @@ struct PresentLayer::Impl {
     finish_pending_submission();
     destroy_depth();
     destroy_base();
+    destroy_wet_picture();
     destroy_world();
     destroy_fragment_counter();
     destroy_vertex_buffer();
@@ -1206,6 +1306,13 @@ struct PresentLayer::Impl {
     post_pipeline = VK_NULL_HANDLE;
     post_pipeline_layout = VK_NULL_HANDLE;
     post_compute_module = VK_NULL_HANDLE;
+    if (wet_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, wet_pipeline, nullptr);
+    if (wet_pipeline_layout != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipelineLayout(device, wet_pipeline_layout, nullptr);
+    if (wet_module != VK_NULL_HANDLE) gt4_hwd_vkDestroyShaderModule(device, wet_module, nullptr);
+    wet_pipeline = VK_NULL_HANDLE;
+    wet_pipeline_layout = VK_NULL_HANDLE;
+    wet_module = VK_NULL_HANDLE;
+    wet_set = VK_NULL_HANDLE;  // freed with target_copy_pool
     if (target_copy_pipeline != VK_NULL_HANDLE) gt4_hwd_vkDestroyPipeline(device, target_copy_pipeline, nullptr);
     if (target_copy_pipeline_layout != VK_NULL_HANDLE)
       gt4_hwd_vkDestroyPipelineLayout(device, target_copy_pipeline_layout, nullptr);
@@ -1322,9 +1429,9 @@ struct PresentLayer::Impl {
       error = "vkCreateComputePipelines failed for the CoreGS 3.0 target copy";
       return false;
     }
-    VkDescriptorPoolSize pool_size{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2u * kMaxTargetCopies};
+    VkDescriptorPoolSize pool_size{VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 2u * (kMaxTargetCopies + 1u)};
     VkDescriptorPoolCreateInfo pool_info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-    pool_info.maxSets = kMaxTargetCopies;
+    pool_info.maxSets = kMaxTargetCopies + 1u;  // the copies' sets and the wet pass's
     pool_info.poolSizeCount = 1;
     pool_info.pPoolSizes = &pool_size;
     if (gt4_hwd_vkCreateDescriptorPool(config.device, &pool_info, nullptr, &target_copy_pool) != VK_SUCCESS) {
@@ -1341,7 +1448,213 @@ struct PresentLayer::Impl {
       error = "vkAllocateDescriptorSets failed for the CoreGS 3.0 target copy";
       return false;
     }
+    return create_wet_pipeline(error);
+  }
+
+  // TASK-090 wet look: coregs3_wet.comp on the target copy's set layout, 64 push bytes (wet_live::Push).
+  bool create_wet_pipeline(std::string &error) {
+    if (!make_shader(hwgs::shaders::coregs3_wet_compute_words, hwgs::shaders::coregs3_wet_compute_word_count,
+                     wet_module, error))
+      return false;
+    VkPushConstantRange push{};
+    push.stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    push.offset = 0;
+    push.size = sizeof(gt4::coregs3::wet_live::Push);
+    VkPipelineLayoutCreateInfo layout_info{VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO};
+    layout_info.setLayoutCount = 1;
+    layout_info.pSetLayouts = &target_copy_set_layout;
+    layout_info.pushConstantRangeCount = 1;
+    layout_info.pPushConstantRanges = &push;
+    if (gt4_hwd_vkCreatePipelineLayout(config.device, &layout_info, nullptr, &wet_pipeline_layout) != VK_SUCCESS) {
+      error = "vkCreatePipelineLayout failed for the CoreGS 3.0 wet pass";
+      return false;
+    }
+    VkComputePipelineCreateInfo info{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
+    info.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    info.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    info.stage.module = wet_module;
+    info.stage.pName = "main";
+    info.layout = wet_pipeline_layout;
+    if (gt4_hwd_vkCreateComputePipelines(config.device, VK_NULL_HANDLE, 1, &info, nullptr, &wet_pipeline) !=
+        VK_SUCCESS) {
+      error = "vkCreateComputePipelines failed for the CoreGS 3.0 wet pass";
+      return false;
+    }
+    VkDescriptorSetAllocateInfo allocate{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+    allocate.descriptorPool = target_copy_pool;
+    allocate.descriptorSetCount = 1;
+    allocate.pSetLayouts = &target_copy_set_layout;
+    if (gt4_hwd_vkAllocateDescriptorSets(config.device, &allocate, &wet_set) != VK_SUCCESS) {
+      error = "vkAllocateDescriptorSets failed for the CoreGS 3.0 wet pass";
+      return false;
+    }
     return true;
+  }
+
+  // TASK-090 wet look (coregs3_wet_live.hpp): after the course, the game clears the frame's alpha, draws the reflection
+  // pass's items into the alpha alone (the road's reflection strength) and adds a small sky picture, rendered this frame
+  // by the GS, in proportion to that alpha; the post chain then brightens it with the rest. The present does the same
+  // with the composite CoreGS 2.0 noted and its live target as the picture. It needs the base without its 3D (the post
+  // chain then runs once after this; otherwise the world's fragments are already brightened and the base carries the
+  // game's own wet look), a noted composite and a live target; a tick without one of them leaves the wet ranges out,
+  // counted. Called inside the world's render pass, it leaves the storage pass open.
+  // TASK-090 wet look: this tick's plan, decided before the render pass (a GS-memory picture is uploaded here).
+  void prepare_wet(const FrameBuild &fb, std::uint32_t width, std::uint32_t height) {
+    wet_planned = false;
+    wet_plan_view = VK_NULL_HANDLE;
+    if (!live_world_enabled || !fb.world_valid || wet_pipeline == VK_NULL_HANDLE) return;
+    bool any_wet = false;
+    for (const WorldRange &range : fb.world_ranges) any_wet = any_wet || range.wet;
+    if (!any_wet) return;
+    auto &counters = gt4::coregs3::present::mutable_counters();
+    if (!post_pass_now) {
+      ++counters.wet_base_3d;
+      return;
+    }
+    const gt4::coregs3::live_world::WetNote note = gt4::coregs3::live_world::wet_composite();
+    const gt4::coregs3::live_world::FrameEnv env = gt4::coregs3::live_world::frame_env();
+    const gt4::coregs3::wet_live::Composite &composite = note.composite;
+    if (!composite.valid || !env.valid || env.native_width == 0 || env.native_height == 0) {
+      ++counters.wet_no_composite;
+      return;
+    }
+    const std::uint32_t tbp = static_cast<std::uint32_t>(composite.tex0 & 0x3FFFu);
+    const std::uint32_t tbw = static_cast<std::uint32_t>((composite.tex0 >> 14) & 0x3Fu);
+    const std::uint32_t tw = static_cast<std::uint32_t>((composite.tex0 >> 26) & 0xFu);
+    const std::uint32_t th = static_cast<std::uint32_t>((composite.tex0 >> 30) & 0xFu);
+    gt4::hw::coregs3::RenderTargetImage picture;
+    if (!composite.texels.empty()) {
+      // A picture in GS memory: its texels, read by CoreGS 2.0 at the batch, into the present's own image.
+      std::string error;
+      if (composite.texels.size() != (std::size_t{1} << (tw + th)) || !ensure_wet_picture(error)) {
+        ++counters.wet_no_target;
+        return;
+      }
+      const std::uint32_t side = 1u << gt4::coregs3::wet_live::kMaxPictureLog2;
+      const std::uint32_t w = 1u << tw, h = 1u << th;
+      for (std::uint32_t row = 0; row < h; ++row)
+        std::memcpy(static_cast<std::uint8_t *>(wet_staging_mapped) + static_cast<std::size_t>(row) * side * 4u,
+                    composite.texels.data() + static_cast<std::size_t>(row) * w, static_cast<std::size_t>(w) * 4u);
+      VkImageMemoryBarrier to_transfer{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+      to_transfer.srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+      to_transfer.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+      to_transfer.oldLayout = wet_picture_general ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_UNDEFINED;
+      to_transfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+      to_transfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      to_transfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+      to_transfer.image = wet_picture_image;
+      to_transfer.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0,
+                                  nullptr, 0, nullptr, 1, &to_transfer);
+      VkBufferImageCopy region{};
+      region.bufferRowLength = side;
+      region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+      region.imageExtent = {w, h, 1};
+      gt4_hwd_vkCmdCopyBufferToImage(command, wet_staging, wet_picture_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1,
+                                     &region);
+      VkImageMemoryBarrier to_shader = to_transfer;
+      to_shader.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+      to_shader.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+      to_shader.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+      to_shader.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0,
+                                  nullptr, 0, nullptr, 1, &to_shader);
+      wet_picture_general = true;
+      picture.view = reinterpret_cast<std::uint64_t>(wet_picture_view);
+      picture.scale = 1;
+    } else if (!config.render_target || tw > 10 || th > 10 ||
+               !config.render_target(tbp, tbw, 0u, 0u, 0u, 1u << tw, 1u << th, picture) || picture.view == 0) {
+      ++counters.wet_no_target;
+      if (present_debug)
+        std::fprintf(stderr, "[coregs3] wet look: no live target for TEX0 %016llX (TBP 0x%04X TBW %u %ux%u)\n",
+                     static_cast<unsigned long long>(composite.tex0), tbp, tbw, 1u << tw, 1u << th);
+      return;
+    }
+    wet_planned = true;
+    wet_plan_view = reinterpret_cast<VkImageView>(picture.view);
+    wet_push = gt4::coregs3::wet_live::composite_push(composite, width, height, env.native_width, env.native_height,
+                                                      picture.scale);
+    if (present_debug)
+      std::fprintf(stderr,
+                   "[coregs3] wet look: TEX0 %016llX %s sprites %u colour %u,%u,%u,%u screen %d,%d..%d,%d uv %d,%d..%d,%d "
+                   "after alpha %s %u\n",
+                   static_cast<unsigned long long>(composite.tex0), composite.texels.empty() ? "target" : "memory",
+                   composite.sprites, composite.rgba[0], composite.rgba[1], composite.rgba[2], composite.rgba[3],
+                   composite.x0, composite.y0, composite.x1, composite.y1, composite.u0, composite.v0, composite.u1,
+                   composite.v1, composite.after_alpha_known ? "noted" : "not noted", composite.after_alpha);
+  }
+
+  // TASK-090 wet look (coregs3_wet_live.hpp): after the course, the game clears the frame's alpha, draws the reflection
+  // pass's items into the alpha alone (the road's reflection strength) and adds a small sky picture, rendered this frame
+  // by the GS or uploaded, in proportion to that alpha; the post chain then brightens it with the rest. The present does
+  // the same with the composite CoreGS 2.0 noted (prepare_wet's plan). Without a plan (the base still has its 3D, no
+  // noted composite, no picture) the wet ranges are left out, counted. Called inside the world's render pass, it leaves
+  // the storage pass open.
+  template <typename UseAttach, typename DrawRange, typename BindWorld>
+  void record_wet(const FrameBuild &fb, std::uint32_t width, std::uint32_t height, UseAttach &use_attach,
+                  DrawRange &draw_world_range, BindWorld &bind_world, bool &in_attach, VkPipeline &bound_pipeline,
+                  VkImageView display_view) {
+    if (!wet_planned) return;
+    std::uint64_t wet_count = 0;
+    for (const WorldRange &range : fb.world_ranges) wet_count += range.wet ? 1u : 0u;
+    auto &counters = gt4::coregs3::present::mutable_counters();
+    VkDescriptorImageInfo images[2] = {{VK_NULL_HANDLE, wet_plan_view, VK_IMAGE_LAYOUT_GENERAL},
+                                       {VK_NULL_HANDLE, display_view, VK_IMAGE_LAYOUT_GENERAL}};
+    VkWriteDescriptorSet writes[2]{};
+    for (std::uint32_t binding = 0; binding < 2; ++binding) {
+      writes[binding].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+      writes[binding].dstSet = wet_set;
+      writes[binding].dstBinding = binding;
+      writes[binding].descriptorCount = 1;
+      writes[binding].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+      writes[binding].pImageInfo = &images[binding];
+    }
+    gt4_hwd_vkUpdateDescriptorSets(config.device, 2, writes, 0, nullptr);
+
+    // One compute dispatch between two storage passes: the fragments' image writes before it, its writes before the
+    // next fragments (and the picture's CoreGS 2.0 writes, earlier on the queue, before its reads).
+    const auto compute_between = [&](const gt4::coregs3::wet_live::Push &push) {
+      use_attach(false);
+      gt4_hwd_vkCmdEndRenderPass(command);
+      const VkPipelineStageFlags fragment_stages =
+          VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+          VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      VkMemoryBarrier before{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+      before.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
+      before.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                                  1, &before, 0, nullptr, 0, nullptr);
+      gt4_hwd_vkCmdBindPipeline(command, VK_PIPELINE_BIND_POINT_COMPUTE, wet_pipeline);
+      gt4_hwd_vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_COMPUTE, wet_pipeline_layout, 0, 1, &wet_set, 0,
+                                      nullptr);
+      gt4_hwd_vkCmdPushConstants(command, wet_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof push, &push);
+      gt4_hwd_vkCmdDispatch(command, (width + 7u) / 8u, (height + 7u) / 8u, 1u);
+      VkMemoryBarrier after{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+      after.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+      after.dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT |
+                            VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+      gt4_hw_vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, fragment_stages, 0, 1, &after, 0,
+                                  nullptr, 0, nullptr);
+      VkRenderPassBeginInfo next{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+      next.renderPass = load_pass;
+      next.framebuffer = framebuffer;
+      next.renderArea = {{0, 0}, {width, height}};
+      gt4_hwd_vkCmdBeginRenderPass(command, &next, VK_SUBPASS_CONTENTS_INLINE);
+      in_attach = false;
+      bound_pipeline = VK_NULL_HANDLE;
+    };
+    gt4::coregs3::wet_live::Push clear;
+    clear.mode = 0u;
+    clear.output_size = (width & 0xFFFFu) | (height << 16);
+    compute_between(clear);
+    for (const WorldRange &range : fb.world_ranges) {
+      if (!range.wet) continue;
+      bind_world(range.depth_write ? world_pipeline : world_nodepth_pipeline);
+      draw_world_range(range);
+    }
+    compute_between(wet_push);
+    ++counters.wet_ticks;
+    counters.wet_ranges += wet_count;
   }
 
   // TASK-090 C0: copies the live CoreGS 2.0 targets over the build's CT32 candidates in the atlas (after the atlas
@@ -1502,17 +1815,18 @@ struct PresentLayer::Impl {
       error = "vkCreateRenderPass failed for the CoreGS 3.0 present layer";
       return false;
     }
+    // TASK-090 C2: the same depth attachment loaded (load_pass: compatible with render_pass, so its framebuffer and
+    // pipelines serve). The wet look resumes the world in it after its compute steps, so it always exists.
+    VkAttachmentDescription loaded = depth;
+    loaded.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+    loaded.initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    pass_info.pAttachments = &loaded;
+    if (gt4_hwd_vkCreateRenderPass(config.device, &pass_info, nullptr, &load_pass) != VK_SUCCESS) {
+      error = "vkCreateRenderPass failed for the CoreGS 3.0 depth-load pass";
+      return false;
+    }
     if (attach_enabled) {
-      // TASK-090 C2: the same depth attachment loaded (load_pass: compatible with render_pass, so its framebuffer and
-      // pipelines serve), and the colour + depth pass of the attachable items.
-      VkAttachmentDescription loaded = depth;
-      loaded.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
-      loaded.initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
-      pass_info.pAttachments = &loaded;
-      if (gt4_hwd_vkCreateRenderPass(config.device, &pass_info, nullptr, &load_pass) != VK_SUCCESS) {
-        error = "vkCreateRenderPass failed for the CoreGS 3.0 depth-load pass";
-        return false;
-      }
+      // TASK-090 C2: the colour + depth pass of the attachable items.
       VkAttachmentDescription attachments[2]{};
       attachments[0].format = VK_FORMAT_R8G8B8A8_UNORM;
       attachments[0].samples = VK_SAMPLE_COUNT_1_BIT;
@@ -3355,9 +3669,11 @@ struct PresentLayer::Impl {
     b.world_built_vblank = b.frame.vblank;
     gt4::coregs3::present::WorldFrameCounters counts;
     timing.start();
-    const auto is_world_draw = [](std::uint32_t pass) {
+    // TASK-090 wet look: the reflection pass joins the world (its main-view items write the road's alpha mask).
+    const bool wet = live_wet;
+    const auto is_world_draw = [wet](std::uint32_t pass) {
       return pass == gt4::coregs3::kPassSky || pass == gt4::coregs3::kPassFarUnderlay ||
-             pass == gt4::coregs3::kPassCourse;
+             pass == gt4::coregs3::kPassCourse || (wet && pass == gt4::coregs3::kPassReflection);
     };
 
     // 1. The pixels. Each world item's packet address names the VU1 job it was posted as; the live store holds the
@@ -3421,7 +3737,8 @@ struct PresentLayer::Impl {
     gt4::coregs3::TextureFrameCounters texture_counters;
     std::string table_error;
     if (!build_filtered_table(b.frame, world_base_slm, live_tap ? tap_data.data() : nullptr, tap_records, texture_options,
-                              kWorldPassMask, table, texture_counters, world_lane, table_error)) {
+                              kWorldPassMask | (wet ? 1u << gt4::coregs3::kPassReflection : 0u), table,
+                              texture_counters, world_lane, table_error)) {
       std::fprintf(stderr, "[coregs3] live world: texture table refused: %s\n", table_error.c_str());
       counts.refused_draws += 1;
       gt4::coregs3::present::note_world_frame(counts);
@@ -3477,8 +3794,7 @@ struct PresentLayer::Impl {
       if (!known) instances.push_back({key.id, 1u});
       key.instance = instance;
       if (!is_world_draw(draw.pass)) {
-        // The reflection pass joins when its alpha-only contribution is drawn (the offline wet-reflection milestone);
-        // this first live world leaves it to the GS base and counts it.
+        // The reflection pass is left out only with GT4_COREGS3_WET=0 (the A/B), and counted.
         if (draw.pass == gt4::coregs3::kPassReflection) counts.skipped_reflection += draw.item_count;
         continue;
       }
@@ -3507,6 +3823,7 @@ struct PresentLayer::Impl {
         const gt4::coregs3::CapturedItem &item = draw.items[index];
         gt4::coregs3::WorldItemInput input;
         input.pass = draw.pass;
+        input.reflection_course_programs = true;  // TASK-090 wet look (coregs3_world.hpp)
         input.run_valid = item.run_valid != 0;
         input.dispatch = input.run_valid ? gt4::coregs3::world_program_dispatch((item.run_itop & 0x3FFu) * 8u) : 0u;
         input.has_position = index < scan.items.size() && scan.items[index].has_position && item.packet_bytes != 0;
@@ -3526,7 +3843,22 @@ struct PresentLayer::Impl {
           input.test_zero = state->world_test_zero;
         }
         const bool paired = bindings != nullptr && index < bindings->size() && (*bindings)[index].stream_job != 0;
-        switch (gt4::coregs3::world_item_exclusion(input)) {
+        const gt4::coregs3::WorldExclusion exclusion = gt4::coregs3::world_item_exclusion(input);
+        if (draw.pass == gt4::coregs3::kPassReflection && exclusion != gt4::coregs3::WorldExclusion::none) {
+          // TASK-090 wet look: an optional item; counted apart (and by program and reason for the debug report).
+          ++counts.wet_excluded;
+          ++wet_exclusions[(input.run_valid ? (item.run_itop & 0x3FFu) * 8u : 0xFFFFu) |
+                           (static_cast<std::uint32_t>(exclusion) << 16) |
+                           (exclusion == gt4::coregs3::WorldExclusion::no_state
+                                ? (static_cast<std::uint32_t>(input.state_known) << 24) |
+                                      (static_cast<std::uint32_t>(input.xyoffset_known) << 25) |
+                                      (static_cast<std::uint32_t>(input.test_zero) << 26) |
+                                      (static_cast<std::uint32_t>(input.test_known) << 27) |
+                                      (static_cast<std::uint32_t>(state != nullptr) << 28)
+                                : 0u)];
+          continue;
+        }
+        switch (exclusion) {
         case gt4::coregs3::WorldExclusion::none:
           if (input.shape_status == gt4::coregs3::WorldShapeStatus::morph_single_key && (!a0_single_key || !paired)) {
             // A first-key 0x00A0 item is drawn only when its emitted record paired with it (coregs3_shape.hpp).
@@ -3604,6 +3936,7 @@ struct PresentLayer::Impl {
       const auto open_range = [&](std::uint32_t item_index, bool item_has_uv) -> bool {
         WorldRange next;
         next.sky = draw.pass == gt4::coregs3::kPassSky;
+        next.wet = draw.pass == gt4::coregs3::kPassReflection;
         next.object_id = key.id;
         next.object_instance = key.instance;
         next.sequence = draw.sequence;
@@ -4352,6 +4685,14 @@ struct PresentLayer::Impl {
                      static_cast<unsigned long long>(items));
       std::fprintf(stderr, "\n");
     }
+    if (present_debug && !wet_exclusions.empty()) {
+      // dispatch / WorldExclusion / for no_state: state_known, xyoffset_known, test_zero, test_known, binding (bits 0-4)
+      std::fprintf(stderr, "[coregs3] wet exclusions (items over the session, dispatch/reason/state bits):");
+      for (const auto &[key, items] : wet_exclusions)
+        std::fprintf(stderr, " 0x%04X/%u/%02X=%llu", key & 0xFFFFu, (key >> 16) & 0xFFu, key >> 24,
+                     static_cast<unsigned long long>(items));
+      std::fprintf(stderr, "\n");
+    }
     if (builds_done % 600 == 0 && !excluded_programs.empty()) {
       std::vector<std::pair<std::uint64_t, std::uint32_t>> sorted;
       for (const auto &[dispatch, items] : excluded_programs) sorted.emplace_back(items, dispatch);
@@ -4970,6 +5311,7 @@ struct PresentLayer::Impl {
       atlas_general = true;
     }
     record_target_copies(fb);
+    prepare_wet(fb, width, height);
     VkClearValue clear{};
     clear.depthStencil = {0.0f, 0};
     VkRenderPassBeginInfo pass{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
@@ -5066,7 +5408,7 @@ struct PresentLayer::Impl {
       const std::vector<WorldRange> &ranges_in = fb.world_ranges;
       for (std::size_t index = 0; index < ranges_in.size();) {
         const WorldRange &range = ranges_in[index];
-        if (range.sky) {
+        if (range.sky || range.wet) {  // the wet ranges are drawn after the course (below)
           ++index;
           continue;
         }
@@ -5087,7 +5429,8 @@ struct PresentLayer::Impl {
         }
         std::size_t end = index + 1;
         if (opaque_cutout(range))
-          while (end < ranges_in.size() && !ranges_in[end].sky && opaque_cutout(ranges_in[end])) ++end;
+          while (end < ranges_in.size() && !ranges_in[end].sky && !ranges_in[end].wet && opaque_cutout(ranges_in[end]))
+            ++end;
         // TASK-090 C4: the run goes through the attachment pass when every range in it can.
         bool attach = attach_enabled;
         for (std::size_t run = index; run < end; ++run) {
@@ -5122,6 +5465,8 @@ struct PresentLayer::Impl {
         prepass_draws += end - index;
         index = end;
       }
+      record_wet(fb, width, height, use_attach, draw_world_range, bind_world, in_attach, bound_pipeline,
+                 target_view);
     }
     const VkDeviceSize offset = 0;
     gt4_hwd_vkCmdBindVertexBuffers(command, 0, 1, &vertex_buffer, &offset);
@@ -5536,6 +5881,8 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     s.live_world_bilinear = false;
   if (const char *fog = std::getenv("GT4_COREGS3_WORLD_FOG"); fog != nullptr && std::strcmp(fog, "0") == 0)
     s.live_world_fog = false;
+  if (const char *wet = std::getenv("GT4_COREGS3_WET"); wet != nullptr && std::strcmp(wet, "0") == 0)
+    s.live_wet = false;
   if (const char *light = std::getenv("GT4_COREGS3_WORLD_LIGHT"); light != nullptr && std::strcmp(light, "0") == 0)
     s.live_world_light = false;
   if (const char *textures = std::getenv("GT4_COREGS3_CAR_TEXTURES");

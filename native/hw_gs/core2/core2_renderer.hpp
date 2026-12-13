@@ -18,6 +18,7 @@
 
 #include "../../coregs3/coregs3_vram.hpp"
 #include "../coregs3/hw_coregs3_post.hpp"
+#include "../../coregs3/coregs3_wet_live.hpp"
 #include "../writeback/hw_gs_writeback.hpp"
 
 namespace hwgs::core2 {
@@ -222,6 +223,10 @@ public:
     // TASK-090 live post chain: the GS dither registers and the native display size at this point, for the faithful CT16
     // model of the live present. Only a caller on the stream-owning thread (the backend's VBlank flush) may use it.
     bool Coregs3FrameEnv(gt4::hw::coregs3::FrameEnvState &state) const;
+    // TASK-090 wet look: the wet-road composite batch (coregs3_wet_live.hpp) seen since the previous call, and clears
+    // it. False when none was seen; `refusal` then holds the last candidate's refusal (wet_live::Refusal, 0 for none
+    // seen at all). Only a caller on the stream-owning thread (the backend's VBlank flush) may use it.
+    bool Coregs3TakeWetComposite(gt4::coregs3::wet_live::Composite &out, std::uint32_t &refusal);
     // TASK-090 C0: the 32-bit colour target at (bp, bw) the game drew in the last VBlank, when GS memory holds nothing
     // newer over the rectangle (x0, y0, width, height): the texture CORE2 itself would sample from that target (3.2).
     // The present layer copies it into its atlas instead of decoding the stale memory words. Only a caller on the

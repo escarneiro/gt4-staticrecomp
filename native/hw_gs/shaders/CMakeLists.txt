@@ -156,6 +156,8 @@ hw_add_shader(coregs3_world_fragment_attach "${HW_SHADER_DIR}/coregs3_world.frag
 hw_add_shader(coregs3_post_compute "${HW_SHADER_DIR}/coregs3_post.comp" comp)
 # TASK-090 C0: a texture the frame rendered (a CoreGS 2.0 target) copied into its place in the present atlas.
 hw_add_shader(coregs3_target_copy_compute "${HW_SHADER_DIR}/coregs3_target_copy.comp" comp)
+# TASK-090: the live wet-look reflection (the alpha clear before the reflection pass and the sky-picture composite).
+hw_add_shader(coregs3_wet_compute "${HW_SHADER_DIR}/coregs3_wet.comp" comp)
 
 add_library(gt4_hw_shaders STATIC ${HW_SHADER_CPP_FILES})
 target_include_directories(gt4_hw_shaders PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

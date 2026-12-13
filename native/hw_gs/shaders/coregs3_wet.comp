@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: MIT
+//
+// CoreGS 3.0 live wet-look reflection (TASK-090). Copyright (c) 2026 GT4Recomp contributors.
+// Written from the CoreGS 2.0 frame trace of the wet-road chain and native/coregs3/coregs3_wet_live.hpp, clean room
+// (decision 0070).
+//
+// Two modes over the present's 3D image (R32_UINT words, alpha in bits 24-31), see coregs3_wet_live.hpp:
+//   mode 0: the game's full-screen alpha clear before the reflection pass (FBMSK 0x00FFFFFF, alpha 0);
+//   mode 1: the composite: the small sky picture (binding 0: CoreGS 2.0's live target at its internal scale, or the
+//           present's copy of a GS-memory picture), sampled through the batch's one linear screen-to-UV map with the GS
+//           nearest or bilinear rule, MODULATE with the vertex colour, blended (Cs - 0) * Ad + Cd; the alpha written is
+//           the following post multiply's when noted (mode bit 8), else the source alpha.
+// The post chain (coregs3_post.comp) runs after this, so the added light is brightened with the rest of the 3D.
+#version 450
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0, r32ui) uniform readonly uimage2D picture;
+layout(set = 0, binding = 1, r32ui) uniform uimage2D display_image;
+
+layout(push_constant) uniform CoreGS3WetPush {
+    uint mode;     // bits 0-7 the mode; bit 8: write bits 16-23 as the alpha
+    uint output_size;
+    uint native_size;
+    uint colour;
+    ivec4 screen;  // x0, y0, x1, y1: 1/16 native pixels
+    ivec4 uv;      // u0, v0, u1, v1: 1/16 texels
+    uint texture;  // TW | TH << 4 | linear << 8 | WMS << 9 | WMT << 11 | TCC << 13
+    uint region_u;
+    uint region_v;
+    float scale;
+} push;
+
+// The GS axis wrap (coregs3_world.frag's wrap_texel).
+int wrap_texel(int texel, uint log2_size, uint mode, int minimum, int maximum) {
+    int last = int((1u << log2_size) - 1u);
+    if (mode == 0u) return texel & last;
+    if (mode == 1u) return clamp(texel, 0, last);
+    if (mode == 2u) return clamp(texel, minimum, maximum);
+    return (texel & minimum) | maximum;
+}
+
+// One native texel of the picture: target pixel floor((N + 0.5) * scale) on each axis (coregs3_target_copy.comp's rule).
+uvec4 texel_at(ivec2 native) {
+    const ivec2 pixel = min(ivec2(floor((vec2(native) + vec2(0.5)) * push.scale)), imageSize(picture) - ivec2(1));
+    const uint word = imageLoad(picture, max(pixel, ivec2(0))).x;
+    return uvec4(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu, word >> 24);
+}
+
+void main() {
+    const ivec2 pixel = ivec2(gl_GlobalInvocationID.xy);
+    const int width = int(push.output_size & 0xFFFFu);
+    const int height = int(push.output_size >> 16);
+    if (pixel.x >= width || pixel.y >= height) return;
+    const uint word = imageLoad(display_image, pixel).x;
+    if ((push.mode & 0xFFu) == 0u) {
+        imageStore(display_image, pixel, uvec4(word & 0x00FFFFFFu));
+        return;
+    }
+    // The pixel's native position (the GS samples a sprite at the integer pixel position).
+    const vec2 native_size = vec2(float(push.native_size & 0xFFFFu), float(push.native_size >> 16));
+    const vec2 native = (vec2(pixel) + vec2(0.5)) * native_size / vec2(float(width), float(height)) - vec2(0.5);
+    const vec2 p16 = native * 16.0;
+    // Outside the sprites the pixel is not drawn (GS top-left rule: x0 <= p < x1).
+    if (p16.x < float(push.screen.x) || p16.x >= float(push.screen.z) || p16.y < float(push.screen.y) ||
+        p16.y >= float(push.screen.w))
+        return;
+    const vec2 step = vec2(push.uv.zw - push.uv.xy) / vec2(push.screen.zw - push.screen.xy);
+    const vec2 uv16 = vec2(push.uv.xy) + (p16 - vec2(push.screen.xy)) * step;
+    const int s = int(floor(uv16.x));
+    const int t = int(floor(uv16.y));
+    const uint tw = push.texture & 0xFu;
+    const uint th = (push.texture >> 4) & 0xFu;
+    const bool linear = ((push.texture >> 8) & 1u) != 0u;
+    const uint wms = (push.texture >> 9) & 3u;
+    const uint wmt = (push.texture >> 11) & 3u;
+    const bool tcc = ((push.texture >> 13) & 1u) != 0u;
+    const int minu = int(push.region_u & 0x3FFu);
+    const int maxu = int((push.region_u >> 16) & 0x3FFu);
+    const int minv = int(push.region_v & 0x3FFu);
+    const int maxv = int((push.region_v >> 16) & 0x3FFu);
+    uvec4 texel;
+    if (linear) {
+        // The GS bilinear: (u - 0.5) to a floor base plus 4-bit weights, four independent wraps, sum >> 8.
+        const int ss = s - 8;
+        const int st = t - 8;
+        const int bx = ss >> 4;
+        const int by = st >> 4;
+        const int fx = ss & 15;
+        const int fy = st & 15;
+        const int x0 = wrap_texel(bx, tw, wms, minu, maxu);
+        const int x1 = wrap_texel(bx + 1, tw, wms, minu, maxu);
+        const int y0 = wrap_texel(by, th, wmt, minv, maxv);
+        const int y1 = wrap_texel(by + 1, th, wmt, minv, maxv);
+        const uvec4 c00 = texel_at(ivec2(x0, y0));
+        const uvec4 c10 = texel_at(ivec2(x1, y0));
+        const uvec4 c01 = texel_at(ivec2(x0, y1));
+        const uvec4 c11 = texel_at(ivec2(x1, y1));
+        const int w00 = (16 - fx) * (16 - fy);
+        const int w10 = fx * (16 - fy);
+        const int w01 = (16 - fx) * fy;
+        const int w11 = fx * fy;
+        texel = uvec4((ivec4(c00) * w00 + ivec4(c10) * w10 + ivec4(c01) * w01 + ivec4(c11) * w11) >> 8);
+    } else {
+        texel = texel_at(ivec2(wrap_texel(s >> 4, tw, wms, minu, maxu), wrap_texel(t >> 4, th, wmt, minv, maxv)));
+    }
+    const uvec4 vc = uvec4(push.colour & 0xFFu, (push.colour >> 8) & 0xFFu, (push.colour >> 16) & 0xFFu,
+                           push.colour >> 24);
+    const uvec3 cs = min(uvec3(255u), (texel.rgb * vc.rgb) >> 7u);
+    const uint ad = word >> 24;
+    const uvec3 cd = uvec3(word & 0xFFu, (word >> 8) & 0xFFu, (word >> 16) & 0xFFu);
+    const uvec3 result = min(uvec3(255u), cd + ((cs * ad) >> 7u));
+    // The alpha left behind: the first post multiply's (it follows at once and writes the whole frame's alpha), else
+    // the composite's own source alpha.
+    const uint as = ((push.mode >> 8) & 1u) != 0u ? (push.mode >> 16) & 0xFFu
+                                                  : tcc ? min(255u, (texel.a * vc.a) >> 7u) : vc.a;
+    imageStore(display_image, pixel, uvec4(result.r | (result.g << 8) | (result.b << 16) | (as << 24)));
+}
