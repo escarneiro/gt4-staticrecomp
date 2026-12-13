@@ -142,7 +142,7 @@ void check_modulate_and_formats() {
   require(sample_at(no_alpha, 0.0f, 0.0f, vertex)[3] == 100, "TCC = 0 keeps the vertex alpha");
   // A format outside the measured set, a mip level, an unknown function and a mixed filter pair are all refused.
   SampledTexture refused = texture;
-  refused.psm = 0x01;
+  refused.psm = 0x02;  // CT16 (CT24, 0x01, is decoded since the Cote d'Azur sky)
   std::array<std::uint8_t, 4> out{};
   require(sample_texture(refused, 0.0f, 0.0f, vertex, out) == SampleStatus::refused_psm, "an unknown PSM is refused");
   refused = texture;

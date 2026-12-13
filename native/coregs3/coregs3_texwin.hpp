@@ -27,7 +27,7 @@ struct TexturePageGeometry {
 inline TexturePageGeometry page_geometry_from_psm(std::uint32_t psm) noexcept {
   if (psm == 0x14u) return {128u, 128u};  // T4
   if (psm == 0x13u) return {128u, 64u};   // T8
-  return {64u, 32u};                      // CT32 (and the formats the decoder refuses)
+  return {64u, 32u};                      // CT32, CT24 (and the formats the decoder refuses)
 }
 
 // `capacity` is the size of `windows` (kMaxCaptureWindows for the EE draw markers, kMaxJobWindows for the per-job
@@ -53,8 +53,8 @@ inline void add_texture_window(vram::Window *windows, std::uint32_t &count, std:
   ++count;
 }
 
-// Appends the windows a TEX0 word binds. Only the three decoded formats are covered; anything else binds nothing (the
-// decoder refuses it).
+// Appends the windows a TEX0 word binds. Only the decoded formats are covered (T4, T8, CT32 and CT24, which shares
+// CT32's page layout); anything else binds nothing (the decoder refuses it).
 inline void texture_windows_from_tex0(std::uint64_t tex0, vram::Window *windows, std::uint32_t &count,
                                       std::uint32_t capacity = vram::kMaxCaptureWindows,
                                       std::uint32_t *dropped = nullptr) noexcept {
@@ -64,7 +64,7 @@ inline void texture_windows_from_tex0(std::uint64_t tex0, vram::Window *windows,
   const std::uint32_t tw = static_cast<std::uint32_t>((tex0 >> 26) & 0xFu);
   const std::uint32_t th = static_cast<std::uint32_t>((tex0 >> 30) & 0xFu);
   const std::uint32_t cbp = static_cast<std::uint32_t>((tex0 >> 37) & 0x3FFFu);
-  if (psm != 0x00u && psm != 0x13u && psm != 0x14u) return;
+  if (psm != 0x00u && psm != 0x01u && psm != 0x13u && psm != 0x14u) return;
   const TexturePageGeometry geometry = page_geometry_from_psm(psm);
   const std::uint32_t width = 1u << tw;
   const std::uint32_t height = 1u << th;
@@ -92,6 +92,7 @@ inline bool tex1_mtba(std::uint64_t tex1) noexcept { return ((tex1 >> 9) & 1u) !
 inline std::uint32_t psm_bits_per_pixel(std::uint32_t psm) noexcept {
   switch (psm) {
     case 0x00u: return 32u;  // CT32
+    case 0x01u: return 32u;  // CT24 (stored in 32-bit words, top byte unused)
     case 0x13u: return 8u;   // T8
     case 0x14u: return 4u;   // T4
     default: return 0u;

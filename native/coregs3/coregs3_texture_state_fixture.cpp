@@ -456,6 +456,43 @@ void check_refusals() {
           "record path still refuses CLD 0");
 }
 
+// TASK-090 Cote d'Azur sky: a CT24 texture (the sky dome, TCC 0) decodes with CT32's page layout and its RGB; the stored
+// top byte is never read as alpha. With TCC 1 its alpha would come from TEXA, which is not recorded, so it is refused.
+void check_ct24_state() {
+  SlmImage slm = full_slm();
+  Fields ct24 = base_fields();
+  ct24.psm = 0x01;
+  ct24.tbw = 4;
+  ct24.tcc = 0;
+  std::vector<std::uint32_t> words(32u * 16u);
+  for (std::uint32_t y = 0; y < 16; ++y)
+    for (std::uint32_t x = 0; x < 32; ++x) words[y * 32u + x] = 0x5A000000u | (y << 8) | (x << 16) | 0x30u;
+  slm.local.writeRect(hwgs::memory::BufferView{ct24.tbp0, ct24.tbw, hwgs::memory::Psm::Ct32}, 0, 0, 32, 16,
+                      words.data());
+  TextureState state = make_state(ct24);
+  state.tex2_known = false;
+  DecodedTexture decoded;
+  std::string error;
+  require(decode_texture_state(slm, state, TextureDecodeOptions{}, decoded, error) == TextureStatus::ok,
+          "CT24 with TCC 0 decodes");
+  require(decoded.width == 32u && decoded.height == 16u, "CT24 decode rectangle");
+  bool rgb_matches = true;
+  for (std::uint32_t y = 0; y < 16; ++y)
+    for (std::uint32_t x = 0; x < 32; ++x) {
+      std::uint32_t texel = 0;
+      std::memcpy(&texel, decoded.rgba.data() + (y * 32u + x) * 4u, 4u);
+      if ((texel & 0x00FFFFFFu) != (words[y * 32u + x] & 0x00FFFFFFu) || (texel >> 24) == 0x5Au) rgb_matches = false;
+    }
+  require(rgb_matches, "CT24 keeps the stored RGB and never reads the top byte as alpha");
+  Fields with_alpha = ct24;
+  with_alpha.tcc = 1;
+  TextureState tcc1 = make_state(with_alpha);
+  tcc1.tex2_known = false;
+  DecodedTexture refused;
+  require(decode_texture_state(slm, tcc1, TextureDecodeOptions{}, refused, error) == TextureStatus::refused_state,
+          "CT24 with TCC 1 refused (TEXA is not recorded)");
+}
+
 }  // namespace
 
 int main() {
@@ -465,6 +502,7 @@ int main() {
     check_tex1_and_clamp_from_state();
     check_mip_chain_from_state();
     check_refusals();
+    check_ct24_state();
   } catch (const std::exception &error) {
     std::fprintf(stderr, "coregs3 texture state fixture: %s\n", error.what());
     return 1;

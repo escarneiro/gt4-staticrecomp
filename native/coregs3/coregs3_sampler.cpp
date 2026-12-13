@@ -168,7 +168,8 @@ std::int32_t wrap_texel(std::int32_t texel, std::uint32_t log2_size, std::uint32
 SampleStatus sample_texture(const SampledTexture &texture, float u, float v,
                             const std::array<std::uint8_t, 4> &vertex, std::array<std::uint8_t, 4> &out,
                             std::array<std::uint8_t, 4> *texel_out) noexcept {
-  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u) return SampleStatus::refused_psm;
+  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u &&
+      texture.psm != 0x01u) return SampleStatus::refused_psm;
   if (texture.tfx != 0u) return SampleStatus::refused_tfx;
   if (texture.mxl != 0u) return SampleStatus::refused_mip;
   if (texture.mmag != texture.mmin) return SampleStatus::refused_filter;
@@ -234,7 +235,8 @@ SampleStatus sample_texture_lod(const SampledTexture &texture, float u, float v,
                                 const std::array<std::uint8_t, 4> &vertex, std::array<std::uint8_t, 4> &out,
                                 std::array<std::uint8_t, 4> *texel_out, std::uint32_t *level_out) noexcept {
   // The static checks are the level-0 subset's; a mip texture keeps its real MMAG/MMIN and is accepted here.
-  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u) return SampleStatus::refused_psm;
+  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u &&
+      texture.psm != 0x01u) return SampleStatus::refused_psm;
   if (texture.tfx != 0u) return SampleStatus::refused_tfx;
   if (texture.width == 0 || texture.height == 0 || texture.rgba == nullptr) return SampleStatus::refused_region;
   if (texture.tw > 10u || texture.th > 10u) return SampleStatus::refused_region;
@@ -394,7 +396,8 @@ void blend_fragment(const BlendEquation &equation, const std::array<std::uint8_t
 BindingStatus check_binding(const TextureBinding &binding) noexcept {
   if (binding.texture == nullptr) return BindingStatus::no_texture;
   const SampledTexture &texture = *binding.texture;
-  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u) return BindingStatus::refused_psm;
+  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u &&
+      texture.psm != 0x01u) return BindingStatus::refused_psm;
   if (texture.tfx != 0u) return BindingStatus::refused_tfx;
   if (texture.mxl != 0u) return BindingStatus::refused_mip;
   if (texture.mmag != texture.mmin || texture.mmag > 1u) return BindingStatus::refused_filter;
@@ -409,7 +412,8 @@ BindingStatus check_binding(const TextureBinding &binding) noexcept {
 BindingStatus check_world_binding(const TextureBinding &binding) noexcept {
   if (binding.texture == nullptr) return BindingStatus::no_texture;
   const SampledTexture &texture = *binding.texture;
-  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u) return BindingStatus::refused_psm;
+  if (texture.psm != 0x14u && texture.psm != 0x13u && texture.psm != 0x00u &&
+      texture.psm != 0x01u) return BindingStatus::refused_psm;
   if (texture.tfx != 0u) return BindingStatus::refused_tfx;
   if (texture.mip_ready) {
     // TASK-090 texture mip: a complete chain keeps the record's real MMAG/MMIN (the mip filters are 2..5, so the two

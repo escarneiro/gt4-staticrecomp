@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <span>
 #include <utility>
@@ -157,6 +158,15 @@ bool decode_palette(const SlmImage &slm, const TextureRecord &record, std::uint1
   return true;
 }
 
+// TASK-090 Cote d'Azur sky: GT4_COREGS3_CT24=0 refuses CT24 textures again (the A/B; see decode_record_fields).
+bool ct24_enabled() {
+  static const bool enabled = [] {
+    const char *text = std::getenv("GT4_COREGS3_CT24");
+    return text == nullptr || std::strcmp(text, "0") != 0;
+  }();
+  return enabled;
+}
+
 TextureStatus refuse(DecodedTexture &out, std::string &error, TextureStatus status, std::string detail) {
   out.status = status;
   out.detail = std::move(detail);
@@ -169,8 +179,16 @@ TextureStatus refuse(DecodedTexture &out, std::string &error, TextureStatus stat
 // last TEX2 write, which is how an indexed texture with TEX0.CLD = 0 proves where its palette bank came from.
 TextureStatus decode_record_fields(const SlmImage &slm, const TextureRecord &record, const TextureDecodeOptions &options,
                                    const TextureState *tex2_state, DecodedTexture &out, std::string &error) {
-  // The car pass measured 163 T4, 5 T8 and one CT32 record; nothing else is decoded here.
-  if (record.psm != static_cast<std::uint32_t>(hw_gs_replace::Psm::T4) &&
+  // The car pass measured 163 T4, 5 T8 and one CT32 record. CT24 is the Cote d'Azur sky dome (TBP 0x3300, 128x64,
+  // TCC 0); it has CT32's page layout and takes its alpha from TEXA, which neither the record nor the tap carries. With
+  // TCC 0 the GS never uses the texture's alpha (the vertex alpha goes through), so only that case is decoded; a CT24
+  // texture with TCC 1 is refused instead of given a guessed TEXA.
+  const bool ct24 = record.psm == static_cast<std::uint32_t>(hw_gs_replace::Psm::Ct24) && ct24_enabled();
+  if (ct24 && record.tcc != 0u) {
+    return refuse(out, error, TextureStatus::refused_state,
+                  "CT24 with TEX0.TCC 1: its alpha comes from TEXA, which is not recorded");
+  }
+  if (!ct24 && record.psm != static_cast<std::uint32_t>(hw_gs_replace::Psm::T4) &&
       record.psm != static_cast<std::uint32_t>(hw_gs_replace::Psm::T8) &&
       record.psm != static_cast<std::uint32_t>(hw_gs_replace::Psm::Ct32)) {
     char detail[96];
