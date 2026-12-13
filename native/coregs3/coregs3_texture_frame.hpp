@@ -91,6 +91,7 @@ struct TextureFrameCounters {
   std::uint64_t items_program_unknown = 0;  // the item's VU1 program is not measured (it is still sampled)
   std::uint64_t tap_items_paired = 0;       // items that received a tapped state snapshot
   std::uint64_t tap_items_defaulted = 0;    // items with no matching tapped vertex record
+  std::uint64_t tap_items_clip_unpaired = 0;  // world items marked clipped by an unpaired small record (no Q match)
   std::uint64_t tap_items_uv_unverified = 0;  // world items with no exact-UV record: state taken from the pass journal
   std::uint64_t tap_items_ambiguous = 0;    // pairings with more than one candidate vertex record
   std::uint64_t tap_items_paired_moved = 0;  // car items paired with their previous key across a texture re-pack
@@ -354,5 +355,11 @@ bool car_unlit_emitted_colour() noexcept;
 // them, the behaviour before this fix. One process-wide setting.
 void set_car_adc_cull(bool enabled) noexcept;
 bool car_adc_cull() noexcept;
+// TASK-090 vanishing buildings (cdzur_ttbug.rec): a world item also counts as clipped by the VU1
+// (TextureBinding::near_clip_pieces) when its job sent a small record (3 to 8 vertices) with the item's TBP0 and PSM that
+// no item paired with, whatever its Q: pieces cut by a side plane of a non-race camera lie outside the near-plane Q
+// window. GT4_COREGS3_NEAR_PIECES=0 keeps the Q window alone. One process-wide setting.
+void set_clip_pieces_unpaired(bool enabled) noexcept;
+bool clip_pieces_unpaired() noexcept;
 
 }  // namespace gt4::coregs3

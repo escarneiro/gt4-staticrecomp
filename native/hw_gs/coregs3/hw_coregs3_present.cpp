@@ -5975,6 +5975,12 @@ bool PresentLayer::init(const PresentConfig &config, std::string &error) {
     const char *adc = std::getenv("GT4_COREGS3_CAR_ADC");
     gt4::coregs3::set_car_adc_cull(adc == nullptr || std::strcmp(adc, "0") != 0);
   }
+  // TASK-090 vanishing buildings: unpaired small records of an item's job and texture count as its clip pieces
+  // (GT4_COREGS3_NEAR_PIECES=0 keeps the near-plane Q window alone, as before).
+  {
+    const char *pieces = std::getenv("GT4_COREGS3_NEAR_PIECES");
+    gt4::coregs3::set_clip_pieces_unpaired(pieces == nullptr || std::strcmp(pieces, "0") != 0);
+  }
   // TASK-090 Audi S4 wheels and mirrors: car items of an unmodelled lighting program take their emitted RGBA
   // (GT4_COREGS3_CAR_EMITTED_UNLIT=0 keeps the decoded colour, as before).
   {

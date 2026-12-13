@@ -430,6 +430,18 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       if (sample.valid != 0 && sample.q >= kNearPlaneQMin && sample.q <= kNearPlaneQMax) ++on_plane;
     if (on_plane >= 2) clip_pieces.insert({stream.job, stream.tbp0, stream.psm});
   }
+  // TASK-090 vanishing buildings (cdzur_ttbug.rec): the Q window above holds for pieces cut by the race camera's near
+  // plane, but not for pieces cut only by a side plane of another projection (Côte d'Azur VBlank 1,900, the pre-race
+  // camera: a building at the right edge, every triangle crossing the camera plane, its pieces at Q 0.047-0.109). After
+  // the pairing below, a small record of the item's job and texture that no item paired with is taken as its clip
+  // output too (clip_pieces_unpaired; GT4_COREGS3_NEAR_PIECES=0 is the A/B).
+  std::vector<std::uint8_t> stream_paired(streams.size(), 0);
+  struct ClipCandidate {
+    std::size_t draw = 0;
+    std::uint32_t item = 0;
+    std::size_t stream = 0;
+  };
+  std::vector<ClipCandidate> clip_candidates;
   // TASK-090 speed work: the streams of each vertex count, in stream order. Pairing only ever considers streams whose
   // vertex count equals the item's, so walking this list visits exactly the candidates the full walk accepted, in the
   // same order.
@@ -1412,6 +1424,9 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
         binding.vertex_adc = streams[chosen].adc;
         binding.near_clip_pieces = streams[chosen].tex0_known &&
                                    clip_pieces.count({streams[chosen].job, streams[chosen].tbp0, streams[chosen].psm}) != 0;
+        stream_paired[chosen] = 1;
+        if (!binding.near_clip_pieces && streams[chosen].tex0_known && !binding.vertex_adc.empty())
+          clip_candidates.push_back({draw_index, index, chosen});
         binding.vertex_rgba = streams[chosen].rgba;
         binding.vertex_uv.clear();
         bool any_uv = false;
@@ -1642,6 +1657,21 @@ bool build_frame_texture_table(const FrameSnapshot &frame, const SlmImage &slm, 
       counters.items_textured += 1;
     }
   }
+  if (clip_pieces_unpaired() && !clip_candidates.empty()) {
+    std::set<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t>> unpaired_pieces;
+    for (std::size_t at = 0; at < streams.size(); ++at) {
+      const TapStream &stream = streams[at];
+      if (stream_paired[at] != 0 || !stream.tex0_known || stream.vertices < 3 || stream.vertices > kClipPieceVertices)
+        continue;
+      unpaired_pieces.insert({stream.job, stream.tbp0, stream.psm});
+    }
+    for (const ClipCandidate &candidate : clip_candidates) {
+      const TapStream &stream = streams[candidate.stream];
+      if (unpaired_pieces.count({stream.job, stream.tbp0, stream.psm}) == 0) continue;
+      table.draws[candidate.draw][candidate.item].near_clip_pieces = true;
+      counters.tap_items_clip_unpaired += 1;
+    }
+  }
   counters.us_items += static_cast<std::uint64_t>(
       std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - items_start).count());
   return true;
@@ -1651,6 +1681,7 @@ namespace {
 std::atomic<bool> g_car_passthrough_emitted_colour{true};
 std::atomic<bool> g_car_unlit_emitted_colour{true};
 std::atomic<bool> g_car_adc_cull{true};
+std::atomic<bool> g_clip_pieces_unpaired{true};
 }  // namespace
 
 void set_car_passthrough_emitted_colour(bool enabled) noexcept { g_car_passthrough_emitted_colour.store(enabled); }
@@ -1659,5 +1690,7 @@ void set_car_unlit_emitted_colour(bool enabled) noexcept { g_car_unlit_emitted_c
 bool car_unlit_emitted_colour() noexcept { return g_car_unlit_emitted_colour.load(); }
 void set_car_adc_cull(bool enabled) noexcept { g_car_adc_cull.store(enabled); }
 bool car_adc_cull() noexcept { return g_car_adc_cull.load(); }
+void set_clip_pieces_unpaired(bool enabled) noexcept { g_clip_pieces_unpaired.store(enabled); }
+bool clip_pieces_unpaired() noexcept { return g_clip_pieces_unpaired.load(); }
 
 }  // namespace gt4::coregs3
